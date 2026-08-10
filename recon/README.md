@@ -74,9 +74,10 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city,
   run_title_screen + mainloop) and
   `src/scheduler.c` (the cooperative VBL green-thread kernel: task_create/park/yield/
-  activate/resume/sched_timer, sim_request_pause, and the VBL-handler install/SP-snapshot
-  helpers task_vbl_install/task_get_stack_ptr).  The context-switch and VBL-tick internals
-  stay as asm.
+  activate/resume/sched_timer, sim_request_pause, the VBL-handler install/SP-snapshot helpers,
+  and the management core task_scheduler/task_init/task_vbl_tick/task_shutdown/
+  task_current_task_index).  Only the register/SP context-switch capture (CAPTURED_SP, inside
+  task_yield/task_resume) is genuinely asm.
 - **Audio** — `src/sound.c` (the play_sfx/play_sound/sound_stop C wrappers, Super-mode
   bracketed) over `src/asm/sound.s` (the David Whittaker YM2149 3-voice driver, 16 asm
   functions).

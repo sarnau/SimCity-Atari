@@ -1,16 +1,17 @@
 /*
  * scheduler.c - Cooperative task scheduler  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  SimCity's
- * tiny VBL-driven green-thread kernel: TCBs live in task_tcb_array[5], a task sleeps by
- * putting itself on the 5-slot task_timer_table with a VBL countdown, and slot 0 is the
- * scheduler task.  Stacks are carved from a pool growing down from task_stack_top.
+ * Hand-cleaned from the Ghidra decompile.  SimCity's tiny VBL-driven green-thread kernel:
+ * TCBs live in task_tcb_array[5], a task sleeps by putting itself on the 5-slot
+ * task_timer_table with a VBL countdown, and slot 0 is the scheduler task.  Stacks are carved
+ * from a pool growing down from task_stack_top.  The management functions (task_scheduler /
+ * task_init / task_vbl_tick / task_shutdown / task_current_task_index) are frameless C -
+ * Sozobon omits the LINK frame for a void/no-arg function.
  *
- * task_yield/task_resume perform the context switch: they store the frame's stack
- * pointer into TASK.saved_sp (Ghidra shows this as &stack0xffffffdc - there is no
- * portable C spelling; the assembly task_scheduler reloads saved_sp on wake).  That
- * capture is written here as CAPTURED_SP with that meaning.  task_scheduler, task_init,
- * task_vbl_tick, task_shutdown are assembly.  Sozobon C: int = 16-bit.
+ * task_yield/task_resume perform the context switch: they store the frame's stack pointer
+ * into TASK.saved_sp (Ghidra shows this as &stack0xffffffdc - there is no portable C spelling;
+ * the reloaded saved_sp resumes the task on wake).  That capture is written here as CAPTURED_SP
+ * with that meaning - it is the only genuinely-asm idiom in the kernel.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 
@@ -184,4 +185,67 @@ void *task_vbl_install(void *old_handler, void *new_handler, short do_save_state
         gemdos(0x20, ssp);
     }
     return ret;
+}
+
+/* ------------------------------------------------------------- scheduler management (C) */
+
+/* Index of the task that is currently RUNNING. */
+short task_current_task_index(void)
+{
+    TASK *task = task_tcb_array;
+    short i = 0;
+
+    while (task->state != TASK_RUNNING) {
+        task++;
+        i++;
+    }
+    return i;
+}
+
+/* VBL tick handler (installed as the VBL callback): age the five task timers, bump the global
+   tick counter, and pump the sound driver one frame. */
+void task_vbl_tick(void)
+{
+    int slot;
+
+    for (slot = 0; slot < 5; slot++)
+        task_timer_table[slot].countdown--;
+    g_vbl_ticks++;
+    sound_vbl();
+}
+
+/* The scheduler loop: until asked to quit, resume any task whose timer has expired.  On exit,
+   remove the VBL handler and restore the saved screen state. */
+void task_scheduler(void)
+{
+    int slot;
+
+    while (g_task_quit == NO) {
+        for (slot = 0; slot < 5; slot++)
+            if (task_timer_table[slot].task != NULL && task_timer_table[slot].countdown < 1)
+                task_resume(slot);
+    }
+    task_vbl_install(task_vbl_tick, g_task_old_vbl, 0);
+}
+
+/* Bring the cooperative scheduler up: install the VBL tick handler (saving the old one),
+   capture the stack extent, seed the tick counter, reset the task table, and spawn the
+   scheduler task itself. */
+void task_init(void)
+{
+    g_task_old_vbl = task_vbl_install(task_vbl_tick, NULL, 1);
+    task_stack_top = (long)task_get_stack_ptr();
+    task_stack_limit = _break;                        /* heap break = bottom of task stacks */
+    g_vbl_ticks = xbios(Random);
+    g_task_quit = NO;
+    task_next_ptr = task_tcb_array;
+    task_count = 0;
+    memset((char *)task_timer_table, 0, 40);          /* 5 x TASK_TIMER */
+    task_create(0x100, 0, 0, task_scheduler);
+}
+
+/* Ask the scheduler to stop after the current pass. */
+void task_shutdown(void)
+{
+    g_task_quit = YES;
 }
