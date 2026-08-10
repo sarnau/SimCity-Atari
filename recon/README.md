@@ -68,6 +68,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   scatter/gather via cityfile_table, the file selector, and scenario loading).
 - **Census + scenario scoring** — `src/evaluation.c` (calc_city_pop / city class,
   unemployment, fire rate, demand fraction, and the per-scenario win/lose check).
+- **Trend-graph history** — `src/history.c` (update_history_10yr / update_history_120yr scroll
+  the six trend series and take a census sample; compute_history_scale rescans both windows for
+  the plot maxima).  These are frameless C (void, no args -> no LINK frame); the plotting is asm.
 - **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city,
   run_title_screen + mainloop) and
   `src/scheduler.c` (the cooperative VBL green-thread kernel: task_create/park/yield/
