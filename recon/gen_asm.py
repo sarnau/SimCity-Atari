@@ -36,6 +36,9 @@ C_NO_LINK = {
     "in_map_bounds", "res_zone_pop", "eval_land_value", "eval_problems", "vote_problems",
     "draw_all_sprites", "update_history_10yr", "update_history_120yr", "compute_history_scale",
     "init_rci_demand", "calc_rci_percent", "calc_rci_bar_fractions", "init_funding_levels",
+    "push_pos", "pull_pos", "find_perimeter_road", "drive_done",
+    "do_rad_tile", "make_meltdown", "do_fire", "do_flood",
+    "smooth_police_map", "smooth_pollution_map", "crime_scan",
 }
 
 def is_asm(addr):

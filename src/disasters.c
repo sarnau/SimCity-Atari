@@ -158,3 +158,107 @@ void do_scenario_disaster(void)
     else
         g_disaster_wait--;
 }
+
+/* ---- disaster tile handlers (frameless C: register-variable locals, no LINK frame) ---- */
+
+/* A radioactive tile has a 1-in-4000 chance each tick to decay back to bare dirt. */
+void do_rad_tile(void)
+{
+    if (Rand(4000) == 0)
+        map_col_ptrs[sim_x][sim_y] = DIRT;
+}
+
+/* Trigger a meltdown at the first nuclear plant found.  Faithful to the original, this is a
+   flat walk over sim_map with the inner loop stopping at y<99, so the pointer drifts one tile
+   per column relative to the reported (x,y). */
+void make_meltdown(void)
+{
+    short *p = map_col_ptrs[0];                       /* sim_map is contiguous, column-major */
+    int x, y;
+
+    for (x = 0; x <= 118; x++)
+        for (y = 0; y < 99; y++, p++)
+            if ((*p & TILE_TYPEMASK) == NUCLEAR) {
+                do_meltdown(x, y);
+                return;
+            }
+}
+
+/* Fire tile behaviour: each of the 4 neighbours has a 1-in-8 chance to catch - burnable tiles
+   ignite, and a burning zone building takes damage (large ones throw an explosion sprite).
+   The fire itself burns out to rubble at a rate that rises with local fire coverage. */
+void do_fire(void)
+{
+    int i, cover;
+    short rate;
+
+    for (i = 0; i < 4; i++) {
+        if (Rand(8) != 0)
+            continue;                                /* 1-in-8 per neighbour */
+        {
+            int x = fire_spread_dx[i] + sim_x;
+            int y = fire_spread_dy[i] + sim_y;
+            TILE_TYPE *t;
+
+            if (in_map_bounds(x, y) == NO)
+                continue;
+            t = &map_col_ptrs[x][y];
+            if (!(*t & TILE_BURNABLE))
+                continue;
+            if (*t & TILE_ZONE) {                    /* a zone building: damage it */
+                fire_zone(x, y, *t);
+                if ((*t & TILE_TYPEMASK) > IZB) {    /* large building: throw an explosion */
+                    g_sprite_x[SPRITE_EXPLOSION] = x * 8;
+                    g_sprite_y[SPRITE_EXPLOSION] = y * 8;
+                    g_sprite_frame[SPRITE_EXPLOSION] = 1;
+                }
+            }
+            *t = (FIRE | TILE_ANIM) + Rand(3);       /* ignite the neighbour */
+        }
+    }
+
+    cover = g_fire_map_view[sim_x >> 3][sim_y >> 3];
+    rate = 10;                                       /* no fire coverage: slow burn-out */
+    if (cover != 0) {
+        rate = 3;
+        if (cover > 20)  rate = 2;
+        if (cover > 100) rate = 1;                   /* well-covered: burns out fast */
+    }
+    if (Rand(rate) == 0)
+        map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);
+}
+
+/* Flood tile behaviour: once the flood timer expires a flood tile has a 1-in-8 chance to dry
+   back to dirt; while it runs, the flood spreads (1-in-8 per neighbour) into burnable/empty/
+   woods-rubble tiles, washing out any zone building it reaches.  (The 1-in-8 rolls call the
+   raw RNG srand(); the original passes it a leftover register, shown here as 0.) */
+void do_flood(void)
+{
+    int i;
+
+    if (g_flood_timer == 0) {
+        if ((srand(0) & 7) == 0)
+            map_col_ptrs[sim_x][sim_y] = DIRT;
+        return;
+    }
+    g_flood_timer--;
+    for (i = 0; i < 4; i++) {
+        int x, y;
+        TILE_TYPE *t;
+        uint type;
+
+        if ((srand(0) & 7) != 0)
+            continue;
+        x = flood_spread_dx[i] + sim_x;
+        y = flood_spread_dy[i] + sim_y;
+        if (in_map_bounds(x, y) == NO)
+            continue;
+        t = &map_col_ptrs[x][y];
+        type = *t & TILE_TYPEMASK;
+        if ((*t & TILE_BURNABLE) || *t == DIRT || (type > WOODS4 && type < FLOOD)) {
+            if (*t & TILE_ZONE)
+                fire_zone(x, y, *t);
+            *t = (FLOOD | TILE_ANIM) + Rand(3);
+        }
+    }
+}

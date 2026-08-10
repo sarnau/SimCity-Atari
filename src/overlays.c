@@ -1,0 +1,93 @@
+/*
+ * overlays.c - Crime overlay + coverage smoothers  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile.  These are C, but Sozobon omits the LINK frame for
+ * a void, no-parameter function (their only locals are register variables, so they open with
+ * movem).  They build/smooth the reduced overlay maps.  Sozobon C: int = 16-bit.
+ *
+ * (The other box-smoothers - smooth_map / smooth_map2 / smooth_coverage_map - and the crime
+ * box-smoother helpers remain in asm; see recon/gen_asm.py.)
+ */
+#include "../include/simcity.h"
+
+/* Box-smooth the 15x13 police-coverage map in place: each cell becomes (self + neighbour
+   average/4) / 2, computed into the city-file scratch buffer and copied back. */
+void smooth_police_map(void)
+{
+    short *dst = (short *)&cityfile_buf;
+    int x, y;
+
+    for (x = 0; x < 15; x++) {
+        if ((x & 7) == 7) task_yield(0);
+        for (y = 0; y < 13; y++, dst++) {
+            int sum = 0;
+            if (x > 0)  sum += g_police_map[x - 1][y];
+            if (x < 14) sum += g_police_map[x + 1][y];
+            if (y > 0)  sum += g_police_map[x][y - 1];
+            if (y < 12) sum += g_police_map[x][y + 1];
+            *dst = (g_police_map[x][y] + (sum >> 2)) >> 1;
+        }
+    }
+    memcpy((char *)g_police_map, (char *)&cityfile_buf, 0x186);   /* 195 shorts */
+}
+
+/* Box-smooth the 30x25 terrain/pollution scratch map: each cell becomes (self + neighbour
+   average/4) / 2, reading terrain_mem_ptrs and writing g_terrain_ptrs. */
+void smooth_pollution_map(void)
+{
+    byte *src = terrain_mem_ptrs[0];
+    byte *dst = g_terrain_ptrs[0];
+    int x, y;
+
+    for (x = 0; x < 30; x++) {
+        if ((x & 0xf) == 0xf) task_yield(0);
+        for (y = 0; y < 25; y++, src++, dst++) {
+            uint sum = 0;
+            if (x > 0)  sum += terrain_mem_ptrs[x - 1][y];
+            if (x < 29) sum += terrain_mem_ptrs[x + 1][y];
+            if (y > 0)  sum += terrain_mem_ptrs[x][y - 1];
+            if (y < 24) sum += terrain_mem_ptrs[x][y + 1];
+            *dst = (byte)((*src + (sum >> 2)) >> 1);
+        }
+    }
+}
+
+/* Build the 60x50 crime overlay (Micropolis CrimeScan): spread police coverage (smooth x3),
+   then per cell crime = pop_density + (128 - land_value) - police_coverage, clamped 0..250.
+   Land with no value has no crime.  Also updates the city crime average and copies the police
+   map to its view. */
+void crime_scan(void)
+{
+    byte *crime = crime_ptrs[0];
+    byte *lval  = land_value_ptrs[0];
+    byte *pop   = pop_density_ptrs[0];
+    long sum = 0;
+    int  count = 0, x, y;
+
+    smooth_police_map();
+    smooth_police_map();
+    smooth_police_map();
+
+    for (x = 0; x < 60; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 50; y++, crime++, lval++, pop++) {
+            if (*lval == 0) {
+                *crime = 0;
+            } else {
+                int c = *pop + (128 - *lval);
+                count++;
+                if (c > 300) c = 300;
+                c -= g_police_map[x >> 2][y >> 2];   /* 8x police coverage cuts crime */
+                if (c > 250) c = 250;
+                if (c < 0)   c = 0;
+                *crime = (byte)c;
+                sum += c;
+            }
+        }
+    }
+    g_crime_average = count ? (short)ldiv(sum, count) : 0;
+    task_yield(0);
+    memcpy((char *)g_police_map_view, (char *)g_police_map, 0x186);
+    g_new_map_flags[6] = 1;                           /* crime + police minimaps dirty */
+    g_new_map_flags[8] = 1;
+}

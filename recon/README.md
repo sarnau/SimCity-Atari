@@ -87,10 +87,14 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   ask_power_plant_type, put_rubble, connect_zone_borders, get_zone_size / origin, adjust_rog).
 - **Messages / notices** — `src/messages.c` (the message setters, show_notice, and
   send_messages - the ticker + priority-ordered notice-queue dispatcher).
+- **Trend-graph, disaster, traffic and overlay C** (frameless, no LINK frame): `src/history.c`
+  (census-history scroll/scale), disaster tile handlers in `src/disasters.c` (do_fire, do_flood,
+  do_rad_tile, make_meltdown), traffic-routing helpers in `src/traffic.c` (push_pos, pull_pos,
+  find_perimeter_road, drive_done), and `src/overlays.c` (crime_scan + the police/pollution
+  coverage box-smoothers).
 - **Assembly modules** (`src/asm/*.s`) hold the genuinely hand-written 68000 code:
-  `connect.s` (build/connect dispatcher, bulldoze, funds transaction), `overlays.s`
-  (crime scan + box-smoothers), `sound.s` (the YM2149 driver), plus the register-passing
-  helpers split out of `traffic.s`, `disasters.s` and `tiles.s`.
+  `connect.s` (build/connect dispatcher, bulldoze, funds transaction), `sound.s` (the YM2149
+  driver), and `tiles.s` (the register-passing road/rail normalizer).
 - **The no-LINK rule has exceptions.** A missing `link.w A6` does NOT by itself mean assembly:
   Sozobon omits the frame for a function that takes no parameters and returns no value, for a
   simple leaf that reads its args SP-relative, and for a function whose only locals are register

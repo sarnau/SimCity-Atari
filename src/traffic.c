@@ -156,3 +156,58 @@ short make_traffic(short dest_type)
     sim_y = save_y;
     return result;
 }
+
+/* ---- traffic-routing helpers (frameless C: register-variable locals, no LINK frame) ---- */
+
+/* Push the current scan position onto the route-backtrack stack. */
+void push_pos(void)
+{
+    g_traffic_stack_ptr++;
+    g_traffic_stack_x[g_traffic_stack_ptr] = sim_x;
+    g_traffic_stack_y[g_traffic_stack_ptr] = sim_y;
+}
+
+/* Pop the last scan position back off the route-backtrack stack. */
+void pull_pos(void)
+{
+    sim_x = g_traffic_stack_x[g_traffic_stack_ptr];
+    sim_y = g_traffic_stack_y[g_traffic_stack_ptr];
+    g_traffic_stack_ptr--;
+}
+
+/* Scan the 12 tiles bordering the current zone footprint for a road; on the first one found,
+   move the cursor onto it and return 1.  Returns 0 if the zone has no adjacent road. */
+short find_perimeter_road(void)
+{
+    short cx = sim_x, cy = sim_y;
+    int i;
+
+    for (i = 0; i <= 11; i++) {
+        int x, y;
+
+        if ((i & 7) == 7) task_yield(0);
+        x = perimeter_dx[i] + cx;
+        y = perimeter_dy[i] + cy;
+        if (in_map_bounds(x, y) != NO && road_test(map_col_ptrs[x][y]) != 0) {
+            sim_x = x;
+            sim_y = y;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* True once a destination-type zone borders the current tile: check the 4 neighbours against
+   the [lo,hi] tile range for g_traffic_dest_type. */
+short drive_done(void)
+{
+    int dir;
+
+    for (dir = 0; dir <= 3; dir++) {
+        int tile = get_from_map(dir);
+        if (tile >= drive_dest_tile_lo[g_traffic_dest_type] &&
+            tile <= drive_dest_tile_hi[g_traffic_dest_type])
+            return 1;
+    }
+    return 0;
+}
