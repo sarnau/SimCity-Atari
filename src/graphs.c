@@ -2,9 +2,10 @@
  * graphs.c - Graphs window + RCI bar graph  (Track B reconstruction, Phase 4)
  *
  * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The graphs
- * window (WIN_GRAPHS) event loop and its content selector, plus the little R/C/I demand
- * bar graph drawn on the main window.  AES via the GEMFAST wrappers; the offscreen line
- * drawing goes through draw_line.  Sozobon C: int = 16-bit.
+ * window (WIN_GRAPHS) event loop and its content selector, the little R/C/I demand bar
+ * graph on the main window, and the full history-trend plotter.  AES via the GEMFAST
+ * wrappers; the offscreen line drawing goes through draw_line / clip_draw_line.
+ * Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 
@@ -90,4 +91,90 @@ void draw_rci_graph(WINDOW_ID redraw)
     if (redraw == WIN_EDIT) obj_draw1(main_window_tree, 0x11);
     else                    draw_window_object(0, 0x11);
     g_rci_valves_changed = 0;
+}
+
+/* Plot the enabled city-history series into the graph-window bitmap (128x80): a time
+   grid with year labels along the bottom, then one polyline per selected series over the
+   120-entry hist_* arrays.  Series 0..5 = res / crime / com / money / ind / pollution
+   (money uses a fixed centred scale).  The 10-year view reads hist offset 0, the
+   120-year view offset 120. */
+void draw_history_graph(int redraw)
+{
+    int year, time_ctr, max, arr_off;
+    int major, minor, year_step, label_step, label_year;
+    int series, x, prev_x = 0, prev_y = 0;
+
+    clear_graph_bitmap();
+    set_blit_source(g_graph_bitmap, 6, 0x40);
+    set_graph_clip_rect(0, 0, 0x7f, 0x3f);
+
+    year = (int)ldiv(sim_clock, 48) + 1900;
+
+    if (g_graph_timescale == 0) {                        /* 10-year (monthly) view */
+        major = 12; minor = 3; year_step = 1; label_step = 5;
+        label_year = year;
+        time_ctr = (int)(lrem(sim_clock, 48) >> 2);
+        max = 0;
+        if (g_hist_res_10yr_max > 0)    max = g_hist_res_10yr_max;
+        if (max < g_hist_com_10yr_max)  max = g_hist_com_10yr_max;
+        if (max < g_hist_ind_10yr_max)  max = g_hist_ind_10yr_max;
+        arr_off = 0;
+    } else {                                             /* 120-year (yearly) view */
+        major = 10; minor = 5; year_step = 10; label_step = 50;
+        label_year = (year / 10) * 10;
+        time_ctr = year;
+        max = 0;
+        if (g_res_hist_max_120yr > 0)   max = g_res_hist_max_120yr;
+        if (max < g_com_hist_max_120yr) max = g_com_hist_max_120yr;
+        if (max < g_ind_hist_max_120yr) max = g_ind_hist_max_120yr;
+        arr_off = 120;
+    }
+
+    for (series = -1; series <= 5; series++) {
+        long   scale = (max < 0x81) ? 0x4000 : ((long)max << 7);
+        short *data  = NULL;
+
+        if (series == 3) scale = 0x8000;                 /* money: fixed centred scale */
+        if (series != -1) data = hist_series_ptrs[series] + arr_off;
+
+        for (x = 119; x >= 0; x--) {
+            if (series == -1) {                          /* ---- time grid + year labels ---- */
+                if (time_ctr % major == 0) {             /* a year boundary */
+                    if (label_year % label_step == 0) {  /* a labelled year */
+                        int  row = (label_year % (label_step * 2) == 0) ? 67 : 71;  /* stagger rows */
+                        int  cx = (x >> 3) - 2;
+                        char buf[10], *p;
+                        format_int_rjust(buf, label_year, 5);
+                        for (p = buf; *p != '\0'; p++, cx++)
+                            if ((uint)cx < 0x10)
+                                draw_map_icon8(g_graph_bitmap, *p - MAP_ICON_EXPLOSION, cx, row);
+                        draw_line(x, 0, x, 0x42, COLOR_BLUE);
+                    } else {
+                        draw_line(x, 0, x, 0x3f, COLOR_BLUE);
+                    }
+                    label_year -= year_step;
+                } else if (time_ctr % minor == 0) {      /* minor tick top & bottom */
+                    draw_line(x, 0, x, 4, COLOR_BLUE);
+                    draw_line(x, 0x3f, x, 0x3b, COLOR_BLUE);
+                }
+            } else {                                     /* ---- one series polyline ---- */
+                int y;
+                if (obj_is_selected(graph_window_tree, series + 2) == NO)
+                    break;                               /* series not shown */
+                y = 63 - (int)ldiv((long)*data * 0x2000, scale);
+                data++;
+                if (x != 119) {                          /* skip the first point (no segment yet) */
+                    COLOR color = COLOR_ARRAY[series];
+                    clip_draw_line(prev_x, prev_y,     x, y,     color);
+                    clip_draw_line(prev_x, prev_y - 1, x, y - 1, color);   /* 2px thick */
+                }
+                prev_x = x;
+                prev_y = y;
+            }
+            time_ctr--;
+        }
+    }
+
+    if (redraw != 0)
+        obj_draw1(graph_window_tree, 0xb);
 }

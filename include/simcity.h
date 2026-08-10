@@ -377,6 +377,7 @@ extern OBJECT main_window_tree[22];   /* 0x0005cba8 */
 extern TOOL_TYPE g_current_tool;   /* 0x0005cdba */
 extern char * g_month_names[12];   /* 0x0005cdbc */
 extern short * rci_graph_valve_ptrs[3];   /* 0x0005cdec */
+extern short * hist_series_ptrs[6];   /* 0x0005fb70 - res/crime/com/money/ind/pollution */
 extern short rci_graph_bar_x[3];   /* 0x0005cdf8 */
 extern short rci_graph_scale[3];   /* 0x0005cdfe */
 extern COLOR rci_graph_color[3];   /* 0x0005ce04 */
