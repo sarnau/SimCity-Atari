@@ -27,33 +27,33 @@ BOOL is_transit_tile(TILE_TYPE tile)
 short road_test(uint tile)
 {
     uint t = tile & TILE_TYPEMASK;
-    if (t < 0x40)               return 0;   /* dirt/water/rubble/fire */
-    if (t >= 0xef)              return 0;    /* above the rail range   */
-    if (t >= 0xd0 && t <= 0xdf) return 0;    /* power lines (conductive, not drivable) */
-    return 1;                                /* road 0x40..0xcf or rail 0xe0..0xee */
+    if (t < HBRIDGE)              return 0;   /* dirt/water/rubble/fire */
+    if (t >= HPOWER && t < HRAIL) return 0;   /* power lines: conductive, not drivable */
+    if (t > VRAILROAD)            return 0;   /* above the rail range   */
+    return 1;                                 /* road (HBRIDGE..) or rail (HRAIL..VRAILROAD) */
 }
 
-/* True if a tile can be damaged by a disaster (a developed, non-powered zone tile). */
+/* True if a tile can be damaged by a disaster (a developed, non-zone-centre tile). */
 BOOL is_vulnerable_tile(uint tile)
 {
     uint t = tile & TILE_TYPEMASK;
-    if (t < 0xf0)  return NO;                /* below the zone range        */
-    if (t >= 0x33b) return NO;               /* above the damageable range  */
-    return (tile & 0x400) ? NO : YES;        /* 0x400 = conductive: spared  */
+    if (t < RESBASE)        return NO;        /* below the zone range        */
+    if (t >= LIGHTNINGBOLT) return NO;        /* above the damageable range  */
+    return (tile & TILE_ZONE) ? NO : YES;     /* zone-centre tiles are spared */
 }
 
 /* Per-tile pollution contribution (Micropolis GetPValue): +ve pollutes, -ve cleans. */
 short get_tile_pollution(int tile)
 {
-    if (tile >= 0x2f9) return 0;
-    if (tile >= 0x2b5) return 60;            /* coal plant / heavy industry */
-    if (tile >= 0x26d) return 50;            /* seaport / airport / industry */
-    if (tile >= 0xd0)  return 0;             /* roads/rail/power/res/com     */
-    if (tile >= 0x90)  return 25;            /* light traffic                */
-    if (tile >= 0x50)  return 10;
-    if (tile >= 0x40)  return 0;
-    if (tile >= 0x39)  return 60;            /* fire                         */
-    if (tile >= 0x34)  return -40;           /* trees clean the air          */
+    if (tile >= FIRESTBASE)  return 0;
+    if (tile >= PORTBASE)    return 60;       /* coal plant / heavy industry / seaport */
+    if (tile >= 0x26d)       return 50;       /* built-up industrial zone (no named tile) */
+    if (tile >= HPOWER)      return 0;        /* power / rail / res / com */
+    if (tile >= HTRFBASE)    return 25;       /* heavy traffic */
+    if (tile >= LTRFBASE)    return 10;       /* light traffic */
+    if (tile >= HBRIDGE)     return 0;        /* roads */
+    if (tile > FIRE)         return 60;       /* fire */
+    if (tile >= RADIOACTIVE) return -40;      /* radioactive */
     return 0;
 }
 
