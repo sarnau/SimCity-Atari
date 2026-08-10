@@ -22,8 +22,10 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **`src/*.c` (band files) are Ghidra pseudo-C** (`undefined4`, `CONCAT22`, register
   artifacts): a *starting point*, NOT yet compilable.
 - **Hand-cleaned modules** (Phase 4) live as real named files and supersede the band
-  bodies: `src/traffic.c` (traffic engine + tile predicates) is the first - faithful,
-  readable C with the artifacts removed. These refine a few prototypes vs the raw header.
+  bodies. Done so far: `src/traffic.c` (traffic engine + tile predicates), `src/disasters.c`
+  (fire/flood/meltdown/earthquake/explosion) - faithful, readable C with the artifacts
+  removed, using the TILE_TYPE/TILE_FLAGS enums (never raw hex). These refine a few
+  prototypes vs the raw header.
 
 ## Library provenance (identified & source-matched)
 - crt0 + string/mem + long-math = **dLibs 1.2** (Sozobon, Johann Ruegg)
