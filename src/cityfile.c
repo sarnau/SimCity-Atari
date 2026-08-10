@@ -1,0 +1,163 @@
+/*
+ * cityfile.c - City save/load  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (both are C - they open with LINK).  Reads and
+ * writes the flat 0x6a70 (27248)-byte .CTY/.PSN city file through the staging buffer
+ * cityfile_buf, scattering/gathering the sections via cityfile_table (CITY_SECTION
+ * {void *data; short nbytes}, nbytes==0 terminates):
+ *   header(128) | hist_res/com/ind/crime/pollution/money (6x480) | misc_state(240) |
+ *   sim_map(24000).  See the simcity-cityfile-format notes.  Sozobon C: int = 16-bit.
+ *
+ * GEMDOS is reached through the gemdos() dispatcher (0x3f=Fread, 0x3e=Fclose,
+ * 0x40=Fwrite); higher-level opens go through dos_open/dos_create and, for scenarios,
+ * the dLibs buffile_* layer.  load_misc_state / save_misc_state (the 120-scalar block)
+ * are assembly.
+ */
+#include "../include/simcity.h"
+
+/* Load a city (or, when scene != SCENARIO_NONE, a bundled scenario). Returns 1 on success. */
+int load_city(char *src_name, SCENARIO_ID scene)
+{
+    char filename[82];
+    short fh;
+    long nread;
+
+    sound_stop();
+
+    if (scene != SCENARIO_NONE) {                        /* a bundled scenario file */
+        strcpy(filename, g_cwd_path);
+        strcat(filename, src_name);
+        for (;;) {
+            char alert[80];
+            short n;
+            fh = buffile_open(filename);
+            if (fh > 0) break;
+            strcpy(alert, "[3][Cannot find scenario file.|Insert master disk in drive ");
+            n = strlen(alert);
+            alert[n]     = g_cwd_path[0];                /* the drive letter */
+            alert[n + 1] = '\0';
+            strcat(alert, "][Ok|Cancel]");
+            if (form_alert(1, alert) == 2)               /* Cancel */
+                return 0;
+        }
+    } else {                                             /* a normal city file via the selector */
+        filename[0] = '\0';
+        if (src_name != NULL)
+            strcpy(filename, src_name);
+        if (file_selector("CTY", filename, get_rsc_string(RSTR_LOAD_FSEL_TITLE)) == NO)
+            return 0;
+        fh = dos_open(filename);
+        if (fh < 1)
+            return 0;
+    }
+
+    graf_mouse(BUSY_BEE, NULL);
+    sim_request_pause();
+
+    if (scene == SCENARIO_NONE) {
+        nread = gemdos(0x3f, fh, 0x6a70, &cityfile_buf); /* Fread */
+        gemdos(0x3e, fh);                                /* Fclose */
+    } else {
+        nread = buffile_read(&cityfile_buf, 0);
+        buffile_close();
+    }
+
+    if (nread != 0x6a70) {                               /* not a city file / short read */
+        form_alert(1, get_rsc_string(RSTR_NOT_CITY_FILE));
+        return 0;
+    }
+
+    strncpy(city_name, cityfile_buf.name, 20);
+    {   /* scatter the data sections (skip [0] = header) out of the staging buffer */
+        byte *src = city_file_buffer;
+        CITY_SECTION *cp = cityfile_table;
+        while ((++cp)->nbytes != 0) {
+            memcpy(cp->data, src, cp->nbytes);
+            src += cp->nbytes;
+        }
+    }
+    g_map_view_y = 0;
+    g_map_cursor = 0;
+    reset_sim_state();
+    load_misc_state();
+    g_scenario_id = scene;
+    sim_request_loadcity();
+    reset_main_window();
+    refresh_map_window();
+    refresh_graph_window();
+    redraw_all_windows();
+    strcpy(g_city_filename, filename);
+    menu_enable_item(MENU_SAVE);
+    graf_mouse(ARROW, NULL);
+    return 1;
+}
+
+/* Save the current city.  With no name, prompt via the file selector (defaulting to the
+   city name, spaces stripped, + ".CTY").  Returns 1 on success. */
+short save_city(char *filename)
+{
+    char path[82];
+    short fh;
+    long nwritten;
+
+    sound_stop();
+
+    if (filename == NULL || *filename == '\0') {
+        if (g_city_filename[0] != '\0') {
+            strcpy(path, g_city_filename);
+        } else {
+            if (city_name[0] == '\0') {
+                path[0] = '\0';
+            } else {                                     /* pack the name to <=8 chars, no spaces */
+                int j = 0;
+                char *p;
+                for (p = city_name; j < 8 && *p != '\0'; p++) {
+                    if (*p == ' ') j--;                  /* drop spaces */
+                    else           path[j] = *p;
+                    j++;
+                }
+            }
+            strcat(path, ".CTY");
+        }
+        if (file_selector("CTY", path, get_rsc_string(RSTR_SAVE_FSEL_TITLE)) == NO)
+            return 0;
+        {   /* adopt the chosen filename (minus path and extension) as the city name */
+            char *base = strrchr(path, '\\');
+            strcpy(city_name, base + 1);
+            *strrchr(city_name, '.') = '\0';
+        }
+        reset_main_window();
+    } else {
+        strcpy(path, filename);
+    }
+
+    fh = dos_create(path);
+    if (fh < 0) {
+        form_alert(1, get_rsc_string(RSTR_SAVE_FAILED));
+        return 0;
+    }
+
+    graf_mouse(BUSY_BEE, NULL);
+    strncpy(cityfile_header.name, city_name, 0x14);
+    save_misc_state();
+    {   /* gather every section (incl. header) into the staging buffer */
+        char *dest = (char *)&cityfile_buf;
+        CITY_SECTION *cp;
+        for (cp = cityfile_table; cp->nbytes != 0; cp++) {
+            memcpy(dest, cp->data, cp->nbytes);
+            dest += cp->nbytes;
+        }
+    }
+    nwritten = gemdos(0x40, fh, 0x6a70, &cityfile_buf);  /* Fwrite */
+    gemdos(0x3e, fh);                                    /* Fclose */
+    graf_mouse(ARROW, NULL);
+
+    if (nwritten != 0x6a70) {
+        form_alert(1, get_rsc_string(RSTR_SAVE_FAILED));
+        return 0;
+    }
+    g_city_dirty = NO;
+    strcpy(g_city_filename, path);
+    menu_enable_item(MENU_SAVE);
+    return 1;
+}
