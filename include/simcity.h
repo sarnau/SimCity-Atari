@@ -1242,7 +1242,7 @@ uint neutralize_road(void);   /* 0x3e5ba */
 connect_tile spend. */ short funds_commit(short result,long funds);   /* 0x3e5d4 */
 void draw_map_view_box(GRECT *rect);   /* 0x3e5e2 */
 void erase_map_view_box(void);   /* 0x3e664 */
-void draw_editor_cursor_box(int *pt);   /* 0x3e68e */
+void draw_editor_cursor_box(short *pt);   /* 0x3e68e - pt = {x,y} in tiles */
 void erase_editor_cursor_box(void);   /* 0x3e70e */
 BOOL clip_rect_to_bounds(short *rect,short *bounds);   /* 0x3e736 */
 void draw_graph(short graph_win,int *data,GRECT *clip_rect);   /* 0x3e79a */
