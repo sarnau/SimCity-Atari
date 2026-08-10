@@ -90,8 +90,11 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **Trend-graph, disaster, traffic and overlay C** (frameless, no LINK frame): `src/history.c`
   (census-history scroll/scale), disaster tile handlers in `src/disasters.c` (do_fire, do_flood,
   do_rad_tile, make_meltdown), traffic-routing helpers in `src/traffic.c` (push_pos, pull_pos,
-  find_perimeter_road, drive_done), and `src/overlays.c` (crime_scan + the police/pollution
-  coverage box-smoothers).
+  find_perimeter_road, drive_done), road/rail tile handlers in `src/mapscan.c` (do_road, do_rail),
+  `src/overlays.c` (crime_scan + the police/pollution/fire/generic coverage box-smoothers),
+  church/hospital handler in `src/special_zones.c` (do_service_zone), city_evaluation +
+  calc_city_value in `src/evaluation.c`, and `src/sim_init.c` (reset_sim_state, sim_init_newcity,
+  sim_init_loadcity).
 - **Assembly modules** (`src/asm/*.s`) hold the genuinely hand-written 68000 code:
   `connect.s` (build/connect dispatcher, bulldoze, funds transaction), `sound.s` (the YM2149
   driver), and `tiles.s` (the register-passing road/rail normalizer).

@@ -7,8 +7,10 @@
  *   fire_zone       - damage a zone caught in a fire: kill its growth and make every
  *                     developed footprint tile bulldozable so it can burn to rubble.
  *
+ * do_service_zone (church/hospital per-tick handler) is also here - it is frameless C
+ * (void, no args, so Sozobon emits no LINK frame).
+ *
  * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
- * (do_service_zone, the road/rail/wire service handler, is assembly - asm/*.)
  */
 #include "../include/simcity.h"
 
@@ -111,5 +113,22 @@ void do_special_zone(int powered)
             push_power_stack();
             map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
         }
+    }
+}
+
+/* Per-tick handler for a church or hospital zone centre: count it, animate periodically, and -
+   once the city has outgrown its need for one - occasionally let it decay away.  Frameless C. */
+void do_service_zone(void)
+{
+    if (cur_tile == CHURCH) {
+        church_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
+        if (g_need_church == -1 && Rand(20) == 0)
+            drop_service_effect(RESBASE);
+    } else if (cur_tile == HOSPITAL) {
+        hospital_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
+        if (g_need_hospital == -1 && Rand(20) == 0)
+            drop_service_effect(RESBASE);
     }
 }

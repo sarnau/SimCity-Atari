@@ -189,3 +189,62 @@ void decay_rate_of_growth(void)
         }
     }
 }
+
+/* Per-tick road handler: count the tile, occasionally crumble it when funding is starved,
+   handle bridges, and repaint the road for its congestion level.  Frameless C - no LINK. */
+void do_road(void)
+{
+    TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
+    uint density_level, traffic_level;
+    int newtile;
+
+    road_total++;
+    /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
+       the road deteriorates */
+    if (road_effect < 30 && (mixrand() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mixrand() & 0x3f)) {
+        if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
+            *t = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);   /* crumble to rubble */
+        else
+            *t = RIVER;                                   /* a bridge span washes out to water */
+        return;
+    }
+    /* bridges (not burnable) carry extra traffic weight and get the drawbridge animation */
+    if (!(g_cur_tile_raw & TILE_BURNABLE)) {
+        road_total += 4;
+        if (do_bridge() != 0)
+            return;
+    }
+    /* base traffic weight of this road tile */
+    if (cur_tile < LTRFBASE)      traffic_level = 0;
+    else if (cur_tile < HTRFBASE) traffic_level = 1;
+    else { road_total++; traffic_level = 2; }
+    /* local traffic density band (0..3 -> 0..2) */
+    density_level = traffic_density_ptrs[sim_x >> 1][sim_y >> 1] >> 6;
+    if (density_level > 1) density_level--;
+    /* repaint the tile for its congestion level if it changed */
+    if (traffic_level != density_level) {
+        newtile = (g_cur_tile_raw & 0xf400)              /* keep the flag bits */
+                  + road_tile_base_by_traffic[density_level]
+                  + ((cur_tile - HBRIDGE) & 0xf);        /* keep the orientation */
+        if (density_level != 0)
+            newtile += 0x800;                            /* heavy-traffic variant */
+        *t = newtile;
+    }
+}
+
+/* Per-tick rail handler: count the tile, spawn a train if none is running, and occasionally
+   let the rail wash out when funding is starved.  Frameless C. */
+void do_rail(void)
+{
+    rail_total++;
+    if (g_sprite_frame[SPRITE_TRAIN] == 0)
+        generate_train(sim_x, sim_y);
+    if (road_effect < 30 && (mixrand() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mixrand() & 0x1f)) {
+        if (cur_tile < LHRAIL)
+            map_col_ptrs[sim_x][sim_y] = RIVER;                       /* washes out to water */
+        else
+            map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);
+    }
+}

@@ -91,3 +91,45 @@ void crime_scan(void)
     g_new_map_flags[6] = 1;                           /* crime + police minimaps dirty */
     g_new_map_flags[8] = 1;
 }
+
+/* Box-smooth the 60x50 scratch map map_tem -> map_tem2: each cell becomes (4 neighbours +
+   self) / 4 (a slight amplification used by the pollution/land-value passes). */
+void smooth_map(void)
+{
+    byte *src = map_tem_ptrs[0];
+    byte *dst = map_tem2_ptrs[0];
+    int x, y;
+
+    for (x = 0; x < 60; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 50; y++, src++, dst++) {
+            uint sum = 0;
+            if (x > 0)  sum += map_tem_ptrs[x - 1][y];
+            if (x < 59) sum += map_tem_ptrs[x + 1][y];
+            if (y > 0)  sum += map_tem_ptrs[x][y - 1];
+            if (y < 49) sum += map_tem_ptrs[x][y + 1];
+            *dst = (byte)((sum + *src) >> 2);
+        }
+    }
+}
+
+/* Box-smooth the 15x13 fire-coverage map in place: each cell becomes (self + neighbour
+   average/4) / 2, via the city-file scratch buffer.  (Same kernel as smooth_police_map.) */
+void smooth_coverage_map(void)
+{
+    short *dst = (short *)&cityfile_buf;
+    int x, y;
+
+    for (x = 0; x < 15; x++) {
+        if ((x & 7) == 7) task_yield(0);
+        for (y = 0; y < 13; y++, dst++) {
+            int sum = 0;
+            if (x > 0)  sum += g_fire_map[x - 1][y];
+            if (x < 14) sum += g_fire_map[x + 1][y];
+            if (y > 0)  sum += g_fire_map[x][y - 1];
+            if (y < 12) sum += g_fire_map[x][y + 1];
+            *dst = (g_fire_map[x][y] + (sum >> 2)) >> 1;
+        }
+    }
+    memcpy((char *)g_fire_map, (char *)&cityfile_buf, 0x186);
+}

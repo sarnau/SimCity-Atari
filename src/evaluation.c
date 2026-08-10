@@ -91,3 +91,33 @@ void check_scenario_result(SCENARIO_ID scenario)
     play_sfx(msg == MSG_NOTICE_IMPEACHMENT ? SND_SCENARIO_LOSE : SND_SCENARIO_WIN);
     flush_pending_message();
 }
+
+/* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the
+   scores; otherwise recompute assessed value, population/class, problems, score and approval,
+   then mark the evaluation valid.  Frameless C - no LINK frame. */
+void city_evaluation(void)
+{
+    g_eval_valid = NO;
+    if (total_pop_census == 0) {
+        eval_init();
+    } else {
+        calc_city_value();
+        calc_city_pop();
+        eval_problems();
+        calc_city_score();
+        eval_vote();
+    }
+    g_eval_valid_b = YES;
+    g_eval_valid = YES;
+}
+
+/* Assessed city value = (weighted infrastructure count) x 1000.  Frameless C. */
+void calc_city_value(void)
+{
+    city_assessed_value =
+        ((long)nuclear_plant_count  * 6000  + (long)coal_plant_count     * 3000  +
+         (long)airport_count        * 10000 + (long)seaport_count        * 5000  +
+         (long)stadium_count        * 3000  + (long)church_count         * 400   +
+         (long)fire_station_count   * 1000  + (long)police_station_count * 1000  +
+         (long)rail_total           * 10    + (long)road_total           * 5) * 1000;
+}

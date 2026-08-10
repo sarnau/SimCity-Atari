@@ -230,14 +230,13 @@ void do_fire(void)
 
 /* Flood tile behaviour: once the flood timer expires a flood tile has a 1-in-8 chance to dry
    back to dirt; while it runs, the flood spreads (1-in-8 per neighbour) into burnable/empty/
-   woods-rubble tiles, washing out any zone building it reaches.  (The 1-in-8 rolls call the
-   raw RNG srand(); the original passes it a leftover register, shown here as 0.) */
+   woods-rubble tiles, washing out any zone building it reaches. */
 void do_flood(void)
 {
     int i;
 
     if (g_flood_timer == 0) {
-        if ((srand(0) & 7) == 0)
+        if ((mixrand() & 7) == 0)
             map_col_ptrs[sim_x][sim_y] = DIRT;
         return;
     }
@@ -247,7 +246,7 @@ void do_flood(void)
         TILE_TYPE *t;
         uint type;
 
-        if ((srand(0) & 7) != 0)
+        if ((mixrand() & 7) != 0)
             continue;
         x = flood_spread_dx[i] + sim_x;
         y = flood_spread_dy[i] + sim_y;

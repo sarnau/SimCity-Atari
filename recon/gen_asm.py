@@ -39,6 +39,9 @@ C_NO_LINK = {
     "push_pos", "pull_pos", "find_perimeter_road", "drive_done",
     "do_rad_tile", "make_meltdown", "do_fire", "do_flood",
     "smooth_police_map", "smooth_pollution_map", "crime_scan",
+    "do_service_zone", "do_road", "do_rail", "smooth_map", "smooth_coverage_map",
+    "city_evaluation", "calc_city_value", "reset_sim_state",
+    "sim_init_newcity", "sim_init_loadcity",
 }
 
 def is_asm(addr):

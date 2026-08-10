@@ -998,7 +998,7 @@ short run_window_dialog(OBJECT *tree,short timeout_sec,void *arg3,ushort phase);
 short Rand2(short range);   /* 0x31974 */
 ulong sim_rand(int range);   /* 0x3197e */
 short Rand(short range);   /* 0x31988 */
-short srand(short seed);   /* 0x319cc */
+short mixrand(void);   /* 0x319cc - the core additive RNG (was mislabeled srand) */
 BOOL rc_intersect(GRECT *r1,GRECT *r2);   /* 0x319e6 */
 BOOL rect_equal(GRECT *p1,GRECT *p2);   /* 0x31a44 */
 BOOL in_map_bounds(short x,short y);   /* 0x31a58 */
