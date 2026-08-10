@@ -1,10 +1,11 @@
 /*
  * edit_window.c - Editor (map) window loop  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile (both are C - they open with LINK).  The main
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The main
  * gameplay loop: the editor window's event handling (mouse tool use, the drag view box,
- * window scroll) and its keyboard handler (tool shortcuts + arrow-key scrolling).  AES
- * via the GEMFAST wrappers.  Sozobon C: int = 16-bit.
+ * window scroll), its keyboard handler (tool shortcuts + arrow-key scrolling), and the
+ * tool drag-interaction that actually places tiles.  AES via the GEMFAST wrappers.
+ * Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 
@@ -123,5 +124,90 @@ void handle_edit_key(uint key)
         dialog_interact(2);
         wind_update(END_MCTRL);
         ask_power_plant_type(saved_tool, NO);
+    }
+}
+
+/* Apply the current tool at the mouse, with feedback and redraw; if the tool supports
+   dragging (its descriptor's +2 byte), keep applying it along the mouse's path, with
+   Shift constraining the drag to a straight horizontal/vertical line. */
+void dialog_interact(short btn_mask)
+{
+    short lock_x = 0, lock_y = 0;                         /* held axis while constraining */
+    short snap_x = g_ev_mouse_x & 0xfff8;                 /* mouse snapped to the tile grid */
+    short snap_y = g_ev_mouse_y & 0xfff8;
+    short drag = 0;                                       /* 0 on the first pass also lets a
+                                                            failure message through */
+    for (;;) {
+        short result = do_tool(&g_view_box_rect.g_x);
+
+        if (result == 1) {                               /* 1 = tile(s) placed */
+            if (g_current_tool == TOOL_BULLDOZER)  play_bulldoze_sound();
+            else if (g_current_tool < TOOL_PARK)   play_sfx(SND_BUILD);        /* road/wire/rail */
+            else                                   play_sfx(SND_BUILD_ZONE);   /* zones/buildings */
+            erase_map_view_box();
+
+            {   /* redraw the affected tiles into the map view */
+                GRECT area;
+                area.g_w = (g_view_box_rect.g_w >> 3) + 2;
+                area.g_h = area.g_w;
+                area.g_x = g_tool_map_x;
+                area.g_y = g_tool_map_y;
+                if (rc_intersect((GRECT *)&g_map_cursor, &area)) {    /* &g_map_cursor = view rect */
+                    draw_map_tile(&area.g_x, g_tool_view_x, g_tool_view_y);
+                    draw_all_sprites();
+                    area.g_x = g_view_box_rect.g_x - 8;
+                    area.g_y = g_view_box_rect.g_y - 8;
+                    area.g_w = (g_view_box_rect.g_w + 0x1f) & 0xfff0;
+                    area.g_h = g_view_box_rect.g_h + 0x10;
+                    if (rc_intersect(&g_window_table[0].work, &area))
+                        objc_draw(main_window_tree, 0x13, 1, area.g_x, area.g_y, area.g_w, area.g_h);
+                }
+            }
+            g_city_dirty = YES;
+        } else {
+            play_sfx(SND_BUILD_FAIL);
+            if (drag == 0)                               /* only report the first failure */
+                g_message = result;
+        }
+
+        drag = tool_table[g_current_tool * 16 + 2];      /* descriptor +2 = drag-continuous */
+        if (drag == 0)
+            break;
+
+        {   /* wait for the next drag position (M2 = keep dragging; M1/button = stop) */
+            short evbuf[8];
+            EVNT_MASK ev = evnt_multi(MU_M2 | MU_M1 | MU_BUTTON, 1, btn_mask, 0, 1,
+                                      g_win0_clip_rect.g_x, g_win0_clip_rect.g_y,
+                                      g_win0_clip_rect.g_w, g_win0_clip_rect.g_h, 1, snap_x, snap_y,
+                                      8, 8, evbuf, 0, 0, &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                                      &g_ev_kstate, &g_ev_key, &g_ev_clicks, evbuf);
+            if (ev & (MU_M1 | MU_BUTTON)) {
+                play_drag_tick_sound();
+                return;
+            }
+        }
+
+        if ((g_ev_kstate & 3) == 0) {                    /* Shift released: free drag */
+            lock_x = lock_y = 0;
+        } else if (lock_x == 0) {
+            if (lock_y == 0) {                           /* first constrained step: choose axis */
+                if (abs(g_ev_mouse_x - snap_x) < abs(g_ev_mouse_y - snap_y))
+                    lock_x = snap_x;                     /* mostly vertical -> lock x */
+                else
+                    lock_y = snap_y;                     /* mostly horizontal -> lock y */
+            } else {
+                g_ev_mouse_y = lock_y;
+            }
+        } else {
+            g_ev_mouse_x = lock_x;
+        }
+        snap_x = g_ev_mouse_x & 0xfff8;
+        snap_y = g_ev_mouse_y & 0xfff8;
+        {
+            GRECT vb;
+            vb.g_x = snap_x;
+            vb.g_y = snap_y;
+            draw_map_view_box(&vb);
+        }
     }
 }

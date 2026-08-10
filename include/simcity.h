@@ -666,6 +666,7 @@ extern short g_last_vslide;   /* 0x00072f1e */
 extern short g_last_hslsize;   /* 0x00072f20 */
 extern short g_last_vslsize;   /* 0x00072f22 */
 extern short g_title_last_tick;   /* 0x00072f24 */
+extern byte tool_table[272];   /* 0x0005cfb0 - 17 x 16-byte tool descriptors */
 extern short g_tool_map_x;   /* 0x00072f28 */
 extern short g_tool_map_y;   /* 0x00072f2a */
 extern short g_tool_view_x;   /* 0x00072f2c */
