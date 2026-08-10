@@ -67,6 +67,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city) and
   `src/scheduler.c` (the cooperative VBL green-thread kernel: task_create/park/yield/
   activate/resume/sched_timer).  The context-switch and VBL-tick internals stay as asm.
+- **Audio** — `src/sound.c` (the play_sfx/play_sound/sound_stop C wrappers, Super-mode
+  bracketed) over `src/asm/sound.s` (the David Whittaker YM2149 3-voice driver, 16 asm
+  functions).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
