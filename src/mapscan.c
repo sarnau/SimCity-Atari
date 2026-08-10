@@ -248,3 +248,100 @@ void do_rail(void)
             map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);
     }
 }
+
+/* Zero all the per-scan counters and clear the fire/police coverage maps before a census. */
+void sim_reset_counters(void)
+{
+    g_powered_zone_count = 0;
+    g_unpowered_zone_count = 0;
+    fire_count = 0;
+    road_total = 0;
+    rail_total = 0;
+    res_pop = 0;
+    com_pop = 0;
+    ind_pop = 0;
+    res_zone_count = 0;
+    com_zone_count = 0;
+    ind_zone_count = 0;
+    church_count = 0;
+    hospital_count = 0;
+    police_station_count = 0;
+    fire_station_count = 0;
+    stadium_count = 0;
+    coal_plant_count = 0;
+    nuclear_plant_count = 0;
+    seaport_count = 0;
+    airport_count = 0;
+    census_busy = 0;
+    power_stack_num = 0;
+    task_yield(0);
+    memsetw(g_fire_map[0], 0, 195);
+    memsetw(g_police_map[0], 0, 195);
+}
+
+/* Distribute power over the conductive grid (Micropolis DoPowerScan; the name is historical).
+   g_power_map is a 1-bit-per-tile bitmap (8 words x 100 rows).  Pop each plant/junction off the
+   power stack and flood-fill along the wires: power the tile, look for unpowered conductive
+   neighbours, walk to one and re-push the tile if it is a junction (>=2 such neighbours).  When
+   more tiles are powered than the plants can supply (nuclear x2000 + coal x700) the city browns
+   out.  Frameless C - no LINK frame. */
+void pop_density_scan(void)
+{
+    int  sp = power_stack_num;
+    long budget = 0;
+    long capacity = (long)nuclear_plant_count * 2000 + (long)coal_plant_count * 700;
+
+    memsetw(g_power_map, 0, 800);
+    task_yield(0);
+
+    while (sp >= 1) {
+        int x = power_stack_x[sp];
+        int y = power_stack_y[sp];
+        int dir = 4;                                 /* 4 = don't move on the first step */
+        int count;
+        sp--;
+        do {
+            int d;
+
+            if (++budget > capacity) {               /* out of generating capacity: brownout */
+                if (g_message == MSG_NONE)
+                    g_message = MSG_BROWNOUTS;
+                power_stack_num = sp;
+                return;
+            }
+            if ((char)budget == -1) task_yield(0);   /* yield every 256 tiles */
+
+            switch (dir) {                            /* step one tile along the wire */
+            case 0: if (--y < 0)     y = 0;    break; /* up    */
+            case 1: if (++x > 0x77)  x = 0x77; break; /* right */
+            case 2: if (++y > 99)    y = 99;   break; /* down  */
+            case 3: if (--x < 0)     x = 0;    break; /* left  */
+            }                                         /* case 4: stay put (first tile) */
+
+            g_power_map[y * 8 + (x >> 4)] |= 1 << (x & 0xf);   /* power this tile */
+
+            count = 0;                                /* find unpowered conductive neighbours */
+            for (d = 0; d < 4 && count < 2; d++) {
+                int nx = x, ny = y;
+                switch (d) {
+                case 0: if (y < 1)     continue; ny = y - 1; break;
+                case 1: if (x + 1 >= 0x78) continue; nx = x + 1; break;
+                case 2: if (y + 1 >= 100)  continue; ny = y + 1; break;
+                case 3: if (x < 1)     continue; nx = x - 1; break;
+                }
+                if (g_power_map[ny * 8 + (nx >> 4)] & (1 << (nx & 0xf)))
+                    continue;                         /* already powered */
+                if (map_col_ptrs[nx][ny] & TILE_CONDUCT) {
+                    count++;
+                    dir = d;                          /* walk this way next step */
+                }
+            }
+            if (count >= 2 && sp < 0xbb6) {            /* junction: save it to branch from later */
+                sp++;
+                power_stack_x[sp] = x;
+                power_stack_y[sp] = y;
+            }
+        } while (count != 0);                          /* keep walking until a dead end */
+    }
+    power_stack_num = sp;
+}

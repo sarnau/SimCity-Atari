@@ -118,3 +118,75 @@ void sim_init_loadcity(void)
     fire_effect = 1000;
     police_effect = 1000;
 }
+
+/* Power every zone centre once at load: flat-scan the map and, for each tile carrying the zone
+   bit, recompute whether it is powered.  Frameless C - no LINK frame. */
+void init_power_scan(void)
+{
+    short *p = map_col_ptrs[0];                       /* flat walk over sim_map */
+    uint x;
+    int y;
+
+    for (x = 0; x < 120; x++) {
+        if ((x & 0x3f) == 0x3f) task_yield(0);
+        for (y = 0; y < 100; y++, p++)
+            if (*p & TILE_ZONE) {
+                sim_x = x;
+                sim_y = y;
+                g_cur_tile_raw = *p;
+                update_tile_power();
+            }
+    }
+}
+
+/* Arm the active scenario's disaster + score timers from the selected scenario id. */
+void init_scenario(void)
+{
+    if (g_scenario_id > 8)
+        g_scenario_id = SCENARIO_NONE;
+    if (g_scenario_id == SCENARIO_NONE) {
+        g_scenario_active = SCENARIO_NONE;
+    } else {
+        g_disaster_wait = scenario_disaster_wait[g_scenario_id];
+        g_scenario_active = g_scenario_id;
+        g_score_wait = scenario_score_wait[g_scenario_id];
+    }
+    g_disaster_event = g_scenario_active;
+}
+
+/* Full derived-state rebuild after a new/load city: run every scan once, mark all minimaps
+   dirty, and evaluate the city, so real-time simulation resumes from a consistent state. */
+void do_sim_init(void)
+{
+    int i;
+
+    sim_frame();
+    sim_reset_counters();
+    map_scan();
+    pop_density_scan();
+    pollution_landvalue_scan();
+    g_census_changed = 1;
+    crime_scan();
+    growth_rate_scan();
+    smooth_police_effect();
+    for (i = 0; i < 11; i++)
+        g_new_map_flags[i] = 1;
+    total_pop_census = 1;
+    city_evaluation();
+}
+
+/* Top of the per-tick simulation dispatch: clear messages, then honour a pending pause (spin
+   until unpaused) or a new-city / load-city request. */
+void sim_control(void)
+{
+    clear_messages();
+    if (sim_reinit_request & SIM_PAUSE) {
+        sim_reinit_request &= ~SIM_PAUSE;
+        while (sim_reinit_request == SIM_NONE)
+            task_yield(1);
+    }
+    if (sim_reinit_request & SIM_NEWCITY)
+        sim_init_newcity();
+    if (sim_reinit_request & SIM_LOADCITY)
+        sim_init_loadcity();
+}

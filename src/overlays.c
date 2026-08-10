@@ -133,3 +133,23 @@ void smooth_coverage_map(void)
     }
     memcpy((char *)g_fire_map, (char *)&cityfile_buf, 0x186);
 }
+
+/* The reverse leg of the smooth_map ping-pong: box-smooth map_tem2 back into map_tem. */
+void smooth_map2(void)
+{
+    byte *dst = map_tem_ptrs[0];
+    byte *src = map_tem2_ptrs[0];
+    int x, y;
+
+    for (x = 0; x < 60; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 50; y++, dst++, src++) {
+            uint sum = 0;
+            if (x > 0)  sum += map_tem2_ptrs[x - 1][y];
+            if (x < 59) sum += map_tem2_ptrs[x + 1][y];
+            if (y > 0)  sum += map_tem2_ptrs[x][y - 1];
+            if (y < 49) sum += map_tem2_ptrs[x][y + 1];
+            *dst = (byte)((sum + *src) >> 2);
+        }
+    }
+}

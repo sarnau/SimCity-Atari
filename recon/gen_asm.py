@@ -46,6 +46,8 @@ C_NO_LINK = {
     "refresh_notice_window",
     "reset_main_window", "update_win_name", "refresh_map_window", "refresh_graph_window",
     "erase_map_view_box", "erase_editor_cursor_box",
+    "init_power_scan", "init_scenario", "sim_reset_counters", "smooth_map2", "pack_misc_state",
+    "do_sim_init", "main_task", "sim_control", "pop_density_scan",
 }
 
 def is_asm(addr):

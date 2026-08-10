@@ -204,3 +204,24 @@ SCENARIO_ID load_scenario(void)
     menu_check_item();
     return scene;
 }
+
+/* Pack the live runtime state into misc_state ahead of a save.  (The pop fields are stored in a
+   rotated order that sim_init_loadcity reads back the same way.)  Frameless C - no LINK frame. */
+void pack_misc_state(void)
+{
+    misc_state.ext_market   = (short)fp_ftoi(gfloat_ext_market);   /* FFP -> int */
+    misc_state.total_pop    = res_pop;
+    misc_state.res_pop      = com_pop;
+    misc_state.comind_pop   = ind_pop;
+    misc_state.res_valve    = g_res_valve;
+    misc_state.com_valve    = g_com_valve;
+    misc_state.ind_valve    = g_ind_valve;
+    misc_state.crime_ramp   = g_crime_ramp;
+    misc_state.pollution_ramp = g_pollution_ramp;
+    misc_state.landvalue_avg  = g_landvalue_average;
+    misc_state.crime_avg    = g_crime_average;
+    misc_state.pollution_avg = g_pollution_average;
+    misc_state.game_level   = g_game_level;
+    misc_state.city_class   = city_class;
+    misc_state.city_score   = city_score;
+}

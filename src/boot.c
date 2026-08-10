@@ -219,3 +219,17 @@ void mainloop(void)
         }
     }
 }
+
+/* The main game task: record its own task id, wait for the sim task to come up, then loop
+   forever running the title menu and the editor event loop.  Frameless C - no LINK frame. */
+void main_task(void)
+{
+    g_main_task_id = task_current_task_index();
+    while (g_sim_task_id == -1)
+        task_yield(2);
+    for (;;) {
+        g_return_to_title = NO;
+        mainloop();
+        win_event_loop();
+    }
+}
