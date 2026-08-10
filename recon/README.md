@@ -49,7 +49,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   reconstructed): `src/window.c` (window lifecycle over g_window_table[WINDOW_ID]),
   `src/window_events.c` (AES message dispatch, zoom toggle, title bar),
   `src/dialog.c` (modal RSC-form runners + object/key handlers),
-  `src/menu.c` (menu dispatch, enable/disable, keyboard shortcuts + the MONEY cheat).
+  `src/menu.c` (menu dispatch, enable/disable, keyboard shortcuts + the MONEY cheat),
+  `src/map_window.c` (minimap loop + click, editor-map scroll/slider/size messages).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
