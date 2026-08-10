@@ -43,3 +43,15 @@ short eval_industrial(int traffic)
 {
     return (traffic < 0) ? -1000 : 0;
 }
+
+/* Land-value class (0..3) at the current tile: land value minus pollution, banded.
+   Frameless C (one register variable, no LINK frame). */
+short eval_land_value(void)
+{
+    int v = land_value_ptrs[sim_x >> 1][sim_y >> 1] - pollution_ptrs[sim_x >> 1][sim_y >> 1];
+
+    if (v < 30)  return 0;
+    if (v < 80)  return 1;
+    if (v < 150) return 2;
+    return 3;
+}

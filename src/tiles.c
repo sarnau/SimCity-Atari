@@ -4,8 +4,8 @@
  * Small, clean map/tile predicates and accessors hand-cleaned from the Ghidra
  * decompile.  Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
  *
- * Two siblings were hand-written in 68000 assembly (no LINK frame) and live in
- * asm/tiles.s instead: in_map_bounds and neutralize_road.
+ * neutralize_road is hand-written 68000 assembly (register-passed args) and lives in
+ * asm/tiles.s instead.  in_map_bounds is a frameless C leaf (no LINK frame) - it is below.
  */
 #include "../include/simcity.h"
 
@@ -57,4 +57,12 @@ int get_tile_population(TILE_TYPE tile)
     if (tile < INDBASE)     return com_pop_level(tile) << 3; /* commercial  */
     if (tile < PORTBASE)    return ind_pop_level(tile) << 3; /* industrial  */
     return 0;
+}
+
+/* True if tile (x,y) lies on the 120x100 map.  The unsigned comparisons also reject
+   negative coordinates (they wrap to large values).  Leaf function - no LINK frame; it
+   reads its arguments straight off the stack. */
+BOOL in_map_bounds(short x, short y)
+{
+    return ((uint)x < 120 && (uint)y < 100) ? YES : NO;
 }

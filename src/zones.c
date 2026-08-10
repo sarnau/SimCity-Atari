@@ -133,3 +133,19 @@ void do_industrial(int powered)
     if (score < 350 && score + 0x670c < srand(traffic))             /* shrink */
         do_ind_out(value, Rand(1));
 }
+
+/* Count the developed residential house tiles in the 3x3 around the current zone centre
+   (seeds an empty residential zone's starting population).  Frameless C - keeps its locals
+   in registers, so it opens with movem rather than a LINK frame. */
+int res_zone_pop(void)
+{
+    int count = 0, x, y;
+
+    for (x = sim_x - 1; x <= sim_x + 1; x++)
+        for (y = sim_y - 1; y <= sim_y + 1; y++) {
+            uint t = map_col_ptrs[x][y] & TILE_TYPEMASK;
+            if (t >= HOUSE && t <= HOUSE + 11)       /* the 12 populated house tiles */
+                count++;
+        }
+    return count;
+}

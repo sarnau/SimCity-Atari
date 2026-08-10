@@ -87,11 +87,16 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   ask_power_plant_type, put_rubble, connect_zone_borders, get_zone_size / origin, adjust_rog).
 - **Messages / notices** — `src/messages.c` (the message setters, show_notice, and
   send_messages - the ticker + priority-ordered notice-queue dispatcher).
-- **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
-  subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
-  `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
-  plus the asm helpers split out of the C modules above (traffic/disasters/zones/sprites/
-  tiles/eval/problems `.s`).
+- **Assembly modules** (`src/asm/*.s`) hold the genuinely hand-written 68000 code:
+  `connect.s` (build/connect dispatcher, bulldoze, funds transaction), `overlays.s`
+  (crime scan + box-smoothers), `sound.s` (the YM2149 driver), plus the register-passing
+  helpers split out of `traffic.s`, `disasters.s` and `tiles.s`.
+- **The no-LINK rule has exceptions.** A missing `link.w A6` does NOT by itself mean assembly:
+  Sozobon omits the frame for a function that takes no parameters and returns no value, for a
+  simple leaf that reads its args SP-relative, and for a function whose only locals are register
+  variables (it opens with `movem`).  Such functions are C and are reconstructed normally;
+  `recon/gen_asm.py` keeps the explicit `C_NO_LINK` allowlist so they are never emitted as asm.
+  (This retired the former `history.s`/`zones.s`/`eval.s`/`problems.s`/`sprites.s` listings.)
 - Fixed several Ghidra mislabels along the way: census R/C/I sectors; `g_pollution_ramp`
   vs `g_pollution_average`; the MSG enum's 20 negative notice ids; the `connect_tile`
   dispatch, which the decompiler had keyed on `lay_doze`'s return instead of the command;

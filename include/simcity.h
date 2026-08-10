@@ -1122,7 +1122,7 @@ void do_industrial(int powered);   /* 0x37bac */
 void do_commercial(int powered);   /* 0x37cae */
 void do_road_tile(int powered);   /* 0x37db0 */
 void set_road_traffic_tile(void);   /* 0x37ef8 */
-ulong eval_land_value(void);   /* 0x37f2c */
+short eval_land_value(void);   /* 0x37f2c - land-value class 0..3 */
 void grow_residential(int pop,short land_value);   /* 0x37fa2 */
 void plop_com_zone(short value,short density);   /* 0x38060 */
 void plop_ind_zone(short value,short density);   /* 0x380ba */
@@ -1325,7 +1325,7 @@ void draw_sprite_map_markers(void);   /* 0x41e80 */
 void random_init(void);   /* 0x41fd6 */
 void send_disaster_message(MSG msg,short x,short y);   /* 0x42004 */
 void set_disaster_message(MSG msg,short x,short y);   /* 0x42048 */
-void draw_sprite(SPRITE_TYPE type,short frame,short x,short y);   /* 0x42084 */
+short draw_sprite(SPRITE_TYPE type,short frame,short x,short y);   /* 0x42084 - returns 1 if drawn, 0 if off-view */
 void blit_offscreen(SPRITE_FRAME *src,ushort *pos);   /* 0x421ba */
 void blit_offscreen_masked(SPRITE_FRAME *src,short *pos,GRECT *clip);   /* 0x42454 */
 void play_sfx(SOUND_FX effect);   /* 0x42582 */

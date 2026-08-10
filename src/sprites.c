@@ -8,8 +8,8 @@
  * spawners.  Directions use the SPRITE_DIR8 (8-way, 1..8) and TRAIN_DIR (4-way + stopped)
  * enums; sprite slots are indexed by SPRITE_TYPE.  Sozobon C: int = 16-bit.
  *
- * (draw_all_sprites, dist_to_sprite, gen_airport_sprites, spawn_ship, make_tornado and the
- * monster/tornado/explosion/helicopter/airplane movers are hand-written assembly - asm/*.)
+ * (dist_to_sprite, gen_airport_sprites, spawn_ship, make_tornado and the monster/tornado/
+ * explosion/helicopter/airplane movers are hand-written assembly - asm/*.)
  */
 #include "../include/simcity.h"
 
@@ -60,9 +60,6 @@ void generate_train(int x, int y)
         g_sprite_frame[SPRITE_TRAIN] = 1;
     }
 }
-
-/* NB: draw_all_sprites (composite all active sprites into the offscreen) was
-   hand-written in 68000 assembly and lives in asm/sprites.s, not here. */
 
 /* Move the train along the rails.  Every 4th cycle it looks for a rail tile in a
    random order (never straight back), turning onto it; if none is found it stops,
@@ -227,14 +224,15 @@ void do_ship_sprite(void)
 }
 
 /* Composite one sprite frame into the map offscreen, clipped to the visible view
-   (masked blit when partly off-view, plain blit when fully inside). */
-void draw_sprite(SPRITE_TYPE type, short frame, short x, short y)
+   (masked blit when partly off-view, plain blit when fully inside).  Returns 1 if the
+   sprite was drawn, 0 if it had no frame or fell entirely outside the view. */
+short draw_sprite(SPRITE_TYPE type, short frame, short x, short y)
 {
     SPRITE_FRAME **frames, *src;
     GRECT spr, orig, view;
 
-    if (frame <= 0) return;
-    if (type == SPRITE_TRAIN && frame == 5) return;      /* train tunnel frame is not drawn */
+    if (frame <= 0) return 0;
+    if (type == SPRITE_TRAIN && frame == 5) return 0;    /* train tunnel frame is not drawn */
 
     frames = (SPRITE_FRAME **)g_sprite_table[type];
     src = frames[frame];
@@ -249,7 +247,7 @@ void draw_sprite(SPRITE_TYPE type, short frame, short x, short y)
     view.g_h = g_map_view_h << 3;
     orig = spr;
 
-    if (rc_intersect(&view, &spr) == NO) return;         /* off-view: nothing to draw */
+    if (rc_intersect(&view, &spr) == NO) return 0;       /* off-view: nothing to draw */
     if (rect_equal(&orig, &spr) == NO) {                 /* partly clipped: masked blit */
         spr.g_x  -= view.g_x;  spr.g_y  -= view.g_y;
         orig.g_x -= view.g_x;  orig.g_y -= view.g_y;
@@ -259,6 +257,7 @@ void draw_sprite(SPRITE_TYPE type, short frame, short x, short y)
         spr.g_y -= view.g_y;
         blit_offscreen(src, (ushort *)&spr);
     }
+    return 1;
 }
 
 /* ---------------------------------------------------------- geometry / collision helpers */
@@ -374,4 +373,30 @@ void make_explosion_at(int x, int y)
     t = &map_col_ptrs[tx][ty];
     if (((*t & TILE_BURNABLE) || (*t & TILE_TYPEMASK) == DIRT) && !(*t & TILE_ZONE))
         *t = (FIRE | TILE_ANIM) + Rand(3);           /* one of 3 fire animation frames */
+}
+
+/* Composite every active sprite into the map offscreen each frame, in back-to-front order
+   (ship, train, explosion, monster, tornado, helicopter, airplane).  The helicopter's rotor
+   sound depends on whether it was actually on screen. */
+void draw_all_sprites(void)
+{
+    if (g_sprite_frame[SPRITE_SHIP])
+        draw_sprite(SPRITE_SHIP, g_sprite_frame[SPRITE_SHIP], g_sprite_x[SPRITE_SHIP], g_sprite_y[SPRITE_SHIP]);
+    if (g_sprite_frame[SPRITE_TRAIN])
+        draw_sprite(SPRITE_TRAIN, g_sprite_frame[SPRITE_TRAIN], g_sprite_x[SPRITE_TRAIN], g_sprite_y[SPRITE_TRAIN]);
+    if (g_sprite_frame[SPRITE_EXPLOSION])
+        draw_sprite(SPRITE_EXPLOSION, g_sprite_frame[SPRITE_EXPLOSION], g_sprite_x[SPRITE_EXPLOSION], g_sprite_y[SPRITE_EXPLOSION]);
+    if (g_sprite_frame[SPRITE_MONSTER])
+        draw_sprite(SPRITE_MONSTER, g_sprite_frame[SPRITE_MONSTER], g_sprite_x[SPRITE_MONSTER], g_sprite_y[SPRITE_MONSTER]);
+    if (g_sprite_frame[SPRITE_TORNADO])
+        draw_sprite(SPRITE_TORNADO, g_sprite_frame[SPRITE_TORNADO], g_sprite_x[SPRITE_TORNADO], g_sprite_y[SPRITE_TORNADO]);
+    if (g_sprite_frame[SPRITE_HELICOPTER]) {
+        if (draw_sprite(SPRITE_HELICOPTER, g_sprite_frame[SPRITE_HELICOPTER],
+                        g_sprite_x[SPRITE_HELICOPTER], g_sprite_y[SPRITE_HELICOPTER]))
+            play_helicopter_sound();                 /* on screen: near rotor sound */
+        else
+            play_helicopter_sound2();                /* off screen: distant rotor sound */
+    }
+    if (g_sprite_frame[SPRITE_AIRPLANE])
+        draw_sprite(SPRITE_AIRPLANE, g_sprite_frame[SPRITE_AIRPLANE], g_sprite_x[SPRITE_AIRPLANE], g_sprite_y[SPRITE_AIRPLANE]);
 }

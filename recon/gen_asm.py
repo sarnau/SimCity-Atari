@@ -27,7 +27,20 @@ def sym(a):                       # address -> best symbol name (+offset)
             return "%s+0x%x" % (globs[base], a-base)
     return None
 
+# Functions that lack a LINK frame but are still C, NOT assembly.  Sozobon omits the frame
+# when a function takes no parameters and returns no value, for a simple leaf that reads its
+# args straight off the stack (SP-relative), and when a function's only locals are register
+# variables (it opens with movem instead).  These live in their .c modules, not here.
+# (See feedback-asm-no-link.)
+C_NO_LINK = {
+    "in_map_bounds", "res_zone_pop", "eval_land_value", "eval_problems", "vote_problems",
+    "draw_all_sprites", "update_history_10yr", "update_history_120yr", "compute_history_scale",
+    "init_rci_demand", "calc_rci_percent", "calc_rci_bar_fractions", "init_funding_levels",
+}
+
 def is_asm(addr):
+    if funcs.get(addr) in C_NO_LINK:
+        return False
     d = get("disassemble_function?address=0x%x" % addr).splitlines()
     return bool(d) and not d[0].split(": ",1)[1].strip().lower().startswith("link")
 

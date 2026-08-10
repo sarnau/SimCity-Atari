@@ -153,3 +153,58 @@ void detect_city_problems(void)
         }
     }
 }
+
+/* ---------------------------------------------------------------- problem evaluation */
+/* These two open with movem (register-variable locals) rather than a LINK frame - Sozobon
+   omits the frame for a void, no-parameter function.  They are C, not assembly. */
+
+/* Score the seven city problems into g_problem_table (crime, pollution, land value, taxes,
+   traffic, unemployment, fire), vote on them, and record the four worst in g_problem_order. */
+void eval_problems(void)
+{
+    int i, j, best, best_idx = 0;
+
+    memsetw(g_problem_table, 0, 10);
+    g_problem_table[0] = g_crime_average;
+    g_problem_table[1] = g_pollution_average;
+    g_problem_table[2] = (short)(g_landvalue_average * 0.7);   /* FFP 0xB3333340 = 0.7 */
+    g_problem_table[3] = g_city_tax * 10;
+    g_problem_table[4] = calc_traffic_average();
+    g_problem_table[5] = calc_unemployment();
+    g_problem_table[6] = get_fire_rate();
+    vote_problems();
+
+    memsetw(g_problem_taken, 0, 10);
+    for (i = 0; i < 4; i++) {                         /* take the 4 highest vote counts */
+        best = 0;
+        for (j = 0; j < 7; j++)
+            if (g_problem_votes[j] > best && g_problem_taken[j] == 0) {
+                best = g_problem_votes[j];
+                best_idx = j;
+            }
+        if (best == 0) {                             /* fewer than 4 problems: pad with "none" */
+            g_problem_order[i] = 7;
+            g_problem_table[7] = 0;
+        } else {
+            g_problem_taken[best_idx] = 1;
+            g_problem_order[i] = best_idx;
+        }
+    }
+}
+
+/* Monte-Carlo vote over the problems: cycle round-robin and tally a vote whenever a random
+   0..299 roll falls below that problem's severity, until 100 votes land or 600 rounds pass. */
+void vote_problems(void)
+{
+    int idx = 0, votes = 0, round;
+
+    memsetw(g_problem_votes, 0, 10);
+    for (round = 0; votes < 100 && round < 600; round++) {
+        if (Rand(300) < g_problem_table[idx]) {
+            g_problem_votes[idx]++;
+            votes++;
+        }
+        if (++idx > 10)                              /* wrap round-robin over the slots */
+            idx = 0;
+    }
+}
