@@ -62,6 +62,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   draw_line, the draw_minimap_* family, animate_tiles) are hand-written asm and stay so.
 - **Persistence** — `src/cityfile.c` (city save/load: the flat 0x6a70-byte .CTY/.PSN
   scatter/gather via cityfile_table, the file selector, and scenario loading).
+- **Census + scenario scoring** — `src/evaluation.c` (calc_city_pop / city class,
+  unemployment, fire rate, demand fraction, and the per-scenario win/lose check).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
