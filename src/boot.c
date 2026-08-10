@@ -1,0 +1,176 @@
+/*
+ * boot.c - Startup, GEM init, new-city, shutdown  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The program
+ * bring-up: gem_init opens the AES/VDI, loads SIMCITY.RSC and creates the four windows;
+ * main launches the game tasks and runs the scheduler; app_shutdown tears everything
+ * down (an unwind ladder keyed by how far init got); start_new_city runs the new-city
+ * flow.  AES/VDI via the GEMFAST wrappers.  Sozobon C: int = 16-bit.
+ */
+#include "../include/simcity.h"
+
+/* Shared "couldn't create a window" failure (mouse back to arrow + alert). */
+static APP_INIT_STATE win_fail(APP_INIT_STATE st)
+{
+    graf_mouse(ARROW, NULL);
+    form_alert(1, get_rsc_string(RSTR_NO_WINDOWS));
+    return st;
+}
+
+/* Open GEM, load the resource file, open a VDI workstation, and create the four windows.
+   Returns GEM_INIT_OK, or the state marking how far it got (app_shutdown unwinds it). */
+APP_INIT_STATE gem_init(void)
+{
+    short work_in[11], dummy;
+    int i;
+
+    gl_apid = appl_init();
+    if (gl_apid == -1)
+        return GEM_INIT_ERR_APPL;
+
+    wind_update(BEG_UPDATE);
+    graf_mouse(BUSY_BEE, NULL);
+
+    if (rsrc_load("SIMCITY.RSC") == 0) {
+        graf_mouse(ARROW, NULL);
+        form_alert(1, "[3][Fatal Error !|SIMCITY.RSC|File Not Found][ Abort ]");
+        return GEM_INIT_ERR_RSC_LOAD;
+    }
+
+    gl_vdi_handle = graf_handle(&dummy, &dummy, &dummy, &dummy);
+    for (i = 0; i < 10; i++) work_in[i] = 1;             /* VDI open: default attributes */
+    work_in[10] = 2;                                     /* raster coordinate system */
+    v_opnvwk(work_in, &gl_vdi_handle, gl_work_out);
+    if (gl_vdi_handle == 0)
+        return GEM_INIT_ERR_VDI;
+
+    if (gl_work_out[0] >= 321 || gl_work_out[1] >= 201) {   /* needs the high-res (>=640x400) mode */
+        graf_mouse(ARROW, NULL);
+        form_alert(1, get_rsc_string(RSTR_LOWRES_ALERT));
+        return GEM_INIT_ERR_RESOLUTION;
+    }
+
+    vswr_mode(gl_vdi_handle, MD_XOR);                    /* view boxes draw in XOR */
+    vsl_color(gl_vdi_handle, COLOR_WHITE);
+    g_screen_base = (long)xbios(Physbase);
+    wind_get(0, WF_WORKXYWH, &g_desk_area.g_x, &g_desk_area.g_y, &g_desk_area.g_w, &g_desk_area.g_h);
+    g_dialog_grow_rect.g_x = g_desk_area.g_w >> 1;       /* dialogs grow from screen centre */
+    g_dialog_grow_rect.g_y = g_desk_area.g_h >> 1;
+    g_dialog_grow_rect.g_w = 10;
+    g_dialog_grow_rect.g_h = 10;
+
+    if (create_window(WIN_EDIT, 0xfef, main_window_tree, g_main_win_title) == 0)
+        return win_fail(GEM_INIT_ERR_EDIT_WIN);
+    if (create_window(WIN_MAPS, 0xb, map_overview_tree, g_map_win_title) == 0)
+        return win_fail(GEM_INIT_ERR_MAP_WIN);
+    if (create_window(WIN_GRAPHS, 0xb, graph_window_tree, g_win2_title) == 0)
+        return win_fail(GEM_INIT_ERR_GRAPH_WIN);
+    if (create_window(WIN_BUDGET, 0, get_tree(TREE_BUDGET), NULL) == 0)
+        return win_fail(GEM_INIT_ERR_BUDGET_WIN);
+
+    tree_2 = get_tree(TREE_MENU);
+    wind_set(0, WF_NEWDESK, &g_newdesk_object, 0, 0);    /* install our desktop background */
+    graf_mouse(ARROW, NULL);
+    wind_update(END_UPDATE);
+
+    {   /* cache the caps-lock key table for the Ctrl+letter shortcuts */
+        long keytbl = xbios(Keytbl, -1, -1, -1);
+        g_key_caps_table = *(char **)(keytbl + 8);
+    }
+    for (i = 0; i < 12; i++)                             /* pre-load the copy-protection images */
+        protection_image_table[i] = get_rsc_image(rsc_image_id_table[i]);
+
+    return GEM_INIT_OK;
+}
+
+/* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
+   then shut down. */
+void main(void)
+{
+    APP_INIT_STATE state = gem_init();
+
+    if (state == GEM_INIT_OK) {
+        init_map_pointers();
+        random_init();
+        get_cwd(g_cwd_path);
+        g_city_filename[0] = '\0';
+        task_init();
+        task_create(700, 0,  2, main_task);              /* the UI / game task */
+        task_create(500, 0,  2, sim_task);               /* the simulation task */
+        task_create(500, 0,  2, refresh_window2_task);   /* background window refresh */
+        task_create(700, 0, 20, copy_protection_check_task);
+        g_sim_task_id = -1;
+        g_main_task_id = -1;
+        task_scheduler();                                /* runs until quit */
+    }
+    app_shutdown(state);
+}
+
+/* Unwind whatever gem_init managed to set up (fall-through ladder). */
+void app_shutdown(APP_INIT_STATE state)
+{
+    switch (state) {
+    case GEM_INIT_OK:
+        wind_set(0, WF_NEWDESK, 0, 0, 0, 0);
+        delete_window(WIN_BUDGET);
+        /* fall through */
+    case GEM_INIT_ERR_BUDGET_WIN:
+        delete_window(WIN_GRAPHS);
+        /* fall through */
+    case GEM_INIT_ERR_GRAPH_WIN:
+        delete_window(WIN_MAPS);
+        /* fall through */
+    case GEM_INIT_ERR_MAP_WIN:
+        delete_window(WIN_EDIT);
+        /* fall through */
+    case GEM_INIT_ERR_EDIT_WIN:
+    case GEM_INIT_ERR_RESOLUTION:
+        v_clsvwk(gl_vdi_handle);
+        /* fall through */
+    case GEM_INIT_ERR_VDI:
+        rsrc_free();
+        /* fall through */
+    case GEM_INIT_ERR_RSC_LOAD:
+        wind_update(END_UPDATE);
+        appl_exit();
+        break;
+    default:                                             /* GEM_INIT_ERR_APPL: nothing opened */
+        break;
+    }
+}
+
+/* New-city flow: pick difficulty + name, reset the sim, generate fresh terrain (behind
+   the "terraforming" progress dialog), and start the clock. */
+void start_new_city(BOOL is_startup)
+{
+    OBJECT *tree;
+
+    (void)is_startup;
+    sound_stop();
+    g_city_filename[0] = '\0';
+    menu_disable_item(MENU_SAVE);
+    new_city_dialog();
+
+    graf_mouse(BUSY_BEE, NULL);
+    sim_request_pause();
+    reset_sim_state();
+    init_rci_demand();
+
+    tree = get_tree(TREE_TERRAFORMING);
+    run_centered_dialog(tree, 0, &g_dialog_grow_rect, 1);    /* open progress dialog */
+    generate_terrain();
+    run_centered_dialog(tree, 0, &g_dialog_grow_rect, 4);    /* close it */
+
+    g_map_view_y = 0;
+    g_map_cursor = 0;
+    sim_clock = 0;
+    g_scenario_id = SCENARIO_NONE;
+    g_auto_budget = NO;
+    sim_request_newcity();
+    reset_main_window();
+    refresh_map_window();
+    refresh_graph_window();
+    redraw_all_windows();
+    graf_mouse(ARROW, NULL);
+    menu_check_item();
+}
