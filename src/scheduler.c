@@ -1,0 +1,112 @@
+/*
+ * scheduler.c - Cooperative task scheduler  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  SimCity's
+ * tiny VBL-driven green-thread kernel: TCBs live in task_tcb_array[5], a task sleeps by
+ * putting itself on the 5-slot task_timer_table with a VBL countdown, and slot 0 is the
+ * scheduler task.  Stacks are carved from a pool growing down from task_stack_top.
+ *
+ * task_yield/task_resume perform the context switch: they store the frame's stack
+ * pointer into TASK.saved_sp (Ghidra shows this as &stack0xffffffdc - there is no
+ * portable C spelling; the assembly task_scheduler reloads saved_sp on wake).  That
+ * capture is written here as CAPTURED_SP with that meaning.  task_scheduler, task_init,
+ * task_vbl_tick, task_shutdown are assembly.  Sozobon C: int = 16-bit.
+ */
+#include "../include/simcity.h"
+
+/* The stack pointer the original captures for the cooperative context switch (see the
+   header note).  There is no portable C spelling, so it is shown as this sentinel. */
+#define CAPTURED_SP  ((void *)0 /* = this frame's SP */)
+
+/* Spawn a green thread: carve its stack, plant the entry point so it starts there on its
+   first resume, and either block it on a wait-queue, leave it suspended, or schedule it
+   after start_delay VBL ticks.  Returns the new task id. */
+short task_create(short stack_size, short queue_mode, short start_delay, void *entry)
+{
+    TASK *task = task_next_ptr;
+    short id;
+
+    task->saved_sp = (void *)task_stack_top;                  /* top of this task's stack */
+    task_stack_top -= (stack_size & 0xfffe) + 0x24;          /* reserve stack + 0x24 frame */
+    *(void **)((char *)task->saved_sp + 0x24) = entry;       /* first resume jumps to entry */
+
+    if (queue_mode != 0) {                                   /* block on a wait-queue */
+        TASK_QUEUE *q;                                       /* the wait-queue arrives in reg A4 */
+        q->tasks[q->count++] = task;
+        task->wait_obj = q;
+        task->reserved = 0;
+        task->state = TASK_BLOCKED;
+    } else if (start_delay == -1) {                          /* created but not scheduled */
+        task->state = TASK_SUSPENDED;
+    } else {                                                 /* wake after start_delay ticks */
+        task_sched_timer(task, start_delay);
+    }
+
+    task->retval = 0;
+    id = task_count;
+    task_next_ptr++;
+    task_count++;
+    return id;
+}
+
+/* Put `task` on the first free timer slot with a VBL countdown. */
+void task_sched_timer(TASK *task, long ticks)
+{
+    TASK_TIMER *t;
+
+    for (t = task_timer_table; t->task != NULL; t++)
+        ;
+    t->countdown = ticks;
+    t->task = task;
+    task->state = TASK_SLEEPING;
+    task->wait_obj = t;
+}
+
+/* Park the current task (sleep for `delay` VBLs, or suspend if delay == -1) and hand the
+   CPU back to the scheduler task (slot 0).  Returns the task that was parked. */
+TASK *task_park(long delay)
+{
+    TASK *self = g_current_task;
+
+    if (delay == -1) {
+        self->state = TASK_SUSPENDED;
+    } else {
+        TASK_TIMER *t;
+        self->state = TASK_SLEEPING;
+        for (t = task_timer_table; t < task_timer_table + 5 && t->task != NULL; t++)
+            ;
+        t->task = self;
+        t->countdown = delay;
+        self->wait_obj = t;
+    }
+    self->retval = 0;
+    task_tcb_array[0].state = TASK_RUNNING;                  /* the scheduler runs next */
+    g_current_task = task_tcb_array;
+    return self;
+}
+
+/* Sleep the caller for `ticks` VBL ticks (yield the CPU). */
+void task_yield(long ticks)
+{
+    task_park(ticks)->saved_sp = CAPTURED_SP;               /* record the resume point */
+}
+
+/* Make the task in timer slot `slot` current and free the slot; the scheduler sleeps. */
+TASK *task_activate(short slot)
+{
+    TASK *task = task_timer_table[slot].task;
+
+    g_current_task = task;
+    task_timer_table[slot].task = NULL;
+    task->state = TASK_RUNNING;
+    task_tcb_array[0].state = TASK_SLEEPING;
+    return task;
+}
+
+/* Resume the task in slot `slot` (called from the scheduler); returns its retval. */
+short task_resume(short slot)
+{
+    TASK *task = task_activate(slot);
+    task_tcb_array[0].saved_sp = CAPTURED_SP;               /* scheduler's resume point */
+    return task->retval;
+}
