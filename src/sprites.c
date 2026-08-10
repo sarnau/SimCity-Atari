@@ -674,3 +674,19 @@ void draw_sprite_map_markers(void)
     if (g_sprite_frame[SPRITE_AIRPLANE])
         draw_map_icon8(g_minimap_bitmap, MAP_ICON_AIRPLANE, g_sprite_x[SPRITE_AIRPLANE] >> 7, g_sprite_y[SPRITE_AIRPLANE] >> 4);
 }
+
+/* Advance every active sprite one animation step (unless the sim is paused).  Called from the
+   background refresh task.  Frameless C - no LINK frame. */
+void move_objects(void)
+{
+    if (g_sim_speed == SIM_SPEED_PAUSE)
+        return;
+    g_sprite_cycle = g_sprite_frame_counter = g_sprite_cycle + 1;
+    if (g_sprite_frame[SPRITE_TRAIN])      do_train_sprite();
+    if (g_sprite_frame[SPRITE_HELICOPTER]) update_helicopter();
+    if (g_sprite_frame[SPRITE_AIRPLANE])   update_airplane();
+    if (g_sprite_frame[SPRITE_SHIP])       do_ship_sprite();
+    if (g_sprite_frame[SPRITE_MONSTER])    do_monster_sprite();
+    if (g_sprite_frame[SPRITE_TORNADO])    do_tornado_sprite();
+    if (g_sprite_frame[SPRITE_EXPLOSION])  do_explosion();
+}

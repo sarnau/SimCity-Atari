@@ -218,3 +218,20 @@ void refresh_graph_window(void)
     update_win_name2();
     draw_history_graph(0);
 }
+
+/* Set the graphs window title to the active graph's label (looked up in g_graph_labels[] by
+   the selected object), deduped via g_graph_title_obj.  Frameless C - no LINK frame. */
+void update_win_name2(void)
+{
+    int i;
+
+    if (g_graph_title_obj == g_graph_active_obj)
+        return;
+    g_graph_title_obj = g_graph_active_obj;
+    for (i = 0; i < 11; i++)
+        if (g_graph_active_obj == g_graph_labels[i].obj) {
+            strcpy(g_win2_title, g_graph_labels[i].text);
+            wind_set(g_window_table[2].handle, WF_NAME, g_win2_title, 0, 0);
+            return;
+        }
+}

@@ -225,3 +225,61 @@ void pack_misc_state(void)
     misc_state.city_class   = city_class;
     misc_state.city_score   = city_score;
 }
+
+/* Copy the live options/clock/funds into misc_state ahead of a save, and refresh the budget
+   bar fractions.  Frameless C - no LINK frame. */
+void save_misc_state(void)
+{
+    misc_state.total_funds   = g_total_funds;
+    misc_state.sim_clock     = sim_clock;
+    misc_state.auto_bulldoze = g_auto_bulldoze;
+    misc_state.auto_budget   = g_auto_budget;
+    misc_state.auto_goto     = g_opt_auto_goto;
+    misc_state.sound_enabled = g_sound_enabled;
+    misc_state.city_tax      = g_city_tax;
+    misc_state.sim_speed     = g_sim_speed;
+    calc_rci_bar_fractions();
+}
+
+/* Restore the options/clock/funds from misc_state after a load, sanitising the tax rate and
+   sim speed, and rebuild the funding percentages. */
+void load_misc_state(void)
+{
+    g_total_funds       = misc_state.total_funds;
+    sim_clock           = misc_state.sim_clock;
+    g_fire_fund_spent   = fire_fund_cost;
+    g_police_fund_spent = police_fund_cost;
+    g_road_fund_spent   = road_fund_cost;
+    g_auto_bulldoze     = misc_state.auto_bulldoze;
+    g_auto_budget       = misc_state.auto_budget;
+    g_opt_auto_goto     = misc_state.auto_goto;
+    g_sound_enabled     = misc_state.sound_enabled;
+    g_city_tax          = misc_state.city_tax;
+    g_sim_speed         = misc_state.sim_speed;
+    calc_rci_percent();
+    if (sim_clock < 0) sim_clock = 0;
+    if (g_city_tax > 20 || g_city_tax < 0) g_city_tax = 7;
+    if (g_sim_speed < 0 || g_sim_speed > 3) g_sim_speed = SIM_SPEED_SLOW;
+    menu_check_item();
+}
+
+/* If the current city has unsaved changes, ask (Save / Abandon / Cancel) whether it is OK to
+   discard it.  Returns YES to proceed (saved or abandoned), NO to cancel. */
+BOOL confirm_save(void)
+{
+    BOOL result = YES;              /* the original leaves this uninitialised when not dirty */
+
+    if (g_city_dirty != NO) {
+        do {
+            short choice;
+            for (;;) {
+                choice = form_alert(1, get_rsc_string(RSTR_ABANDON_CITY));
+                if (choice == 1) break;         /* Save */
+                if (choice == 2) return YES;     /* Abandon (discard, proceed) */
+                if (choice == 3) return NO;      /* Cancel */
+            }
+        } while (save_city(g_city_filename) == 0);   /* re-prompt until the save succeeds */
+        result = YES;
+    }
+    return result;
+}

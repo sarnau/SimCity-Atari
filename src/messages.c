@@ -7,7 +7,7 @@
  * per-frame dispatcher (Micropolis SendMessages) that scrolls the ticker, shows modal
  * notices, and runs the priority-ordered notice queue.  Sozobon C: int = 16-bit.
  * clear_messages, restore_message, flush_pending_message and refresh_notice_window are also
- * here - they are frameless C (void, no args -> no LINK frame).  tick_status_messages is asm.
+ * here (along with tick_status_messages) - they are frameless C (void, no args -> no LINK frame).
  */
 #include "../include/simcity.h"
 
@@ -230,4 +230,14 @@ void refresh_notice_window(void)
 {
     if (timer_expired(&g_notice_time, 300) != NO || g_cur_notice_code == MSG_NONE)
         bring_win_to_top();
+}
+
+/* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
+void tick_status_messages(void)
+{
+    send_messages();
+    if (sim_clock >> 2 != g_title_last_tick) {
+        g_title_last_tick = sim_clock >> 2;
+        set_win_title(WIN_EDIT);
+    }
 }

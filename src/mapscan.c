@@ -447,3 +447,29 @@ short get_power_bit(uint x, int y)
         return 0;
     return (g_power_map[idx] & (1 << (x & 0xf))) ? -0x8000 : 0;
 }
+
+/* Build the column-pointer tables over the flat backing arrays: map_col_ptrs[x] = &sim_map[x*100]
+   for the 120x100 map, plus the 60x50 half-overlays and the 30x25 terrain scratch maps.
+   Frameless C - no LINK frame. */
+void init_map_pointers(void)
+{
+    int i, offs;
+
+    for (i = 0, offs = 0; i < 120; i++, offs += 100)     /* main map, 100 rows per column */
+        map_col_ptrs[i] = sim_map + offs;
+
+    for (i = 0, offs = 0; i < 60; i++, offs += 50) {     /* the 60x50 overlays + smooth scratch */
+        pop_density_ptrs[i]     = g_pop_density + offs;
+        traffic_density_ptrs[i] = g_traffic_density + offs;
+        pollution_ptrs[i]       = g_pollution + offs;
+        land_value_ptrs[i]      = g_land_value + offs;
+        crime_ptrs[i]           = g_crime + offs;
+        map_tem_ptrs[i]         = g_map_tem + offs;
+        map_tem2_ptrs[i]        = g_map_tem2 + offs;
+    }
+
+    for (i = 0, offs = 0; i < 30; i++, offs += 25) {     /* the 30x25 terrain maps */
+        g_terrain_ptrs[i]   = g_terrain_mem + offs;
+        terrain_mem_ptrs[i] = g_terrain_mem2 + offs;
+    }
+}

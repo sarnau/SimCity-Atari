@@ -168,3 +168,15 @@ void init_funding_levels(void)
     if (g_game_level < GAME_LEVEL_EASY || g_game_level > GAME_LEVEL_HARD)
         g_game_level = GAME_LEVEL_EASY;
 }
+
+/* Settle a pending budget once collect_tax has flagged one: silence sound, clear messages, run
+   the auto-budget allocation, and clear the flag.  Frameless C - no LINK frame. */
+void do_pending_budget(void)
+{
+    if (budget_pending != 0) {
+        sound_stop();
+        clear_messages();
+        calc_budget_funding(0, &g_dialog_grow_rect);
+        budget_pending = 0;
+    }
+}

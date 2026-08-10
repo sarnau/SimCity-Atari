@@ -164,3 +164,15 @@ void reset_main_window(void)
     update_map_sliders(NO);
     open_window(WIN_EDIT, &g_dialog_grow_rect);
 }
+
+/* Redraw every open window (bracketed by a wind_update lock).  Frameless C - no LINK frame. */
+void redraw_all_windows(void)
+{
+    int i;
+
+    wind_update(BEG_UPDATE);
+    for (i = 0; i < 4; i++)
+        if (g_window_table[i].is_open != NO)
+            redraw_window(g_window_table[i].handle, &g_window_table[i].work);
+    wind_update(END_UPDATE);
+}

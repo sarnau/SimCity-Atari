@@ -190,3 +190,92 @@ void sim_control(void)
     if (sim_reinit_request & SIM_LOADCITY)
         sim_init_loadcity();
 }
+
+/* The simulation task (Micropolis Simulate): the endless real-time sim loop.  Each frame it
+   ticks the clock, runs the full map scan, and - on a rotating schedule keyed by a 0..0x3ff
+   frame counter and the sim speed - the census/history/tax/decay/overlay scans, then the
+   disaster roll, and finally throttles to the selected speed.  A pending new/load-city request
+   (sim_reinit_request) restarts the frame from the top after re-initialising.  The per-step
+   `continue` checks are the original's "abort this frame and restart" on a reinit request. */
+void sim_task(void)
+{
+    uint frame;
+    long ticks_slow, ticks_avg;
+
+    if (g_is_pal == 0) { ticks_slow = 0x43; ticks_avg = 0x26; }   /* 60 Hz NTSC */
+    else               { ticks_slow = 0x38; ticks_avg = 0x20; }   /* 50 Hz PAL  */
+
+    g_sim_task_id = task_current_task_index();
+    while (g_main_task_id == -1)
+        task_yield(2);
+
+    frame = 0x401;
+    for (;;) {
+        SIM_SPEED speed;
+
+        do {                                             /* clock tick + reinit handling */
+            if (++frame > 0x3ff) frame = 0;
+            if (sim_reinit_request != SIM_NONE) {
+                sim_control();
+                do_sim_init();
+                frame = 0;
+            }
+            sim_clock++;
+            g_tax_rate_accum += g_city_tax;
+            if ((frame & 1) == 0) { sim_frame(); task_yield(0); }
+        } while (sim_reinit_request != SIM_NONE);
+
+        sim_reset_counters(); task_yield(0);
+        map_scan();           task_yield(0);
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        if (sim_clock % 4 == 0) { update_history_10yr(); city_evaluation(); task_yield(0); }
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        if (sim_clock % 0x30 == 0) { update_history_120yr(); task_yield(0); }
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        if (sim_clock % 0x30 == 0) {                      /* yearly: collect tax */
+            if (sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) continue;
+            collect_tax(); task_yield(0);
+        }
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        if (frame % 5 == 0) { decay_rate_of_growth(); task_yield(0); }
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        decay_traffic(); task_yield(0);
+        g_new_map_flags[4] = 1; g_new_map_flags[0] = 1;
+        g_new_map_flags[2] = 1; g_new_map_flags[10] = 1;
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        detect_city_problems();
+        g_census_changed = 0;
+        speed = g_sim_speed & SIM_SPEED_FAST;            /* 0..3 index into the *_scan_period tables */
+        if (frame % pop_density_scan_period[speed] == 0) {
+            pop_density_scan(); g_new_map_flags[1] = 1; g_census_changed = 1; task_yield(0);
+        }
+        if (sim_reinit_request != SIM_NONE) continue;
+        if (frame % pollution_scan_period[speed] == 0) { pollution_landvalue_scan(); task_yield(0); }
+        if (sim_reinit_request != SIM_NONE) continue;
+        if (frame % crime_scan_period[speed] == 0) { crime_scan(); task_yield(0); }
+        if (sim_reinit_request != SIM_NONE) continue;
+        if (frame % growth_scan_period[speed] == 0) { growth_rate_scan(); task_yield(0); }
+        if (sim_reinit_request != SIM_NONE) continue;
+        if (frame % police_scan_period[speed] == 0) { smooth_police_effect(); task_yield(0); }
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        do_disasters();
+        if (sim_reinit_request != SIM_NONE) continue;
+
+        if (g_sim_speed == SIM_SPEED_PAUSE) {            /* throttle to the selected speed */
+            while (g_sim_speed == SIM_SPEED_PAUSE && sim_reinit_request == SIM_NONE)
+                task_yield(10);
+        } else if (g_sim_speed == SIM_SPEED_SLOW) {
+            task_yield(ticks_slow);
+        } else if (g_sim_speed == SIM_SPEED_AVERAGE) {
+            task_yield(ticks_avg);
+        }
+        /* SIM_SPEED_FAST: no delay - run flat out */
+    }
+}

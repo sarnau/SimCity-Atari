@@ -249,3 +249,21 @@ void task_shutdown(void)
 {
     g_task_quit = YES;
 }
+
+/* Request a new city and block until the sim task has acknowledged it. */
+short sim_request_newcity(void)
+{
+    sim_reinit_request |= SIM_NEWCITY;
+    while (sim_reinit_request & SIM_NEWCITY)
+        task_yield(0);
+    return 0;
+}
+
+/* Request a city load and block until the sim task has acknowledged it. */
+short sim_request_loadcity(void)
+{
+    sim_reinit_request |= SIM_LOADCITY;
+    while (sim_reinit_request & SIM_LOADCITY)
+        task_yield(0);
+    return 0;
+}

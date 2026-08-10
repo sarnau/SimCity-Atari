@@ -58,6 +58,10 @@ C_NO_LINK = {
     "do_small_river", "plot_big_river", "plot_small_river", "do_trees",
     "map_scan", "do_disasters", "make_fire", "start_fire", "traffic_scan",
     "push_power_stack", "set_power_bit", "check_power", "get_power_bit", "set_road_traffic_tile",
+    "sim_request_newcity", "sim_request_loadcity", "redraw_all_windows", "init_map_pointers",
+    "random_init", "save_misc_state", "load_misc_state", "confirm_save", "do_pending_budget",
+    "sim_task", "tick_status_messages", "move_objects", "update_win_name2",
+    # NB: rect_equal is genuine hand asm (a leaf that could be C but isn't) - kept in geom.s.
 }
 
 def is_asm(addr):
