@@ -15,7 +15,7 @@
 /* Adjust the rate-of-growth overlay at the current tile's 8x8 block. */
 void adjust_rog(int delta)
 {
-    *(short *)((char *)g_rate_of_growth + (sim_y >> 3) * 2 + (sim_x >> 3) * 0x1a) += delta * 4;
+    g_rate_of_growth[sim_x >> 3][sim_y >> 3] += delta * 4;
 }
 
 /* Footprint size of the zone a tile belongs to (3, 4, or 0 for a single tile). */

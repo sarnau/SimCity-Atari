@@ -30,11 +30,11 @@ short eval_residential(short traffic)
 }
 
 /* Commercial desirability (EvalCom): the precomputed 15x13 commercial-rate map
-   (g_com_rate_map, row stride 0x1a bytes) sampled per 8x8-tile block. */
+   (g_com_rate_map) sampled per 8x8-tile block. */
 short eval_commercial(int traffic)
 {
     if (traffic < 0) return -3000;              /* no road access */
-    return *(short *)((char *)g_com_rate_map + (sim_x >> 3) * 0x1a + (sim_y >> 3) * 2);
+    return g_com_rate_map[sim_x >> 3][sim_y >> 3];
 }
 
 /* Industrial desirability (EvalInd): SimCity gives industry no positive pull -

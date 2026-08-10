@@ -775,7 +775,7 @@ extern short sim_x;   /* 0x0007378c */
 extern short sim_y;   /* 0x0007378e */
 extern TILE_TYPE g_cur_tile_raw;   /* 0x00073790 */
 extern byte * traffic_density_ptrs[60];   /* 0x00073792 */
-extern short g_rate_of_growth[195];   /* 0x00073882 */
+extern short g_rate_of_growth[15][13];   /* 0x00073882 */
 extern short hist_res[240];   /* 0x00073a08 */
 extern short hist_com[240];   /* 0x00073be8 */
 extern short hist_ind[240];   /* 0x00073dc8 */
@@ -828,8 +828,8 @@ extern short coal_plant_count;   /* 0x00074cca */
 extern short nuclear_plant_count;   /* 0x00074ccc */
 extern short seaport_count;   /* 0x00074cce */
 extern short airport_count;   /* 0x00074cd0 */
-extern short g_fire_map[195];   /* 0x00074cd2 */
-extern short g_police_map[195];   /* 0x00074e58 */
+extern short g_fire_map[15][13];   /* 0x00074cd2 */
+extern short g_police_map[15][13];   /* 0x00074e58 */
 extern short g_hist_res_10yr_max;   /* 0x00074fde */
 extern short g_hist_com_10yr_max;   /* 0x00074fe0 */
 extern short g_hist_ind_10yr_max;   /* 0x00074fe2 */
@@ -878,9 +878,9 @@ extern byte * pollution_ptrs[60];   /* 0x00075160 */
 extern byte * land_value_ptrs[60];   /* 0x00075250 */
 extern byte * crime_ptrs[60];   /* 0x00075340 */
 extern byte * g_terrain_ptrs[30];   /* 0x00075430 */
-extern short g_police_map_view[195];   /* 0x000754a8 */
-extern short g_fire_map_view[195];   /* 0x0007562e */
-extern short g_com_rate_map[195];   /* 0x000757b4 */
+extern short g_police_map_view[15][13];   /* 0x000754a8 */
+extern short g_fire_map_view[15][13];   /* 0x0007562e */
+extern short g_com_rate_map[15][13];   /* 0x000757b4 */
 extern short g_total_zone_count;   /* 0x0007593a */
 extern short traffic_average;   /* 0x0007593c */
 extern short city_score_delta;   /* 0x0007593e */

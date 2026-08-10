@@ -23,8 +23,8 @@
 #define FOOTBALL_R   (TILE_POWERED | TILE_ANIM | FOOTBALLGAME2)                        /* 0x8bac */
 #define NUKE_ANIM    (TILE_POWERED | TILE_CONDUCT | TILE_ANIM | NUCLEARSWIRL)          /* 0xcbb8 */
 
-/* One cell of an 8x8-tile coverage map (fire/police): row stride 0x1a bytes = 13 shorts. */
-#define COVERAGE(map, bx, by)  (*(short *)((char *)(map) + (bx) * 0x1a + (by) * 2))
+/* One cell of an 8x8-tile coverage map (fire/police/rate-of-growth): indexed [block_x][block_y]. */
+#define COVERAGE(map, bx, by)  ((map)[bx][by])
 
 /* Fire damage to the zone whose centre is (x,y): tank its growth rate, then flag every
    developed tile of the zone footprint bulldozable so the fire can reduce it to rubble. */
