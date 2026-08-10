@@ -1,0 +1,151 @@
+/*
+ * menu.c - Menu bar handling  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The GEM
+ * menu bar (RSC tree 2 = tree_2): item enable/disable, the main menu-selection dispatch,
+ * and the keyboard shortcut / cheat-code handler.  AES via the GEMFAST wrappers.
+ * Sozobon C: int = 16-bit.
+ */
+#include "../include/simcity.h"
+
+/* Grey out / re-enable a menu entry (OS_DISABLED on the menu tree). */
+void menu_enable_item(MENU_ITEM item)  { obj_clr_state(tree_2, item, OS_DISABLED); }
+void menu_disable_item(MENU_ITEM item) { obj_set_state(tree_2, item, OS_DISABLED); }
+
+/* Act on a menu selection (title, item) and un-highlight the menu title afterwards. */
+void handle_menu_select(MENU_ITEM title, MENU_ITEM item)
+{
+    OBJECT *tree;
+    GRECT rect;
+
+    graf_mouse(ARROW, NULL);
+
+    switch (title) {
+    case MENU_TITLE_DESK:
+        if (item == MENU_ABOUT) {
+            obj_calc_offset(tree_2, 10, &rect);
+            run_window_dialog(get_tree(TREE_ABOUT), 0x3c, &rect, 7);
+        }
+        break;
+
+    case MENU_TITLE_FILE:
+        switch (item) {
+        case MENU_LOAD_SCENARIO: if (confirm_save() != NO) load_scenario(); break;
+        case MENU_NEW_CITY:      if (confirm_save() != NO) start_new_city(NO); break;
+        case MENU_LOAD_CITY:     if (confirm_save() != NO) load_city(NULL, SCENARIO_NONE); break;
+        case MENU_SAVE:          save_city(g_city_filename); break;
+        case MENU_SAVE_AS:       save_city(NULL); break;
+        case MENU_QUIT:
+            if (confirm_save() != NO) {
+                menu_tnormal(tree_2, MENU_TITLE_FILE, YES);
+                task_shutdown();
+                task_yield(-1);                          /* never returns after shutdown */
+            }
+            break;
+        }
+        break;
+
+    case MENU_TITLE_OPTIONS:
+        switch (item) {
+        case MENU_AUTO_BULLDOZE: g_auto_bulldoze ^= YES; break;
+        case MENU_AUTO_BUDGET:   g_auto_budget ^= YES; break;
+        case MENU_AUTO_GOTO:     g_opt_auto_goto ^= YES; break;
+        case MENU_SOUND:
+            g_sound_enabled ^= YES;
+            if (g_sound_enabled == NO) sound_stop();
+            break;
+        case MENU_SPEED: {
+            short picked;
+            obj_calc_offset(tree_2, 0x20, &rect);
+            tree = get_tree(TREE_SELECT_SPEED);
+            obj_select(tree, 6 - g_sim_speed);           /* preselect the current speed */
+            picked = run_window_dialog(tree, 0x3c, &rect, 7);
+            if (picked != 0) g_sim_speed = 6 - picked;
+            obj_draw_tree(tree, 0, -1, obj_deselect);
+            break;
+        }
+        case MENU_ANIMATE_ALL: g_opt_bg_window_update ^= YES; break;
+        }
+        menu_check_item();                               /* refresh the option checkmarks */
+        break;
+
+    case MENU_TITLE_DISASTERS:
+        switch (item) {
+        case MENU_FIRE:       disaster_request |= DISASTER_FIRE; break;
+        case MENU_FLOOD:      disaster_request |= DISASTER_FLOOD; break;
+        case MENU_AIR_CRASH:  disaster_request |= DISASTER_AIR_CRASH; break;
+        case MENU_TORNADO:    disaster_request |= DISASTER_TORNADO; break;
+        case MENU_EARTHQUAKE: disaster_request |= DISASTER_EARTHQUAKE; break;
+        case MENU_MONSTER:    disaster_request |= DISASTER_MONSTER; break;
+        case MENU_DISABLE_DISASTERS:
+            g_disasters_disabled ^= YES;
+            menu_icheck(tree_2, MENU_DISABLE_DISASTERS, g_disasters_disabled);
+            break;
+        }
+        break;
+
+    case MENU_TITLE_WINDOWS:
+        switch (item) {
+        case MENU_MAPS:       obj_calc_offset(tree_2, 0x2c, &rect); open_window(WIN_MAPS, &rect); break;
+        case MENU_GRAPHS:     obj_calc_offset(tree_2, 0x2d, &rect); open_window(WIN_GRAPHS, &rect); break;
+        case MENU_BUDGET:     obj_calc_offset(tree_2, 0x2e, &rect); calc_budget_funding(1, &rect); break;
+        case MENU_EDIT:       obj_calc_offset(tree_2, 0x30, &rect); open_window(WIN_EDIT, &rect); break;
+        case MENU_EVALUATION: obj_calc_offset(tree_2, 0x30, &rect); run_evaluation_dialog(&rect); break;
+        }
+        break;
+    }
+
+    menu_tnormal(tree_2, title, YES);                    /* un-highlight the title */
+}
+
+/* Keyboard shortcuts: Ctrl+letter menu commands, '0'..'3' sim speed, and the "MONEY"
+   cheat-code state machine (spelling MONEY grants $10000).  Returns YES if consumed. */
+BOOL menu_title_normal(uint key)
+{
+    uint ch = key & 0xff;
+
+    if (ch != 0) {
+        if (ch < 0x21) {                                 /* Ctrl+letter menu shortcut */
+            switch (g_key_caps_table[key >> 8]) {
+            case 'B': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_BUDGET); return YES;
+            case 'E': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_EVALUATION); return YES;
+            case 'G': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_GRAPHS); return YES;
+            case 'M': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_MAPS); return YES;
+            case 'L': menu_tnormal(tree_2, 4, NO); handle_menu_select(MENU_TITLE_FILE, MENU_LOAD_CITY); return YES;
+            case 'P': menu_tnormal(tree_2, 4, NO); handle_menu_select(MENU_TITLE_FILE, MENU_LOAD_SCENARIO); return YES;
+            case 'S':
+                menu_tnormal(tree_2, 4, NO);
+                if (obj_is_enabled(tree_2, 0x17) == 0)   /* no current filename -> Save As */
+                    handle_menu_select(MENU_TITLE_FILE, MENU_SAVE_AS);
+                else
+                    handle_menu_select(MENU_TITLE_FILE, MENU_SAVE);
+                return YES;
+            }
+        } else if (ch < 0x44) {                          /* '0'..'3' set the sim speed */
+            if (ch >= '0' && ch <= '3') {
+                g_sim_speed = ch - '0';
+                return YES;
+            }
+        } else {                                         /* the M-O-N-E-Y cheat */
+            switch (ch) {
+            case 'M': if (g_money_cheat_state == 0) { g_money_cheat_state = 1; return YES; } break;
+            case 'O': if (g_money_cheat_state == 1) { g_money_cheat_state = 2; return YES; } break;
+            case 'N': if (g_money_cheat_state == 2) { g_money_cheat_state = 3; return YES; } break;
+            case 'E': if (g_money_cheat_state == 3) { g_money_cheat_state = 4; return YES; } break;
+            case 'Y':
+                if (g_money_cheat_state == 4) {
+                    g_money_cheat_state = 0;
+                    if (g_total_funds < 80000) {         /* grant $10000, up to a ceiling */
+                        g_total_funds += 10000;
+                        set_win_title(WIN_MAPS);
+                        g_quake_key_count++;             /* overuse invites earthquakes */
+                    }
+                    return YES;
+                }
+                break;
+            }
+        }
+    }
+    g_money_cheat_state = 0;                              /* any other key resets the cheat */
+    return NO;
+}
