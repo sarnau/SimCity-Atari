@@ -72,6 +72,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   functions).
 - **Copy protection** — `src/protection.c` (the manual-lookup "population of city X"
   documentation check + the keystream cipher that regenerates the answer table).
+- **Tool / build** — `src/build.c` (do_tool - the central place-a-tile handler over the
+  TOOL_INFO descriptors - do_bulldoze, put_rubble, connect_zone_borders, get_zone_size /
+  origin, adjust_rog).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
