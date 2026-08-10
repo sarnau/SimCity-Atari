@@ -56,6 +56,10 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   `src/edit_window.c` (the main editor window loop, keyboard/tool handling, and the
   tool drag-placement interaction), `src/notice.c` (the pending-notice flasher +
   scrolling-ticker loader).
+- **Rendering-pipeline C** — `src/render.c` (the GEM USERDEF image callback, Cohen-Sutherland
+  line clipping, the map/minimap view boxes, the go-to blink, and the zone/stadium/anim tile
+  stampers).  The heavy raster primitives (blit_bitmap, blit_offscreen[_masked], draw_map_tile,
+  draw_line, the draw_minimap_* family, animate_tiles) are hand-written asm and stay so.
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
