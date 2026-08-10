@@ -465,6 +465,7 @@ extern IMAGE_DRAW_PARAM graph_plot_param;   /* 0x0005f9fa */
 extern IMAGE_USERBLK graph_plot_userblk;   /* 0x0005fa12 */
 extern OBJECT graph_window_tree[12];   /* 0x0005fa1a */
 extern short g_graph_active_obj;   /* 0x0005fb3a */
+extern short g_graph_timescale;   /* 0x0005fb3c - 0 = 10-year, 1 = 120-year */
 extern short g_graph_title_obj;   /* 0x0005fb3e */
 extern GRAPH_LABEL g_graph_labels[8];   /* 0x0005fb40 */
 extern short COLOR_ARRAY[6];   /* 0x0005fb88 */
