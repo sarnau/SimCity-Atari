@@ -172,3 +172,46 @@ void draw_zone_area(TILE_TYPE base_tile, int size)
                 *t = tile + (TILE_CONDUCT | TILE_BURNABLE);
         }
 }
+
+/* Stamp the 4x4 stadium tiles (switching between the empty and match-in-progress
+   graphics) and mark the centre powered.  The per-tile word carries its animation/power
+   flags; the -0x2000 adjustment folds them in (16-bit wrap). */
+void draw_stadium_tiles(TILE_TYPE base_tile)
+{
+    int tile = base_tile - 5;
+    int dx, dy;
+
+    for (dx = 0; dx < 4; dx++)
+        for (dy = 0; dy < 4; dy++, tile++)
+            map_col_ptrs[sim_x - 1 + dx][sim_y - 1 + dy] = tile - 0x2000;
+
+    map_col_ptrs[sim_x][sim_y] |= TILE_POWERED | TILE_ZONE;   /* centre stays a powered zone */
+}
+
+/* Update the four animated smoke/glow tiles around a power plant at (x,y). */
+void draw_special_anim_tiles(int x, int y)
+{
+    int i;
+    for (i = 0; i < 4; i++)
+        map_col_ptrs[powerplant_anim_dx[i] + x][powerplant_anim_dy[i] + y] =
+            powerplant_anim_tile[i] - 0x3800;            /* type + power/anim flags (16-bit wrap) */
+}
+
+/* Draw the minimap's editor-view box at the given point, and (when it fits) scroll the
+   main map view to match - this is how clicking the minimap repositions the editor. */
+void draw_editor_cursor_box(short *pt)
+{
+    erase_editor_cursor_box();
+    g_cursor_box_rect.g_x = pt[0] + g_win1_clip_rect.g_x;
+    g_cursor_box_rect.g_y = pt[1] + g_win1_clip_rect.g_y;
+    g_cursor_box_rect.g_w = g_map_view_w;
+    g_cursor_box_rect.g_h = g_map_view_h;
+    if (clip_rect_to_bounds(&g_cursor_box_rect.g_x, &g_win1_clip_rect.g_x) != NO) {
+        g_map_cursor = g_cursor_box_rect.g_x - g_win1_clip_rect.g_x;    /* sync main view origin */
+        g_map_view_y = g_cursor_box_rect.g_y - g_win1_clip_rect.g_y;
+        draw_graph(g_window_table[1].handle, &g_cursor_box_rect.g_x, &g_win1_clip_rect);
+        g_cursor_box_drawn = YES;
+    } else {
+        g_cursor_box_drawn = NO;
+    }
+}
