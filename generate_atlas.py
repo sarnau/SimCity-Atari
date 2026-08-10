@@ -7,7 +7,7 @@ and lays them out in a 4-column grid; each cell shows, in a row:  ID | name | im
 
 Usage: python3 generate_atlas.py [artwork_dir] [out.png]
 """
-import os, re, sys, glob
+import os, re, sys, glob, json
 from PIL import Image, ImageDraw, ImageFont
 
 ART = sys.argv[1] if len(sys.argv) > 1 else "artwork"
@@ -18,9 +18,19 @@ def natkey(p):
     s = os.path.splitext(os.path.basename(p))[0]
     return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', s)]
 
+# optional map: "<tree>_obj<NN>" -> semantic Ghidra label (tool_bulldozer_btn, ...)
+NAMEMAP = json.load(open("name_map.json")) if os.path.exists("name_map.json") else {}
+def semantic(stem):
+    m = re.match(r'(.+_obj\d+)(?:_(\d+x\d+))?(_f\d+)?$', stem)
+    if m:
+        base = NAMEMAP.get(m.group(1))
+        if base:
+            return base + (m.group(3) or "")   # keep _f0/_f1 frame suffix
+    return stem
+
 entries = []   # (section, name, path)
 for p in sorted(glob.glob(os.path.join(ART, "images", "*.png")), key=natkey):
-    entries.append(("IMG", os.path.splitext(os.path.basename(p))[0], p))
+    entries.append(("IMG", semantic(os.path.splitext(os.path.basename(p))[0]), p))
 GROUP_ORDER = {g: i for i, g in enumerate(
     ["train", "helicopter", "airplane", "ship", "monster", "tornado", "explosion"])}
 def sprkey(p):
