@@ -64,6 +64,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   scatter/gather via cityfile_table, the file selector, and scenario loading).
 - **Census + scenario scoring** — `src/evaluation.c` (calc_city_pop / city class,
   unemployment, fire rate, demand fraction, and the per-scenario win/lose check).
+- **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city) and
+  `src/scheduler.c` (the cooperative VBL green-thread kernel: task_create/park/yield/
+  activate/resume/sched_timer).  The context-switch and VBL-tick internals stay as asm.
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
