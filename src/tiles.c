@@ -27,9 +27,9 @@ BOOL is_rail_tile(TILE_TYPE tile)
 /* Tiles the auto-bulldozer is allowed to build over. */
 BOOL is_auto_bulldozable(TILE_TYPE tile)
 {
-    if (tile >= FIRSTRIVEDGE && tile <= LASTRUBBLE) return YES;   /* river edges .. rubble */
-    if (tile >= LHPOWER && tile <= 0xdc)            return YES;   /* power-line crossings   */
-    if (tile >= 0x35d && tile <= 0x365)             return YES;   /* tiny-explosion debris  */
+    if (tile >= FIRSTRIVEDGE && tile <= LASTRUBBLE)   return YES;   /* river edges .. rubble  */
+    if (tile >= LHPOWER && tile < RAILHPOWERV)        return YES;   /* power-line crossings   */
+    if (tile >= TINYEXP + 1 && tile <= TINYEXP + 9)   return YES;   /* tiny-explosion debris  */
     return NO;
 }
 
@@ -44,17 +44,17 @@ uint update_tile_power(void)
 }
 
 /* Zone-class predicates: is a tile in the residential / commercial / industrial range. */
-BOOL is_residential_tile(TILE_TYPE tile) { return (tile >= 0xf4  && tile <= 0x1a6) ? YES : NO; }
-BOOL is_commercial_tile(TILE_TYPE tile)  { return (tile >= 0x1a7 && tile <= 0x263) ? YES : NO; }
-BOOL is_industrial_tile(TILE_TYPE tile)  { return (tile >= 0x264 && tile <= 0x2b4) ? YES : NO; }
+BOOL is_residential_tile(TILE_TYPE tile) { return (tile >= FREEZ   && tile < COMBASE) ? YES : NO; }
+BOOL is_commercial_tile(TILE_TYPE tile)  { return (tile >= COMBASE && tile < INDBASE) ? YES : NO; }
+BOOL is_industrial_tile(TILE_TYPE tile)  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
 
 /* Population contributed by a zone tile: empty residential counts nearby houses;
    developed residential uses tile density; commercial/industrial use their level x8. */
 int get_tile_population(TILE_TYPE tile)
 {
     if (tile == FREEZ)      return res_zone_pop();
-    if (tile < 0x1a7)       return res_tile_density(tile);   /* residential */
-    if (tile < 0x264)       return com_pop_level(tile) << 3; /* commercial  */
-    if (tile < 0x2b5)       return ind_pop_level(tile) << 3; /* industrial  */
+    if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
+    if (tile < INDBASE)     return com_pop_level(tile) << 3; /* commercial  */
+    if (tile < PORTBASE)    return ind_pop_level(tile) << 3; /* industrial  */
     return 0;
 }
