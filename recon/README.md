@@ -51,7 +51,7 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   `src/dialog.c` (modal RSC-form runners + object/key handlers),
   `src/menu.c` (menu dispatch, enable/disable, keyboard shortcuts + the MONEY cheat),
   `src/map_window.c` (minimap loop + click, editor-map scroll/slider/size messages),
-  `src/graphs.c` (graphs window loop + the R/C/I demand bar graph),
+  `src/graphs.c` (graphs window loop, the R/C/I demand bar graph, and the history-trend plotter),
   `src/city_dialogs.c` (new-city, zone-query and yearly-evaluation dialogs),
   `src/edit_window.c` (the main editor window loop, keyboard/tool handling, and the
   tool drag-placement interaction), `src/notice.c` (the pending-notice flasher +
