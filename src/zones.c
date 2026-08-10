@@ -1,0 +1,145 @@
+/*
+ * zones.c - RCI zone handlers  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned residential / commercial / industrial zone tile processing plus the
+ * per-tile population helpers.  Called from process_map_tile once per zone tile:
+ * each adds the zone's population to the census, generates traffic toward its
+ * demand type, and grows or shrinks the zone based on the R/C/I demand valve.
+ *
+ * Tile values use the TILE_TYPE enums.  Census counters use the (2026-07 corrected)
+ * names res_pop/com_pop/ind_pop + res/com/ind_zone_count.  Sozobon C: int = 16-bit.
+ *
+ * NB: srand() here is the additive RNG returning its next value; the original
+ * threads the seed through registers, so the exact stream is a later-pass detail.
+ * The +/-350 and +/-0x670c constants are the Micropolis grow/shrink probability
+ * thresholds (a demand score compared against a random value).
+ */
+#include "../include/simcity.h"
+
+/* --------------------------------------------------- per-tile population helpers */
+
+/* Population of a developed residential tile: 16, 24, 32 or 40. */
+short res_tile_density(TILE_TYPE tile)
+{
+    return ((tile - RZB) / 9 & 3) * 8 + 0x10;
+}
+
+/* Population level (0..5) of a commercial tile by building size. */
+short com_pop_level(TILE_TYPE tile)
+{
+    if (tile == COMCLR) return 0;             /* empty commercial zone */
+    return ((tile - CZB) / 9) % 5 + 1;
+}
+
+/* Population level (0..4) of an industrial tile by building size. */
+short ind_pop_level(TILE_TYPE tile)
+{
+    if (tile == INDCLR) return 0;             /* empty industrial zone */
+    return ((tile - IZB) / 9 & 3) + 1;
+}
+
+/* Population of an empty residential zone = # of house tiles in the 3x3 around it. */
+int res_zone_pop(void)
+{
+    int x, y, n = 0;
+    for (x = sim_x - 1; x <= sim_x + 1; x++)
+        for (y = sim_y - 1; y <= sim_y + 1; y++) {
+            uint type = map_col_ptrs[x][y] & TILE_TYPEMASK;
+            if (type >= HOUSE && type < 0x105)   /* HOUSE .. last house tile (0x105 unnamed) */
+                n++;
+        }
+    return n;
+}
+
+/* ----------------------------------------------------------------- zone handlers */
+
+/* Residential zone (DoResidential; the misnamed do_road_tile - roads are handled by
+   do_road in map_scan).  Adds population, sends residents commuting, grows/shrinks. */
+void do_road_tile(int powered)
+{
+    int pop, score;
+    short traffic;
+
+    res_zone_count++;
+    pop = (cur_tile == FREEZ) ? res_zone_pop()          /* empty zone: houses nearby */
+                              : res_tile_density(cur_tile);
+    res_pop += pop;
+
+    traffic = (Rand(0x23) < pop) ? make_traffic(0) : 1; /* commute (dest = residential) */
+    if (traffic == -1) {                                /* no road route -> decline */
+        build_zone(pop, eval_land_value());
+        return;
+    }
+    if (cur_tile != FREEZ && (srand(traffic) & 7) != 0) /* re-evaluate on centre, else 1-in-8 */
+        return;
+
+    score = eval_residential() + g_res_valve;
+    if (powered == 0) score = -500;                     /* unpowered zones decay */
+
+    if (score > -350 && srand(traffic) < score - 0x670c) {          /* grow */
+        if (pop == 0 && Rand(3) == 0) { set_road_traffic_tile(); return; }
+        grow_residential(pop, eval_land_value());
+        return;
+    }
+    if (score < 350 && score + 0x670c < srand(traffic))             /* shrink */
+        build_zone(pop, eval_land_value());
+}
+
+/* Commercial zone (DoCommercial).  Adds population, generates shopper traffic,
+   grows/shrinks on the commercial demand valve. */
+void do_commercial(int powered)
+{
+    short value = com_pop_level(cur_tile);
+    short traffic;
+    int score;
+
+    com_zone_count++;
+    com_pop += value;
+
+    traffic = (Rand(5) < value) ? make_traffic(1) : 1;  /* dest = commercial */
+    if (traffic == -1) {
+        do_com_out(value, eval_land_value());
+        return;
+    }
+    if ((srand(traffic) & 7) != 0) return;              /* 1-in-8 evaluate */
+
+    score = eval_commercial(traffic) + g_com_valve;
+    if (powered == 0) score = -500;
+
+    if (traffic != 0 && score > -350 && srand(traffic) < score - 0x670c) {  /* grow */
+        plop_com_zone(value, eval_land_value());
+        return;
+    }
+    if (score < 350 && score + 0x670c < srand(traffic))                     /* shrink */
+        do_com_out(value, eval_land_value());
+}
+
+/* Industrial zone (DoIndustrial).  Draws road traffic, adds population, generates
+   freight traffic, grows/shrinks on the industrial demand valve. */
+void do_industrial(int powered)
+{
+    short value, traffic;
+    int score;
+
+    ind_zone_count++;
+    draw_road_traffic(powered);
+    value = ind_pop_level(cur_tile);
+    ind_pop += value;
+
+    traffic = (Rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
+    if (traffic == -1) {
+        do_ind_out(value, Rand(1));
+        return;
+    }
+    if ((srand(traffic) & 7) != 0) return;
+
+    score = g_ind_valve + eval_industrial(traffic);
+    if (powered == 0) score = -500;
+
+    if (score > -350 && srand(traffic) < score - 0x670c) {          /* grow */
+        plop_ind_zone(value, Rand(1));
+        return;
+    }
+    if (score < 350 && score + 0x670c < srand(traffic))             /* shrink */
+        do_ind_out(value, Rand(1));
+}
