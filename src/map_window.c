@@ -204,3 +204,29 @@ short setup_map_legends(WINDOW_ID win)
     }
     return 1;
 }
+
+/* Update the minimap window's title from the current view mode (looks the mode up in the
+   legend table, remembers its index, and pushes the name to the window).  Frameless C. */
+void update_win_name(void)
+{
+    int i;
+
+    if (g_last_map_view_mode == g_map_view_mode)
+        return;
+    g_last_map_view_mode = g_map_view_mode;
+    for (i = 0; i < 11; i++)
+        if (g_map_view_mode == g_map_legends[i].view_mode) {
+            g_map_view_index = i;
+            strcpy(g_map_win_title, g_map_legends[i].title);
+            wind_set(g_window_table[1].handle, WF_NAME, 7, 0x355c, 0, 0);   /* &g_map_win_title */
+            return;
+        }
+}
+
+/* Refresh the whole minimap window: retitle it, mark the current view dirty, and redraw. */
+void refresh_map_window(void)
+{
+    update_win_name();
+    g_new_map_flags[g_map_view_index] = 1;
+    setup_map_legends(WIN_EDIT);
+}

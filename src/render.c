@@ -215,3 +215,21 @@ void draw_editor_cursor_box(short *pt)
         g_cursor_box_drawn = NO;
     }
 }
+
+/* Erase the map-view outline in the editor window (XOR it away).  Frameless C - no LINK frame. */
+void erase_map_view_box(void)
+{
+    if (g_view_box_drawn != NO) {
+        draw_graph(g_window_table[0].handle, &g_view_box_rect.g_x, &g_win0_clip_rect);
+        g_view_box_drawn = NO;
+    }
+}
+
+/* Erase the cursor outline in the minimap window (XOR it away).  Frameless C. */
+void erase_editor_cursor_box(void)
+{
+    if (g_cursor_box_drawn != NO) {
+        draw_graph(g_window_table[1].handle, &g_cursor_box_rect.g_x, &g_win1_clip_rect);
+        g_cursor_box_drawn = NO;
+    }
+}

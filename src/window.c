@@ -153,3 +153,14 @@ void draw_window_object(int win, short obj)
         appl_write(gl_apid, 0x10, &message);
     }
 }
+
+/* Reset the main editor window after a new city / load: force a title refresh, clear the
+   message system, resync the scroll bars, and (re)open the editor window.  Frameless C. */
+void reset_main_window(void)
+{
+    g_title_last_funds = -1;                          /* force the fund display to repaint */
+    set_win_title(WIN_MAPS);
+    clear_messages();
+    update_map_sliders(NO);
+    open_window(WIN_EDIT, &g_dialog_grow_rect);
+}

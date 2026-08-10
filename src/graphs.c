@@ -211,3 +211,10 @@ void draw_graph(short graph_win, short *data, GRECT *clip_rect)
     set_clip(0, &r);
     show_mouse();
 }
+
+/* Refresh the graphs window: retitle it (10yr/120yr) and redraw the trend plot.  Frameless C. */
+void refresh_graph_window(void)
+{
+    update_win_name2();
+    draw_history_graph(0);
+}
