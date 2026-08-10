@@ -1,21 +1,22 @@
 /*
  * disasters.c - Disaster handlers  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile: earthquake and the explosion-sprite spawn.
+ * Hand-cleaned from the Ghidra decompile: earthquake, the explosion-sprite spawn,
+ * nuclear-meltdown effects, the flood trigger, and the scenario disaster scheduler.
  * Tile values use the TILE_TYPE / TILE_FLAGS enums throughout.  Sozobon C: int = 16-bit.
  *
- * The other four disaster handlers were hand-written in 68000 assembly (no LINK
- * frame) and live in asm/disasters.s instead: do_rad_tile, do_fire, do_flood,
- * make_meltdown.
+ * The lower-level per-tick handlers were hand-written in 68000 assembly (no LINK
+ * frame) and live in asm/disasters.s instead: do_rad_tile, do_fire, do_flood, and
+ * make_meltdown (the plant-finding scanner - distinct from do_meltdown here, which
+ * applies the blast).
  */
 #include "../include/simcity.h"
 
 /* Tile "words" the disasters stamp into the map: type + animation/bulldoze flags. */
-#define FIRE_TILE(r)   (TILE_ANIM | FIRE  | (r))         /* animated fire        */
-#define RUBBLE_TILE(r) (TILE_BULLDOZABLE | RUBBLE | (r)) /* collapsed rubble     */
-
-/* NB: do_fire, do_flood, do_rad_tile and make_meltdown were hand-written in 68000
-   assembly and live in asm/disasters.s, not here. */
+#define FIRE_TILE(r)   (TILE_ANIM | FIRE  | (r))         /* animated fire         */
+#define RUBBLE_TILE(r) (TILE_BULLDOZABLE | RUBBLE | (r)) /* collapsed rubble      */
+#define RADIATION_TILE (TILE_ANIM | RADIOACTIVE)         /* meltdown fallout      */
+#define FLOOD_TILE     (TILE_ANIM | FLOOD)               /* flood water           */
 
 /* Earthquake (MakeEarthquake): shake the screen and damage 300..1000 random tiles;
    vulnerable ones catch fire (every 4th) or collapse to rubble. */
@@ -60,4 +61,100 @@ void make_explosion(int x, int y)
         if (sim_reinit_request != SIM_NONE) return;
         task_yield(1);
     }
+}
+
+/* Nuclear-meltdown blast at (x,y): explosion sprite, a 4x4 fire core, and 200 fallout
+   tiles scattered over the surrounding 40x30 area (non-zone burnable/empty land only). */
+void do_meltdown(short x, short y)
+{
+    int i, dx, dy;
+
+    g_sprite_frame[7] = 1;
+    g_sprite_x[7] = x << 3;
+    g_sprite_y[7] = y << 3;
+    for (dx = 0; dx < 4; dx++)                           /* 4x4 fire core */
+        for (dy = 0; dy < 4; dy++)
+            map_col_ptrs[x - 1 + dx][y - 1 + dy] = FIRE_TILE(Rand(3));
+
+    for (i = 0; i < 200; i++) {                          /* scatter fallout */
+        int tx, ty;
+        if ((i & 0x1f) == 0x1f) task_yield(0);
+        tx = Rand(40) + x - 20;
+        ty = Rand(30) + y - 15;
+        if (tx >= 0 && tx < 0x77 && ty >= 0 && ty < 99) {
+            TILE_TYPE *t = &map_col_ptrs[tx][ty];
+            if (!(*t & TILE_ZONE) && ((*t & TILE_BURNABLE) || *t == DIRT))
+                *t = RADIATION_TILE;
+        }
+    }
+    g_message_x = x;
+    g_message_y = y;
+    set_message(MSG_NOTICE_MELTDOWN);
+}
+
+/* Trigger a flood (MakeFlood): find a random river-edge tile, then flood the first
+   adjacent bare/developed tile - which starts g_flood_timer for do_flood to spread. */
+void make_flood(void)
+{
+    int tries, i;
+
+    play_sfx(SND_FLOOD);
+    for (tries = 0; tries < 300; tries++) {
+        int sx, sy;
+        uint type;
+        if ((tries & 0x1f) == 0x1f) task_yield(0);
+        sx = Rand(0x77);
+        sy = Rand(99);
+        type = map_col_ptrs[sx][sy] & TILE_TYPEMASK;
+        if (type < FIRSTRIVEDGE || type > LASTRIVEDGE) continue;   /* must be a water edge */
+        for (i = 0; i < 4; i++) {
+            int x = flood_seed_dx[i] + sx;
+            int y = flood_seed_dy[i] + sy;
+            TILE_TYPE *t;
+            if (in_map_bounds(x, y) == NO) continue;
+            t = &map_col_ptrs[x][y];
+            if (*t == DIRT || ((*t & TILE_BULLDOZABLE) && (*t & TILE_BURNABLE))) {
+                *t = FLOOD_TILE;
+                g_flood_timer = 30;
+                play_sfx(SND_FLOOD);
+                send_message_at(MSG_FLOOD, x, y);
+                return;
+            }
+        }
+    }
+}
+
+/* Fire the loaded scenario's scripted disaster when its countdown elapses, then tick the
+   countdown down (clearing the scenario when it reaches 0). */
+void do_scenario_disaster(void)
+{
+    if (g_disaster_event != SCENARIO_DULLSVILLE) {       /* Dullsville has no disaster */
+        switch (g_disaster_event) {
+        case SCENARIO_SAN_FRANCISCO:
+            if (g_disaster_wait == 1) make_earthquake();
+            break;
+        case SCENARIO_HAMBURG: {                         /* firestorm: 4 explosions */
+            int x = Rand(100) + 10, y = Rand(90) + 5, n;
+            for (n = 0; n < 4; n++)
+                if ((sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) == SIM_NONE)
+                    make_explosion(x, y);
+            break;
+        }
+        case SCENARIO_TOKYO:
+            if (g_disaster_wait == 1) spawn_monster();
+            break;
+        case SCENARIO_BOSTON:
+            if (g_disaster_wait == 1) make_meltdown();   /* the plant-finding scanner (asm) */
+            break;
+        case SCENARIO_RIO:
+            if (g_disaster_wait % 24 == 0) make_flood();
+            break;
+        default:                                         /* Bern, Detroit: no scripted disaster */
+            break;
+        }
+    }
+    if (g_disaster_wait == 0)
+        g_disaster_event = SCENARIO_NONE;
+    else
+        g_disaster_wait--;
 }
