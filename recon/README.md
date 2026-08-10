@@ -35,8 +35,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   `src/tiles.c` (tile predicates/accessors), `src/eval.c` (zone demand scoring),
   `src/problems.c` (the SendMessages advisory dispatcher), `src/finance.c` (yearly
   taxation + budget funding allocation), `src/budget_dialog.c` (budget dialog population,
-  tree 14) — faithful, readable C with the artifacts removed, using the TILE_TYPE/TILE_FLAGS
-  enums (never raw hex).
+  tree 14), `src/special_zones.c` (seaport/airport/power/fire/police/stadium/nuclear
+  per-tick handlers + fire_zone damage) — faithful, readable C with the artifacts removed,
+  using the TILE_TYPE/TILE_FLAGS enums (never raw hex).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
