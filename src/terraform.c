@@ -1,13 +1,14 @@
 /*
  * terraform.c - Terrain generation  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile (all three are C - they open with LINK).
- * Part of the random-map generator: scatter lakes, splash clumps of trees, then tidy
- * the raw river-fill and tree markers into the correct edge tiles by looking at each
- * tile's 4 neighbours.
+ * Hand-cleaned from the Ghidra decompile.  The full random-map generator: generate_terrain
+ * dispatches to make_island or the river/lake/tree passes (set_river_start, do_rivers ->
+ * do_big_river/do_small_river -> plot_big_river/plot_small_river over the brush patterns,
+ * make_lakes, do_trees -> tree_splash), then smooth_river / smooth_trees tidy the raw fill
+ * and tree markers into the correct edge tiles by looking at each tile's 4 neighbours.
  *
- * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
- * (make_island, do_rivers, do_trees and generate_terrain are assembly - asm/*.)
+ * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.  The generator
+ * entry points are frameless C (void/no-arg, so no LINK frame).
  */
 #include "../include/simcity.h"
 
@@ -132,5 +133,144 @@ void tree_splash(short x, short y)
             return;
         if (map_col_ptrs[g_gen_x][g_gen_y] == DIRT)
             map_col_ptrs[g_gen_x][g_gen_y] = WOODS | WOODS_FLAGS;
+    }
+}
+
+/* ---------------------------------------------- terrain generator (frameless C: no LINK frame) */
+
+/* Stamp the 9x9 big-river brush from big_river_pattern[] at the current pen (g_gen_x,g_gen_y). */
+void plot_big_river(void)
+{
+    short *pat = big_river_pattern;
+    int dx, dy;
+
+    for (dx = 0; dx < 9; dx++)
+        for (dy = 0; dy < 9; dy++)
+            put_river_tile(*pat++, dx, dy);
+}
+
+/* Stamp the 6x6 small-river brush from small_river_pattern[] at the current pen. */
+void plot_small_river(void)
+{
+    short *pat = small_river_pattern;
+    int dx, dy;
+
+    for (dx = 0; dx < 6; dx++)
+        for (dy = 0; dy < 6; dy++)
+            put_river_tile(*pat++, dx, dy);
+}
+
+/* Random-walk a big river across the map: plot the brush, wobble the heading, and occasionally
+   snap back to the base direction, until the pen leaves the map. */
+void do_big_river(void)
+{
+    while (in_map_bounds(g_gen_x + 4, g_gen_y + 4) != NO) {
+        plot_big_river();
+        if (sim_rand(10) > 4) g_river_dir++;
+        if (sim_rand(10) > 4) g_river_dir--;
+        if (sim_rand(10) == 0) g_river_dir = g_river_dir2;
+        move_river_pos(g_river_dir);
+    }
+}
+
+/* As do_big_river, but the narrow brush and slightly different wobble odds. */
+void do_small_river(void)
+{
+    while (in_map_bounds(g_gen_x + 3, g_gen_y + 3) != NO) {
+        plot_small_river();
+        if (sim_rand(10) > 5) g_river_dir++;
+        if (sim_rand(10) > 5) g_river_dir--;
+        if (sim_rand(0xc) == 0) g_river_dir = g_river_dir2;
+        move_river_pos(g_river_dir);
+    }
+}
+
+/* Pick a random river source near the map centre and park the pen there. */
+void set_river_start(void)
+{
+    g_river_start_x = sim_rand(0x28) + 0x28;
+    g_river_start_y = sim_rand(0x21) + 0x21;
+    g_gen_x = g_river_start_x;
+    g_gen_y = g_river_start_y;
+}
+
+/* Draw the main river system: two big rivers from the source in opposite directions, then a
+   small tributary. */
+void do_rivers(void)
+{
+    g_river_dir = sim_rand(3);
+    g_river_dir2 = g_river_dir;
+    do_big_river();
+
+    g_gen_x = g_river_start_x;
+    g_gen_y = g_river_start_y;
+    g_river_dir ^= 4;                                /* opposite heading for the second branch */
+    g_river_dir2 = g_river_dir;
+    do_big_river();
+
+    g_gen_x = g_river_start_x;
+    g_gen_y = g_river_start_y;
+    g_river_dir2 = sim_rand(3);
+    do_small_river();
+}
+
+/* Scatter rand(100)+50 clumps of woods across the map, then smooth the tree edges twice. */
+void do_trees(void)
+{
+    int n = sim_rand(100) + 0x32, i;
+
+    for (i = 0; i < n; i++)
+        tree_splash(sim_rand(0x77), sim_rand(99));
+    smooth_trees();
+    smooth_trees();
+}
+
+/* Generate an island map: fill with water, carve a dirt interior, then ring the edges with big
+   and small rivers before smoothing and planting trees. */
+void make_island(void)
+{
+    short *p;
+    int x, y;
+
+    memsetw(map_col_ptrs[0], RIVER, 12000);         /* whole map to water */
+    p = map_col_ptrs[5] + 5;                         /* carve the dirt interior (5..0x72, 5..0x5e) */
+    for (x = 5; x < 0x73; x++) {
+        short *q = p;
+        for (y = 5; y < 0x5f; y++)
+            *q++ = DIRT;
+        p += 100;
+    }
+    for (x = 0; x < 0x73; x += 2) {                  /* rivers along the top and bottom edges */
+        g_gen_x = x;
+        g_gen_y = rand_min2(0x12);        plot_big_river();
+        g_gen_y = 0x5a - rand_min2(0x12); plot_big_river();
+        g_gen_y = 0;                      plot_small_river();
+        g_gen_y = 0x5e;                   plot_small_river();
+    }
+    for (y = 0; y < 0x5f; y += 2) {                  /* rivers along the left and right edges */
+        g_gen_y = y;
+        g_gen_x = rand_min2(0x12);        plot_big_river();
+        g_gen_x = 0x6e - rand_min2(0x12); plot_big_river();
+        g_gen_x = 0;                      plot_small_river();
+        g_gen_x = 0x72;                   plot_small_river();
+    }
+    smooth_river();
+    do_trees();
+}
+
+/* Generate a fresh map: 1-in-10 it is an island, otherwise clear to dirt and lay a river
+   system, lakes, and trees.  Seeds the terrain RNG from the VBL tick counter. */
+void generate_terrain(void)
+{
+    g_terrain_seed = (short)(g_vbl_ticks >> 16);
+    if (sim_rand(10) == 0) {
+        make_island();
+    } else {
+        memsetw(map_col_ptrs[0], DIRT, 12000);       /* clear the whole map */
+        set_river_start();
+        do_rivers();
+        make_lakes();
+        smooth_river();
+        do_trees();
     }
 }

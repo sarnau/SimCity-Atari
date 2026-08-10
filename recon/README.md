@@ -40,8 +40,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   tree 14), `src/special_zones.c` (seaport/airport/power/fire/police/stadium/nuclear
   per-tick handlers + fire_zone damage), `src/bridge.c` (drawbridge raise/lower
   animation), `src/mapscan.c` (the per-tile dispatcher + the pop-density and
-  pollution/land-value overlay scans), `src/terraform.c` (map-generator lakes +
-  tree-splash random walk + river/tree edge smoothing), `src/zone_build.c` (zone grow/decline building placement +
+  pollution/land-value overlay scans), `src/terraform.c` (the full map generator:
+  generate_terrain/make_island, the river random-walk + brush plotters, lakes, tree-splash,
+  and river/tree edge smoothing), `src/zone_build.c` (zone grow/decline building placement +
   industrial smoke animation), `src/rci.c` (the RCI demand engine sim_frame, with all FFP
   constants decoded) — faithful, readable C with the artifacts
   removed, using the TILE_TYPE/TILE_FLAGS enums (never raw hex).

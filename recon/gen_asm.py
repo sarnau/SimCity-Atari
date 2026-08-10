@@ -54,6 +54,8 @@ C_NO_LINK = {
     "gen_airport_sprites", "draw_sprite_map_markers",
     "announce_city_growth", "eval_vote", "calc_traffic_average", "calc_com_rate",
     "smooth_police_effect", "decay_traffic",
+    "generate_terrain", "make_island", "set_river_start", "do_rivers", "do_big_river",
+    "do_small_river", "plot_big_river", "plot_small_river", "do_trees",
 }
 
 def is_asm(addr):
