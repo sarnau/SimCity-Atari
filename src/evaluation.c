@@ -121,3 +121,19 @@ void calc_city_value(void)
          (long)fire_station_count   * 1000  + (long)police_station_count * 1000  +
          (long)rail_total           * 10    + (long)road_total           * 5) * 1000;
 }
+
+/* Reset the evaluation to its zeroed defaults (empty city).  Frameless C - no LINK frame. */
+void eval_init(void)
+{
+    votes_yes = 0;
+    votes_no = 0;
+    city_pop = 0;
+    city_pop_delta = 0;
+    city_assessed_value = 0;
+    city_class = 0;
+    city_score = 500;
+    city_score_delta = 0;
+    g_eval_valid = YES;
+    memsetw(g_problem_votes, 0, 10);
+    memsetw(g_problem_order, 0, 4);
+}
