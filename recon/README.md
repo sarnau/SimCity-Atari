@@ -56,7 +56,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   `src/city_dialogs.c` (new-city, zone-query and yearly-evaluation dialogs),
   `src/edit_window.c` (the main editor window loop, keyboard/tool handling, and the
   tool drag-placement interaction), `src/notice.c` (the pending-notice flasher +
-  scrolling-ticker loader).
+  scrolling-ticker loader), `src/map_view.c` (editor map-view pan/centre, scroll-bar +
+  affordable-tool sync, the sim scan-cursor step, and the overlay-cell -> query-level map).
 - **Rendering-pipeline C** — `src/render.c` (the GEM USERDEF image callback, Cohen-Sutherland
   line clipping, the map/minimap view boxes, the go-to blink, and the zone/stadium/anim tile
   stampers).  The heavy raster primitives (blit_bitmap, blit_offscreen[_masked], draw_map_tile,

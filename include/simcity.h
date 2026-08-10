@@ -1043,7 +1043,7 @@ ulong collect_tax(void);   /* 0x33f00 */
 void map_scan(void);   /* 0x341ac */
 void do_rail(void);   /* 0x342e4 */
 void do_rad_tile(void);   /* 0x343a0 */
-long move_sim_pos(int dir);   /* 0x343d4 */
+short move_sim_pos(int dir);   /* 0x343d4 - 1 if the cursor moved, 0 if clamped at an edge */
 void do_disasters(void);   /* 0x34478 */
 ulong do_scenario_disaster(void);   /* 0x345ca */
 void make_meltdown(void);   /* 0x346fc */
