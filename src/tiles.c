@@ -42,3 +42,19 @@ uint update_tile_power(void)
                                           : (g_cur_tile_raw & ~TILE_POWERED);
     return powered;
 }
+
+/* Zone-class predicates: is a tile in the residential / commercial / industrial range. */
+BOOL is_residential_tile(TILE_TYPE tile) { return (tile >= 0xf4  && tile <= 0x1a6) ? YES : NO; }
+BOOL is_commercial_tile(TILE_TYPE tile)  { return (tile >= 0x1a7 && tile <= 0x263) ? YES : NO; }
+BOOL is_industrial_tile(TILE_TYPE tile)  { return (tile >= 0x264 && tile <= 0x2b4) ? YES : NO; }
+
+/* Population contributed by a zone tile: empty residential counts nearby houses;
+   developed residential uses tile density; commercial/industrial use their level x8. */
+int get_tile_population(TILE_TYPE tile)
+{
+    if (tile == FREEZ)      return res_zone_pop();
+    if (tile < 0x1a7)       return res_tile_density(tile);   /* residential */
+    if (tile < 0x264)       return com_pop_level(tile) << 3; /* commercial  */
+    if (tile < 0x2b5)       return ind_pop_level(tile) << 3; /* industrial  */
+    return 0;
+}
