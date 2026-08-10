@@ -52,6 +52,8 @@ C_NO_LINK = {
     "do_explosion", "do_tornado_sprite", "do_monster_sprite", "update_helicopter",
     "update_airplane", "spawn_ship", "make_tornado", "make_air_crash", "dist_to_sprite",
     "gen_airport_sprites", "draw_sprite_map_markers",
+    "announce_city_growth", "eval_vote", "calc_traffic_average", "calc_com_rate",
+    "smooth_police_effect", "decay_traffic",
 }
 
 def is_asm(addr):

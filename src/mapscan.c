@@ -345,3 +345,20 @@ void pop_density_scan(void)
     }
     power_stack_num = sp;
 }
+
+/* Age the 60x50 traffic-density overlay each cycle: clear tiny values, else subtract 24
+   (or 34 for heavy traffic >= 201).  Frameless C - no LINK frame. */
+void decay_traffic(void)
+{
+    byte *p = traffic_density_ptrs[0];
+    int i;
+
+    for (i = 0; i < 3000; i++, p++) {
+        if ((i & 0x7f) == 0x7f) task_yield(0);
+        if (*p != 0) {
+            if (*p < 25)       *p = 0;
+            else if (*p < 201) *p -= 24;
+            else               *p -= 34;
+        }
+    }
+}

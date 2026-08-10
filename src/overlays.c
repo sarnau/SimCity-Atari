@@ -153,3 +153,37 @@ void smooth_map2(void)
         }
     }
 }
+
+/* Build the 15x13 commercial-desirability map: proximity to the city centre scaled by
+   residential population.  NB: the original computes the y-distance from centre too but then
+   discards it, so the falloff is along the x axis only. */
+void calc_com_rate(void)
+{
+    int x, y;
+
+    for (x = 0; x < 15; x++) {
+        if ((x & 7) == 7) task_yield(0);
+        for (y = 0; y < 13; y++) {
+            int dist = g_city_center_x - x;
+            int rate;
+
+            if (dist < 0) dist = -dist;
+            rate = res_pop / 300;
+            if (rate > 30) rate = 30;
+            rate *= 15 - dist;
+            if (rate > 500) rate = 500;
+            g_com_rate_map[x][y] = rate;
+        }
+    }
+}
+
+/* Spread the fire coverage (smooth_coverage_map x3) into the fire-map view for the minimap.
+   (Named "police" but operates on the fire map - historical.) */
+void smooth_police_effect(void)
+{
+    smooth_coverage_map();
+    smooth_coverage_map();
+    smooth_coverage_map();
+    memcpy((char *)g_fire_map_view, (char *)g_fire_map, 0x186);
+    g_new_map_flags[9] = 1;
+}

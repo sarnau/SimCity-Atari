@@ -137,3 +137,63 @@ void eval_init(void)
     memsetw(g_problem_votes, 0, 10);
     memsetw(g_problem_order, 0, 4);
 }
+
+/* Every 4th tick, recompute total population and fire a one-time milestone notice the first
+   time it crosses 2k / 10k / 50k / 100k / 500k.  Frameless C - no LINK frame. */
+void announce_city_growth(void)
+{
+    long pop = g_last_city_pop;
+
+    if ((sim_clock & 3) == 0) {
+        MSG msg = MSG_NONE;
+
+        pop = (long)(res_pop + com_pop * 8 + ind_pop * 8) * 20;
+        if (g_last_city_pop != 0) {
+            if (g_last_city_pop < 2000   && pop >= 2000)   msg = MSG_POP_2000;
+            if (g_last_city_pop < 10000  && pop >= 10000)  msg = MSG_POP_10000;
+            if (g_last_city_pop < 50000  && pop >= 50000)  msg = MSG_POP_50000;
+            if (g_last_city_pop < 100000 && pop >= 100000) msg = MSG_POP_100000;
+            if (g_last_city_pop < 500000 && pop >= 500000) msg = MSG_POP_500000;
+        }
+        if (msg != MSG_NONE && msg != g_last_milestone) {
+            send_message(-msg);                      /* milestone codes post as notices */
+            play_sfx(SND_MILESTONE);
+            g_last_milestone = msg;
+        }
+    }
+    g_last_city_pop = pop;
+}
+
+/* Approval poll: 100 citizens each vote yes if a random 0..999 roll falls under the city score. */
+void eval_vote(void)
+{
+    int yes = 0, no = 0, i;
+    short score = city_score;
+
+    for (i = 0; i < 100; i++) {
+        if (Rand(1000) < score) yes++;
+        else                    no++;
+    }
+    votes_yes = yes;
+    votes_no = no;
+}
+
+/* Average traffic density over developed land (Micropolis AverageTrf), scaled by 2.4. */
+ulong calc_traffic_average(void)
+{
+    byte *lval = land_value_ptrs[0];
+    byte *traf = traffic_density_ptrs[0];
+    long sum = 0, avg;
+    int  count = 1, i;
+
+    for (i = 3000; i != 0; i--, lval++, traf++) {
+        if (((i - 1) & 0x7f) == 0x7f) task_yield(0);
+        if (*lval != 0) {                            /* only count developed tiles */
+            sum += *traf;
+            count++;
+        }
+    }
+    avg = ldiv(sum, count);
+    traffic_average = (short)((double)avg * 2.4);    /* FFP 0x9999A442 = 2.4 */
+    return traffic_average;
+}
