@@ -33,16 +33,20 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   `src/disasters.c` (earthquake + explosion), `src/zones.c` (R/C/I zone handlers +
   population helpers), `src/sprites.c` (sprite direction/spawn + train movement),
   `src/tiles.c` (tile predicates/accessors), `src/eval.c` (zone demand scoring),
-  `src/problems.c` (the SendMessages advisory dispatcher) — faithful, readable C with the
-  artifacts removed, using the TILE_TYPE/TILE_FLAGS enums (never raw hex).
+  `src/problems.c` (the SendMessages advisory dispatcher), `src/finance.c` (yearly
+  taxation + budget funding allocation), `src/budget_dialog.c` (budget dialog population,
+  tree 14) — faithful, readable C with the artifacts removed, using the TILE_TYPE/TILE_FLAGS
+  enums (never raw hex).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
   plus the asm helpers split out of the C modules above (traffic/disasters/zones/sprites/
   tiles/eval/problems `.s`).
 - Fixed several Ghidra mislabels along the way: census R/C/I sectors; `g_pollution_ramp`
-  vs `g_pollution_average`; the MSG enum's 20 negative notice ids; and the `connect_tile`
-  dispatch, which the decompiler had keyed on `lay_doze`'s return instead of the command.
+  vs `g_pollution_average`; the MSG enum's 20 negative notice ids; the `connect_tile`
+  dispatch, which the decompiler had keyed on `lay_doze`'s return instead of the command;
+  `g_tax_rate_accum` (a second global mislabeled `g_tax_fund`); and the
+  `format_dollars`/`format_int_rjust` prototypes (dest buffer is arg 1, not the value).
 
 ## Library provenance (identified & source-matched)
 - crt0 + string/mem + long-math = **dLibs 1.2** (Sozobon, Johann Ruegg)
