@@ -84,3 +84,60 @@ short handle_dialog_key(OBJECT *tree, short *out_obj)
     }
     return 0;
 }
+
+/* Drive a modal dialog in the shared dialog window (WIN_BUDGET slot).  phase bits:
+   1 = open, 2 = run the event loop, 4 = close.  The loop auto-closes after timeout_sec
+   seconds of inactivity, and objects with a non-zero ob_type high byte auto-advance via
+   wait_event2.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
+   power-plant/notice/copy-protection dialogs. */
+short run_window_dialog(OBJECT *tree, short timeout_sec, void *arg3, ushort phase)
+{
+    WINDOW *w = &g_window_table[WIN_BUDGET];
+    long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
+    short obj = 0;
+
+    if (phase & 1) {                                     /* open */
+        w->tree = tree;
+        form_center(tree, &w->rect.g_x, &w->rect.g_y, &w->rect.g_w, &w->rect.g_h);
+        open_window(WIN_BUDGET, arg3);
+        objc_draw(tree, 0, 8, w->rect.g_x, w->rect.g_y, w->rect.g_w, w->rect.g_h);
+        wind_update(BEG_MCTRL);
+    }
+
+    if (phase & 2) {                                     /* run */
+        short msg_buf[8];
+        for (;;) {
+            long start = g_vbl_ticks;
+            uint type;
+            while ((ulong)(g_vbl_ticks - start) < (ulong)timeout) {
+                EVNT_MASK ev;
+                obj = 0;
+                ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
+                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, msg_buf, 0, 0,
+                                &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                                &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg_buf);
+                if (ev & MU_KEYBD) {
+                    if (handle_dialog_key(tree, &obj) != 0) break;
+                    start = g_vbl_ticks;
+                }
+                if (ev & MU_BUTTON) {
+                    obj = objc_find(tree, 0, 8, g_ev_mouse_x, g_ev_mouse_y);
+                    if (obj != -1 && handle_form_object(tree, &obj) != NO) break;
+                    start = g_vbl_ticks;
+                }
+                task_yield(0);
+            }
+            type = tree[obj].ob_type;
+            if ((type & 0xff00) == 0) break;             /* no auto-advance: done */
+            wait_event2(tree, obj, type >> 8);
+        }
+    }
+
+    if (phase & 4) {                                     /* close */
+        wind_update(END_MCTRL);
+        close_window(WIN_BUDGET, arg3);
+        obj_deselect(tree, obj);
+        redraw_all_windows();
+    }
+    return obj;
+}
