@@ -2,14 +2,14 @@
  * sprites.c - Sprite direction, spawning, drawing and train movement
  *             (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile: sprite direction, train/ship movement,
- * the monster spawn, vehicle crashes, the clipped sprite blitter, the ship/helicopter/
- * airplane spawn generators, the collision/geometry helpers, and the fire/explosion
- * spawners.  Directions use the SPRITE_DIR8 (8-way, 1..8) and TRAIN_DIR (4-way + stopped)
- * enums; sprite slots are indexed by SPRITE_TYPE.  Sozobon C: int = 16-bit.
- *
- * (dist_to_sprite, gen_airport_sprites, spawn_ship, make_tornado and the monster/tornado/
- * explosion/helicopter/airplane movers are hand-written assembly - asm/*.)
+ * Hand-cleaned from the Ghidra decompile: sprite direction, train/ship movement, the monster
+ * spawn, vehicle crashes, the clipped sprite blitter, the spawn generators, the collision/
+ * geometry helpers, the fire/explosion spawners, and the per-frame movers for every sprite
+ * (monster/tornado/explosion/helicopter/airplane, spawn_ship, dist_to_sprite,
+ * gen_airport_sprites, draw_sprite_map_markers).  The whole sprite subsystem is C - the movers
+ * are frameless (register-variable locals, no LINK frame).  Directions use the SPRITE_DIR8
+ * (8-way, 1..8) and TRAIN_DIR (4-way + stopped) enums; slots are indexed by SPRITE_TYPE.
+ * Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 
@@ -399,4 +399,278 @@ void draw_all_sprites(void)
     }
     if (g_sprite_frame[SPRITE_AIRPLANE])
         draw_sprite(SPRITE_AIRPLANE, g_sprite_frame[SPRITE_AIRPLANE], g_sprite_x[SPRITE_AIRPLANE], g_sprite_y[SPRITE_AIRPLANE]);
+}
+
+/* ----------------------------------------------- sprite movers (frameless C: no LINK frame) */
+
+/* Explosion sprite: advance the animation every other cycle (announce + boom on the first
+   frame); when it finishes, ignite fires at its centre and four diagonals. */
+void do_explosion(void)
+{
+    if ((g_sprite_cycle & 1) == 0) {
+        if (g_sprite_frame[SPRITE_EXPLOSION] == 1) {
+            play_sfx(SND_EXPLOSION);
+            send_disaster_message(MSG_EXPLOSION, g_sprite_x[SPRITE_EXPLOSION] >> 4,
+                                                 g_sprite_y[SPRITE_EXPLOSION] >> 4);
+        }
+        g_sprite_frame[SPRITE_EXPLOSION]++;
+    }
+    if (g_sprite_frame[SPRITE_EXPLOSION] > 5) {
+        int x = g_sprite_x[SPRITE_EXPLOSION], y = g_sprite_y[SPRITE_EXPLOSION];
+        g_sprite_frame[SPRITE_EXPLOSION] = 0;
+        make_explosion_at(x, y);
+        make_explosion_at(x - 0x10, y - 0x10);
+        make_explosion_at(x + 0x10, y - 0x10);
+        make_explosion_at(x - 0x10, y + 0x10);
+        make_explosion_at(x + 0x10, y + 0x10);
+    }
+}
+
+/* Tornado: cycle its frames, count down its life, crash any aircraft/ship/train it touches,
+   drift randomly, stomp a tile, and despawn off-map or when its time is up. */
+void do_tornado_sprite(void)
+{
+    short r;
+
+    if (g_sprite_frame[SPRITE_TORNADO] < 3) g_sprite_frame[SPRITE_TORNADO]++;
+    else                                    g_sprite_frame[SPRITE_TORNADO] = 1;
+    if (g_tornado_count != 0) g_tornado_count--;
+
+    if (check_sprite_collision(SPRITE_TORNADO, SPRITE_AIRPLANE))   do_sprite_crash(SPRITE_AIRPLANE);
+    if (check_sprite_collision(SPRITE_TORNADO, SPRITE_HELICOPTER)) do_sprite_crash(SPRITE_HELICOPTER);
+    if (check_sprite_collision(SPRITE_TORNADO, SPRITE_SHIP))       do_sprite_crash(SPRITE_SHIP);
+    if (check_sprite_collision(SPRITE_TORNADO, SPRITE_TRAIN))      do_sprite_crash(SPRITE_TRAIN);
+
+    r = Rand2(5);
+    g_sprite_x[SPRITE_TORNADO] += tornado_dx[r];
+    g_sprite_y[SPRITE_TORNADO] += tornado_dy[r];
+    if (is_sprite_off_map(SPRITE_TORNADO))
+        g_sprite_frame[SPRITE_TORNADO] = 0;
+    if (g_tornado_count == 0 && Rand2(500) == 0)
+        g_sprite_frame[SPRITE_TORNADO] = 0;
+    destroy_tile_at(g_sprite_x[SPRITE_TORNADO] - 0x1c, g_sprite_y[SPRITE_TORNADO] + 0x1c);
+}
+
+/* Move the monster (GodZilla): step the 3-phase turn animation, home toward the pollution peak
+   then back to its start, occasionally turn (or lurch into an "attract" frame with a roar),
+   crash aircraft/ship/train, and stomp the tile under it.  Despawns off-map, or on water once
+   its timer expires. */
+void do_monster_sprite(void)
+{
+    int  group;
+    uint sub;
+    SPRITE_DIR8 dir;
+
+    if (g_monster_sound_count != 0) g_monster_sound_count--;
+
+    group = (g_sprite_frame[SPRITE_MONSTER] - 1) / 3;
+    if (group < 4) {                                 /* one of the four heading groups */
+        int phase = (g_sprite_frame[SPRITE_MONSTER] - 1) % 3;
+        if (phase == 2) g_monster_turn_flag = 0;
+        if (phase == 0) g_monster_turn_flag = 1;
+        sub = g_monster_turn_flag ? phase + 1 : phase - 1;
+
+        get_sprite_dir(g_sprite_x[SPRITE_MONSTER], g_sprite_y[SPRITE_MONSTER],
+                       g_monster_dest_x, g_monster_dest_y);         /* refresh g_sprite_dist */
+        if (g_sprite_dist < 60) {
+            if (g_monster_home_flag != 0) {          /* back home: leave */
+                g_sprite_frame[SPRITE_MONSTER] = 0;
+                return;
+            }
+            g_monster_home_flag = 1;                 /* reached target: head home */
+            g_monster_dest_x = g_monster_home_x;
+            g_monster_dest_y = g_monster_home_y;
+        }
+        dir = get_sprite_dir(g_sprite_x[SPRITE_MONSTER], g_sprite_y[SPRITE_MONSTER],
+                             g_monster_dest_x, g_monster_dest_y);
+        if (((dir - DIR8_N) >> 1) != group && Rand2(10) == 0) {     /* occasionally turn */
+            sub = Rand2(1) ? monster_turn_dir_a[group] : monster_turn_dir_b[group];
+            group = 4;
+            if (g_monster_sound_count == 0) {
+                play_sfx(SND_MONSTER);
+                g_monster_sound_count = 100;
+            }
+        }
+    } else {                                         /* frames 13..16: the "attract" lurch */
+        group = 4;
+        sub = (g_sprite_frame[SPRITE_MONSTER] - 13) & 3;
+        if (Rand2(3) == 0) {
+            int f = Rand2(1) ? monster_attract_frame_a[sub] : monster_attract_frame_b[sub];
+            group = (f - 1) / 3;
+            sub = (f - 1) % 3;
+        }
+    }
+
+    g_sprite_frame[SPRITE_MONSTER] = sub + group * 3 + 1;
+    if (g_sprite_frame[SPRITE_MONSTER] > 0x10) g_sprite_frame[SPRITE_MONSTER] = 0x10;
+    g_sprite_x[SPRITE_MONSTER] += monster_dx[group];
+    g_sprite_y[SPRITE_MONSTER] += monster_dy[group];
+    if (g_monster_count != 0) g_monster_count--;
+
+    {
+        TILE_TYPE tile = get_tile_at_pixel(g_sprite_x[SPRITE_MONSTER], g_sprite_y[SPRITE_MONSTER]);
+        if (tile == UNKNOWN)
+            g_sprite_frame[SPRITE_MONSTER] = 0;
+        else if (tile == RIVER && g_monster_count == 0)
+            g_sprite_frame[SPRITE_MONSTER] = 0;
+    }
+    if (check_sprite_collision(SPRITE_MONSTER, SPRITE_AIRPLANE))   do_sprite_crash(SPRITE_AIRPLANE);
+    if (check_sprite_collision(SPRITE_MONSTER, SPRITE_HELICOPTER)) do_sprite_crash(SPRITE_HELICOPTER);
+    if (check_sprite_collision(SPRITE_MONSTER, SPRITE_SHIP))       do_sprite_crash(SPRITE_SHIP);
+    if (check_sprite_collision(SPRITE_MONSTER, SPRITE_TRAIN))      do_sprite_crash(SPRITE_TRAIN);
+    destroy_tile_at(g_sprite_x[SPRITE_MONSTER], g_sprite_y[SPRITE_MONSTER] + 0x10);
+}
+
+/* Fly the helicopter: report heavy traffic under it (throttled), steer toward its destination
+   every 4th cycle, and head home / despawn when its fuel runs out near its base. */
+void update_helicopter(void)
+{
+    SPRITE_DIR8 target;
+
+    if (g_heli_traffic_cooldown != 0) g_heli_traffic_cooldown--;
+    if (g_heli_count != 0)            g_heli_count--;
+    if (g_heli_count == 0) {                          /* out of fuel: aim for home */
+        g_chopper_dest_x = g_heli_dest_x;
+        g_chopper_dest_y = g_heli_home_y;
+    }
+    if (g_sprite_dist < 0x1e && g_heli_count == 0) {  /* arrived home: land */
+        g_sprite_frame[SPRITE_HELICOPTER] = 0;
+        return;
+    }
+
+    if (g_heli_traffic_cooldown == 0) {               /* look at the traffic under the chopper */
+        int tx = g_sprite_x[SPRITE_HELICOPTER] >> 5;
+        int ty = g_sprite_y[SPRITE_HELICOPTER] >> 5;
+        if (tx > 0x3b || tx < 0) tx = 0;
+        if (ty > 0x31 || ty < 0) ty = 0;
+        if (traffic_density_ptrs[tx][ty] > 0xa0) {
+            send_disaster_message(MSG_HEAVY_TRAFFIC, tx * 2, ty * 2);
+            g_heli_traffic_cooldown = 400;
+        }
+    }
+    if ((g_sprite_cycle & 3) == 0) {                  /* steer toward the destination */
+        target = get_sprite_dir(g_sprite_x[SPRITE_HELICOPTER], g_sprite_y[SPRITE_HELICOPTER],
+                                g_chopper_dest_x, g_chopper_dest_y);
+        g_sprite_frame[SPRITE_HELICOPTER] = turn_toward_dir(g_sprite_frame[SPRITE_HELICOPTER], target);
+    }
+    g_sprite_x[SPRITE_HELICOPTER] += heli_dx[g_sprite_frame[SPRITE_HELICOPTER]];
+    g_sprite_y[SPRITE_HELICOPTER] += heli_dy[g_sprite_frame[SPRITE_HELICOPTER]];
+}
+
+/* Fly the airplane: bank toward its destination (or fold up the take-off frames), pick a new
+   random destination when it arrives, crash into the helicopter, and despawn off-map. */
+void update_airplane(void)
+{
+    short frame = g_sprite_frame[SPRITE_AIRPLANE];
+
+    if (g_sprite_cycle % 5 == 0) {
+        if (g_sprite_frame[SPRITE_AIRPLANE] < 9) {   /* cruising: steer toward the destination */
+            SPRITE_DIR8 target = get_sprite_dir(g_sprite_x[SPRITE_AIRPLANE], g_sprite_y[SPRITE_AIRPLANE],
+                                                g_plane_dest_x, g_plane_dest_y);
+            g_sprite_frame[SPRITE_AIRPLANE] = turn_toward_dir(frame, target);
+        } else {                                     /* still climbing out: wind the frame down */
+            if (--g_sprite_frame[SPRITE_AIRPLANE] < 9)
+                g_sprite_frame[SPRITE_AIRPLANE] = 3;
+        }
+    }
+    frame = g_sprite_frame[SPRITE_AIRPLANE];
+    if (g_sprite_dist < 0x32) {                       /* arrived: pick a fresh destination */
+        g_plane_dest_x = Rand2(0x898);
+        g_plane_dest_y = Rand2(2000);
+    }
+    if (g_disasters_disabled == NO && check_sprite_collision(SPRITE_HELICOPTER, SPRITE_AIRPLANE)) {
+        do_sprite_crash(SPRITE_AIRPLANE);
+        g_sprite_frame[SPRITE_HELICOPTER] = 0;
+    } else {
+        g_sprite_x[SPRITE_AIRPLANE] += sprite_anim_tab_5fd78[frame];   /* dx table */
+        g_sprite_y[SPRITE_AIRPLANE] += plane_dx_tab[frame];            /* dy table */
+        if (is_sprite_off_map(SPRITE_AIRPLANE))
+            g_sprite_frame[SPRITE_AIRPLANE] = 0;
+    }
+}
+
+/* Try to launch the ship from a random map edge (1-in-3 chance per edge): scan that edge for an
+   open channel tile and place the ship there heading inward. */
+void spawn_ship(void)
+{
+    int i;
+
+    if (Rand(3) == 0)                                /* top edge -> heading south */
+        for (i = 4; i < 0x76; i++)
+            if (map_col_ptrs[i][0] == CHANNEL) { spawn_sprite(i, 0, DIR8_S); return; }
+    if (Rand(3) == 0)                                /* left edge -> heading east */
+        for (i = 1; i < 0x62; i++)
+            if (map_col_ptrs[0][i] == CHANNEL) { spawn_sprite(0, i, DIR8_E); return; }
+    if (Rand(3) == 0)                                /* bottom edge -> heading north */
+        for (i = 4; i < 0x76; i++)
+            if (map_col_ptrs[i][99] == CHANNEL) { spawn_sprite(i, 99, DIR8_N); return; }
+    if (Rand(3) == 0)                                /* right edge -> heading west */
+        for (i = 1; i < 0x62; i++)
+            if (map_col_ptrs[0x77][i] == CHANNEL) { spawn_sprite(0x77, i, DIR8_W); return; }
+}
+
+/* Spawn a tornado at a random spot if none is active. */
+void make_tornado(void)
+{
+    if (g_sprite_frame[SPRITE_TORNADO] != 0)
+        return;
+    g_sprite_x[SPRITE_TORNADO] = Rand2(1000) + 400;
+    g_sprite_y[SPRITE_TORNADO] = Rand2(600) + 100;
+    g_tornado_count = 200;
+    g_sprite_frame[SPRITE_TORNADO] = 1;
+    play_sfx(SND_TORNADO);
+    set_disaster_message(MSG_TORNADO, g_sprite_x[SPRITE_TORNADO] >> 4, g_sprite_y[SPRITE_TORNADO] >> 4);
+}
+
+/* Airplane crash disaster: if no plane is flying, drop an explosion at a random spot; otherwise
+   crash the current plane. */
+void make_air_crash(void)
+{
+    if (g_sprite_frame[SPRITE_AIRPLANE] == 0) {
+        g_sprite_x[SPRITE_EXPLOSION] = Rand2(1520) + 200;
+        g_sprite_y[SPRITE_EXPLOSION] = Rand2(1200) + 200;
+        g_sprite_frame[SPRITE_EXPLOSION] = 1;
+        set_disaster_message(MSG_PLANE_CRASH, g_sprite_x[SPRITE_EXPLOSION] >> 4,
+                                              g_sprite_y[SPRITE_EXPLOSION] >> 4);
+    } else {
+        do_sprite_crash(SPRITE_AIRPLANE);
+    }
+}
+
+/* Manhattan distance (in pixels) from the current scan tile to the ship sprite. */
+int dist_to_sprite(void)
+{
+    int dx = (sim_x * 16 < g_sprite_x[SPRITE_SHIP]) ? g_sprite_x[SPRITE_SHIP] - sim_x * 16
+                                                    : sim_x * 16 - g_sprite_x[SPRITE_SHIP];
+    int dy = (sim_y * 16 < g_sprite_y[SPRITE_SHIP]) ? g_sprite_y[SPRITE_SHIP] - sim_y * 16
+                                                    : sim_y * 16 - g_sprite_y[SPRITE_SHIP];
+    return dx + dy;
+}
+
+/* Airport per-tick: occasionally launch an airplane (1-in-5), else occasionally a helicopter. */
+void gen_airport_sprites(void)
+{
+    if (Rand(5) == 0)
+        generate_airplane(sim_x, sim_y);
+    else if (Rand(6) == 0)
+        generate_helicopter(sim_x, sim_y);
+}
+
+/* Stamp a minimap icon for every active sprite. */
+void draw_sprite_map_markers(void)
+{
+    if (g_sprite_frame[SPRITE_SHIP])
+        draw_map_icon8(g_minimap_bitmap, MAP_ICON_SHIP, g_sprite_x[SPRITE_SHIP] >> 7, g_sprite_y[SPRITE_SHIP] >> 4);
+    if (g_sprite_frame[SPRITE_TRAIN])
+        draw_map_icon8(g_minimap_bitmap, MAP_ICON_TRAIN, g_sprite_x[SPRITE_TRAIN] >> 7, g_sprite_y[SPRITE_TRAIN] >> 4);
+    if (g_sprite_frame[SPRITE_EXPLOSION])
+        draw_map_icon8(g_minimap_bitmap, MAP_ICON_EXPLOSION, g_sprite_x[SPRITE_EXPLOSION] >> 7, g_sprite_y[SPRITE_EXPLOSION] >> 4);
+    if (g_sprite_frame[SPRITE_MONSTER])
+        draw_map_icon8(g_minimap_bitmap, MAP_ICON_MONSTER, g_sprite_x[SPRITE_MONSTER] >> 7, g_sprite_y[SPRITE_MONSTER] >> 4);
+    if (g_sprite_frame[SPRITE_TORNADO])
+        draw_map_icon8(g_minimap_bitmap, MAP_ICON_TORNADO, g_sprite_x[SPRITE_TORNADO] >> 7, g_sprite_y[SPRITE_TORNADO] >> 4);
+    if (g_sprite_frame[SPRITE_HELICOPTER])
+        draw_map_icon8(g_minimap_bitmap, MAP_ICON_HELICOPTER, g_sprite_x[SPRITE_HELICOPTER] >> 7, g_sprite_y[SPRITE_HELICOPTER] >> 4);
+    if (g_sprite_frame[SPRITE_AIRPLANE])
+        draw_map_icon8(g_minimap_bitmap, MAP_ICON_AIRPLANE, g_sprite_x[SPRITE_AIRPLANE] >> 7, g_sprite_y[SPRITE_AIRPLANE] >> 4);
 }

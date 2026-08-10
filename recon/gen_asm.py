@@ -49,6 +49,9 @@ C_NO_LINK = {
     "init_power_scan", "init_scenario", "sim_reset_counters", "smooth_map2", "pack_misc_state",
     "do_sim_init", "main_task", "sim_control", "pop_density_scan",
     "task_current_task_index", "task_vbl_tick", "task_scheduler", "task_init", "task_shutdown",
+    "do_explosion", "do_tornado_sprite", "do_monster_sprite", "update_helicopter",
+    "update_airplane", "spawn_ship", "make_tornado", "make_air_crash", "dist_to_sprite",
+    "gen_airport_sprites", "draw_sprite_map_markers",
 }
 
 def is_asm(addr):
