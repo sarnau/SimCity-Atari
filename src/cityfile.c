@@ -161,3 +161,46 @@ short save_city(char *filename)
     menu_enable_item(MENU_SAVE);
     return 1;
 }
+
+/* Build a "<cwd>*.<ext>" wildcard path for the file selector. */
+void build_fsel_path(char *path, char *ext)
+{
+    get_cwd(path);
+    strcat(path, "*.");
+    strcat(path, ext);
+}
+
+/* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
+SCENARIO_ID select_scenario(void)
+{
+    SCENARIO_ID sel;
+
+    xbios(Setpalette, scenario_select_palette);
+    menu_bar(tree_2, 0);
+    form_dial(FMD_START, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    form_dial(FMD_GROW,  0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    objc_draw(dlg_scenario_select, 0, 8, 0, 0, 0x140, 200);
+    sel = form_do(dlg_scenario_select, 0) & 0x7fff;
+    form_dial(FMD_SHRINK, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    menu_bar(tree_2, 1);
+    form_dial(FMD_FINISH, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    obj_deselect(dlg_scenario_select, sel);
+    xbios(Setpalette, palette_65c86);
+    redraw_all_windows();
+    return sel;
+}
+
+/* Pick a scenario, load its bundled city file, and play its intro notice. */
+SCENARIO_ID load_scenario(void)
+{
+    SCENARIO_ID scene = select_scenario();
+
+    if (load_city(scenario_file_table[scene - SCENARIO_DULLSVILLE], scene) == 0)
+        return SCENARIO_NONE;
+
+    show_notice(-scene);                                 /* scenario intro (negative MSG) */
+    strcpy(g_city_filename + strlen(g_city_filename) - 3, "CTY");   /* save as .CTY, not the scenario */
+    g_auto_budget = NO;
+    menu_check_item();
+    return scene;
+}
