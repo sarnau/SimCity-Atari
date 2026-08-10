@@ -245,6 +245,17 @@ typedef struct TILE_IMG {
     ushort planes[16];   /* +0x00 */
 } TILE_IMG;   /* 32B */
 
+/* One row of the budget dialog (tree 14).  The four instances alias the fund
+   globals: alloc = g_*_fund_alloc, cost = g_*_fund_cost, percent = g_*_fund_percent
+   (row 3 = tax rate).  spend_obj / pct_obj are RSC object indices. */
+typedef struct BUDGET_ROW {
+    short spend_obj;   /* +0x00 TEDINFO object for the $ allocation */
+    short pct_obj;     /* +0x02 object for the funding percentage   */
+    long  alloc;       /* +0x04 dollars allocated this year         */
+    long  cost;        /* +0x08 full department cost                */
+    short percent;     /* +0x0c funding percent (tax rate for row 3)*/
+} BUDGET_ROW;   /* 14B */
+
 typedef struct WINDOW {
     ushort kind;   /* +0x00 */
     short handle;   /* +0x02 */

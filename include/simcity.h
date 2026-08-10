@@ -265,7 +265,7 @@ extern long g_police_fund_alloc;   /* 0x0005829a */
 extern long g_police_fund_cost;   /* 0x0005829e */
 extern short g_police_fund_percent;   /* 0x000582a2 */
 extern short g_budget_tax_rate;   /* 0x000582b0 */
-extern short * budget_row_ptrs[4];   /* 0x000582b2 */
+extern BUDGET_ROW * budget_row_ptrs[4];   /* 0x000582b2 - road, police, fire, tax */
 extern long * budget_fund_dest_ptrs[3];   /* 0x000582c2 */
 extern CITY_HEADER cityfile_header;   /* 0x000582da */
 extern CITY_SECTION cityfile_table[10];   /* 0x0005835a */
@@ -1216,9 +1216,9 @@ BOOL menu_title_normal(uint key);   /* 0x3cb06 */
 BOOL handle_win_message(AES_MSG *msg);   /* 0x3cda0 */
 void win_event_loop(void);   /* 0x3ce62 */
 void run_evaluation_dialog(GRECT *rect);   /* 0x3cf72 */
-char * format_dollars(long value,char *buf,short width);   /* 0x3d286 */
+void format_dollars(char *dest, long value, short width, short flags);   /* 0x3d286 */
 void format_money_commas(char *buf,long amount,int width,int abbreviate);   /* 0x3d2c6 */
-char * format_int_rjust(long value,char *buf,short width);   /* 0x3d372 */
+char * format_int_rjust(char *dest, long value, short width);   /* 0x3d372 */
 short abs(short n);   /* 0x3d3e4 */
 BOOL is_auto_bulldozable(TILE_TYPE tile);   /* 0x3d3fe */
 do_tool(pos): applies the current build tool (g_current_tool) at a map position. Reads the 16-byte tool descriptor at tool_table (0x5cfb0)[tool] = {cost, tile id, footprint size @+3, flags @+4, ...}, checks funds (tool_cost_table[tool]) and terrain, auto-bulldozes if needed, stamps the tile(s), and charges the cost. Returns a placement result code. Central handler for all palette + keyboard build actions. */ short do_tool(int *pos);   /* 0x3d438 */
