@@ -33,6 +33,7 @@ typedef enum { SCENARIO_NONE = 0, SCENARIO_DULLSVILLE = 1, SCENARIO_SAN_FRANCISC
 typedef enum { ST_LOW = 0, ST_MEDIUM = 1, ST_HIGH = 2 } SCREEN_REZ;   /* 2B */
 typedef enum { SIM_NONE = 0, SIM_PAUSE = 1, SIM_NEWCITY = 4, SIM_LOADCITY = 8 } SIM_CTRL;   /* 2B */
 typedef enum { SIM_SPEED_PAUSE = 0, SIM_SPEED_SLOW = 1, SIM_SPEED_AVERAGE = 2, SIM_SPEED_FAST = 3 } SIM_SPEED;   /* 2B */
+typedef enum { GAME_LEVEL_EASY = 0, GAME_LEVEL_MEDIUM = 1, GAME_LEVEL_HARD = 2 } GAME_LEVEL;   /* 2B */
 typedef enum { SND_BULLDOZE = 0, SND_MONSTER = 2, SND_EXPLOSION = 4, SND_TORNADO = 6, SND_HONK = 8, SND_FLOOD = 9, SND_FIRE = 10, SND_HELICOPTER = 11, SND_BUILD = 14, SND_CRIME_ALERT = 21, SND_RUBBLE = 22, SND_SCENARIO_WIN = 24, SND_MILESTONE = 26, SND_BUILD_FAIL = 28, SND_SHIP_HORN = 29, SND_POLLUTION_ALERT = 33, SND_BUILD_ZONE = 36, SND_SCENARIO_LOSE = 37, SND_TRAFFIC_ALERT = 40, SND_HELICOPTER2 = 47 } SOUND_FX;   /* 2B */
 typedef enum { DIR8_NONE = 0, DIR8_N = 1, DIR8_NE = 2, DIR8_E = 3, DIR8_SE = 4, DIR8_S = 5, DIR8_SW = 6, DIR8_W = 7, DIR8_NW = 8 } SPRITE_DIR8;   /* 2B */
 typedef enum { SPRITE_NONE = 0, SPRITE_TRAIN = 1, SPRITE_HELICOPTER = 2, SPRITE_AIRPLANE = 3, SPRITE_SHIP = 4, SPRITE_MONSTER = 5, SPRITE_TORNADO = 6, SPRITE_EXPLOSION = 7 } SPRITE_TYPE;   /* 2B */
@@ -93,7 +94,7 @@ typedef struct CITY_MISC {
     short landvalue_avg;   /* +0x18 */
     short crime_avg;   /* +0x1a */
     short pollution_avg;   /* +0x1c */
-    short game_level;   /* +0x1e */
+    GAME_LEVEL game_level;   /* +0x1e */
     short city_class;   /* +0x20 */
     short city_score;   /* +0x22 */
     short reserved1[32];   /* +0x24 */

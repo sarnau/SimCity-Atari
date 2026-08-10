@@ -799,7 +799,7 @@ extern short ind_pop;   /* 0x0007464e */
 extern short g_landvalue_average;   /* 0x00074650 */
 extern short g_crime_average;   /* 0x00074652 */
 extern short g_pollution_average;   /* 0x00074654 */
-extern short g_game_level;   /* 0x00074656 */
+extern GAME_LEVEL g_game_level;   /* 0x00074656 */
 extern short city_class;   /* 0x00074658 */
 extern short city_score;   /* 0x0007465a */
 extern short g_power_map[800];   /* 0x0007465c */
