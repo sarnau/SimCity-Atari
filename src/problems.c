@@ -5,12 +5,65 @@
  * Hand-cleaned from the Ghidra decompile:
  *   detect_city_problems - Micropolis SendMessages: once per sim tick, post at most one
  *                    advisory ("More residential needed", "Traffic warning", ...).
+ *   calc_city_score      - the yearly 0..1000 city assessment / mayor rating.
  *
  * Its companions eval_problems / vote_problems (score the seven "city problems", let
  * 100 simulated citizens vote, pick the four most-cited) were hand-written in 68000
- * assembly and live in asm/problems.s, not here.  Sozobon C: int = 16-bit.
+ * assembly and live in asm/problems.s, not here.  Sozobon C: int = 16-bit.  The score
+ * uses FFP floats in the original (shown here as native float, constants decoded).
  */
 #include "../include/simcity.h"
+
+/* Compute the 0..1000 city score (Micropolis CityEvaluation): start from the average
+   city problem, apply multiplicative penalties for capped zones, poor road/police/fire
+   service and severe unmet demand, weight by population growth, smooth against last
+   year, and scale by the powered-zone fraction. */
+void calc_city_score(void)
+{
+    short saved = city_score;
+    int score = 0, i;
+    float growth;
+
+    for (i = 0; i < 7; i++)                          /* base from the mean problem level */
+        score += g_problem_table[i];
+    score /= 3;
+    if (score > 0x100) score = 0x100;
+    score = (0x100 - score) * 4;
+    if (score > 1000) score = 1000;
+    if (score < 0)    score = 0;
+
+    if (g_res_cap != NO) score = (int)(score * 0.85f);   /* each capped sector: -15% */
+    if (g_com_cap != NO) score = (int)(score * 0.85f);
+    if (g_ind_cap != NO) score = (int)(score * 0.85f);
+
+    if (road_effect < 0x20)                          /* deteriorating roads: linear hit */
+        score -= 0x20 - road_effect;
+
+    if (police_effect < 1000)                        /* underfunded service: 0.9 .. 1.0 factor */
+        score = (int)(score * (police_effect / 10000.1f + 0.9f));
+    if (fire_effect < 1000)
+        score = (int)(score * (fire_effect / 10000.1f + 0.9f));
+
+    if (g_res_valve < -1000) score = (int)(score * 0.85f);   /* severe unmet demand: -15% */
+    if (g_com_valve < -1000) score = (int)(score * 0.85f);
+    if (g_ind_valve < -1000) score = (int)(score * 0.85f);
+
+    /* population-growth factor (>1 growing, <1 shrinking) */
+    if (city_pop == 0 || city_pop_delta == 0 || city_pop_delta == city_pop)
+        growth = 1.0f;
+    else if (city_pop_delta < 0)
+        growth = (float)city_pop_delta / (city_pop - city_pop_delta) + 1.0f;
+    else
+        growth = (float)city_pop_delta / city_pop + 1.0f;
+    score = (int)(score * growth);
+    if (score > 1000) score = 1000;
+    if (score < 0)    score = 0;
+
+    city_score = (short)((score + saved) >> 1);      /* smooth against last year */
+    if (g_total_zone_count != 0)                     /* weight by the powered fraction */
+        city_score = (short)((long)city_score * g_powered_zone_count / g_total_zone_count);
+    city_score_delta = city_score - saved;
+}
 
 /* SendMessages: one advisory per sim tick.  sim_clock&63 selects which check runs;
    the cases fall through in check order so a tick also covers everything "after" it,
