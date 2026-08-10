@@ -24,7 +24,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **Hand-cleaned modules** (Phase 4) live as real named files and supersede the band
   bodies. Done so far: `src/traffic.c` (traffic engine + tile predicates), `src/disasters.c`
   (fire/flood/meltdown/earthquake/explosion), `src/zones.c` (R/C/I zone handlers +
-  population helpers), `src/sprites.c` (sprite direction/spawn/draw + train movement) - faithful, readable C with the artifacts
+  population helpers), `src/sprites.c` (sprite direction/spawn/draw + train movement), `src/overlays.c`
+  (crime scan + the police/terrain box-smoothers) - faithful, readable C with the artifacts
   removed, using the TILE_TYPE/TILE_FLAGS enums (never raw hex). These refine a few
   prototypes vs the raw header.
 
