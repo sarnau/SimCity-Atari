@@ -27,10 +27,15 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   population helpers), `src/sprites.c` (sprite direction/spawn/draw + train movement), `src/overlays.c`
   (crime scan + the police/terrain box-smoothers), `src/tiles.c` (tile predicates/accessors:
   bounds, pixel->tile, rail/auto-bulldoze tests, power flag, road neutralize), `src/eval.c`
-  (R/C/I zone demand scoring), `src/history.c` (the six trend-graph series + rescale) -
-  faithful, readable C with the artifacts removed, using the TILE_TYPE/TILE_FLAGS enums
-  (never raw hex). These refine a few prototypes vs the raw header, and fixed two Ghidra
-  mislabels along the way (census R/C/I sectors; g_pollution_ramp vs g_pollution_average).
+  (R/C/I zone demand scoring), `src/history.c` (the six trend-graph series + rescale),
+  `src/problems.c` (city-problem scoring/voting + the SendMessages advisory dispatcher),
+  `src/connect.c` (build/connect dispatcher + bulldoze/auto-bulldoze + the funds-register
+  transaction) - faithful, readable C with the artifacts removed, using the
+  TILE_TYPE/TILE_FLAGS enums (never raw hex). These refine a few prototypes vs the raw
+  header, and fixed several Ghidra mislabels along the way (census R/C/I sectors;
+  g_pollution_ramp vs g_pollution_average; the MSG enum's 20 negative notice ids; and
+  the connect_tile dispatch, which the decompiler had keyed on lay_doze's return
+  instead of the command).
 
 ## Library provenance (identified & source-matched)
 - crt0 + string/mem + long-math = **dLibs 1.2** (Sozobon, Johann Ruegg)
