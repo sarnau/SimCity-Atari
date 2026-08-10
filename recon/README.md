@@ -38,7 +38,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   tree 14), `src/special_zones.c` (seaport/airport/power/fire/police/stadium/nuclear
   per-tick handlers + fire_zone damage), `src/bridge.c` (drawbridge raise/lower
   animation), `src/mapscan.c` (the per-tile dispatcher + the pop-density and
-  pollution/land-value overlay scans) — faithful, readable C with the artifacts
+  pollution/land-value overlay scans), `src/terraform.c` (map-generator lakes +
+  river/tree edge smoothing) — faithful, readable C with the artifacts
   removed, using the TILE_TYPE/TILE_FLAGS enums (never raw hex).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
