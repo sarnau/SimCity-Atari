@@ -33,7 +33,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   `src/disasters.c` (earthquake + explosion), `src/zones.c` (R/C/I zone handlers +
   population helpers), `src/sprites.c` (sprite direction/spawn + train movement),
   `src/tiles.c` (tile predicates/accessors), `src/eval.c` (zone demand scoring),
-  `src/problems.c` (the SendMessages advisory dispatcher), `src/finance.c` (yearly
+  `src/problems.c` (the SendMessages advisory dispatcher + the city score/rating),
+  `src/finance.c` (yearly
   taxation + budget funding allocation), `src/budget_dialog.c` (budget dialog population,
   tree 14), `src/special_zones.c` (seaport/airport/power/fire/police/stadium/nuclear
   per-tick handlers + fire_zone damage), `src/bridge.c` (drawbridge raise/lower
