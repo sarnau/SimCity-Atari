@@ -169,3 +169,46 @@ void draw_ind_smoke(int powered)
         }
     }
 }
+
+/* Score a candidate lot tile (x,y): buildable (bare dirt or an empty residential slot)
+   scores 1 plus one for each of its 4 neighbours that offers road/rail access; an
+   already-built or blocked tile scores -1. */
+short eval_lot_tile(int x, int y)
+{
+    uint type = map_col_ptrs[x][y] & TILE_TYPEMASK;
+    int score, i;
+
+    if (type != 0 && !(type >= RESBASE && type < HOUSE))   /* not empty land / zone slot */
+        return -1;
+
+    score = 1;
+    for (i = 0; i < 4; i++) {
+        int nx = lot_adj_dx4[i] + x;
+        int ny = lot_adj_dy4[i] + y;
+        if (in_map_bounds(nx, ny) && map_col_ptrs[nx][ny] != 0 &&
+            (map_col_ptrs[nx][ny] & TILE_TYPEMASK) < 0xcf)     /* road/rail (below HPOWER) */
+            score++;
+    }
+    return score;
+}
+
+/* Try to grow an empty residential zone by one house: pick the best-scoring of the 8
+   surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
+void eval_lot(int value)
+{
+    int best_score = 0, best_pos = 0, i;
+
+    for (i = 1; i < 9; i++) {
+        short s = eval_lot_tile(lot_scan_dx[i - 1] + sim_x, lot_scan_dy[i - 1] + sim_y);
+        if (s != 0) {
+            if (best_score < s) { best_score = s; best_pos = i; }
+            if (s == best_score && Rand(7) == 0) best_pos = i;   /* random tiebreak */
+        }
+    }
+    if (best_pos != 0) {
+        int px = lot_scan_dx[best_pos - 1] + sim_x;
+        int py = lot_scan_dy[best_pos - 1] + sim_y;
+        map_col_ptrs[px][py] =
+            ((ZONE_FLAGS | HOUSE) + value * 3 + Rand(2)) | get_power_bit(px, py);
+    }
+}
