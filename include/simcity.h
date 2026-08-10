@@ -397,6 +397,7 @@ extern TerminatedCString s_empty_string;   /* 0x0005d2b6 */
 extern short tile_query_bounds[37];   /* 0x0005d7c0 */
 extern char * tile_query_names[37];   /* 0x0005d80a */
 extern char * query_value_strings[20];   /* 0x0005d89e */
+extern short zone_query_obj_ids[5];   /* 0x0005d8ee - dialog object per overlay */
 extern ushort mapleg_city_form_pixels[128];   /* 0x0005dade */
 extern IMAGE_DRAW_PARAM mapleg_city_form_param;   /* 0x0005dbde */
 extern IMAGE_USERBLK mapleg_city_form_userblk;   /* 0x0005dbf6 */
@@ -910,6 +911,7 @@ extern TASK * task_next_ptr;   /* 0x000824ac */
 extern short task_count;   /* 0x000824b0 */
 extern long g_total_funds;   /* 0x000824b2 */
 extern char city_name[22];   /* 0x000824b6 */
+extern char default_city_name[];   /* 0x000582ce - "HERESVILLE" */
 extern short g_map_cursor;   /* 0x000824cc */
 extern short g_map_view_y;   /* 0x000824ce */
 extern short g_map_view_w;   /* 0x000824d0 */
