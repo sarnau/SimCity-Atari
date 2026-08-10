@@ -31,7 +31,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **Hand-cleaned C modules** (Phase 4) live as real named files and supersede the band
   bodies — C functions only: `src/traffic.c` (traffic driver + tile predicates),
   `src/disasters.c` (earthquake + explosion), `src/zones.c` (R/C/I zone handlers +
-  population helpers), `src/sprites.c` (sprite direction/spawn + train movement),
+  population helpers), `src/sprites.c` (sprite direction/spawn + train movement +
+  ship/helicopter/airplane generators, collision/geometry helpers, and fire/explosion spawners),
   `src/tiles.c` (tile predicates/accessors), `src/eval.c` (zone demand scoring),
   `src/problems.c` (the SendMessages advisory dispatcher + the city score/rating),
   `src/finance.c` (yearly

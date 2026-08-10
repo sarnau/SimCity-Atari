@@ -3,11 +3,13 @@
  *             (Track B reconstruction, Phase 4)
  *
  * Hand-cleaned from the Ghidra decompile: sprite direction, train/ship movement,
- * the monster spawn, vehicle crashes, and the clipped sprite blitter.  Directions use
- * the SPRITE_DIR8 (8-way, 1..8) and TRAIN_DIR (4-way + stopped) enums; sprite slots are
- * indexed by SPRITE_TYPE.  Sozobon C: int = 16-bit.
+ * the monster spawn, vehicle crashes, the clipped sprite blitter, the ship/helicopter/
+ * airplane spawn generators, the collision/geometry helpers, and the fire/explosion
+ * spawners.  Directions use the SPRITE_DIR8 (8-way, 1..8) and TRAIN_DIR (4-way + stopped)
+ * enums; sprite slots are indexed by SPRITE_TYPE.  Sozobon C: int = 16-bit.
  *
- * (draw_all_sprites and the monster/tornado/explosion movers are assembly - asm/*.)
+ * (draw_all_sprites, dist_to_sprite, gen_airport_sprites, spawn_ship, make_tornado and the
+ * monster/tornado/explosion/helicopter/airplane movers are hand-written assembly - asm/*.)
  */
 #include "../include/simcity.h"
 
@@ -257,4 +259,119 @@ void draw_sprite(SPRITE_TYPE type, short frame, short x, short y)
         spr.g_y -= view.g_y;
         blit_offscreen(src, (ushort *)&spr);
     }
+}
+
+/* ---------------------------------------------------------- geometry / collision helpers */
+
+/* Manhattan distance between two points. */
+int get_sprite_dist(int x1, int y1, int x2, int y2)
+{
+    int dx = (x2 < x1) ? x1 - x2 : x2 - x1;
+    int dy = (y2 < y1) ? y1 - y2 : y2 - y1;
+    return dx + dy;
+}
+
+/* True when both sprites are active and within 30 pixels of one another. */
+BOOL check_sprite_collision(SPRITE_TYPE a, SPRITE_TYPE b)
+{
+    if (g_sprite_frame[a] == 0 || g_sprite_frame[b] == 0)
+        return NO;                                   /* one of them isn't on screen */
+    return get_sprite_dist(g_sprite_x[a], g_sprite_y[a],
+                           g_sprite_x[b], g_sprite_y[b]) < 30 ? YES : NO;
+}
+
+/* True once a sprite has wandered off the map (the tile under it reads back as UNKNOWN). */
+BOOL is_sprite_off_map(SPRITE_TYPE sprite)
+{
+    return get_tile_at_pixel(g_sprite_x[sprite], g_sprite_y[sprite]) == UNKNOWN ? YES : NO;
+}
+
+/* Gate on a ship reversing heading: a 180-degree turn is only allowed where the water runs
+   under a straight power line or rail (a bridge crossing). */
+BOOL ship_can_turn(TILE_TYPE tile, SPRITE_DIR8 dir, SPRITE_DIR8 new_dir)
+{
+    SPRITE_DIR8 reverse = dir + DIR8_SE;             /* +4 = the opposite of an 8-way heading */
+    if (reverse > DIR8_NW) reverse = dir - DIR8_SE;
+    if (new_dir != reverse) return NO;
+    return (tile == HPOWER || tile == VPOWER || tile == HRAIL || tile == VRAIL) ? YES : NO;
+}
+
+/* ------------------------------------------------------------------- spawn generators */
+
+/* Place the ship sprite at tile (x,y) heading `dir`  (spawn_ship calls this per map edge). */
+void spawn_sprite(int x, int y, short dir)
+{
+    g_sprite_x[SPRITE_SHIP] = x << 4;
+    g_sprite_y[SPRITE_SHIP] = y << 4;
+    g_sprite_frame[SPRITE_SHIP] = dir;
+    g_ship_new_dir = dir;
+    g_ship_sound_count = 0;
+    g_ship_avoid_dir = 10;                           /* raw init value (out of DIR8 range) */
+    g_ship_count = 1;
+}
+
+/* Launch a helicopter from the airport at tile (x,y) with a random first destination. */
+void generate_helicopter(int x, int y)
+{
+    if (g_sprite_frame[SPRITE_HELICOPTER] != 0) return;   /* one already flying */
+    g_sprite_x[SPRITE_HELICOPTER] = x << 4;
+    g_sprite_y[SPRITE_HELICOPTER] = y * 16 + 30;
+    g_sprite_frame[SPRITE_HELICOPTER] = 5;
+    g_chopper_dest_x = Rand2(1000);
+    g_chopper_dest_y = Rand2(800);
+    g_heli_count = 1500;                             /* frames aloft before it heads home */
+    g_heli_dest_x = x << 4;
+    g_heli_home_y = y << 4;
+    g_heli_traffic_cooldown = 0;
+}
+
+/* Launch an airplane across the airport at tile (x,y); it enters from whichever side keeps
+   it on the map and flies toward the opposite edge. */
+void generate_airplane(int x, int y)
+{
+    if (g_sprite_frame[SPRITE_AIRPLANE] != 0) return;
+    g_sprite_x[SPRITE_AIRPLANE] = x << 4;
+    g_plane_dest_y = y * 16 + 12;
+    g_sprite_y[SPRITE_AIRPLANE] = g_plane_dest_y;
+    if (x < 101) {                                   /* left of centre: fly east */
+        g_sprite_frame[SPRITE_AIRPLANE] = 11;        /* airplane frame heading E */
+        g_plane_dest_x = g_sprite_x[SPRITE_AIRPLANE] + 200;
+    } else {                                         /* right of centre: start west of the pad, fly west */
+        g_sprite_x[SPRITE_AIRPLANE] = x * 16 - 100;
+        g_sprite_frame[SPRITE_AIRPLANE] = 7;         /* airplane frame heading W */
+        g_plane_dest_x = x * 16 - 300;
+    }
+}
+
+/* ------------------------------------------------------------------- fire / explosion */
+
+/* Spawn the explosion sprite near tile (x,y) (jittered), yielding until the slot frees up. */
+void make_explosion(int x, int y)
+{
+    for (;;) {
+        if (g_sprite_frame[SPRITE_EXPLOSION] == 0) {
+            int ex = Rand(15) + x - 7;               /* jitter +-7 tiles horizontally */
+            int ey = Rand(10) + y - 5;               /* jitter -5..+4 tiles vertically */
+            if (ex >= 0 && ex < 120 && ey >= 0 && ey < 100) {
+                g_sprite_frame[SPRITE_EXPLOSION] = 1;
+                g_sprite_x[SPRITE_EXPLOSION] = ex << 4;
+                g_sprite_y[SPRITE_EXPLOSION] = ey << 4;
+            }
+            return;
+        }
+        if (sim_reinit_request != SIM_NONE) return;  /* abandon if the sim is resetting */
+        task_yield(1);                               /* wait a frame for the slot to free */
+    }
+}
+
+/* Set the tile at pixel (x,y) on fire, if it is burnable or empty dirt and not a zone centre. */
+void make_explosion_at(int x, int y)
+{
+    int tx = x >> 4, ty = y >> 4;
+    TILE_TYPE *t;
+
+    if (tx < 0 || tx >= 120 || ty < 0 || ty >= 100) return;
+    t = &map_col_ptrs[tx][ty];
+    if (((*t & TILE_BURNABLE) || (*t & TILE_TYPEMASK) == DIRT) && !(*t & TILE_ZONE))
+        *t = (FIRE | TILE_ANIM) + Rand(3);           /* one of 3 fire animation frames */
 }
