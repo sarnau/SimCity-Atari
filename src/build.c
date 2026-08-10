@@ -32,16 +32,20 @@ short get_zone_size(int tile)
 /* From any tile of a special zone, the (dx,dy) back to its origin and the zone size. */
 short get_zone_origin_offset(int tile, int *dx, int *dy)
 {
-    switch (tile) {
-    case 0x2ba: case 0x2ee: case 0x310: case 0x330:  *dx = 0;  *dy = 0;  return 4;
-    case 0x2be: case 0x2f2: case 0x314: case 0x334:  *dx = 0;  *dy = -1; return 4;
-    case 0x2bf: case 0x2f3: case 0x315: case 0x335:  *dx = -1; *dy = -1; return 4;
-    case 0x2bb: case 0x2ef: case 0x311: case 0x331:
-    case 0x39c: case 0x39d: case 0x39e:              *dx = -1; *dy = 0;  return 4;
+    switch (tile) {                                  /* the 4 offsets are the zone's 2x2 core */
+    case PORT:     case POWERPLANT:     case STADIUM:     case NUCLEAR:
+        *dx = 0;  *dy = 0;  return 4;
+    case PORT + 4: case POWERPLANT + 4: case STADIUM + 4: case NUCLEAR + 4:
+        *dx = 0;  *dy = -1; return 4;
+    case PORT + 5: case POWERPLANT + 5: case STADIUM + 5: case NUCLEAR + 5:
+        *dx = -1; *dy = -1; return 4;
+    case PORT + 1: case POWERPLANT + 1: case STADIUM + 1: case NUCLEAR + 1:
+    case COALSMOKE3: case COALSMOKE3 + 1: case COALSMOKE3 + 2:
+        *dx = -1; *dy = 0;  return 4;
     default:
-        if (tile >= 0x2c5 && tile <= 0x2e8) {        /* the 6x6 airport */
-            *dx = -(tile - 0x2c5) % 6;
-            *dy = -(tile - 0x2c5) / 6;
+        if (tile >= AIRPORTBASE && tile <= AIRPORTBASE + 35) {   /* the 6x6 airport */
+            *dx = -(tile - AIRPORTBASE) % 6;
+            *dy = -(tile - AIRPORTBASE) / 6;
             return 6;
         }
         *dx = 0; *dy = 0; return 0;
