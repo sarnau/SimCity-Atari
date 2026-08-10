@@ -2,9 +2,12 @@
  * sprites.c - Sprite direction, spawning, drawing and train movement
  *             (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile.  Directions use the SPRITE_DIR8 (8-way,
- * 1..8) and TRAIN_DIR (4-way + stopped) enums; sprite slots are indexed by
- * SPRITE_TYPE.  Sozobon C: int = 16-bit.
+ * Hand-cleaned from the Ghidra decompile: sprite direction, train/ship movement,
+ * the monster spawn, vehicle crashes, and the clipped sprite blitter.  Directions use
+ * the SPRITE_DIR8 (8-way, 1..8) and TRAIN_DIR (4-way + stopped) enums; sprite slots are
+ * indexed by SPRITE_TYPE.  Sozobon C: int = 16-bit.
+ *
+ * (draw_all_sprites and the monster/tornado/explosion movers are assembly - asm/*.)
  */
 #include "../include/simcity.h"
 
@@ -105,4 +108,153 @@ uint do_train_sprite(void)
     else
         g_train_dir = TRAIN_DIR_STOPPED;
     return result;
+}
+
+/* A vehicle sprite crashes: turn it off, drop an explosion in its place, announce the
+   wreck for its type, and play the blast. */
+void do_sprite_crash(SPRITE_TYPE sprite)
+{
+    int x = g_sprite_x[sprite] >> 4;
+    int y = g_sprite_y[sprite] >> 4;
+
+    g_sprite_frame[sprite] = 0;
+    g_sprite_frame[SPRITE_EXPLOSION] = 2;
+    g_sprite_x[SPRITE_EXPLOSION] = g_sprite_x[sprite];
+    g_sprite_y[SPRITE_EXPLOSION] = g_sprite_y[sprite];
+
+    if (sprite == SPRITE_AIRPLANE)   send_disaster_message(MSG_PLANE_CRASH, x, y);
+    if (sprite == SPRITE_SHIP)       send_disaster_message(MSG_SHIPWRECK, x, y);
+    if (sprite == SPRITE_TRAIN)      send_disaster_message(MSG_TRAIN_CRASH, x, y);
+    if (sprite == SPRITE_HELICOPTER) send_disaster_message(MSG_HELICOPTER_CRASH, x, y);
+    play_sfx(SND_EXPLOSION);
+}
+
+/* Spawn the monster (GodZilla) on a random water tile, heading in from the nearest
+   corner toward the most-polluted spot. */
+void spawn_monster(void)
+{
+    int i;
+
+    if (g_sprite_frame[SPRITE_MONSTER] != 0)
+        return;
+
+    for (i = 0; i < 300; i++) {
+        int x = Rand(100) + 10;
+        int y = Rand(0x5a) + 5;
+        TILE_TYPE tile = map_col_ptrs[x][y];
+        if (tile != RIVER && tile != (TILE_BULLDOZABLE | RIVER))   /* must be open water */
+            continue;
+
+        g_monster_home_x = x * 0x10;
+        g_monster_home_y = y * 0x10;
+        g_monster_count = 1000;
+        g_monster_sound_count = 0;
+        g_monster_dest_x = (short)(g_pollution_max_loc >> 16) << 4;   /* packed (x<<16)|y */
+        g_monster_dest_y = (short)g_pollution_max_loc << 4;
+        g_monster_home_flag = 0;
+
+        /* initial heading frame by which quadrant it entered from */
+        if (x < 0x3d)      g_sprite_frame[SPRITE_MONSTER] = (y < 0x33) ? 4 : 1;
+        else               g_sprite_frame[SPRITE_MONSTER] = (y < 0x33) ? 7 : 10;
+        g_sprite_x[SPRITE_MONSTER] = g_monster_home_x;
+        g_sprite_y[SPRITE_MONSTER] = g_monster_home_y;
+        set_disaster_message(MSG_NOTICE_MONSTER, x, y);
+        return;
+    }
+}
+
+/* Move the ship (DoShipSprite): sound the horn periodically, and every 10th cycle try
+   to steer into an adjacent water/channel/bridge tile (never reversing), otherwise
+   drift.  Leaving the water crashes it. */
+void do_ship_sprite(void)
+{
+    TILE_TYPE tile;
+    int i;
+
+    if (g_ship_sound_count == 0) { play_sfx(SND_SHIP_HORN); g_ship_sound_count = 400; }
+    else                         g_ship_sound_count--;
+
+    if (g_ship_count == 0) {
+        uint start = Rand2(7), k;
+        g_ship_count = 9;
+        if (g_sprite_frame[SPRITE_SHIP] != g_ship_new_dir) {          /* still turning */
+            g_sprite_frame[SPRITE_SHIP] = turn_toward_dir(g_sprite_frame[SPRITE_SHIP], g_ship_new_dir);
+            return;
+        }
+        for (k = start; k < start + 8; k++) {                        /* try 8 dirs from a random start */
+            uint d = k & 7;
+            SPRITE_DIR8 dir = d + DIR8_N;
+            int nx, ny;
+            if (dir == g_ship_avoid_dir) continue;                   /* don't turn back */
+            nx = ship_dir_dx[dir] + (g_sprite_x[SPRITE_SHIP] >> 4);
+            ny = ship_dir_dy[dir] + (g_sprite_y[SPRITE_SHIP] >> 4);
+            if (in_map_bounds(nx, ny) == NO) continue;
+            tile = map_col_ptrs[nx][ny] & TILE_TYPEMASK;
+            if (tile == CHANNEL || tile == BRWH || tile == BRWV ||
+                ship_can_turn(tile, g_ship_avoid_dir, dir) != NO) {
+                g_ship_new_dir = dir;
+                g_sprite_frame[SPRITE_SHIP] = turn_toward_dir(g_sprite_frame[SPRITE_SHIP], dir);
+                g_ship_avoid_dir = d + DIR8_S;                        /* forbid the reverse next time */
+                if (g_ship_avoid_dir > DIR8_NW) g_ship_avoid_dir = d - DIR8_E;
+                break;
+            }
+        }
+        if (k == start + 8) {                                        /* boxed in: pick a random heading */
+            g_ship_avoid_dir = DIR8_NW | DIR8_NE;                     /* 10 = avoid nothing */
+            g_ship_new_dir = Rand2(7) + DIR8_N;
+        }
+    } else {
+        g_ship_count--;
+        if (g_sprite_frame[SPRITE_SHIP] == g_ship_new_dir) {         /* drift straight ahead */
+            g_sprite_x[SPRITE_SHIP] += ship_move_dx[g_sprite_frame[SPRITE_SHIP]];
+            g_sprite_y[SPRITE_SHIP] += ship_move_dy[g_sprite_frame[SPRITE_SHIP]];
+        }
+    }
+
+    tile = get_tile_at_pixel(g_sprite_x[SPRITE_SHIP], g_sprite_y[SPRITE_SHIP]);
+    if (tile == UNKNOWN) { g_sprite_frame[SPRITE_SHIP] = 0; return; }   /* off-map: vanish */
+    for (i = 0; i < 8; i++)
+        if (tile == ship_valid_tiles[i]) return;                    /* still on navigable water */
+
+    if (g_disasters_disabled == NO) {                               /* ran aground: wreck it */
+        do_sprite_crash(SPRITE_SHIP);
+        destroy_tile_at(g_sprite_x[SPRITE_SHIP], g_sprite_y[SPRITE_SHIP]);
+    } else {
+        g_sprite_frame[SPRITE_SHIP] = 0;
+    }
+}
+
+/* Composite one sprite frame into the map offscreen, clipped to the visible view
+   (masked blit when partly off-view, plain blit when fully inside). */
+void draw_sprite(SPRITE_TYPE type, short frame, short x, short y)
+{
+    SPRITE_FRAME **frames, *src;
+    GRECT spr, orig, view;
+
+    if (frame <= 0) return;
+    if (type == SPRITE_TRAIN && frame == 5) return;      /* train tunnel frame is not drawn */
+
+    frames = (SPRITE_FRAME **)g_sprite_table[type];
+    src = frames[frame];
+
+    spr.g_x = (x >> 1) - (src->w >> 1);
+    spr.g_y = (y >> 1) - (src->h >> 1);
+    spr.g_w = src->w;
+    spr.g_h = src->h;
+    view.g_x = g_map_cursor << 3;                        /* map-view origin (x in tiles) */
+    view.g_y = g_map_view_y << 3;
+    view.g_w = g_map_view_w << 3;
+    view.g_h = g_map_view_h << 3;
+    orig = spr;
+
+    if (rc_intersect(&view, &spr) == NO) return;         /* off-view: nothing to draw */
+    if (rect_equal(&orig, &spr) == NO) {                 /* partly clipped: masked blit */
+        spr.g_x  -= view.g_x;  spr.g_y  -= view.g_y;
+        orig.g_x -= view.g_x;  orig.g_y -= view.g_y;
+        blit_offscreen_masked(src, (short *)&spr, &orig);
+    } else {                                             /* fully visible: plain blit */
+        spr.g_x -= view.g_x;
+        spr.g_y -= view.g_y;
+        blit_offscreen(src, (ushort *)&spr);
+    }
 }
