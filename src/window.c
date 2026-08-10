@@ -1,0 +1,155 @@
+/*
+ * window.c - GEM window lifecycle  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  SimCity's
+ * thin window manager over g_window_table[WINDOW_ID] (a WINDOW[4]: edit/maps/graphs/
+ * budget).  These drive the AES via the GEMFAST wrappers (wind_*, win_calc, graf_*,
+ * objc_draw, ...) - that binding library is NOT reconstructed here, only called.
+ *
+ * Sozobon C: int = 16-bit.  Ghidra's per-field `*(t*)(&g_window_table[0].f + win<<5)`
+ * pointer math is just g_window_table[win].f (WINDOW is 32 bytes); the do/while blocks
+ * are GRECT struct copies.
+ */
+#include "../include/simcity.h"
+
+/* Which of our windows is currently on top. */
+WINDOW_ID get_top_window(void)
+{
+    short handle, dummy;
+    wind_get(0, WF_TOP, &handle, &dummy, &dummy, &dummy);
+    return win_find_by_handle(handle);
+}
+
+/* Create a window for `win`: record its tree/spec, size it to fit the dialog tree
+   (centred in the work area), create the AES window and set its title. */
+int create_window(WINDOW_ID win, ushort kind, OBJECT *tree, void *spec)
+{
+    WINDOW *w = &g_window_table[win];
+    GRECT full, work;
+
+    w->kind = kind;
+    w->tree = tree;
+    w->is_open = 0;
+    w->spec = spec;
+
+    full = g_desk_area;
+    win_calc(WC_WORK, kind, &full, &work);           /* work area for this window kind */
+    if ((uint)tree->ob_width < (uint)work.g_w) {     /* shrink to the tree, centred */
+        full.g_x += (uint)(work.g_w - tree->ob_width) >> 1;
+        full.g_w = (full.g_w - work.g_w) + tree->ob_width;
+    }
+    if ((uint)tree->ob_height < (uint)work.g_h) {
+        full.g_y += (uint)(work.g_h - tree->ob_height) >> 1;
+        full.g_h = (full.g_h - work.g_h) + tree->ob_height;
+    }
+    calc_window_work_area(win, &full);
+    w->rect = full;
+
+    w->handle = wind_create(kind, full.g_x, full.g_y, full.g_w, full.g_h);
+    if (w->handle == -1)
+        return 0;
+    if (kind & 1)                                    /* has a title bar (NAME) */
+        wind_set(w->handle, WF_NAME, (short)((ulong)spec >> 16), (short)(long)spec, 0, 0);
+    return 1;
+}
+
+/* Compute and align the work area, store it, and hand back the matching border rect.
+   The edit window (WIN_EDIT = 0, the map) is aligned to the 16px tile grid and its tree
+   is sized to the work area. */
+void calc_window_work_area(WINDOW_ID win, GRECT *rect)
+{
+    WINDOW *w = &g_window_table[win];
+    GRECT rr;
+    short x;
+
+    win_calc(WC_WORK, w->kind, rect, &rr);
+
+    x = rr.g_x;                                      /* round work origin up to 16px */
+    rr.g_x &= 0xfff0;
+    if (x & 0xc) rr.g_x += 0x10;
+
+    if (win == WIN_EDIT) {                           /* the map: align to the tile grid */
+        short wd = rr.g_w;
+        rr.g_w &= 0xfff0;
+        if (wd & 0xc) rr.g_w += 0x10;
+        rr.g_y = ((rr.g_y + 10) & 0xfff8) - 10;
+        rr.g_h = ((rr.g_h - 10) & 0xfff8) + 10;
+        w->tree->ob_width  = rr.g_w;
+        w->tree->ob_height = rr.g_h;
+    }
+    w->tree->ob_x = rr.g_x;
+    w->tree->ob_y = rr.g_y;
+    w->work = rr;
+
+    win_calc(WC_BORDER, w->kind, &rr, rect);         /* work -> full border rect */
+}
+
+/* Open the window with a grow-box animation from `xywh`; if already open, top it. */
+void open_window(WINDOW_ID win, GRECT *xywh)
+{
+    WINDOW *w = &g_window_table[win];
+
+    if (w->is_open == 0) {
+        w->is_open = 1;
+        graf_growbox(xywh->g_x, xywh->g_y, xywh->g_w, xywh->g_h,
+                     w->rect.g_x, w->rect.g_y, w->rect.g_w, w->rect.g_h);
+        wind_open(w->handle, w->rect.g_x, w->rect.g_y, w->rect.g_w, w->rect.g_h);
+    } else {
+        wind_set(w->handle, WF_TOP, 0, 0, 0, 0);
+    }
+}
+
+/* Close the window with a shrink-box animation toward `xywh`, saving its position. */
+void close_window(WINDOW_ID win, GRECT *xywh)
+{
+    WINDOW *w = &g_window_table[win];
+
+    if (w->is_open != 0) {
+        win_get(win, WF_CURRXYWH, &w->rect);
+        wind_close(w->handle);
+        graf_shrinkbox(xywh->g_x, xywh->g_y, xywh->g_w, xywh->g_h,
+                       w->rect.g_x, w->rect.g_y, w->rect.g_w, w->rect.g_h);
+        w->is_open = 0;
+    }
+}
+
+/* Tear a window down (close it first if open). */
+void delete_window(WINDOW_ID win)
+{
+    if (g_window_table[win].handle > 0) {
+        close_window(win, &g_dialog_grow_rect);
+        wind_delete(g_window_table[win].handle);
+    }
+}
+
+/* Redraw a window's tree over each of its AES update rectangles, clipped to `clip`. */
+void redraw_window(int handle, GRECT *clip)
+{
+    OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
+    GRECT rect;
+
+    hide_mouse();
+    wind_get(handle, WF_FIRSTXYWH, &rect.g_x, &rect.g_y, &rect.g_w, &rect.g_h);
+    while (rect.g_w != 0 && rect.g_h != 0) {
+        if (rc_intersect(&g_desk_area, &rect) != NO && rc_intersect(clip, &rect) != NO)
+            objc_draw(tree, 0, 8, rect.g_x, rect.g_y, rect.g_w, rect.g_h);
+        wind_get(handle, WF_NEXTXYWH, &rect.g_x, &rect.g_y, &rect.g_w, &rect.g_h);
+    }
+    show_mouse();
+}
+
+/* Post a WM_REDRAW for one object's rectangle (used to refresh a single control). */
+void draw_window_object(int win, short obj)
+{
+    WINDOW *w = &g_window_table[win];
+    AES_MSG message;
+
+    if (w->is_open != 0) {
+        obj_calc_offset(w->tree, obj, &message.rect);
+        message.msg_type = WM_REDRAW;
+        message.sender_apid = gl_apid;
+        message.extra_len = 0;
+        message.handle = w->handle;
+        appl_write(gl_apid, 0x10, &message);
+    }
+}
