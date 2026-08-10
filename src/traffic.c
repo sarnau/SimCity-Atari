@@ -211,3 +211,31 @@ short drive_done(void)
     }
     return 0;
 }
+
+/* Lay traffic down along a driven route: walk back down the routing stack and bump the 2x
+   traffic-density overlay (+50, capped 240) under each road tile; a maxed cell records the
+   jam location for the traffic helicopter.  Frameless C - no LINK frame. */
+void traffic_scan(void)
+{
+    int n = g_traffic_stack_ptr;
+
+    while (n >= 1) {
+        uint type;
+
+        pull_pos();
+        if ((n & 0xf) == 0xf) task_yield(0);
+        if (in_map_bounds(sim_x, sim_y) == NO)
+            return;
+        type = map_col_ptrs[sim_x][sim_y] & TILE_TYPEMASK;
+        if (type > 0x3f && type < HPOWER) {          /* a road tile */
+            int d = traffic_density_ptrs[sim_x >> 1][sim_y >> 1] + 0x32;
+            if (d > 0xf0) {
+                d = 0xf0;
+                g_chopper_dest_x = sim_x << 4;       /* remember the worst jam */
+                g_chopper_dest_y = sim_y << 4;
+            }
+            traffic_density_ptrs[sim_x >> 1][sim_y >> 1] = (char)d;
+        }
+        n--;
+    }
+}

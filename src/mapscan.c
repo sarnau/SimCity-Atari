@@ -362,3 +362,88 @@ void decay_traffic(void)
         }
     }
 }
+
+/* The per-tick full map sweep (Micropolis MapScan): for every non-empty tile, refresh its
+   power bit (if conductive) and dispatch by type - flood/radioactive/fire, roads, rail, zone
+   centres, or the tiny-explosion animation.  Frameless C - no LINK frame. */
+void map_scan(void)
+{
+    TILE_TYPE *p = map_col_ptrs[0];
+    int x, y;
+
+    g_total_zone_count = 0;
+    g_powered_zone_count = 0;
+    for (x = 0; x < 120; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 100; y++, p++) {
+            TILE_TYPE raw = *p;
+            g_cur_tile_raw = raw;
+            if (raw == DIRT) continue;
+            sim_x = x;
+            sim_y = y;
+            if (raw & TILE_CONDUCT)                       /* conductive: refresh the power bit */
+                *p = check_power() ? (raw | TILE_POWERED) : (raw & ~TILE_POWERED);
+            cur_tile = raw & TILE_TYPEMASK;
+            if (cur_tile <= LASTRUBBLE) continue;
+
+            if (cur_tile < HBRIDGE) {                     /* flood / radioactive / fire */
+                if (cur_tile < FIRE) {
+                    if (cur_tile < RADIOACTIVE) do_flood();
+                    else                        do_rad_tile();
+                } else {
+                    fire_count++;
+                    if ((mixrand() & 3) == 0) do_fire();
+                }
+            } else if (cur_tile >= HPOWER) {              /* power lines / rail / zones / anim */
+                if (raw & TILE_ZONE) {
+                    process_map_tile();                   /* a zone centre */
+                } else if (cur_tile >= HRAIL && cur_tile < RESBASE) {
+                    do_rail();
+                } else if (cur_tile >= TINYEXP && cur_tile <= LASTTINYEXP) {
+                    *p = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);   /* explosion debris -> rubble */
+                }
+            } else {                                      /* roads (HBRIDGE..HPOWER-1) */
+                do_road();
+            }
+        }
+    }
+}
+
+/* Push the current scan position onto the power-flood stack (bounded). */
+void push_power_stack(void)
+{
+    if (power_stack_num < 2998) {
+        power_stack_num++;
+        power_stack_x[power_stack_num] = (byte)sim_x;
+        power_stack_y[power_stack_num] = (byte)sim_y;
+    }
+}
+
+/* Set the power bit for the current tile in the g_power_map bitmap (8 words per row). */
+void set_power_bit(void)
+{
+    g_power_map[sim_y * 8 + (sim_x >> 4)] |= 1 << (sim_x & 0xf);
+}
+
+/* Is the current tile powered?  Power plants always are; otherwise test the g_power_map bit. */
+uint check_power(void)
+{
+    int idx;
+
+    if (cur_tile == NUCLEAR || cur_tile == POWERPLANT)
+        return 1;
+    idx = sim_y * 8 + (sim_x >> 4);
+    if (idx > 799)
+        return 0;
+    return g_power_map[idx] & (1 << (sim_x & 0xf));
+}
+
+/* Power-map bit test at (x,y): the sign bit (0x8000) if powered, 0 otherwise. */
+short get_power_bit(uint x, int y)
+{
+    int idx = y * 8 + ((int)x >> 4);
+
+    if (idx > 799)
+        return 0;
+    return (g_power_map[idx] & (1 << (x & 0xf))) ? -0x8000 : 0;
+}

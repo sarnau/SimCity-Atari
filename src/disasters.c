@@ -1,14 +1,14 @@
 /*
  * disasters.c - Disaster handlers  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile: earthquake, the explosion-sprite spawn,
- * nuclear-meltdown effects, the flood trigger, and the scenario disaster scheduler.
- * Tile values use the TILE_TYPE / TILE_FLAGS enums throughout.  Sozobon C: int = 16-bit.
+ * Hand-cleaned from the Ghidra decompile: the disaster manager (do_disasters), earthquake,
+ * the explosion-sprite spawn, nuclear-meltdown effects, the fire/flood triggers, and the
+ * scenario disaster scheduler.  Tile values use the TILE_TYPE / TILE_FLAGS enums throughout.
+ * Sozobon C: int = 16-bit.
  *
- * The lower-level per-tick handlers were hand-written in 68000 assembly (no LINK
- * frame) and live in asm/disasters.s instead: do_rad_tile, do_fire, do_flood, and
- * make_meltdown (the plant-finding scanner - distinct from do_meltdown here, which
- * applies the blast).
+ * The lower-level per-tick handlers (do_rad_tile, do_fire, do_flood, make_meltdown - the
+ * plant-finding scanner, distinct from do_meltdown which applies the blast) are also here:
+ * they are frameless C (register-variable locals, so Sozobon emits no LINK frame).
  */
 #include "../include/simcity.h"
 
@@ -258,6 +258,86 @@ void do_flood(void)
             if (*t & TILE_ZONE)
                 fire_zone(x, y, *t);
             *t = (FLOOD | TILE_ANIM) + Rand(3);
+        }
+    }
+}
+
+/* Per-tick disaster manager: honour the earthquake key-combo, age the flood timer, run any
+   scenario disaster, then either service an explicit disaster_request bitmask or (when
+   disasters are enabled) roll a random disaster scaled by difficulty. */
+void do_disasters(void)
+{
+    DISASTER_REQ req;
+
+    if (g_quake_key_count > 3) {
+        make_earthquake();
+        g_quake_key_count = 0;
+    }
+    if (g_flood_timer != 0)
+        g_flood_timer--;
+    if (g_disaster_event != SCENARIO_NONE)
+        do_scenario_disaster();
+
+    req = disaster_request;
+    if (g_disasters_disabled != NO && protect_failed_flag != PROTECT_FAILED) {
+        disaster_request = 0;                        /* disasters off (and not the crack punish) */
+        return;
+    }
+    if (disaster_request == 0) {                     /* no explicit request: roll the dice */
+        GAME_LEVEL level = g_game_level;
+        if (level > GAME_LEVEL_HARD) level = GAME_LEVEL_EASY;
+        if (Rand(disaster_chance_table[level]) == 0 || protect_failed_flag == PROTECT_FAILED) {
+            int which = Rand(0x3f) >> 3;             /* 0..7 */
+            if (which == 0 || which == 1)      make_fire();
+            else if (which == 2 || which == 3) make_flood();
+            else if (which == 5)               make_tornado();
+            else if (which == 6)               make_earthquake();
+            else if (g_pollution_average > 0x50)             /* which 4 or 7 */
+                spawn_monster();
+        }
+    } else {                                         /* service the explicit request bits */
+        if (req & DISASTER_FIRE)       start_fire();
+        if (req & DISASTER_FLOOD)      make_flood();
+        if (req & DISASTER_AIR_CRASH)  make_air_crash();
+        if (req & DISASTER_TORNADO)    make_tornado();
+        if (req & DISASTER_EARTHQUAKE) make_earthquake();
+        if (req & DISASTER_MONSTER)    spawn_monster();
+        disaster_request = 0;
+    }
+}
+
+/* Random-disaster fire: up to 20 tries to find a populated building tile and set it ablaze. */
+void make_fire(void)
+{
+    int tries;
+
+    for (tries = 0; tries <= 19; tries++) {
+        short x = Rand(0x77), y = Rand(99);
+        TILE_TYPE *t = &map_col_ptrs[x][y];
+        uint type = *t & TILE_TYPEMASK;
+        if (!(*t & TILE_ZONE) && type > HOUSE && type < LASTZONE) {
+            *t = (FIRE | TILE_ANIM) + Rand(7);
+            play_sfx(SND_FIRE);
+            send_message_at(MSG_FIRE, x, y);
+            return;
+        }
+    }
+}
+
+/* Requested fire: up to 40 tries to ignite any burnable tile (trees or buildings). */
+void start_fire(void)
+{
+    int tries;
+
+    for (tries = 0; tries <= 39; tries++) {
+        short x = Rand(0x77), y = Rand(99);
+        TILE_TYPE *t = &map_col_ptrs[x][y];
+        uint type = *t & TILE_TYPEMASK;
+        if (!(*t & TILE_ZONE) && (*t & TILE_BURNABLE) && type > TREEBASE && type < LASTZONE) {
+            *t = (FIRE | TILE_ANIM) + Rand(7);
+            play_sfx(SND_FIRE);
+            send_message_at(MSG_FIRE, x, y);
+            return;
         }
     }
 }

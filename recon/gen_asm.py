@@ -56,6 +56,8 @@ C_NO_LINK = {
     "smooth_police_effect", "decay_traffic",
     "generate_terrain", "make_island", "set_river_start", "do_rivers", "do_big_river",
     "do_small_river", "plot_big_river", "plot_small_river", "do_trees",
+    "map_scan", "do_disasters", "make_fire", "start_fire", "traffic_scan",
+    "push_power_stack", "set_power_bit", "check_power", "get_power_bit", "set_road_traffic_tile",
 }
 
 def is_asm(addr):

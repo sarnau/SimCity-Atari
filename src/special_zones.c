@@ -132,3 +132,17 @@ void do_service_zone(void)
             drop_service_effect(RESBASE);
     }
 }
+
+/* Drop a needed church or hospital: when the city wants one (g_need_* > 0) stamp its 3x3
+   building over the current tile and clear the need.  (Ghidra misnamed this
+   set_road_traffic_tile; it has nothing to do with roads.)  Frameless C - no LINK frame. */
+void set_road_traffic_tile(void)
+{
+    if (g_need_church > 0) {
+        drop_service_effect(CHURCH - 4);             /* top-left of the 3x3 church */
+        g_need_church = 0;
+    } else if (g_need_hospital > 0) {
+        drop_service_effect(HOSPITAL - 4);           /* top-left of the 3x3 hospital */
+        g_need_hospital = 0;
+    }
+}
