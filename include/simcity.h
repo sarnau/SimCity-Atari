@@ -624,7 +624,7 @@ extern short g_dialog_h;   /* 0x0006d934 */
 extern short g_dialog_do_result;   /* 0x0006d936 */
 extern short g_default_dialog_obj;   /* 0x0006d938 */
 extern short g_crime_ramp;   /* 0x0006d93a */
-extern short g_pollution_average;   /* 0x0006d93c */
+extern short g_pollution_ramp;   /* 0x0006d93c */
 extern short g_traffic_stack_ptr;   /* 0x0006d93e */
 extern short g_traffic_stack_x[31];   /* 0x0006d940 */
 extern short g_traffic_stack_y[31];   /* 0x0006d97e */
