@@ -10,6 +10,9 @@
  * shown here as plain long arithmetic.  A few multipliers are Motorola FFP floats in
  * the original (fp_itof/fp_mul/fp_div/fp_ftoi) - shown here as double, with the decoded
  * constant in a comment.  do_pending_budget (the OK/CANCEL wait) is assembly - asm/*.
+ *
+ * The four init/percentage helpers below are also C, but Sozobon omits the LINK frame for
+ * a function that takes no parameters and returns no value, so they open without one.
  */
 #include "../include/simcity.h"
 
@@ -121,4 +124,47 @@ void calc_budget_funding(int show_dialog, void *msg)
         g_total_funds += g_tax_fund - g_total_funding_cost;
     }
     set_win_title(WIN_MAPS);
+}
+
+/* Reset the budget to its new-city defaults: 7% tax and all three services fully funded.
+   (Named for the RCI/budget bars it feeds; no LINK frame - void, no args.) */
+void init_rci_demand(void)
+{
+    g_tax_fund = 0;
+    g_city_tax = 7;
+    g_fire_fund_percent   = 100;
+    g_police_fund_percent = 100;
+    g_road_fund_percent   = 100;
+}
+
+/* Convert the three service budgets (0..65500 money units) into funding percentages (0..100)
+   for display; 655 = 65500 / 100. */
+void calc_rci_percent(void)
+{
+    g_police_fund_percent = ldiv(misc_state.police_fund, 655);
+    g_fire_fund_percent   = ldiv(misc_state.fire_fund, 655);
+    g_road_fund_percent   = ldiv(misc_state.road_fund, 655);
+}
+
+/* Recompute each service's funded fraction (drives the budget-dialog bar graphics). */
+void calc_rci_bar_fractions(void)
+{
+    calc_demand_fraction(g_police_fund_percent, (short *)&misc_state.police_fund);
+    calc_demand_fraction(g_fire_fund_percent,   (short *)&misc_state.fire_fund);
+    calc_demand_fraction(g_road_fund_percent,   (short *)&misc_state.road_fund);
+}
+
+/* New-city funding/effect defaults: reset the service effect strengths and clamp the chosen
+   difficulty to a valid GAME_LEVEL. */
+void init_funding_levels(void)
+{
+    eval_init();
+    road_effect   = 0x20;
+    police_effect = 1000;
+    fire_effect   = 1000;
+    budget_pending = 0;
+    census_busy    = 0;
+    g_tax_fund     = 0;
+    if (g_game_level < GAME_LEVEL_EASY || g_game_level > GAME_LEVEL_HARD)
+        g_game_level = GAME_LEVEL_EASY;
 }
