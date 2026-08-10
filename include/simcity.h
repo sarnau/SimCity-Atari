@@ -386,6 +386,7 @@ extern char * g_city_class_names[6];   /* 0x0005ce64 */
 extern char * g_level_names[3];   /* 0x0005ce7c */
 extern char * g_problem_names[7];   /* 0x0005ce88 */
 extern short eval_problem_obj_idx[4];   /* 0x0005cea4 */
+extern char s_pct_sep[];   /* 0x0005ceac - "%  " */
 extern long tool_cost_table[2][16];   /* 0x0005cf32 */
 extern short unused_road_conn_table[16];   /* 0x0005d0b2 */
 extern short unused_rail_conn_table[16];   /* 0x0005d0d2 */

@@ -1,9 +1,10 @@
 /*
  * city_dialogs.c - New-city and zone-query dialogs  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile (both are C - they open with LINK).  Two of
- * SimCity's own dialogs built on the dialog runners: the new-city difficulty picker and
- * the right-click zone-info query.  AES via the GEMFAST wrappers.  Sozobon C: int = 16-bit.
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  SimCity's
+ * own dialogs built on the dialog runners: the new-city difficulty picker, the
+ * right-click zone-info query, and the yearly evaluation card.  AES via the GEMFAST
+ * wrappers.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 
@@ -78,4 +79,52 @@ void run_zone_query_dialog(uint x, uint y)
         task_yield(0);
     }
     run_window_dialog(tree, 0, &grow, 4);                /* close */
+}
+
+/* Yearly evaluation dialog: fill in the public opinion, the four top problems (coloured
+   by severity), the city statistics and the mayor score, then show it modally. */
+void run_evaluation_dialog(GRECT *rect)
+{
+    OBJECT *tree = get_tree(TREE_EVALUATION);
+    int i;
+
+    format_int_rjust(obj_get_spec(tree, 2), ldiv(sim_clock, 48) + 1900, 5);   /* year */
+    format_int_rjust(obj_get_spec(tree, 8),  votes_yes, 3);                   /* % approve */
+    format_int_rjust(obj_get_spec(tree, 0xd), votes_no, 3);                   /* % disapprove */
+
+    for (i = 0; i < 4; i++) {                            /* the four most-cited problems */
+        TEDINFO *ted = tree[eval_problem_obj_idx[i]].ob_spec;
+        int prob = g_problem_order[i];
+        int votes = g_problem_votes[prob];
+
+        if (votes == 0) {
+            ted->te_ptext[0] = 0;                        /* no problem: blank the line */
+        } else {
+            ted->te_color = (ted->te_color & 0xf0ff) | (votes < 0x14 ? 0x200 : 0x400);  /* colour by severity */
+            format_int_rjust(ted->te_ptext, votes, 3);
+            strcat(ted->te_ptext, s_pct_sep);            /* "%  " */
+            strcat(ted->te_ptext, g_problem_names[prob]);
+        }
+    }
+
+    format_money_commas(obj_get_spec(tree, 0xf),  city_pop, 0xe, 0);          /* population */
+    format_money_commas(obj_get_spec(tree, 0x18), city_pop_delta, 0xe, 0);    /* net migration */
+    format_dollars(obj_get_spec(tree, 0x13), city_assessed_value, 0xf, 0);    /* assessed value */
+    strcpy(obj_get_spec(tree, 0x15), g_city_class_names[city_class]);         /* Village/Town/... */
+    strcpy(obj_get_spec(tree, 0x17), g_level_names[g_game_level]);            /* difficulty */
+    format_money_commas(obj_get_spec(tree, 0x1b), city_score, 5, 0);          /* score */
+    format_money_commas(obj_get_spec(tree, 0x1c), city_score_delta, 5, 0);    /* score change */
+
+    run_window_dialog(tree, 0, rect, 1);                 /* open */
+    for (;;) {                                           /* dismiss on click or key */
+        short evbuf[8];
+        EVNT_MASK ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
+                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, evbuf, 0, 0,
+                                  &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks, evbuf);
+        if (ev & (MU_BUTTON | MU_KEYBD))
+            break;
+        task_yield(0);
+    }
+    run_window_dialog(tree, 0, rect, 4);                 /* close */
 }
