@@ -248,6 +248,17 @@ typedef struct TILE_IMG {
 /* One row of the budget dialog (tree 14).  The four instances alias the fund
    globals: alloc = g_*_fund_alloc, cost = g_*_fund_cost, percent = g_*_fund_percent
    (row 3 = tax rate).  spend_obj / pct_obj are RSC object indices. */
+/* One build tool's descriptor in tool_table[17] (indexed by TOOL_TYPE). */
+typedef struct TOOL_INFO {
+    short  pad0;        /* +0x00 */
+    byte   pad2;        /* +0x02 */
+    byte   size;        /* +0x03 footprint (NxN)          */
+    ushort flags;       /* +0x04 tile flags               */
+    long   cost;        /* +0x06                          */
+    long   water_cost;  /* +0x0a cost when crossing water */
+    ushort base_tile;   /* +0x0e first tile stamped       */
+} TOOL_INFO;   /* 16B */
+
 typedef struct BUDGET_ROW {
     short spend_obj;   /* +0x00 TEDINFO object for the $ allocation */
     short pct_obj;     /* +0x02 object for the funding percentage   */

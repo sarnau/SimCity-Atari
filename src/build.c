@@ -1,0 +1,202 @@
+/*
+ * build.c - Tool / construction subsystem  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  do_tool is
+ * the central build handler: it maps the click to a tile, reads the current tool's
+ * TOOL_INFO descriptor, checks bounds/terrain/funds, auto-bulldozes, stamps the tile(s)
+ * and charges the cost.  Result codes are MSG_* values (1 = placed, 0 = out of bounds,
+ * 0x21 insufficient funds, 0x22 must-bulldoze, 0x2c can't-build-on-water).
+ *
+ * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
+ * (set_road_traffic_tile / get_power_bit are asm; the plop helpers live in zone_build.c.)
+ */
+#include "../include/simcity.h"
+
+/* Adjust the rate-of-growth overlay at the current tile's 8x8 block. */
+void adjust_rog(int delta)
+{
+    *(short *)((char *)g_rate_of_growth + (sim_y >> 3) * 2 + (sim_x >> 3) * 0x1a) += delta * 4;
+}
+
+/* Footprint size of the zone a tile belongs to (3, 4, or 0 for a single tile). */
+short get_zone_size(int tile)
+{
+    if ((tile >= 0xef && tile <= 0x2b4) || (tile >= 0x2f9 && tile <= 0x30a))
+        return 3;                                    /* residential/commercial/industrial/service */
+    if ((tile >= 0x2b5 && tile <= 0x2c4) || (tile >= 0x2e9 && tile <= 0x2f8) ||
+        (tile >= 0x30b && tile <= 0x33a))
+        return 4;                                    /* seaport/power/stadium/nuclear */
+    return 0;
+}
+
+/* From any tile of a special zone, the (dx,dy) back to its origin and the zone size. */
+short get_zone_origin_offset(int tile, int *dx, int *dy)
+{
+    switch (tile) {
+    case 0x2ba: case 0x2ee: case 0x310: case 0x330:  *dx = 0;  *dy = 0;  return 4;
+    case 0x2be: case 0x2f2: case 0x314: case 0x334:  *dx = 0;  *dy = -1; return 4;
+    case 0x2bf: case 0x2f3: case 0x315: case 0x335:  *dx = -1; *dy = -1; return 4;
+    case 0x2bb: case 0x2ef: case 0x311: case 0x331:
+    case 0x39c: case 0x39d: case 0x39e:              *dx = -1; *dy = 0;  return 4;
+    default:
+        if (tile >= 0x2c5 && tile <= 0x2e8) {        /* the 6x6 airport */
+            *dx = -(tile - 0x2c5) % 6;
+            *dy = -(tile - 0x2c5) / 6;
+            return 6;
+        }
+        *dx = 0; *dy = 0; return 0;
+    }
+}
+
+/* Reduce a size x size zone to animated rubble (skipping radioactive/fire/empty tiles). */
+void put_rubble(int x, int y, int size)
+{
+    int dx, dy;
+
+    play_sfx(SND_RUBBLE);
+    for (dx = 0; dx < size; dx++)
+        for (dy = 0; dy < size; dy++) {
+            TILE_TYPE *t = &map_col_ptrs[x + dx][y + dy];
+            uint type = *t & TILE_TYPEMASK;
+            if (type != RADIOACTIVE && type != DIRT && type != FIRE)
+                *t = (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP) + Rand(2);
+        }
+}
+
+/* Re-fix the connection graphics of the tiles ringing a newly built size x size zone. */
+void connect_zone_borders(short x, short y, int size)
+{
+    int i;
+
+    for (i = 0; i < size; i++)                       /* top edge, left->right */
+        connect_tile(x + i, y - 1, &map_col_ptrs[x + i][y - 1], CONNECT_FIX);
+    for (i = 0; i < size; i++)                       /* right edge, top->bottom */
+        connect_tile(x + size, y + i, &map_col_ptrs[x + size][y + i], CONNECT_FIX);
+    for (i = 0; i < size; i++)                       /* bottom edge, right->left */
+        connect_tile(x + size - 1 - i, y + size, &map_col_ptrs[x + size - 1 - i][y + size], CONNECT_FIX);
+    for (i = 0; i < size; i++)                       /* left edge, bottom->top */
+        connect_tile(x - 1, y + size - 1 - i, &map_col_ptrs[x - 1][y + size - 1 - i], CONNECT_FIX);
+}
+
+/* Bulldoze the tile at (x,y): network tiles route through connect_tile; a zone/building
+   is rubbled over its whole footprint (and bulldozing a hospital invites a tornado). */
+short do_bulldoze(int x, int y)
+{
+    TILE_TYPE *tile = &map_col_ptrs[x][y];
+    TILE_TYPE type = *tile & TILE_TYPEMASK;
+    short result = 1;
+
+    if ((*tile & TILE_ZONE) == 0) {                  /* not a zone centre */
+        if (type == RIVER || type == RIVER_EDGE || type == CHANNEL) {
+            if (g_total_funds > 5) {                 /* clearing water costs $5 */
+                result = connect_tile(x, y, tile, CONNECT_BULLDOZE);
+                if (type != (*tile & TILE_TYPEMASK))
+                    g_total_funds -= 5;
+            }
+        } else {
+            result = connect_tile(x, y, tile, CONNECT_BULLDOZE);
+        }
+    } else if (g_total_funds > 0) {                  /* a zone/building: rubble it for $1 */
+        int ox, oy, size;
+        g_total_funds -= 1;
+        size = get_zone_size(type);
+        if (size == 0)
+            size = get_zone_origin_offset(type, &ox, &oy);
+        else
+            ox = oy = -((size - 1) >> 1);            /* centre the footprint on the tile */
+        put_rubble(x + ox, y + oy, size);
+        if (type == HOSPITAL)
+            disaster_request = DISASTER_TORNADO;
+    }
+    return result;
+}
+
+/* Apply the current tool at the map position `pos` (screen x,y).  Central handler for
+   every palette/keyboard build action. */
+short do_tool(int *pos)
+{
+    TOOL_INFO *ti = &tool_table[g_current_tool];
+    int    size   = ti->size;
+    ushort flags  = ti->flags;
+    ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
+    long   cost   = ti->cost;
+    uint   base   = ti->base_tile;
+    int    water  = *(int *)&tool_table[g_current_tool + 1];   /* +0x10: doubles as the water-build flag */
+    int    bulldoze_cost = 0;
+    int    vx = (pos[0] - g_win0_clip_rect.g_x) >> 3;          /* view (tile) coords */
+    int    vy = (pos[1] - g_win0_clip_rect.g_y) >> 3;
+    ushort x, y;
+    TILE_TYPE *tile, type;
+    int    dx, dy;
+
+    g_tool_view_x = (vx - 1 < 0) ? 0 : vx - 1;
+    g_tool_view_y = (vy - 1 < 0) ? 0 : vy - 1;
+    x = vx + g_map_cursor;                           /* map coords */
+    y = vy + g_map_view_y;
+    g_tool_map_x = (x - 1 < 0) ? 0 : x - 1;
+    g_tool_map_y = (y - 1 < 0) ? 0 : y - 1;
+
+    if (vx < 0 || vy < 0 || g_map_view_w < size + vx || g_map_view_h < size + vy) return 0;
+    if ((int)x < 0 || 0x78 < (int)(size + x) || (int)y < 0 || 100 < (int)(size + y)) return 0;
+
+    tile = &map_col_ptrs[x][y];
+    type = *tile & TILE_TYPEMASK;
+
+    if (g_current_tool == TOOL_BULLDOZER) {
+        do_bulldoze(x, y);
+    } else if (g_current_tool == TOOL_ROAD || g_current_tool == TOOL_POWER ||
+               g_current_tool == TOOL_RAIL) {
+        short r = connect_tile(x, y, tile, g_current_tool);
+        if (r != 0) {
+            if (r != MSG_INSUFFICIENT_FUNDS) return r;
+            set_win_title(WIN_MAPS);
+            return MSG_INSUFFICIENT_FUNDS;
+        }
+    } else {
+        if (g_current_tool == TOOL_PARK) {
+            short r;
+            if (type == FOUNTAIN || (type > WOODS2 && type < WOODS5))
+                goto done;                            /* already parkland */
+            r = Rand(4);
+            noanim = 0;
+            base = (r == 4) ? ((TILE_BURNABLE | TILE_BULLDOZABLE | TILE_ANIM) | FOUNTAIN)
+                            : ((TILE_BURNABLE | TILE_BULLDOZABLE) | WOODS2) + r;
+        }
+
+        for (dx = 0; dx < size; dx++)                 /* check the footprint is buildable */
+            for (dy = 0; dy < size; dy++) {
+                TILE_TYPE t = map_col_ptrs[x + dx][y + dy] & TILE_TYPEMASK;
+                if (t < RIVER || t > CHANNEL) {       /* land */
+                    if (g_auto_bulldoze == NO) {
+                        if (t != DIRT) return MSG_NEED_BULLDOZE;
+                    } else if (t != DIRT) {
+                        if (is_auto_bulldozable(t) == NO) return MSG_NEED_BULLDOZE;
+                        bulldoze_cost++;
+                    }
+                } else {                              /* water */
+                    if (water == 0) return MSG_CANT_BUILD_WATER;
+                    base = *(uint *)&tool_table[g_current_tool + 1];
+                    cost = ti->water_cost;
+                }
+            }
+
+        if ((g_total_funds - cost) - bulldoze_cost < 0) return MSG_INSUFFICIENT_FUNDS;
+        g_total_funds -= cost + bulldoze_cost;
+
+        {   /* stamp the footprint: sequential tiles, ZONE centre, one animated cell */
+            uint id = base;
+            for (dy = 0; dy < size; dy++)
+                for (dx = 0; dx < size; dx++, id++) {
+                    uint word = noanim | id;
+                    if (dx == 1 && dy == 1)      word = noanim | id | (TILE_ZONE | TILE_BULLDOZABLE);
+                    else if (dx == 1 && dy == 2) word = (flags & TILE_ANIM) | noanim | id;
+                    map_col_ptrs[x + dx][y + dy] = word;
+                }
+        }
+        connect_zone_borders(x, y, size);
+    }
+
+done:
+    set_win_title(WIN_MAPS);
+    return 1;
+}
