@@ -3,16 +3,11 @@
  *
  * Small, clean map/tile predicates and accessors hand-cleaned from the Ghidra
  * decompile.  Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
- * (The heavier build/connect functions - lay_road/lay_doze/connect_tile - are
- * register-convention in the original and are left in the auto-generated band file.)
+ *
+ * Two siblings were hand-written in 68000 assembly (no LINK frame) and live in
+ * asm/tiles.s instead: in_map_bounds and neutralize_road.
  */
 #include "../include/simcity.h"
-
-/* True if tile coordinates lie on the 120x100 map. */
-BOOL in_map_bounds(int x, int y)
-{
-    return ((uint)x < 120 && (uint)y < 100) ? YES : NO;
-}
 
 /* Tile type (& TILE_TYPEMASK) at pixel (x,y) - 16px tiles; UNKNOWN if off the map. */
 TILE_TYPE get_tile_at_pixel(int x, int y)
@@ -46,15 +41,4 @@ uint update_tile_power(void)
     map_col_ptrs[sim_x][sim_y] = powered ? (g_cur_tile_raw | TILE_POWERED)
                                           : (g_cur_tile_raw & ~TILE_POWERED);
     return powered;
-}
-
-/* Strip a road/bridge tile's connection variant back to its 16-tile base group
-   (used by the connection logic before recomputing which edges join).
-   The original passes `tile` in a register. */
-uint neutralize_road(TILE_TYPE tile)
-{
-    uint type = tile & TILE_TYPEMASK;
-    if (type >= HBRIDGE && type < HPOWER)           /* road & bridge tiles */
-        return (tile & 0xf) + HBRIDGE;
-    return type;
 }

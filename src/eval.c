@@ -13,16 +13,8 @@
 #define LAND(x, y)  land_value_ptrs[(x) >> 1][(y) >> 1]
 #define POLL(x, y)  pollution_ptrs[(x) >> 1][(y) >> 1]
 
-/* Land-value grade 0..3 for the current tile (Micropolis EvalLot classes), from
-   (land_value - pollution).  Chooses which house/building tile a zone grows into. */
-short eval_land_value(void)
-{
-    int v = LAND(sim_x, sim_y) - POLL(sim_x, sim_y);
-    if (v < 0x1e) return 0;      /* < 30  */
-    if (v < 0x50) return 1;      /* < 80  */
-    if (v < 0x96) return 2;      /* < 150 */
-    return 3;
-}
+/* NB: eval_land_value (land-value grade 0..3) was hand-written in 68000 assembly
+   and lives in asm/eval.s, not here. */
 
 /* Residential desirability, -3000..+3000 (EvalRes).  Unreachable (traffic<0)
    zones score the floor; otherwise (land_value - pollution)*32, capped, recentred. */

@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Emit symbolic 68000 assembly (.s) for hand-written (no-LINK) functions.
+
+Track-B rule: functions whose first instruction is not `link.w A6,#-N` are
+hand-written 68000 assembly (see feedback-asm-no-link). They stay as assembly,
+never reconstructed as C. This tool pulls the Ghidra disassembly and substitutes
+absolute addresses with global / function / local-label names for readability.
+"""
+import urllib.request, re, sys, os
+B = "http://127.0.0.1:8089"
+def get(ep): return urllib.request.urlopen(B+"/"+ep, timeout=60).read().decode()
+
+# --- symbol tables -----------------------------------------------------------
+funcs, globs = {}, {}
+for l in get("list_functions?limit=8000").splitlines():
+    m = re.match(r"(\w+) at ([0-9a-fA-F]+)", l.strip())
+    if m: funcs[int(m.group(2),16)] = m.group(1)
+for l in get("list_globals?limit=20000").splitlines():
+    m = re.search(r"(\w+) @ ([0-9a-fA-F]{5,8})", l)
+    if m: globs[int(m.group(2),16)] = m.group(1)
+
+def sym(a):                       # address -> best symbol name (+offset)
+    if a in funcs: return funcs[a]
+    if a in globs: return globs[a]
+    for base in sorted(globs):    # inside a known global (array/struct)?
+        if base < a < base+0x400 and globs[base]:
+            return "%s+0x%x" % (globs[base], a-base)
+    return None
+
+def is_asm(addr):
+    d = get("disassemble_function?address=0x%x" % addr).splitlines()
+    return bool(d) and not d[0].split(": ",1)[1].strip().lower().startswith("link")
+
+def emit(addr):
+    d = get("disassemble_function?address=0x%x" % addr).splitlines()
+    rows = []
+    targets = set()
+    for l in d:
+        a_s, ins = l.split(": ",1)
+        rows.append((int(a_s,16), ins.strip()))
+    lo = rows[0][0]; hi = rows[-1][0]
+    # collect intra-function branch targets for local labels
+    for a,ins in rows:
+        for h in re.findall(r"0x([0-9a-fA-F]{4,8})", ins):
+            v=int(h,16)
+            if lo <= v <= hi: targets.add(v)
+    def subst(ins):
+        # absolute data refs  (0xADDR).l / (0xADDR).w
+        def repl_abs(m):
+            v=int(m.group(1),16); s=sym(v)
+            return ("(%s)"%s)+m.group(2) if s else m.group(0)
+        ins = re.sub(r"\(0x([0-9a-fA-F]{5,8})\)(\.[wl])", repl_abs, ins)
+        # branch / jump / immediate address operands (5+ hex digits = address, not a small const)
+        def repl_tok(m):
+            v=int(m.group(1),16)
+            if lo <= v <= hi: return "L%05x"%v
+            s=sym(v)
+            return s if s else m.group(0)
+        ins = re.sub(r"0x([0-9a-fA-F]{5,8})", repl_tok, ins)
+        return ins
+    out=[]
+    fn=funcs.get(lo,"sub_%x"%lo)
+    for a,ins in rows:
+        lbl = ("L%05x:"%a) if a in targets and a!=lo else ""
+        out.append("%-8s %s" % (lbl, subst(ins)))
+    return fn, "\n".join(out)
+
+def listing(n):
+    addr = next((a for a,fn in funcs.items() if fn==n), None)
+    if addr is None: return "; MISSING %s\n"%n
+    if not is_asm(addr): return "; SKIP %s @ 0x%x is a C function (has LINK)\n"%(n,addr)
+    fn,body = emit(addr)
+    return "\n* ---- %s @ 0x%x ----\n%s:\n%s\n" % (n,addr,fn,body)
+
+if __name__ == "__main__":
+    for n in sys.argv[1:]:
+        sys.stdout.write(listing(n))

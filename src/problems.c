@@ -3,70 +3,14 @@
  *              (Track B reconstruction, Phase 4)
  *
  * Hand-cleaned from the Ghidra decompile:
- *   eval_problems / vote_problems - score the seven "city problems", let 100 simulated
- *                    citizens vote, and pick the four most-cited for the evaluation window.
  *   detect_city_problems - Micropolis SendMessages: once per sim tick, post at most one
  *                    advisory ("More residential needed", "Traffic warning", ...).
  *
- * Mostly integer; the land-value problem uses one FFP multiply (rendered here as a
- * plain *0.7).  Sozobon C: int = 16-bit.
+ * Its companions eval_problems / vote_problems (score the seven "city problems", let
+ * 100 simulated citizens vote, pick the four most-cited) were hand-written in 68000
+ * assembly and live in asm/problems.s, not here.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
-
-/* Score the 7 problems, then run the citizen vote and rank the top 4. */
-void eval_problems(void)
-{
-    int i, j, best, best_votes;
-
-    memsetw(g_problem_table, 0, 10);
-    g_problem_table[0] = g_crime_average;
-    g_problem_table[1] = g_pollution_average;
-    g_problem_table[2] = (short)(g_landvalue_average * 0.7);   /* housing cost; FFP *0.7 in the original */
-    g_problem_table[3] = g_city_tax * 10;
-    g_problem_table[4] = (short)calc_traffic_average();
-    g_problem_table[5] = calc_unemployment();
-    g_problem_table[6] = get_fire_rate();
-
-    vote_problems();
-
-    /* Take the four highest vote-getters, each used once, into g_problem_order.
-       When the votes run out, slot 7 ("no problem") fills the rest. */
-    memsetw(g_problem_taken, 0, 10);
-    for (i = 0; i < 4; i++) {
-        best_votes = 0;
-        best = 0;
-        for (j = 0; j < 7; j++) {
-            if (g_problem_votes[j] > best_votes && g_problem_taken[j] == 0) {
-                best_votes = g_problem_votes[j];
-                best = j;
-            }
-        }
-        if (best_votes == 0) {
-            g_problem_order[i] = 7;
-            g_problem_table[7] = 0;
-        } else {
-            g_problem_taken[best] = 1;
-            g_problem_order[i] = best;
-        }
-    }
-}
-
-/* 100 citizens each cast one vote; a problem is voted for with probability
-   proportional to its score (Rand(300) < score).  Cycles through the problem
-   slots, giving up after 600 tries. */
-void vote_problems(void)
-{
-    int idx = 0, voters = 0, tries;
-
-    memsetw(g_problem_votes, 0, 10);
-    for (tries = 0; voters < 100 && tries < 600; tries++) {
-        if (Rand(300) < g_problem_table[idx]) {
-            g_problem_votes[idx]++;
-            voters++;
-        }
-        if (++idx > 10) idx = 0;
-    }
-}
 
 /* SendMessages: one advisory per sim tick.  sim_clock&63 selects which check runs;
    the cases fall through in check order so a tick also covers everything "after" it,

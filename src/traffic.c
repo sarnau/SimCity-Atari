@@ -10,6 +10,9 @@
  * These definitions supersede the auto-generated bodies in src/10_sim_core.c and
  * refine a few prototypes vs. the raw simcity.h (e.g. get_from_map returns a tile,
  * not ulong).  Sozobon C: `int` is 16-bit.
+ *
+ * Four helpers here were hand-written in 68000 assembly (no LINK frame) and live in
+ * asm/traffic.s instead: push_pos, pull_pos, find_perimeter_road, drive_done.
  */
 #include "../include/simcity.h"
 
@@ -81,42 +84,11 @@ TILE_TYPE get_from_map(short dir)
     return DIRT;
 }
 
-/* Backtrack stack used while driving. */
-void push_pos(void)
-{
-    g_traffic_stack_ptr++;
-    g_traffic_stack_x[g_traffic_stack_ptr] = sim_x;
-    g_traffic_stack_y[g_traffic_stack_ptr] = sim_y;
-}
-
-void pull_pos(void)
-{
-    sim_x = g_traffic_stack_x[g_traffic_stack_ptr];
-    sim_y = g_traffic_stack_y[g_traffic_stack_ptr];
-    g_traffic_stack_ptr--;
-}
+/* NB: push_pos / pull_pos (the backtrack stack) and find_perimeter_road (scan the
+   12 perimeter tiles of a zone for a road) are hand-written assembly - see
+   asm/traffic.s. */
 
 /* ---------------------------------------------------------------- the driver */
-
-/* Scan the 12 perimeter tiles of the current zone for a road; on the first hit,
-   move (sim_x,sim_y) onto it and return 1 (Micropolis FindPRoad). */
-short find_perimeter_road(void)
-{
-    short cx = sim_x, cy = sim_y;
-    uint i;
-    for (i = 0; i <= 0xb; i++) {
-        int x, y;
-        if ((i & 7) == 7) task_yield(0);
-        x = perimeter_dx[i] + cx;
-        y = perimeter_dy[i] + cy;
-        if (in_map_bounds(x, y) && road_test(map_col_ptrs[x][y])) {
-            sim_x = x;
-            sim_y = y;
-            return 1;
-        }
-    }
-    return 0;
-}
 
 /* Step the traffic cursor one tile in a random drivable direction (never straight
    back the way we came).  `push & 1` records the new position on the stack.
@@ -137,18 +109,8 @@ short try_go(uint push)
     return 0;
 }
 
-/* Did the cursor reach a tile of the target destination zone type? (DriveDone) */
-short drive_done(void)
-{
-    short dir;
-    for (dir = 0; dir <= 3; dir++) {
-        int t = get_from_map(dir);
-        if (t >= drive_dest_tile_lo[g_traffic_dest_type] &&
-            t <= drive_dest_tile_hi[g_traffic_dest_type])
-            return 1;
-    }
-    return 0;
-}
+/* NB: drive_done (did the cursor reach a destination-zone tile?) is hand-written
+   assembly - see asm/traffic.s. */
 
 /* Random-walk up to ~30 steps from the current zone toward a destination zone,
    backtracking through the position stack on dead ends.  Returns 1 if a

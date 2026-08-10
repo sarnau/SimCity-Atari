@@ -56,28 +56,8 @@ void generate_train(int x, int y)
     }
 }
 
-/* Composite every active sprite into the map offscreen, back-to-front. */
-void draw_all_sprites(void)
-{
-    if (g_sprite_frame[SPRITE_SHIP])
-        draw_sprite(SPRITE_SHIP, g_sprite_frame[SPRITE_SHIP], g_sprite_x[SPRITE_SHIP], g_sprite_y[SPRITE_SHIP]);
-    if (g_sprite_frame[SPRITE_TRAIN])
-        draw_sprite(SPRITE_TRAIN, g_sprite_frame[SPRITE_TRAIN], g_sprite_x[SPRITE_TRAIN], g_sprite_y[SPRITE_TRAIN]);
-    if (g_sprite_frame[SPRITE_EXPLOSION])
-        draw_sprite(SPRITE_EXPLOSION, g_sprite_frame[SPRITE_EXPLOSION], g_sprite_x[SPRITE_EXPLOSION], g_sprite_y[SPRITE_EXPLOSION]);
-    if (g_sprite_frame[SPRITE_MONSTER])
-        draw_sprite(SPRITE_MONSTER, g_sprite_frame[SPRITE_MONSTER], g_sprite_x[SPRITE_MONSTER], g_sprite_y[SPRITE_MONSTER]);
-    if (g_sprite_frame[SPRITE_TORNADO])
-        draw_sprite(SPRITE_TORNADO, g_sprite_frame[SPRITE_TORNADO], g_sprite_x[SPRITE_TORNADO], g_sprite_y[SPRITE_TORNADO]);
-    if (g_sprite_frame[SPRITE_HELICOPTER]) {
-        short onscreen = draw_sprite(SPRITE_HELICOPTER, g_sprite_frame[SPRITE_HELICOPTER],
-                                     g_sprite_x[SPRITE_HELICOPTER], g_sprite_y[SPRITE_HELICOPTER]);
-        if (onscreen == 0) play_helicopter_sound2();   /* two rotor-beat variants */
-        else               play_helicopter_sound();
-    }
-    if (g_sprite_frame[SPRITE_AIRPLANE])
-        draw_sprite(SPRITE_AIRPLANE, g_sprite_frame[SPRITE_AIRPLANE], g_sprite_x[SPRITE_AIRPLANE], g_sprite_y[SPRITE_AIRPLANE]);
-}
+/* NB: draw_all_sprites (composite all active sprites into the offscreen) was
+   hand-written in 68000 assembly and lives in asm/sprites.s, not here. */
 
 /* Move the train along the rails.  Every 4th cycle it looks for a rail tile in a
    random order (never straight back), turning onto it; if none is found it stops,

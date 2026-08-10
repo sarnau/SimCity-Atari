@@ -38,18 +38,8 @@ short ind_pop_level(TILE_TYPE tile)
     return ((tile - IZB) / 9 & 3) + 1;
 }
 
-/* Population of an empty residential zone = # of house tiles in the 3x3 around it. */
-int res_zone_pop(void)
-{
-    int x, y, n = 0;
-    for (x = sim_x - 1; x <= sim_x + 1; x++)
-        for (y = sim_y - 1; y <= sim_y + 1; y++) {
-            uint type = map_col_ptrs[x][y] & TILE_TYPEMASK;
-            if (type >= HOUSE && type < 0x105)   /* HOUSE .. last house tile (0x105 unnamed) */
-                n++;
-        }
-    return n;
-}
+/* NB: res_zone_pop (count houses in the 3x3 around an empty zone) was hand-written
+   in 68000 assembly and lives in asm/zones.s, not here. */
 
 /* ----------------------------------------------------------------- zone handlers */
 
