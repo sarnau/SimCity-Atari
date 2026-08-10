@@ -70,6 +70,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **Audio** — `src/sound.c` (the play_sfx/play_sound/sound_stop C wrappers, Super-mode
   bracketed) over `src/asm/sound.s` (the David Whittaker YM2149 3-voice driver, 16 asm
   functions).
+- **Copy protection** — `src/protection.c` (the manual-lookup "population of city X"
+  documentation check + the keystream cipher that regenerates the answer table).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
