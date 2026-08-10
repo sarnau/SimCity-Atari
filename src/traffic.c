@@ -131,3 +131,28 @@ short try_drive(void)
         step++;
     }
 }
+
+/* Route traffic from the current zone (sim_x,sim_y) to the nearest `dest_type` zone: find a
+   bordering road, then drive the road network toward the destination.  Returns 1 on a route
+   found (its roads' traffic bumped via traffic_scan), 0 if none reachable, -1 if no road at
+   all.  The scan cursor is saved and restored across the drive. */
+short make_traffic(short dest_type)
+{
+    short save_x = sim_x, save_y = sim_y;
+    short result;
+
+    g_traffic_dest_type = dest_type;
+    g_traffic_stack_ptr = 0;
+    if (find_perimeter_road() == 0)
+        return -1;                                   /* zone isn't next to a road */
+
+    if (try_drive() == 0) {
+        result = 0;                                  /* no route to a destination zone */
+    } else {
+        traffic_scan();                              /* lay traffic along the driven route */
+        result = 1;
+    }
+    sim_x = save_x;
+    sim_y = save_y;
+    return result;
+}

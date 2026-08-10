@@ -178,3 +178,36 @@ void draw_history_graph(int redraw)
     if (redraw != 0)
         obj_draw1(graph_window_tree, 0xb);
 }
+
+/* Draw the double-line border of a graph pane at data[]={x,y,w,h}: an outer rectangle outline
+   plus a 1px-inset inner one, clipped to `clip_rect` and to each of the window's update rects. */
+void draw_graph(short graph_win, short *data, GRECT *clip_rect)
+{
+    short x = data[0], y = data[1], w = data[2], h = data[3];
+    short pts[20];                                    /* two 5-point polylines, back to back */
+    GRECT r;
+
+    pts[0]  = x;       pts[1]  = y;                   /* outer outline */
+    pts[2]  = x+w-1;   pts[3]  = y;
+    pts[4]  = x+w-1;   pts[5]  = y+h-1;
+    pts[6]  = x;       pts[7]  = y+h-1;
+    pts[8]  = x;       pts[9]  = y+1;
+    pts[10] = x+1;     pts[11] = y+1;                 /* inner outline, inset 1px */
+    pts[12] = x+w-2;   pts[13] = y+1;
+    pts[14] = x+w-2;   pts[15] = y+h-2;
+    pts[16] = x+1;     pts[17] = y+h-2;
+    pts[18] = x+1;     pts[19] = y+2;
+
+    hide_mouse();
+    wind_get(graph_win, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+    while (r.g_w != 0 && r.g_h != 0) {
+        if (rc_intersect(&g_desk_area, &r) != NO && rc_intersect(clip_rect, &r) != NO) {
+            set_clip(1, &r);
+            v_pline(gl_vdi_handle, 5, pts);
+            v_pline(gl_vdi_handle, 5, &pts[10]);
+        }
+        wind_get(graph_win, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+    }
+    set_clip(0, &r);
+    show_mouse();
+}

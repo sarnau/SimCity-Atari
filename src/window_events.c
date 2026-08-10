@@ -116,3 +116,73 @@ void set_win_title(WINDOW_ID win)
     }
     update_tool_affordability(win);
 }
+
+/* The background window-refresh task: an endless throttle-driven loop that ticks the status
+   ticker, animates + redraws the editor map, refreshes the minimap and graph windows when
+   their census/overlays change, blinks the map/cursor boxes, and services pending budget.
+   Update intervals run a touch faster on 60Hz NTSC than on 50Hz PAL. */
+void refresh_window2_task(void)
+{
+    long   t_move = 0, t_edit = 0, t_maps = 0, t_blink = 0;
+    ushort iv_edit, iv_maps, iv_move, iv_blink;
+
+    if (g_is_pal == 0) {                             /* 60 Hz NTSC */
+        iv_edit = 0x0c; iv_maps = 0x24; iv_move = 0x0c; iv_blink = 0x1e;
+    } else {                                         /* 50 Hz PAL */
+        iv_edit = 10;   iv_maps = 0x1e; iv_move = 10;   iv_blink = 0x19;
+    }
+
+    for (;;) {
+        WINDOW_ID top;
+
+        do {                                         /* idle here while the sim is paused */
+            task_yield(0);
+            if (g_sim_speed == SIM_SPEED_PAUSE) sound_stop();
+        } while (g_sim_speed == SIM_SPEED_PAUSE);
+
+        wind_update(BEG_UPDATE);
+        tick_status_messages();
+        top = get_top_window();
+
+        if (timer_expired(&t_move, iv_move) != NO)
+            move_objects();
+
+        if (top == WIN_EDIT ||
+            (g_window_table[0].is_open != NO && g_opt_bg_window_update != NO)) {
+            if (timer_expired(&t_edit, iv_edit) != NO) {
+                animate_tiles(&g_map_cursor);
+                draw_rci_graph(top);
+                draw_map_tile(&g_map_cursor, 0, 0);
+                draw_all_sprites();
+                redraw_window(g_window_table[0].handle, &g_win0_clip_rect);
+                if (top == WIN_EDIT && g_map_view_box_shown != 0)
+                    draw_map_view_box(&g_view_box_rect);
+            }
+        }
+
+        if (top == WIN_MAPS ||
+            (g_window_table[1].is_open != NO && g_opt_bg_window_update != NO)) {
+            if (timer_expired(&t_maps, iv_maps) != NO && setup_map_legends(WIN_EDIT) != 0)
+                redraw_window(g_window_table[1].handle, &g_win1_clip_rect);
+        }
+
+        if ((top == WIN_GRAPHS ||
+             (g_window_table[2].is_open != NO && g_opt_bg_window_update != NO)) &&
+            g_census_changed != 0) {
+            update_graph_window(0);
+            redraw_window(g_window_table[2].handle, &g_win2_clip_rect);
+            g_census_changed = 0;
+        }
+
+        if (timer_expired(&t_blink, iv_blink) != NO) {
+            g_cursor_box_blink ^= YES;
+            if (top == WIN_MAPS) {
+                if (g_cursor_box_blink == NO) erase_editor_cursor_box();
+                else                          draw_editor_cursor_box(&g_map_cursor);
+            }
+            if (top != WIN_BUDGET) do_pending_budget();
+            if (g_earthquake_shake != 0) blink_map_cursor();
+        }
+        wind_update(END_UPDATE);
+    }
+}

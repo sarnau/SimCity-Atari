@@ -67,6 +67,7 @@ extern void * hdv_boot;   /* 0x0000047a */
 extern void * hdv_mediach;   /* 0x0000047e */
 extern short _cmdload;   /* 0x00000482 */
 extern byte conterm;   /* 0x00000484 */
+extern byte vid_sync_mode;   /* 0x00FF820A - ST Shifter sync mode (bit 1 = 50Hz PAL) */
 extern void * trp14ret;   /* 0x00000486 */
 extern void * criticret;   /* 0x0000048a */
 extern long themd;   /* 0x0000048e */
@@ -1251,7 +1252,7 @@ void erase_map_view_box(void);   /* 0x3e664 */
 void draw_editor_cursor_box(short *pt);   /* 0x3e68e - pt = {x,y} in tiles */
 void erase_editor_cursor_box(void);   /* 0x3e70e */
 BOOL clip_rect_to_bounds(short *rect,short *bounds);   /* 0x3e736 */
-void draw_graph(short graph_win,int *data,GRECT *clip_rect);   /* 0x3e79a */
+void draw_graph(short graph_win,short *data,GRECT *clip_rect);   /* 0x3e79a */
 void show_notice(MSG msg_code);   /* 0x3e930 */
 void flush_pending_message(void);   /* 0x3e98c */
 void send_messages(void);   /* 0x3e9c6 */

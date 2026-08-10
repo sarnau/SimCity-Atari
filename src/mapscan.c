@@ -166,3 +166,26 @@ void pollution_landvalue_scan(void)
     g_new_map_flags[5] = 1;                                  /* pollution + land-value minimaps dirty */
     g_new_map_flags[7] = 1;
 }
+
+/* Per-frame decay of the rate-of-growth overlay: nudge every one of the 195 (15x13) cells one
+   step toward zero, clamped to the +-200 band (yields to the scheduler every 32 cells). */
+void decay_rate_of_growth(void)
+{
+    short *p = g_rate_of_growth[0];
+    int i;
+
+    for (i = 0; i < 15 * 13; i++, p++) {
+        short v;
+
+        if ((i & 0x1f) == 0x1f)
+            task_yield(0);
+        v = *p;
+        if (v > 0) {
+            *p = v - 1;
+            if (v > 200) *p = 200;
+        } else if (v < 0) {
+            *p = v + 1;
+            if (v < -200) *p = -200;
+        }
+    }
+}

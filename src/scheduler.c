@@ -110,3 +110,78 @@ short task_resume(short slot)
     task_tcb_array[0].saved_sp = CAPTURED_SP;               /* scheduler's resume point */
     return task->retval;
 }
+
+/* Pause the simulation and block until the pause request is acknowledged, then restore the
+   previous speed.  Used to freeze the sim while a modal dialog is up. */
+short sim_request_pause(void)
+{
+    SIM_SPEED saved = g_sim_speed;
+
+    g_sim_speed = SIM_SPEED_PAUSE;
+    sim_reinit_request |= SIM_PAUSE;
+    while (sim_reinit_request & SIM_PAUSE)
+        task_yield(0);
+    g_sim_speed = saved;
+    return 0;
+}
+
+/* Approximate the current stack pointer as the address of a local frame buffer - used to
+   snapshot a task's SP for the cooperative context switch. */
+void *task_get_stack_ptr(void)
+{
+    char frame[128];
+    return frame;
+}
+
+/* Install or remove the game's VBL handler, saving/restoring the screen state around it.
+   do_save_state != 0: snapshot the palette + key-repeat rate, slow the repeat, disable the
+   key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
+   of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
+void *task_vbl_install(void *old_handler, void *new_handler, short do_save_state)
+{
+    long   ssp;
+    uint   n, i;
+    ulong *q;
+    void  *ret = NULL;
+
+    sound_stop();
+    if (do_save_state == 0) {
+        xbios(Kbrate, (uint)g_old_kbrate >> 8, g_old_kbrate & 0xff);   /* restore key repeat */
+        xbios(Setpalette, g_old_palette);
+    } else {
+        g_old_kbrate = xbios(Kbrate, -1, -1);                          /* snapshot key repeat */
+        xbios(Kbrate, 0x10, 6);                                        /* slow it right down */
+        for (i = 0; i < 16; i++)                                       /* snapshot the palette */
+            g_old_palette[i] = xbios(Setcolor, i, -1);
+    }
+
+    ssp = gemdos(0x20, 0);                            /* Super: enter supervisor mode */
+    g_is_pal = (vid_sync_mode & 2) != 0;             /* Shifter sync: 50Hz PAL vs 60Hz NTSC */
+    q = _vblqueue;
+    n = nvbls;
+
+    if (do_save_state == 0) {                         /* --- uninstall --- */
+        conterm = g_task_old_conterm;                /* restore key click / bell */
+        for (i = 0; i < n; i++, q++) {
+            ret = (void *)*q;
+            if (ret == old_handler) {                /* found our slot: put new_handler back */
+                *q = (ulong)new_handler;
+                gemdos(0x20, ssp);
+                return NULL;
+            }
+        }
+    } else {                                          /* --- install --- */
+        g_task_old_conterm = conterm;
+        conterm = g_task_old_conterm & 0xfe;         /* silence the key click */
+        for (i = 0; i < n; i++, q++)
+            if (*q == 0) {                           /* first free slot */
+                *q = (ulong)old_handler;
+                gemdos(0x20, ssp);
+                return NULL;
+            }
+        ret = (void *)q[-1];                          /* queue full: reuse the last slot */
+        q[-1] = (ulong)old_handler;
+        gemdos(0x20, ssp);
+    }
+    return ret;
+}

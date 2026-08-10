@@ -121,3 +121,86 @@ void handle_map_scroll_message(AES_MSG *msg)
         break;
     }
 }
+
+/* Redraw the minimap for the current view mode.  When called from the minimap window (win !=
+   WIN_EDIT) it first runs the density/services legend sub-dialog, which can toggle to the
+   growth or fire sub-view, then forces a redraw.  Returns 1 if it drew, 0 if not dirty. */
+short setup_map_legends(WINDOW_ID win)
+{
+    GRECT rect;
+
+    if (win != WIN_EDIT) {
+        if (g_map_view_mode == MAP_VIEW_POP_DENSITY) {
+            obj_calc_offset(map_overview_tree, 5, &rect);
+            if (run_window_dialog(get_tree(TREE_LEGEND_DENSITY), 0xf, &rect, 7) == 2)
+                g_map_view_mode = MAP_VIEW_POP_GROWTH;         /* density -> growth sub-view */
+        } else if (g_map_view_mode == MAP_VIEW_POLICE) {
+            obj_calc_offset(map_overview_tree, 10, &rect);
+            if (run_window_dialog(get_tree(TREE_LEGEND_SERVICES), 0xf, &rect, 7) == 2)
+                g_map_view_mode = MAP_VIEW_FIRE;               /* police -> fire sub-view */
+        }
+        update_win_name();
+        g_new_map_flags[g_map_view_index] = 1;                 /* force the redraw below */
+    }
+
+    if (g_new_map_flags[g_map_view_index] == 0)
+        return 0;
+
+    maplegend_scalebar_param.mfdb.fd_addr = maplegend_scalebar_mfdbs[0].fd_addr;
+    map_overview_tree[0xd].ob_flags = OF_NONE;                 /* scale bar visible by default */
+    switch (g_map_view_mode) {
+    default:
+        draw_minimap_base();
+        map_overview_tree[0xd].ob_flags = OF_HIDETREE;
+        break;
+    case MAP_VIEW_POWER:
+        draw_minimap_power();
+        map_overview_tree[0xd].ob_flags = OF_HIDETREE;
+        break;
+    case MAP_VIEW_TRANSPORT:
+        draw_minimap_transport();
+        map_overview_tree[0xd].ob_flags = OF_HIDETREE;
+        break;
+    case MAP_VIEW_POP_DENSITY:
+        draw_minimap_base();
+        draw_minimap_overlay(pop_density_ptrs[0]);
+        break;
+    case MAP_VIEW_TRAFFIC:
+        draw_minimap_base();
+        draw_minimap_overlay(traffic_density_ptrs[0]);
+        break;
+    case MAP_VIEW_POLLUTION:
+        draw_minimap_base();
+        draw_minimap_overlay(pollution_ptrs[0]);
+        break;
+    case MAP_VIEW_CRIME:
+        draw_minimap_base();
+        draw_minimap_overlay(crime_ptrs[0]);
+        break;
+    case MAP_VIEW_LAND_VALUE:
+        draw_minimap_base();
+        draw_minimap_overlay(land_value_ptrs[0]);
+        break;
+    case MAP_VIEW_POLICE:
+        draw_minimap_base();
+        draw_minimap_coverage(g_police_map_view[0], 0);
+        break;
+    case MAP_VIEW_POP_GROWTH:
+        draw_minimap_base();
+        draw_minimap_coverage(g_rate_of_growth[0], 1);
+        maplegend_scalebar_param.mfdb.fd_addr = maplegend_scalebar_mfdbs[1].fd_addr;
+        break;
+    case MAP_VIEW_FIRE:
+        draw_minimap_base();
+        draw_minimap_coverage(g_fire_map_view[0], 0);
+        break;
+    }
+    draw_sprite_map_markers();
+    g_new_map_flags[g_map_view_index] = 0;
+    g_cursor_box_drawn = NO;
+    if (win != WIN_EDIT) {
+        obj_draw1(map_overview_tree, 0xb);
+        obj_draw1(map_overview_tree, 0xc);
+    }
+    return 1;
+}

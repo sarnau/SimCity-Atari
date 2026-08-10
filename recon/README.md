@@ -48,10 +48,12 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **GEM application-layer modules** (Phase 4, UI) — SimCity's own window/dialog/menu code,
   driving the AES/VDI only through the GEMFAST wrappers (the binding library itself is NOT
   reconstructed): `src/window.c` (window lifecycle over g_window_table[WINDOW_ID]),
-  `src/window_events.c` (AES message dispatch, zoom toggle, title bar),
+  `src/window_events.c` (AES message dispatch, zoom toggle, title bar, and the background
+  window-refresh task refresh_window2_task),
   `src/dialog.c` (modal RSC-form runners + object/key handlers),
   `src/menu.c` (menu dispatch, enable/disable, keyboard shortcuts + the MONEY cheat),
-  `src/map_window.c` (minimap loop + click, editor-map scroll/slider/size messages),
+  `src/map_window.c` (minimap loop + click, editor-map scroll/slider/size messages,
+  setup_map_legends minimap renderer),
   `src/graphs.c` (graphs window loop, the R/C/I demand bar graph, and the history-trend plotter),
   `src/city_dialogs.c` (new-city, zone-query and yearly-evaluation dialogs),
   `src/edit_window.c` (the main editor window loop, keyboard/tool handling, and the
@@ -69,7 +71,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
 - **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city,
   run_title_screen + mainloop) and
   `src/scheduler.c` (the cooperative VBL green-thread kernel: task_create/park/yield/
-  activate/resume/sched_timer).  The context-switch and VBL-tick internals stay as asm.
+  activate/resume/sched_timer, sim_request_pause, and the VBL-handler install/SP-snapshot
+  helpers task_vbl_install/task_get_stack_ptr).  The context-switch and VBL-tick internals
+  stay as asm.
 - **Audio** — `src/sound.c` (the play_sfx/play_sound/sound_stop C wrappers, Super-mode
   bracketed) over `src/asm/sound.s` (the David Whittaker YM2149 3-voice driver, 16 asm
   functions).
