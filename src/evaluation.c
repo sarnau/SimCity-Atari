@@ -1,0 +1,93 @@
+/*
+ * evaluation.c - Census + scenario-result helpers  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The small
+ * derived-statistic helpers that feed the yearly evaluation and the scenario win/lose
+ * check.  calc_city_score itself lives in problems.c; the FFP-float bits are shown as
+ * native float with the constants decoded.  Sozobon C: int = 16-bit.
+ * (city_evaluation, eval_init, eval_vote, calc_city_value, calc_traffic_average and
+ * calc_com_rate are assembly.)
+ */
+#include "../include/simcity.h"
+
+/* Total city population and its class (Village..Megalopolis) from the R/C/I census. */
+void calc_city_pop(void)
+{
+    long prev = city_pop;
+
+    city_pop = (long)(ind_pop * 8 + res_pop + com_pop * 8) * 20;
+    city_pop_delta = city_pop - prev;
+
+    city_class = (city_pop > 2000);          /* 0 Village .. 5 Megalopolis */
+    if (city_pop > 10000)  city_class++;
+    if (city_pop > 50000)  city_class++;
+    if (city_pop > 100000) city_class++;
+    if (city_pop > 500000) city_class++;
+}
+
+/* Unemployment gauge 0..255: how far the workforce outnumbers the available jobs. */
+int calc_unemployment(void)
+{
+    int jobs = (ind_pop + com_pop) * 8;
+    int u;
+
+    if (jobs == 0)
+        return 0;
+    u = (int)(((float)res_pop / jobs - 1.0f) * 255);   /* FFP: (res/jobs - 1) * 255 */
+    if (u > 0xff)
+        u = 0xff;
+    return u;
+}
+
+/* Fire-incidence gauge 0..255 (fire tiles x5). */
+int get_fire_rate(void)
+{
+    int rate = fire_count * 5;
+    if (rate > 0xff)
+        rate = 0xff;
+    return rate;
+}
+
+/* Split a percentage into a 16.16 fixed-point fraction {integer, fraction}. */
+void calc_demand_fraction(int percent, short *out)
+{
+    if (percent == 100) {
+        out[0] = 1;                          /* exactly 1.0 */
+        out[1] = 0;
+    } else {
+        out[0] = 0;
+        out[1] = (short)((long)percent * 0x10000 / 100);
+    }
+}
+
+/* At a scenario's deadline, decide win vs lose by that scenario's goal, announce it, and
+   play the matching jingle. */
+void check_scenario_result(SCENARIO_ID scenario)
+{
+    MSG msg = MSG_NOTICE_IMPEACHMENT;        /* default: failed -> impeachment */
+
+    switch (scenario) {
+    case SCENARIO_DULLSVILLE:                /* grow to Capital-class (>3) */
+    case SCENARIO_SAN_FRANCISCO:
+    case SCENARIO_HAMBURG:
+        if (city_class > 3)         msg = MSG_NOTICE_WINNER;
+        break;
+    case SCENARIO_BERN:                      /* tame the traffic */
+        if (traffic_average < 0x50) msg = MSG_NOTICE_WINNER;
+        break;
+    case SCENARIO_DETROIT:                   /* cut the crime */
+        if (g_crime_average < 60)   msg = MSG_NOTICE_WINNER;
+        break;
+    case SCENARIO_TOKYO:                     /* reach a high approval score */
+    case SCENARIO_BOSTON:
+    case SCENARIO_RIO:
+        if (city_score > 500)       msg = MSG_NOTICE_WINNER;
+        break;
+    default:
+        break;
+    }
+
+    set_message(msg);
+    play_sfx(msg == MSG_NOTICE_IMPEACHMENT ? SND_SCENARIO_LOSE : SND_SCENARIO_WIN);
+    flush_pending_message();
+}
