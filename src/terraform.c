@@ -89,3 +89,29 @@ void smooth_trees(void)
             }
         }
 }
+
+/* Advance the river-drawing cursor (g_gen_x, g_gen_y) one step in direction dir (0..7). */
+void move_river_pos(uint dir)
+{
+    g_gen_x += river_move_dx[dir & 7];
+    g_gen_y += river_move_dy[dir & 7];
+}
+
+/* Lay a river/channel tile at (g_gen_x+dx, g_gen_y+dy): fills empty land, and overwrites
+   existing water only when carving a channel through a river. */
+void put_river_tile(int tile, int dx, int dy)
+{
+    int x, y;
+    uint cur;
+
+    if (tile == 0)
+        return;
+    x = g_gen_x + dx;
+    y = g_gen_y + dy;
+    if (in_map_bounds(x, y) == NO)
+        return;
+    cur = map_col_ptrs[x][y];
+    if (cur == 0 ||
+        (((cur & TILE_TYPEMASK) != RIVER || tile == CHANNEL) && (cur & TILE_TYPEMASK) != CHANNEL))
+        map_col_ptrs[x][y] = tile;
+}

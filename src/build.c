@@ -111,6 +111,93 @@ short do_bulldoze(int x, int y)
     return result;
 }
 
+/* Stamp a 3x3 building (base_tile + i, conductive/burnable, powered) at the current zone,
+   unless any footprint tile is on fire/flood/radioactive.  The centre becomes a powered
+   zone.  Used by the res/com/ind plop helpers.  Returns 0 if it aborted. */
+short drop_service_effect(int base_tile)
+{
+    int i;
+
+    for (i = 0; i < 9; i++) {                        /* abort over any disaster tile */
+        uint t = map_col_ptrs[zone3x3_dx[i] + sim_x][zone3x3_dy[i] + sim_y] & TILE_TYPEMASK;
+        if (t >= FLOOD && t <= LASTFIRE)
+            return 0;
+    }
+    for (i = 0; i < 9; i++) {
+        int bx = zone3x3_dx[i] + sim_x, by = zone3x3_dy[i] + sim_y;
+        map_col_ptrs[bx][by] = get_power_bit(bx, by) | (base_tile + (TILE_CONDUCT | TILE_BURNABLE));
+        base_tile++;
+    }
+    g_cur_tile_raw = map_col_ptrs[sim_x][sim_y];
+    update_tile_power();
+    map_col_ptrs[sim_x][sim_y] |= TILE_ZONE | TILE_BULLDOZABLE;
+    return sim_y * 2;                                /* nonzero = placed */
+}
+
+/* Destroy the tile under a sprite crash / explosion at pixel (x,y): bridges/wires over
+   water revert to river, developed tiles rubble (zones take fire damage + spawn a blast),
+   and transit tiles over water go back to river. */
+void destroy_tile_at(uint x, uint y)
+{
+    uint tx = x >> 4, ty = y >> 4;
+    TILE_TYPE *p, raw, type;
+
+    if (tx >= 0x78 || ty >= 100)
+        return;
+    p = &map_col_ptrs[tx][ty];
+    raw = *p;
+    type = raw & TILE_TYPEMASK;
+    if (type <= LASTRIVEDGE)                         /* water / edges: nothing to destroy */
+        return;
+
+    if ((raw & TILE_BURNABLE) == 0) {                /* non-flammable */
+        if (type > LASTFIRE && type < 0x65)          /* a bridge/wire over water -> river */
+            *p = RIVER;
+    } else {                                         /* flammable */
+        if (raw & TILE_ZONE) {
+            fire_zone(tx, ty, raw);
+            if (type > RZB) {                        /* big building: throw an explosion */
+                g_sprite_frame[7] = 1;
+                g_sprite_x[7] = x;
+                g_sprite_y[7] = y;
+            }
+        }
+        *p = is_transit_tile(type) ? RIVER : (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP);
+    }
+}
+
+/* Select `tool` as the current build tool if it's affordable (nuclear optionally prompts
+   coal-vs-nuclear), update the tool cursor preview and the palette selection.  Returns 1
+   if selected, 0 if unaffordable. */
+short ask_power_plant_type(TOOL_TYPE tool, BOOL ask_type)
+{
+    for (;;) {
+        if (tool_cost_table[tool] <= g_total_funds) {
+            g_current_tool = tool;
+            if (tool == TOOL_NUCLEAR && ask_type != NO) {   /* which power plant? */
+                GRECT rect;
+                short sel;
+                obj_calc_offset(main_window_tree, 0xe, &rect);
+                sel = run_window_dialog(get_tree(TREE_POWER_PLANT_TYPE), 0x1e, &rect, 7);
+                if (sel == 0 || sel == 4)
+                    g_current_tool = TOOL_COAL;
+            }
+            main_window_tree[0x12].ob_spec = g_tool_preview_ptrs[g_current_tool];   /* cursor preview */
+            obj_draw1(main_window_tree, 0x12);
+            if (g_current_tool != TOOL_QUERY) {      /* light up the palette button */
+                short obj = (g_current_tool == TOOL_COAL) ? TOOL_AIRPORT
+                                                          : (g_current_tool + TOOL_ROAD);
+                find_selected_radio(main_window_tree, obj);
+            }
+            return 1;
+        }
+        if (tool != TOOL_NUCLEAR)                     /* can't afford it */
+            break;
+        tool = TOOL_COAL;                            /* nuclear too dear: fall back to coal */
+    }
+    return 0;
+}
+
 /* Apply the current tool at the map position `pos` (screen x,y).  Central handler for
    every palette/keyboard build action. */
 short do_tool(int *pos)
