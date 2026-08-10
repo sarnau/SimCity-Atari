@@ -5,7 +5,8 @@
  * bring-up: gem_init opens the AES/VDI, loads SIMCITY.RSC and creates the four windows;
  * main launches the game tasks and runs the scheduler; app_shutdown tears everything
  * down (an unwind ladder keyed by how far init got); start_new_city runs the new-city
- * flow.  AES/VDI via the GEMFAST wrappers.  Sozobon C: int = 16-bit.
+ * flow; run_title_screen + mainloop drive the title-screen menu and pick New/Load/Scenario.
+ * AES/VDI via the GEMFAST wrappers.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 
@@ -173,4 +174,48 @@ void start_new_city(BOOL is_startup)
     redraw_all_windows();
     graf_mouse(ARROW, NULL);
     menu_check_item();
+}
+
+/* Show the modal title-screen dialog (with its own palette) and return the button the user
+   picked (New City = 1 / Load City = 2 / Scenario = 3), with GEM's double-click bit masked. */
+uint run_title_screen(void)
+{
+    uint sel;
+
+    xbios(Setpalette, palette_43b64);                        /* title-screen palette */
+    form_dial(FMD_START,  0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    form_dial(FMD_GROW,   0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    objc_draw(dlg_title_screen, 0, 8, 0, 0, 0x140, 200);
+    sel = form_do(dlg_title_screen, 0);
+    form_dial(FMD_SHRINK, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    menu_bar(tree_2, 1);                                     /* restore the game menu bar */
+    form_dial(FMD_FINISH, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
+    xbios(Setpalette, palette_65c86);                        /* back to the game palette */
+    redraw_all_windows();
+    return sel & 0x7fff;
+}
+
+/* The outer game-start loop: show the title screen and act on the chosen button, retrying
+   until a city is actually up (New always starts one; Load/Scenario must succeed). */
+void mainloop(void)
+{
+    BOOL started = NO;
+
+    while (!started) {
+        switch (run_title_screen()) {
+        case 1:                                              /* New City */
+            start_new_city(YES);
+            started = YES;
+            break;
+        case 2:                                              /* Load City */
+            if (load_city(g_city_filename, SCENARIO_NONE) != 0)
+                started = YES;
+            break;
+        case 3:                                              /* Scenario */
+            if (load_scenario() != SCENARIO_NONE)
+                started = YES;
+            break;
+        }
+    }
 }

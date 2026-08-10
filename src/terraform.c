@@ -2,8 +2,9 @@
  * terraform.c - Terrain generation  (Track B reconstruction, Phase 4)
  *
  * Hand-cleaned from the Ghidra decompile (all three are C - they open with LINK).
- * Part of the random-map generator: scatter lakes, then tidy the raw river-fill and
- * tree markers into the correct edge tiles by looking at each tile's 4 neighbours.
+ * Part of the random-map generator: scatter lakes, splash clumps of trees, then tidy
+ * the raw river-fill and tree markers into the correct edge tiles by looking at each
+ * tile's 4 neighbours.
  *
  * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
  * (make_island, do_rivers, do_trees and generate_terrain are assembly - asm/*.)
@@ -114,4 +115,22 @@ void put_river_tile(int tile, int dx, int dy)
     if (cur == 0 ||
         (((cur & TILE_TYPEMASK) != RIVER || tile == CHANNEL) && (cur & TILE_TYPEMASK) != CHANNEL))
         map_col_ptrs[x][y] = tile;
+}
+
+/* Random-walk a clump of woods out from (x,y): take rand(150)+50 steps in random
+   directions, dropping a tree on each empty tile, stopping if the walk leaves the map. */
+void tree_splash(short x, short y)
+{
+    int steps = sim_rand(150) + 50;
+    int i;
+
+    g_gen_x = x;
+    g_gen_y = y;
+    for (i = 0; i < steps; i++) {
+        move_river_pos(sim_rand(7));                 /* step the pen a random direction */
+        if (in_map_bounds(g_gen_x, g_gen_y) == NO)
+            return;
+        if (map_col_ptrs[g_gen_x][g_gen_y] == DIRT)
+            map_col_ptrs[g_gen_x][g_gen_y] = WOODS | WOODS_FLAGS;
+    }
 }

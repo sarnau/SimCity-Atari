@@ -41,7 +41,7 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   per-tick handlers + fire_zone damage), `src/bridge.c` (drawbridge raise/lower
   animation), `src/mapscan.c` (the per-tile dispatcher + the pop-density and
   pollution/land-value overlay scans), `src/terraform.c` (map-generator lakes +
-  river/tree edge smoothing), `src/zone_build.c` (zone grow/decline building placement +
+  tree-splash random walk + river/tree edge smoothing), `src/zone_build.c` (zone grow/decline building placement +
   industrial smoke animation), `src/rci.c` (the RCI demand engine sim_frame, with all FFP
   constants decoded) — faithful, readable C with the artifacts
   removed, using the TILE_TYPE/TILE_FLAGS enums (never raw hex).
@@ -65,7 +65,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   scatter/gather via cityfile_table, the file selector, and scenario loading).
 - **Census + scenario scoring** — `src/evaluation.c` (calc_city_pop / city class,
   unemployment, fire rate, demand fraction, and the per-scenario win/lose check).
-- **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city) and
+- **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city,
+  run_title_screen + mainloop) and
   `src/scheduler.c` (the cooperative VBL green-thread kernel: task_create/park/yield/
   activate/resume/sched_timer).  The context-switch and VBL-tick internals stay as asm.
 - **Audio** — `src/sound.c` (the play_sfx/play_sound/sound_stop C wrappers, Super-mode
