@@ -7,8 +7,7 @@
  * land-value grade 0..3 from eval_land_value (Ghidra named it "density").
  *
  * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
- * (set_road_traffic_tile and get_power_bit are assembly - asm/*.  draw_road_traffic,
- * which animates the little cars, is left for a later pass.)
+ * (set_road_traffic_tile and get_power_bit are assembly - asm/*.)
  */
 #include "../include/simcity.h"
 
@@ -17,6 +16,11 @@
 #define RES_BUILD_BASE  0x105    /* first residential building tile */
 #define COM_BUILD_BASE  0x1b0    /* first commercial building tile  */
 #define IND_BUILD_BASE  0x26d    /* first industrial building tile  */
+
+/* Smoke tiles: static frame carries conductive+burnable; the animated frame adds the
+   animation bit and the power bit, and its type is SMOKEBASE + a per-building offset. */
+#define SMOKE_STATIC_FLAGS  (TILE_CONDUCT | TILE_BURNABLE)                 /* 0x6000 */
+#define SMOKE_ANIM_FLAGS    (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE | TILE_ANIM)
 
 /* Stamp the 3x3 building whose size/grade select the tile group. */
 void res_plop(int value, int grade) { drop_service_effect((value + grade * 4) * 9 + RES_BUILD_BASE); }
@@ -129,5 +133,39 @@ void build_zone(int value, int grade)
                     return;
                 }
             }
+    }
+}
+
+/* Animate the industrial smokestacks (Micropolis SetSmoke - the binary misnames this
+   draw_road_traffic).  Each of the 8 industrial building variants may drive up to two
+   smoke cells: when powered they show the animated SMOKEBASE frames, and when the power
+   is cut they revert to their static tile.  (The smoke_* tables are the ex-"traffic_*"
+   tables, likewise renamed.) */
+void draw_ind_smoke(int powered)
+{
+    uint v;
+    int c1x, c1y, c2x, c2y;
+
+    if (cur_tile < IZB)                              /* only industrial building tiles */
+        return;
+    v = ((cur_tile - IZB) >> 3) & 7;                /* which of the 8 building variants */
+    if (smoke_valid[v] == 0)                         /* this one has no smokestack */
+        return;
+
+    c1x = smoke_cell1_dx[v] + sim_x;  c1y = smoke_cell1_dy[v] + sim_y;
+    c2x = smoke_cell2_dx[v] + sim_x;  c2y = smoke_cell2_dy[v] + sim_y;
+
+    if (powered == 0) {
+        /* powered off: if a cell is currently animated (a higher tile), reset to static */
+        if (smoke_cell1_base[v] < (map_col_ptrs[c1x][c1y] & TILE_TYPEMASK)) {
+            map_col_ptrs[c1x][c1y] = smoke_cell1_base[v] | SMOKE_STATIC_FLAGS;
+            map_col_ptrs[c2x][c2y] = smoke_cell2_base[v] | SMOKE_STATIC_FLAGS;
+        }
+    } else {
+        /* powered on: if a cell is currently the static tile, start it smoking */
+        if ((map_col_ptrs[c1x][c1y] & TILE_TYPEMASK) == smoke_cell1_base[v]) {
+            map_col_ptrs[c1x][c1y] = (SMOKEBASE + smoke_cell1_anim[v]) | SMOKE_ANIM_FLAGS;
+            map_col_ptrs[c2x][c2y] = (SMOKEBASE + smoke_cell2_anim[v]) | SMOKE_ANIM_FLAGS;
+        }
     }
 }

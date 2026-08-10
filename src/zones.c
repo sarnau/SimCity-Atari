@@ -104,7 +104,7 @@ void do_commercial(int powered)
         do_com_out(value, eval_land_value());
 }
 
-/* Industrial zone (DoIndustrial).  Draws road traffic, adds population, generates
+/* Industrial zone (DoIndustrial).  Animates the smokestacks, adds population, generates
    freight traffic, grows/shrinks on the industrial demand valve. */
 void do_industrial(int powered)
 {
@@ -112,7 +112,7 @@ void do_industrial(int powered)
     int score;
 
     ind_zone_count++;
-    draw_road_traffic(powered);
+    draw_ind_smoke(powered);
     value = ind_pop_level(cur_tile);
     ind_pop += value;
 

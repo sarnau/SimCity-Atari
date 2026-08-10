@@ -224,15 +224,15 @@ extern short small_river_pattern[36];   /* 0x00058082 */
 extern long gfloat_ext_market;   /* 0x000580ca */
 extern short g_rand_state;   /* 0x000580d0 */
 extern short g_rand_accum;   /* 0x000580da */
-extern short traffic_anim_valid[8];   /* 0x000580dc */
-extern short traffic_cell1_dx[8];   /* 0x000580ec */
-extern short traffic_cell1_dy[8];   /* 0x000580fc */
-extern short traffic_cell2_dx[8];   /* 0x0005810c */
-extern short traffic_cell2_dy[8];   /* 0x0005811c */
-extern short traffic_cell1_anim_tile[8];   /* 0x0005812c */
-extern short traffic_cell2_anim_tile[8];   /* 0x0005813c */
-extern short traffic_cell1_base_tile[8];   /* 0x0005814c */
-extern short traffic_cell2_base_tile[8];   /* 0x0005815c */
+extern short smoke_valid[8];   /* 0x000580dc */
+extern short smoke_cell1_dx[8];   /* 0x000580ec */
+extern short smoke_cell1_dy[8];   /* 0x000580fc */
+extern short smoke_cell2_dx[8];   /* 0x0005810c */
+extern short smoke_cell2_dy[8];   /* 0x0005811c */
+extern short smoke_cell1_anim[8];   /* 0x0005812c */
+extern short smoke_cell2_anim[8];   /* 0x0005813c */
+extern short smoke_cell1_base[8];   /* 0x0005814c */
+extern short smoke_cell2_base[8];   /* 0x0005815c */
 extern short zone_fill_tile_order[9];   /* 0x0005816c */
 extern short lot_scan_dx[8];   /* 0x00058180 */
 extern short lot_scan_dy[8];   /* 0x00058192 */
@@ -1110,7 +1110,7 @@ void calc_com_rate(void);   /* 0x37660 */
 void init_map_pointers(void);   /* 0x376f6 */
 void process_map_tile(void);   /* 0x3783e */
 void do_service_zone(void);   /* 0x378b0 */
-void draw_road_traffic(int powered);   /* 0x37954 */
+void draw_ind_smoke(int powered);   /* 0x37954 */
 void do_industrial(int powered);   /* 0x37bac */
 void do_commercial(int powered);   /* 0x37cae */
 void do_road_tile(int powered);   /* 0x37db0 */
