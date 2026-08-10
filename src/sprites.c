@@ -306,7 +306,7 @@ void spawn_sprite(int x, int y, short dir)
     g_sprite_frame[SPRITE_SHIP] = dir;
     g_ship_new_dir = dir;
     g_ship_sound_count = 0;
-    g_ship_avoid_dir = 10;                           /* raw init value (out of DIR8 range) */
+    g_ship_avoid_dir = 10;                           /* 10 = sentinel "none" (no reverse to avoid yet) */
     g_ship_count = 1;
 }
 
