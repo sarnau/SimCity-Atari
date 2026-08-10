@@ -21,11 +21,13 @@ void adjust_rog(int delta)
 /* Footprint size of the zone a tile belongs to (3, 4, or 0 for a single tile). */
 short get_zone_size(int tile)
 {
-    if ((tile >= 0xef && tile <= 0x2b4) || (tile >= 0x2f9 && tile <= 0x30a))
-        return 3;                                    /* residential/commercial/industrial/service */
-    if ((tile >= 0x2b5 && tile <= 0x2c4) || (tile >= 0x2e9 && tile <= 0x2f8) ||
-        (tile >= 0x30b && tile <= 0x33a))
-        return 4;                                    /* seaport/power/stadium/nuclear */
+    if ((tile >= RESBASE - 1 && tile <= INDLAST) ||        /* residential/commercial/industrial */
+        (tile >= FIRESTBASE && tile <= STADIUMBASE - 1))   /* fire/police service buildings */
+        return 3;
+    if ((tile >= PORTBASE   && tile <= LASTPORT) ||        /* seaport */
+        (tile >= COALBASE    && tile <= LASTPOWERPLANT) ||  /* power plants */
+        (tile >= STADIUMBASE && tile <= LASTZONE))          /* stadium/airport/nuclear */
+        return 4;
     return 0;
 }
 
