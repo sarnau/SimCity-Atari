@@ -52,7 +52,8 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   `src/menu.c` (menu dispatch, enable/disable, keyboard shortcuts + the MONEY cheat),
   `src/map_window.c` (minimap loop + click, editor-map scroll/slider/size messages),
   `src/graphs.c` (graphs window loop + the R/C/I demand bar graph),
-  `src/city_dialogs.c` (new-city, zone-query and yearly-evaluation dialogs).
+  `src/city_dialogs.c` (new-city, zone-query and yearly-evaluation dialogs),
+  `src/edit_window.c` (the main editor window loop + keyboard/tool handling).
 - **Assembly modules** (`src/asm/*.s`) hold the no-LINK siblings, several of them entire
   subsystems: `connect.s` (build/connect dispatcher, bulldoze, funds transaction),
   `overlays.s` (crime scan + box-smoothers), `history.s` (the six trend-graph series),
