@@ -1,0 +1,168 @@
+/*
+ * mapscan.c - Map-scan tile dispatch + overlay scans  (Track B reconstruction, Phase 4)
+ *
+ * Hand-cleaned from the Ghidra decompile (both are C - they open with LINK):
+ *   process_map_tile - per-zone-tile dispatcher called from map_scan.
+ *   growth_rate_scan - rebuild the population-density / growth-rate overlay and the
+ *                      city-centre coordinates.
+ *   pollution_landvalue_scan - build the 60x50 pollution and land-value overlays in one
+ *                      sweep, plus their running averages and the pollution peak location.
+ *
+ * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
+ * (map_scan itself, and the smooth_map* passes, are assembly - asm/*.)
+ */
+#include "../include/simcity.h"
+
+/* Dispatch one zone-centre tile to its handler, after updating the power counters. */
+void process_map_tile(void)
+{
+    short powered;
+
+    g_total_zone_count++;
+    powered = update_tile_power();
+    if (powered != 0)
+        g_powered_zone_count++;
+
+    if (cur_tile <= PORTBASE) {
+        if      (cur_tile < CHURCH)  do_road_tile(powered);   /* residential (+ hospitals) */
+        else if (cur_tile < COMBASE) do_service_zone();       /* church / service zones     */
+        else if (cur_tile < INDBASE) do_commercial(powered);
+        else                         do_industrial(powered);
+    } else {
+        do_special_zone(powered);                             /* seaport/airport/power/etc. */
+    }
+}
+
+/* Rebuild the population-density overlay (Micropolis PopDenScan): stamp each zone's
+   population into a half-res scratch map, smooth it, double it into g_pop_density, then
+   recompute the commercial-rate map and the city centre (mean of all zone tiles). */
+void growth_rate_scan(void)
+{
+    TILE_TYPE *tile = map_col_ptrs[0];
+    byte *pop  = pop_density_ptrs[0];
+    byte *tem2 = map_tem2_ptrs[0];
+    long sum_x = 0, sum_y = 0, count = 0;
+    int x, y, i;
+
+    memset(map_tem_ptrs[0], 0, 3000);
+    task_yield(0);
+
+    for (x = 0; x < 120; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 100; y++, tile++) {
+            if (*tile & TILE_ZONE) {                          /* only zone-centre tiles */
+                int p;
+                sim_x = x;
+                sim_y = y;
+                p = get_tile_population(*tile & TILE_TYPEMASK) * 8;
+                if (p > 0xfe) p = 0xfe;
+                map_tem_ptrs[x >> 1][y >> 1] = (byte)p;        /* half-res scratch */
+                sum_x += x;
+                sum_y += y;
+                count++;
+            }
+        }
+    }
+
+    smooth_map();
+    smooth_map2();
+    smooth_map();                                             /* 3 passes spread it out */
+
+    for (i = 0; i < 3000; i++)
+        pop[i] = tem2[i] * 2;                                 /* g_pop_density = 2 x smoothed */
+
+    calc_com_rate();
+
+    if (count == 0) {                                         /* no development: map centre */
+        g_city_center_x = 60;
+        g_city_center_y = 50;
+    } else {
+        g_city_center_x = (short)(sum_x / count);            /* mean zone position */
+        g_city_center_y = (short)(sum_y / count);
+    }
+    g_center_x = g_city_center_x >> 1;
+    g_center_y = g_city_center_y >> 1;
+    g_new_map_flags[3] = 1;                                   /* pop-density minimap dirty */
+}
+
+/* Rebuild the pollution and land-value overlays (Micropolis PTLScan).  For each 60x50
+   cell, aggregate the 2x2 tile block: natural terrain feeds the coarse terrain map,
+   everything else contributes traffic/industry pollution and counts as development.
+   Land value = terrain + closeness-to-centre - pollution - crime penalty. */
+void pollution_landvalue_scan(void)
+{
+    int cx, cy;
+    long lv_sum = 0;
+    int  lv_count = 0;
+
+    memset(terrain_mem_ptrs[0], 0, 0x2ee);                   /* 30x25 coarse terrain scratch */
+    task_yield(0);
+
+    for (cx = 0; cx < 60; cx++) {
+        if ((cx & 0x1f) == 0x1f) task_yield(0);
+        for (cy = 0; cy < 50; cy++) {
+            int pollution = 0, dev_count = 0;
+            int tx, ty;
+
+            for (tx = cx * 2; tx <= cx * 2 + 1; tx++)
+                for (ty = cy * 2; ty <= cy * 2 + 1; ty++) {
+                    uint type = map_col_ptrs[tx][ty] & TILE_TYPEMASK;
+                    if (type == 0) continue;
+                    if (type < RUBBLE) {                     /* trees/water/edges: natural land */
+                        terrain_mem_ptrs[cx >> 1][cy >> 1] += 15;
+                    } else {
+                        pollution += get_tile_pollution(type);
+                        if (type >= HBRIDGE) dev_count++;    /* road/rail/zone = development */
+                    }
+                }
+            if (pollution < 0) pollution = 0xfa;             /* radioactive reads as max pollution */
+            map_tem_ptrs[cx][cy] = (byte)pollution;          /* stash in scratch to be smoothed */
+
+            if (dev_count == 0) {
+                land_value_ptrs[cx][cy] = 0;                 /* undeveloped: no value */
+            } else {
+                int d  = dist_to_center(cx, cy);
+                int lv = (g_terrain_ptrs[cx >> 1][cy >> 1] + (0x22 - d) * 4)
+                         - pollution_ptrs[cx][cy];           /* last frame's pollution */
+                if (crime_ptrs[cx][cy] > 0xbe) lv -= 0x14;   /* high crime drags it down */
+                if (lv > 0xfa) lv = 0xfa;
+                if (lv < 1)    lv = 1;
+                land_value_ptrs[cx][cy] = (byte)lv;
+                lv_sum += lv;
+                lv_count++;
+            }
+        }
+    }
+    g_landvalue_average = lv_count ? (short)(lv_sum / lv_count) : 0;
+
+    smooth_map();
+    smooth_map2();                                           /* smooth the pollution scratch */
+
+    {   /* copy smoothed pollution out, and find its average + peak cell */
+        byte *tem = map_tem_ptrs[0], *poll = pollution_ptrs[0];
+        long poll_sum = 0;
+        int  poll_count = 0;
+        uint poll_max = 0;
+
+        for (cx = 0; cx < 60; cx++) {
+            if ((cx & 0x1f) == 0x1f) task_yield(0);
+            for (cy = 0; cy < 50; cy++, tem++, poll++) {
+                uint v = *tem;
+                *poll = (byte)v;
+                if (v != 0) {
+                    poll_count++;
+                    poll_sum += v;
+                    if (v > poll_max) {
+                        g_pollution_max_loc = ((long)(cx * 2) << 16) | (cy * 2);
+                        poll_max = v;
+                    }
+                }
+            }
+        }
+        g_pollution_average = poll_count ? (short)(poll_sum / poll_count) : 0;
+    }
+
+    smooth_pollution_map();                                  /* smooth terrain scratch -> g_terrain */
+    g_new_map_flags[5] = 1;                                  /* pollution + land-value minimaps dirty */
+    g_new_map_flags[7] = 1;
+}
