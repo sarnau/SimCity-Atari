@@ -204,6 +204,8 @@ for a, n, t in sorted(globs):
     # numeric scalar / array
     if base in ELEM and base not in ("void *","code","float"):
         vals = rd_elems(a, base, count)
+        if n.endswith("_pixels") and base in ("ushort", "short", "word"):
+            vals = ["0x%04x" % (int(v) & 0xffff) for v in vals]   # bitmap data reads better in hex
         if m:
             data_out.append(fmt_array(n, base, dimstr, count, vals))
         else:
