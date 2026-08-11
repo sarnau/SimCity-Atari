@@ -10,7 +10,6 @@
 0x57e64 g_sim_speed SIM_SPEED
 0x57edc road_cost_levels float[3]
 0x57ee8 tax_income_levels float[3]
-0x582ce default_city_name TerminatedCString
 0x582da cityfile_header CITY_HEADER
 0x5835a cityfile_table CITY_SECTION[10]
 0x59d98 tool_bulldozer_btn_param IMAGE_DRAW_PARAM
@@ -83,10 +82,8 @@
 0x5cba8 main_window_tree OBJECT[22]
 0x5cdba g_current_tool TOOL_TYPE
 0x5ce04 rci_graph_color COLOR[3]
-0x5ceac s_pct_sep TerminatedCString
 0x5d134 g_msg_table MSG_INFO[50]
 0x5d262 g_msg_tree_table MSG_TREE_ENTRY[21]
-0x5d2b6 s_empty_string TerminatedCString
 0x5dbde mapleg_city_form_param IMAGE_DRAW_PARAM
 0x5dbf6 mapleg_city_form_userblk IMAGE_USERBLK
 0x5dcfe mapleg_power_param IMAGE_DRAW_PARAM

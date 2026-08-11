@@ -77,7 +77,7 @@ def tsize(t):
 # ---- capture the DATA-segment gaps (unsymbolised RSC strings / TEDINFO tables) so the
 #      segment is byte-complete and pointers into it relink exactly ------------
 def gsize(a, t):
-    if t in ("TerminatedCString", "char[]"):        # measure the null-terminated string
+    if t == "char[]":                               # measure the null-terminated string
         blk = mem(a, 256)
         return (blk.index(0) + 1) if 0 in blk else 256
     return tsize(t) or 1

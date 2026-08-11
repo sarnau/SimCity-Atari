@@ -6570,7 +6570,7 @@
   {
    "name": "s_empty_string",
    "addr": "0x0005d2b6",
-   "type": "TerminatedCString"
+   "type": "char[2]"
   },
   {
    "name": "g_police_map",

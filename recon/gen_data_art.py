@@ -123,7 +123,7 @@ for a,n,t in sorted(globs):
 out = []
 for a, n, t in deferred:
     # strings
-    if t == "TerminatedCString" or (t == "char[]"):
+    if t == "char[]":
         out.append("char %s[] = %s;" % (n, cstr(a))); continue
     m = re.match(r'^char\s*\[(\d+)\]$', t)
     if m:

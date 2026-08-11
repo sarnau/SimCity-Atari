@@ -83,8 +83,6 @@ gh = ["/* simcity.h - globals + function prototypes (auto-generated from Ghidra)
 for g in sorted(D["globals"], key=lambda x: x["addr"]):
     t = g["type"]
     if t in ("undefined", "") or t.startswith("undefined "): t = "byte"
-    if t == "TerminatedCString":                 # Ghidra's C-string type -> a plain char array
-        gh.append("extern char %s[];   /* %s */" % (g["name"], g["addr"])); continue
     gh.append("extern %s;   /* %s */" % (decl(t, g["name"]), g["addr"]))
 gh.append("\n/* ---- %d function prototypes ---- */" % len(D["functions"]))
 n_sig = 0
