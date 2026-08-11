@@ -153,6 +153,18 @@ RSC_IMAGE id;
     return *(void **)rsrc_gaddr(R_FRIMG, id);
 }
 
+/* Convert an x/y/w/h GRECT to VDI corner coordinates: x1,y1 stay put while the w and h slots
+   are overwritten with the inclusive x2,y2 (x+w-1, y+h-1).  Used to feed vs_clip / v_pline. */
+void xywh_to_corners(xywh, corners)
+GRECT *xywh;
+GRECT *corners;
+{
+    corners->g_x = xywh->g_x;
+    corners->g_y = xywh->g_y;
+    corners->g_w = xywh->g_x + xywh->g_w - 1;     /* x2 = right edge  */
+    corners->g_h = xywh->g_y + xywh->g_h - 1;     /* y2 = bottom edge */
+}
+
 /* Set the VDI clip rectangle from an x/y/w/h GRECT (converted to corner coords first). */
 void set_clip(clip_flag, rect_xywh)
 short clip_flag;
