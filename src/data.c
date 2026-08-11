@@ -2838,11 +2838,11 @@ short hbridge_dy[7] = {
     -2, -2, -1, 0, 1, 2, 2
 };
 
-short hbridge_match_tile[7] = {
+TILE_TYPE hbridge_match_tile[7] = {
     948, 949, 2, 95, 2, 950, 951
 };
 
-short hbridge_new_tile[7] = {
+TILE_TYPE hbridge_new_tile[7] = {
     4161, 2, 4161, 4161, 4161, 4161, 2
 };
 

@@ -248,8 +248,8 @@ extern short vbridge_match_tile[7];   /* 0x000581f8 */
 extern short vbridge_new_tile[7];   /* 0x00058206 */
 extern short hbridge_dx[7];   /* 0x00058214 */
 extern short hbridge_dy[7];   /* 0x00058222 */
-extern short hbridge_match_tile[7];   /* 0x00058230 */
-extern short hbridge_new_tile[7];   /* 0x0005823e */
+extern TILE_TYPE hbridge_match_tile[7];   /* 0x00058230 */
+extern TILE_TYPE hbridge_new_tile[7];   /* 0x0005823e */
 extern short fire_spread_dx[4];   /* 0x0005824c */
 extern short fire_spread_dy[4];   /* 0x00058254 */
 extern short meltdown_chance_by_level[3];   /* 0x0005825c */
