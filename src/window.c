@@ -192,6 +192,34 @@ void redraw_all_windows()
     wind_update(END_UPDATE);
 }
 
+/* Grey out (OS_DISABLED) the palette tool buttons the player can't currently afford and
+   un-grey the ones they can; redraw any button that changed while the edit window is on
+   top (skipped when the caller is itself about to redraw the edit window). */
+void update_tool_affordability(redraw)
+WINDOW_ID redraw;
+{
+    WINDOW_ID top = get_top_window();
+    int i;
+
+    for (i = 1; i <= 14; i++) {
+        int cost_idx = (i == 12) ? 15 : i;           /* palette slot 12 = coal (cost index 15) */
+        OBJECT *btn = &main_window_tree[i + 2];      /* the tool buttons are objects 3..16 */
+        int changed = 0;
+
+        if (g_total_funds < tool_cost_table[0][cost_idx]) {   /* can't afford: disable */
+            if ((btn->ob_state & OS_DISABLED) == 0) {
+                btn->ob_state |= OS_DISABLED;
+                changed = 1;
+            }
+        } else if (btn->ob_state & OS_DISABLED) {             /* affordable again: enable */
+            btn->ob_state &= ~OS_DISABLED;
+            changed = 1;
+        }
+        if (changed && redraw != WIN_EDIT && top == WIN_EDIT)
+            obj_draw1(main_window_tree, i + 2);
+    }
+}
+
 /* Rebuild the main window title ("CityName Mon YEAR  $funds") from the sim clock and
    funds, but only when the month, year, or cash changed since the last redraw; then
    refresh the palette's tool-affordability shading. */
