@@ -2575,7 +2575,7 @@ ushort scenario_select_pixels[20480] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-char * scenario_file_table[8] = { ((char*)&scenario_file_table + 110), ((char*)&scenario_file_table + 98), ((char*)&scenario_file_table + 86), ((char*)&scenario_file_table + 77), ((char*)&scenario_file_table + 67), ((char*)&scenario_file_table + 55), ((char*)&scenario_file_table + 44), ((char*)&scenario_file_table + 36) };
+char * scenario_file_table[8] = { ((char*)&data_gap_57d3c + 78), ((char*)&data_gap_57d3c + 66), ((char*)&data_gap_57d3c + 54), ((char*)&data_gap_57d3c + 45), ((char*)&data_gap_57d3c + 35), ((char*)&data_gap_57d3c + 23), ((char*)&data_gap_57d3c + 12), ((char*)&data_gap_57d3c + 4) };
 
 short blit_edge_mask_left[16] = {
     -1, -1, 32639, 32639, 16191, 16191, 7967, 7967, 3855, 3855, 1799, 1799, 771, 771, 257, 257
@@ -2859,7 +2859,7 @@ short g_police_fund_percent = 0;
 
 short g_budget_tax_rate = 0;
 
-BUDGET_ROW * budget_row_ptrs[4] = { ((char*)&g_fire_fund_percent + 2), ((char*)&g_road_fund_percent + 2), ((char*)&powerplant_anim_dy + 8), ((char*)&g_police_fund_percent + 2) };
+BUDGET_ROW * budget_row_ptrs[4] = { &data_gap_58288, &data_gap_58296, &data_gap_5827a, &data_gap_582a4 };
 
 long * budget_fund_dest_ptrs[3] = { &g_road_fund_spent, &g_police_fund_spent, &g_fire_fund_spent };
 
@@ -3670,11 +3670,11 @@ char win_title_money_sep[88] = {
 
 short g_money_cheat_state = 0;
 
-char * g_city_class_names[6] = { ((char*)&s_pct_sep + 125), ((char*)&s_pct_sep + 120), ((char*)&s_pct_sep + 115), ((char*)&s_pct_sep + 107), ((char*)&s_pct_sep + 96), ((char*)&s_pct_sep + 84) };
+char * g_city_class_names[6] = { ((char*)&data_gap_5ceb0 + 121), ((char*)&data_gap_5ceb0 + 116), ((char*)&data_gap_5ceb0 + 111), ((char*)&data_gap_5ceb0 + 103), ((char*)&data_gap_5ceb0 + 92), ((char*)&data_gap_5ceb0 + 80) };
 
-char * g_level_names[3] = { ((char*)&s_pct_sep + 79), ((char*)&s_pct_sep + 72), ((char*)&s_pct_sep + 67) };
+char * g_level_names[3] = { ((char*)&data_gap_5ceb0 + 75), ((char*)&data_gap_5ceb0 + 68), ((char*)&data_gap_5ceb0 + 63) };
 
-char * g_problem_names[7] = { ((char*)&s_pct_sep + 61), ((char*)&s_pct_sep + 51), ((char*)&s_pct_sep + 37), ((char*)&s_pct_sep + 31), ((char*)&s_pct_sep + 23), ((char*)&s_pct_sep + 10), ((char*)&s_pct_sep + 4) };
+char * g_problem_names[7] = { ((char*)&data_gap_5ceb0 + 57), ((char*)&data_gap_5ceb0 + 47), ((char*)&data_gap_5ceb0 + 33), ((char*)&data_gap_5ceb0 + 27), ((char*)&data_gap_5ceb0 + 19), ((char*)&data_gap_5ceb0 + 6), &data_gap_5ceb0 };
 
 short eval_problem_obj_idx[4] = {
     29, 30, 31, 32
@@ -3710,9 +3710,9 @@ short tile_query_bounds[37] = {
     932, 948, 952, 956, 1024
 };
 
-char * tile_query_names[37] = { ((char*)&zone_query_obj_ids + 493), ((char*)&zone_query_obj_ids + 483), ((char*)&zone_query_obj_ids + 477), ((char*)&zone_query_obj_ids + 470), ((char*)&zone_query_obj_ids + 465), ((char*)&zone_query_obj_ids + 458), ((char*)&zone_query_obj_ids + 452), ((char*)&zone_query_obj_ids + 439), ((char*)&zone_query_obj_ids + 434), ((char*)&zone_query_obj_ids + 429), ((char*)&zone_query_obj_ids + 418), ((char*)&zone_query_obj_ids + 413), ((char*)&zone_query_obj_ids + 401), ((char*)&zone_query_obj_ids + 394), ((char*)&zone_query_obj_ids + 385), ((char*)&zone_query_obj_ids + 374), ((char*)&zone_query_obj_ids + 368), ((char*)&zone_query_obj_ids + 357), ((char*)&zone_query_obj_ids + 346), ((char*)&zone_query_obj_ids + 337), ((char*)&zone_query_obj_ids + 329), ((char*)&zone_query_obj_ids + 312), ((char*)&zone_query_obj_ids + 299), ((char*)&zone_query_obj_ids + 281), ((char*)&zone_query_obj_ids + 273), ((char*)&zone_query_obj_ids + 253), ((char*)&zone_query_obj_ids + 246), ((char*)&zone_query_obj_ids + 235), ((char*)&zone_query_obj_ids + 221), ((char*)&zone_query_obj_ids + 210), ((char*)&zone_query_obj_ids + 194), ((char*)&zone_query_obj_ids + 183), ((char*)&zone_query_obj_ids + 172), ((char*)&zone_query_obj_ids + 155), ((char*)&zone_query_obj_ids + 148), ((char*)&zone_query_obj_ids + 128), ((char*)&zone_query_obj_ids + 124) };
+char * tile_query_names[37] = { ((char*)&data_gap_5d8f8 + 483), ((char*)&data_gap_5d8f8 + 473), ((char*)&data_gap_5d8f8 + 467), ((char*)&data_gap_5d8f8 + 460), ((char*)&data_gap_5d8f8 + 455), ((char*)&data_gap_5d8f8 + 448), ((char*)&data_gap_5d8f8 + 442), ((char*)&data_gap_5d8f8 + 429), ((char*)&data_gap_5d8f8 + 424), ((char*)&data_gap_5d8f8 + 419), ((char*)&data_gap_5d8f8 + 408), ((char*)&data_gap_5d8f8 + 403), ((char*)&data_gap_5d8f8 + 391), ((char*)&data_gap_5d8f8 + 384), ((char*)&data_gap_5d8f8 + 375), ((char*)&data_gap_5d8f8 + 364), ((char*)&data_gap_5d8f8 + 358), ((char*)&data_gap_5d8f8 + 347), ((char*)&data_gap_5d8f8 + 336), ((char*)&data_gap_5d8f8 + 327), ((char*)&data_gap_5d8f8 + 319), ((char*)&data_gap_5d8f8 + 302), ((char*)&data_gap_5d8f8 + 289), ((char*)&data_gap_5d8f8 + 271), ((char*)&data_gap_5d8f8 + 263), ((char*)&data_gap_5d8f8 + 243), ((char*)&data_gap_5d8f8 + 236), ((char*)&data_gap_5d8f8 + 225), ((char*)&data_gap_5d8f8 + 211), ((char*)&data_gap_5d8f8 + 200), ((char*)&data_gap_5d8f8 + 184), ((char*)&data_gap_5d8f8 + 173), ((char*)&data_gap_5d8f8 + 162), ((char*)&data_gap_5d8f8 + 145), ((char*)&data_gap_5d8f8 + 138), ((char*)&data_gap_5d8f8 + 118), ((char*)&data_gap_5d8f8 + 114) };
 
-char * query_value_strings[20] = { ((char*)&zone_query_obj_ids + 117), ((char*)&zone_query_obj_ids + 113), ((char*)&zone_query_obj_ids + 106), ((char*)&zone_query_obj_ids + 101), ((char*)&zone_query_obj_ids + 97), ((char*)&zone_query_obj_ids + 90), ((char*)&zone_query_obj_ids + 85), ((char*)&zone_query_obj_ids + 79), ((char*)&zone_query_obj_ids + 72), ((char*)&zone_query_obj_ids + 67), ((char*)&zone_query_obj_ids + 62), ((char*)&zone_query_obj_ids + 55), ((char*)&zone_query_obj_ids + 48), ((char*)&zone_query_obj_ids + 43), ((char*)&zone_query_obj_ids + 38), ((char*)&zone_query_obj_ids + 31), ((char*)&zone_query_obj_ids + 26), ((char*)&zone_query_obj_ids + 21), ((char*)&zone_query_obj_ids + 16), ((char*)&zone_query_obj_ids + 10) };
+char * query_value_strings[20] = { ((char*)&data_gap_5d8f8 + 107), ((char*)&data_gap_5d8f8 + 103), ((char*)&data_gap_5d8f8 + 96), ((char*)&data_gap_5d8f8 + 91), ((char*)&data_gap_5d8f8 + 87), ((char*)&data_gap_5d8f8 + 80), ((char*)&data_gap_5d8f8 + 75), ((char*)&data_gap_5d8f8 + 69), ((char*)&data_gap_5d8f8 + 62), ((char*)&data_gap_5d8f8 + 57), ((char*)&data_gap_5d8f8 + 52), ((char*)&data_gap_5d8f8 + 45), ((char*)&data_gap_5d8f8 + 38), ((char*)&data_gap_5d8f8 + 33), ((char*)&data_gap_5d8f8 + 28), ((char*)&data_gap_5d8f8 + 21), ((char*)&data_gap_5d8f8 + 16), ((char*)&data_gap_5d8f8 + 11), ((char*)&data_gap_5d8f8 + 6), &data_gap_5d8f8 };
 
 short zone_query_obj_ids[5] = {
     7, 8, 9, 10, 11

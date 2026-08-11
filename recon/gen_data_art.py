@@ -52,10 +52,9 @@ def tsize(t):
     L = layout(t)
     return L[0] if L else 2          # unknown named type -> assume a 2-byte enum
 
-syms = sorted([(a,n,tsize(t) if not t.endswith('*') and '[' not in t else 4) for a,n,t in globs]
-              + [(a,n,1) for a,n in funcs.items()])
-# use robust sizes for range checks
-syms = sorted([(a,n,(tsize(t) or 1)) for a,n,t in globs] + [(a,n,1) for a,n in funcs.items()])
+# shared symbol table (globals + gap fillers + functions) written by gen_data.py -
+# run gen_data.py FIRST so the gap-filled manifest exists.
+syms = sorted((a, n, sz) for a, n, sz in json.load(open("recon/data_symbols.json")))
 addrs = [s[0] for s in syms]
 def resolve(v):
     if v == 0: return "0"
@@ -63,7 +62,7 @@ def resolve(v):
     if i < 0: return "(void*)0x%x" % v
     a,n,sz = syms[i]; off = v - a
     if off == 0: return "&%s" % n
-    if off < max(sz, 0x4000): return "((char*)&%s + %d)" % (n, off)
+    if off < max(sz, 4): return "((char*)&%s + %d)" % (n, off)
     return "(void*)0x%x" % v
 
 def rdint(chunk, signed):
