@@ -175,6 +175,51 @@ char *ext;
     strcat(path, ext);
 }
 
+/* Run the GEM file selector for "*.<ext>" files.  `path` is both the seed (an existing path,
+   or "") and the result.  Returns YES if the user picked a file - with `path` rebuilt as
+   <dir>\<name>.<ext> - or NO on cancel. */
+BOOL file_selector(ext, path, title)
+char *ext;
+char *path;
+char *title;
+{
+    char  ffile[13];        /* selected name (8.3)                     */
+    char  fpath[64];        /* directory + "*.ext" wildcard            */
+    short fbutton;          /* selector exit button: 0 = cancel        */
+    short i, n;
+
+    ffile[0] = '\0';
+    fpath[0] = '\0';
+    if (path[0] != '\0') {                     /* seed the selector from the given path */
+        strupr(path);
+        split_path(path, fpath, ffile, ext);
+    }
+    if (fpath[0] == '\0')                       /* no directory yet: default for this ext */
+        build_fsel_path(fpath, ext);
+
+    fsel_exinput(fpath, ffile, &fbutton, title);
+    redraw_all_windows();                       /* the selector covered our windows */
+    if (fbutton == 0)
+        return NO;
+
+    strcpy(path, fpath);                        /* fpath looks like "A:\DIR\*.EXT" */
+    for (i = 0; path[i] != '\0' && path[i] != '*'; i++)
+        ;
+    path[i - 1] = '\0';                         /* drop "*.EXT" and its trailing '\' */
+    strcat(path, "\\");
+    strcat(path, ffile);                        /* append the chosen file name */
+
+    for (n = strlen(path); n != 0 && path[n - 1] != '.'; n--)   /* locate the extension dot */
+        ;
+    if (n == 0) {                               /* no '.' : add ".EXT" */
+        strcat(path, ".");
+        strcat(path, ext);
+    } else {
+        strcpy(path + n, ext);                  /* force the extension to <ext> */
+    }
+    return YES;
+}
+
 /* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
 SCENARIO_ID select_scenario()
 {
