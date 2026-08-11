@@ -9,44 +9,6 @@
  */
 #include "../include/simcity.h"
 
-/* Recompute the history-graph y-axis maxima: the peak res/com/ind value (negatives
-   clamped to 0 in place) over the 10-year window (samples 0..118) and the 120-year
-   window (120..238), plus the overall max of the three in each window. */
-void compute_history_scale()
-{
-    int i;
-
-    g_hist_res_10yr_max = 0;
-    g_hist_com_10yr_max = 0;
-    g_hist_ind_10yr_max = 0;
-    for (i = 118; i >= 0; i--) {
-        if (g_hist_res_10yr_max < hist_res[i]) g_hist_res_10yr_max = hist_res[i];
-        if (g_hist_com_10yr_max < hist_com[i]) g_hist_com_10yr_max = hist_com[i];
-        if (g_hist_ind_10yr_max < hist_ind[i]) g_hist_ind_10yr_max = hist_ind[i];
-        if (hist_res[i] < 0) hist_res[i] = 0;
-        if (hist_com[i] < 0) hist_com[i] = 0;
-        if (hist_ind[i] < 0) hist_ind[i] = 0;
-    }
-    g_hist_10yr_max = g_hist_res_10yr_max;
-    if (g_hist_10yr_max < g_hist_com_10yr_max) g_hist_10yr_max = g_hist_com_10yr_max;
-    if (g_hist_10yr_max < g_hist_ind_10yr_max) g_hist_10yr_max = g_hist_ind_10yr_max;
-
-    g_res_hist_max_120yr = 0;
-    g_com_hist_max_120yr = 0;
-    g_ind_hist_max_120yr = 0;
-    for (i = 238; i > 119; i--) {
-        if (g_res_hist_max_120yr < hist_res[i]) g_res_hist_max_120yr = hist_res[i];
-        if (g_com_hist_max_120yr < hist_com[i]) g_com_hist_max_120yr = hist_com[i];
-        if (g_ind_hist_max_120yr < hist_ind[i]) g_ind_hist_max_120yr = hist_ind[i];
-        if (hist_res[i] < 0) hist_res[i] = 0;
-        if (hist_com[i] < 0) hist_com[i] = 0;
-        if (hist_ind[i] < 0) hist_ind[i] = 0;
-    }
-    g_hist_max_120yr = g_res_hist_max_120yr;
-    if (g_hist_max_120yr < g_com_hist_max_120yr) g_hist_max_120yr = g_com_hist_max_120yr;
-    if (g_hist_max_120yr < g_ind_hist_max_120yr) g_hist_max_120yr = g_ind_hist_max_120yr;
-}
-
 /* Refresh the graphs window: sync the title, pick the 10-year vs 120-year time scale
    from the active button, and redraw the history graph. */
 void update_graph_window(redraw)
@@ -202,7 +164,7 @@ int redraw;
                 int y;
                 if (obj_is_selected(graph_window_tree, series + 2) == NO)
                     break;                               /* series not shown */
-                y = 63 - (int)ldiv((long)*data * 0x2000, scale);
+                y = 63 - (int)((long)*data * 0x2000) / (scale);
                 data++;
                 if (x != 119) {                          /* skip the first point (no segment yet) */
                     COLOR color = COLOR_ARRAY[series];

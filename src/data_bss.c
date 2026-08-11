@@ -143,7 +143,7 @@ SIM_CTRL sim_reinit_request;
 long sim_clock;
 short g_city_tax;
 short g_tax_rate_accum;
-short g_new_map_flags[11];
+BOOL g_new_map_flags[11];
 short g_landvalue_map_ready;
 short g_crime_map_ready;
 short g_police_map_ready;

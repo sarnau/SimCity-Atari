@@ -753,7 +753,7 @@ extern SIM_CTRL sim_reinit_request;   /* 0x0007358a */
 extern long sim_clock;   /* 0x0007358c */
 extern short g_city_tax;   /* 0x00073590 */
 extern short g_tax_rate_accum;   /* 0x00073592 - sum of g_city_tax over the tax cycle; /48 = avg rate */
-extern short g_new_map_flags[11];   /* 0x00073594 */
+extern BOOL g_new_map_flags[11];   /* 0x00073594 */
 extern short g_landvalue_map_ready;   /* 0x000735a2 */
 extern short g_crime_map_ready;   /* 0x000735a4 */
 extern short g_police_map_ready;   /* 0x000735a6 */
