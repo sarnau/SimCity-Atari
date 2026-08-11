@@ -1,7 +1,7 @@
 /*
  * objtree.c - GEM OBJECT-tree helpers  (Track B reconstruction, Phase 5)
  *
- * Thin helpers the app layers over the GEMFAST objc_* primitives to poke at dialog/menu
+ * GEM helpers: object-tree manipulation over the GEMFAST objc_* primitives to poke at dialog/menu
  * resource trees: set/clear/test the ob_state bits, compute an object's absolute
  * rectangle, redraw one object, and walk a tree.  OBJECT is 24 bytes, so the raw
  * decompile's "&tree->ob_state + obj*0x18" is just tree[obj].ob_state.  Sozobon C: int
@@ -128,4 +128,38 @@ short (*callback)();
         }
         last = cur;
     }
+}
+
+/* ---- RSC resource + VDI clip helpers ---- */
+
+/* The OBJECT tree for RSC tree index `tree`. */
+OBJECT *get_tree(tree)
+RSC_TREE tree;
+{
+    return rsrc_gaddr(R_TREE, tree);
+}
+
+/* The free string `id` from the RSC (rsrc_gaddr returns a pointer to the string pointer). */
+char *get_rsc_string(id)
+RSC_STRING id;
+{
+    return *(char **)rsrc_gaddr(R_FRSTR, id);
+}
+
+/* The free image `id` from the RSC (rsrc_gaddr returns a pointer to the image pointer). */
+void *get_rsc_image(id)
+RSC_IMAGE id;
+{
+    return *(void **)rsrc_gaddr(R_FRIMG, id);
+}
+
+/* Set the VDI clip rectangle from an x/y/w/h GRECT (converted to corner coords first). */
+void set_clip(clip_flag, rect_xywh)
+short clip_flag;
+GRECT *rect_xywh;
+{
+    GRECT corners;
+
+    xywh_to_corners(rect_xywh, &corners);
+    vs_clip(gl_vdi_handle, clip_flag, &corners);
 }

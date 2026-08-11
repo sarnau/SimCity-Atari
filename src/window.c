@@ -12,6 +12,47 @@
  */
 #include "../include/simcity.h"
 
+/* Linear search g_window_table[0..3] for the window with the given AES handle. */
+WINDOW_ID win_find_by_handle(handle)
+short handle;
+{
+    WINDOW_ID i;
+
+    for (i = WIN_EDIT; i <= WIN_BUDGET; i++)
+        if (g_window_table[i].handle == handle)
+            return i;
+    return WIN_NONE;
+}
+
+/* wind_get for window `win` (via g_window_table), returning the field's rect in `out`. */
+void win_get(win, field, out)
+WINDOW_ID win;
+WIND_FIELD field;
+GRECT *out;
+{
+    wind_get(g_window_table[win].handle, field, &out->g_x, &out->g_y, &out->g_w, &out->g_h);
+}
+
+/* wind_set for window `win` from the rect `vals`. */
+void win_set(win, field, vals)
+WINDOW_ID win;
+WIND_FIELD field;
+GRECT *vals;
+{
+    wind_set(g_window_table[win].handle, field, vals->g_x, vals->g_y, vals->g_w, vals->g_h);
+}
+
+/* wind_calc wrapper: convert between border and work rectangles, rects passed as GRECTs. */
+short win_calc(type, kind, in, out)
+WIND_CALC type;
+short kind;
+GRECT *in;
+GRECT *out;
+{
+    return wind_calc(type, kind, in->g_x, in->g_y, in->g_w, in->g_h,
+                     &out->g_x, &out->g_y, &out->g_w, &out->g_h);
+}
+
 /* Which of our windows is currently on top. */
 WINDOW_ID get_top_window()
 {
