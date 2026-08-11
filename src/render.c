@@ -80,6 +80,19 @@ short y;
     return c;
 }
 
+/* Aim the raster helpers (draw_line, draw_map_icon8, ...) at a destination bitmap: its base
+   address, the row stride as a shift (log2 of the bytes-per-row, for y<<row_shift address
+   math) and that same stride in bytes.  E.g. the 128px 4-plane graph bitmap = (buf, 6, 64). */
+void set_blit_source(src, row_shift, row_bytes)
+byte *src;
+short row_shift;
+long row_bytes;
+{
+    g_draw_dst_base  = src;
+    g_draw_row_shift = row_shift;
+    g_draw_row_bytes = row_bytes;
+}
+
 /* Wipe the 128x80 four-plane graph bitmap to its empty background.  Each 8-byte group is
    one 16-pixel span across the 4 interleaved planes (planes 0,1,3 = 0xffff, plane 2 = 0),
    i.e. a solid colour-11 fill; 640 groups cover all 5120 bytes. */
