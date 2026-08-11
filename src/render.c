@@ -80,6 +80,22 @@ short y;
     return c;
 }
 
+/* Wipe the 128x80 four-plane graph bitmap to its empty background.  Each 8-byte group is
+   one 16-pixel span across the 4 interleaved planes (planes 0,1,3 = 0xffff, plane 2 = 0),
+   i.e. a solid colour-11 fill; 640 groups cover all 5120 bytes. */
+void clear_graph_bitmap()
+{
+    byte *p = g_graph_bitmap;
+    short i;
+
+    for (i = 0; i < 640; i++) {
+        p[0] = p[1] = p[2] = p[3] = 0xff;   /* planes 0 and 1 */
+        p[4] = p[5] = 0x00;                 /* plane 2         */
+        p[6] = p[7] = 0xff;                 /* plane 3         */
+        p += 8;
+    }
+}
+
 /* Set the rectangle that clip_draw_line / outcode clip against.  The original stores each
    x/y pair with a single long move (g_clip_xmin+g_clip_ymin, then g_clip_xmax+g_clip_ymax);
    the four short writes below are equivalent. */
