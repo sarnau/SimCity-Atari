@@ -2606,7 +2606,7 @@ ushort scenario_select_pixels[20480] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-char * scenario_file_table[8] = { ((char*)&data_gap_57d3c + 78), ((char*)&data_gap_57d3c + 66), ((char*)&data_gap_57d3c + 54), ((char*)&data_gap_57d3c + 45), ((char*)&data_gap_57d3c + 35), ((char*)&data_gap_57d3c + 23), ((char*)&data_gap_57d3c + 12), ((char*)&data_gap_57d3c + 4) };
+char * scenario_file_table[8] = { ((char*)data_gap_57d3c + 78), ((char*)data_gap_57d3c + 66), ((char*)data_gap_57d3c + 54), ((char*)data_gap_57d3c + 45), ((char*)data_gap_57d3c + 35), ((char*)data_gap_57d3c + 23), ((char*)data_gap_57d3c + 12), ((char*)data_gap_57d3c + 4) };
 
 short blit_edge_mask_left[16] = {
     -1, -1, 32639, 32639, 16191, 16191, 7967, 7967, 3855, 3855, 1799, 1799, 771, 771, 257, 257
@@ -2890,7 +2890,7 @@ short g_police_fund_percent = 0;
 
 short g_budget_tax_rate = 0;
 
-BUDGET_ROW * budget_row_ptrs[4] = { &data_gap_58288, &data_gap_58296, &data_gap_5827a, &data_gap_582a4 };
+BUDGET_ROW * budget_row_ptrs[4] = { data_gap_58288, data_gap_58296, data_gap_5827a, data_gap_582a4 };
 
 long * budget_fund_dest_ptrs[3] = { &g_road_fund_spent, &g_police_fund_spent, &g_fire_fund_spent };
 
@@ -3678,7 +3678,7 @@ ushort tool_query_image[192] = {
 
 IMAGE_USERBLK * g_tool_preview_ptrs[17] = { &tool_bulldozer_userblk, &tool_bulldozer_userblk, &tool_road_userblk, &tool_power_userblk, &tool_rail_userblk, &tool_park_userblk, &tool_residential_userblk, &tool_commercial_userblk, &tool_industrial_userblk, &tool_police_userblk, &tool_fire_userblk, &tool_stadium_userblk, &tool_nuclear_userblk, &tool_seaport_userblk, &tool_airport_userblk, &tool_coal_userblk, &tool_query_userblk };
 
-char * g_month_names[12] = { ((char*)&win_title_money_sep + 80), ((char*)&win_title_money_sep + 73), ((char*)&win_title_money_sep + 66), ((char*)&win_title_money_sep + 59), ((char*)&win_title_money_sep + 52), ((char*)&win_title_money_sep + 45), ((char*)&win_title_money_sep + 38), ((char*)&win_title_money_sep + 31), ((char*)&win_title_money_sep + 24), ((char*)&win_title_money_sep + 17), ((char*)&win_title_money_sep + 10), ((char*)&win_title_money_sep + 3) };
+char * g_month_names[12] = { ((char*)win_title_money_sep + 80), ((char*)win_title_money_sep + 73), ((char*)win_title_money_sep + 66), ((char*)win_title_money_sep + 59), ((char*)win_title_money_sep + 52), ((char*)win_title_money_sep + 45), ((char*)win_title_money_sep + 38), ((char*)win_title_money_sep + 31), ((char*)win_title_money_sep + 24), ((char*)win_title_money_sep + 17), ((char*)win_title_money_sep + 10), ((char*)win_title_money_sep + 3) };
 
 short * rci_graph_valve_ptrs[3] = { &g_com_valve, &g_res_valve, &g_ind_valve };
 
@@ -3701,11 +3701,11 @@ char win_title_money_sep[88] = {
 
 short g_money_cheat_state = 0;
 
-char * g_city_class_names[6] = { ((char*)&data_gap_5ceb0 + 121), ((char*)&data_gap_5ceb0 + 116), ((char*)&data_gap_5ceb0 + 111), ((char*)&data_gap_5ceb0 + 103), ((char*)&data_gap_5ceb0 + 92), ((char*)&data_gap_5ceb0 + 80) };
+char * g_city_class_names[6] = { ((char*)data_gap_5ceb0 + 121), ((char*)data_gap_5ceb0 + 116), ((char*)data_gap_5ceb0 + 111), ((char*)data_gap_5ceb0 + 103), ((char*)data_gap_5ceb0 + 92), ((char*)data_gap_5ceb0 + 80) };
 
-char * g_level_names[3] = { ((char*)&data_gap_5ceb0 + 75), ((char*)&data_gap_5ceb0 + 68), ((char*)&data_gap_5ceb0 + 63) };
+char * g_level_names[3] = { ((char*)data_gap_5ceb0 + 75), ((char*)data_gap_5ceb0 + 68), ((char*)data_gap_5ceb0 + 63) };
 
-char * g_problem_names[7] = { ((char*)&data_gap_5ceb0 + 57), ((char*)&data_gap_5ceb0 + 47), ((char*)&data_gap_5ceb0 + 33), ((char*)&data_gap_5ceb0 + 27), ((char*)&data_gap_5ceb0 + 19), ((char*)&data_gap_5ceb0 + 6), &data_gap_5ceb0 };
+char * g_problem_names[7] = { ((char*)data_gap_5ceb0 + 57), ((char*)data_gap_5ceb0 + 47), ((char*)data_gap_5ceb0 + 33), ((char*)data_gap_5ceb0 + 27), ((char*)data_gap_5ceb0 + 19), ((char*)data_gap_5ceb0 + 6), data_gap_5ceb0 };
 
 short eval_problem_obj_idx[4] = {
     29, 30, 31, 32
@@ -3740,9 +3740,9 @@ short tile_query_bounds[37] = {
     932, 948, 952, 956, 1024
 };
 
-char * tile_query_names[37] = { ((char*)&data_gap_5d8f8 + 483), ((char*)&data_gap_5d8f8 + 473), ((char*)&data_gap_5d8f8 + 467), ((char*)&data_gap_5d8f8 + 460), ((char*)&data_gap_5d8f8 + 455), ((char*)&data_gap_5d8f8 + 448), ((char*)&data_gap_5d8f8 + 442), ((char*)&data_gap_5d8f8 + 429), ((char*)&data_gap_5d8f8 + 424), ((char*)&data_gap_5d8f8 + 419), ((char*)&data_gap_5d8f8 + 408), ((char*)&data_gap_5d8f8 + 403), ((char*)&data_gap_5d8f8 + 391), ((char*)&data_gap_5d8f8 + 384), ((char*)&data_gap_5d8f8 + 375), ((char*)&data_gap_5d8f8 + 364), ((char*)&data_gap_5d8f8 + 358), ((char*)&data_gap_5d8f8 + 347), ((char*)&data_gap_5d8f8 + 336), ((char*)&data_gap_5d8f8 + 327), ((char*)&data_gap_5d8f8 + 319), ((char*)&data_gap_5d8f8 + 302), ((char*)&data_gap_5d8f8 + 289), ((char*)&data_gap_5d8f8 + 271), ((char*)&data_gap_5d8f8 + 263), ((char*)&data_gap_5d8f8 + 243), ((char*)&data_gap_5d8f8 + 236), ((char*)&data_gap_5d8f8 + 225), ((char*)&data_gap_5d8f8 + 211), ((char*)&data_gap_5d8f8 + 200), ((char*)&data_gap_5d8f8 + 184), ((char*)&data_gap_5d8f8 + 173), ((char*)&data_gap_5d8f8 + 162), ((char*)&data_gap_5d8f8 + 145), ((char*)&data_gap_5d8f8 + 138), ((char*)&data_gap_5d8f8 + 118), ((char*)&data_gap_5d8f8 + 114) };
+char * tile_query_names[37] = { ((char*)data_gap_5d8f8 + 483), ((char*)data_gap_5d8f8 + 473), ((char*)data_gap_5d8f8 + 467), ((char*)data_gap_5d8f8 + 460), ((char*)data_gap_5d8f8 + 455), ((char*)data_gap_5d8f8 + 448), ((char*)data_gap_5d8f8 + 442), ((char*)data_gap_5d8f8 + 429), ((char*)data_gap_5d8f8 + 424), ((char*)data_gap_5d8f8 + 419), ((char*)data_gap_5d8f8 + 408), ((char*)data_gap_5d8f8 + 403), ((char*)data_gap_5d8f8 + 391), ((char*)data_gap_5d8f8 + 384), ((char*)data_gap_5d8f8 + 375), ((char*)data_gap_5d8f8 + 364), ((char*)data_gap_5d8f8 + 358), ((char*)data_gap_5d8f8 + 347), ((char*)data_gap_5d8f8 + 336), ((char*)data_gap_5d8f8 + 327), ((char*)data_gap_5d8f8 + 319), ((char*)data_gap_5d8f8 + 302), ((char*)data_gap_5d8f8 + 289), ((char*)data_gap_5d8f8 + 271), ((char*)data_gap_5d8f8 + 263), ((char*)data_gap_5d8f8 + 243), ((char*)data_gap_5d8f8 + 236), ((char*)data_gap_5d8f8 + 225), ((char*)data_gap_5d8f8 + 211), ((char*)data_gap_5d8f8 + 200), ((char*)data_gap_5d8f8 + 184), ((char*)data_gap_5d8f8 + 173), ((char*)data_gap_5d8f8 + 162), ((char*)data_gap_5d8f8 + 145), ((char*)data_gap_5d8f8 + 138), ((char*)data_gap_5d8f8 + 118), ((char*)data_gap_5d8f8 + 114) };
 
-char * query_value_strings[20] = { ((char*)&data_gap_5d8f8 + 107), ((char*)&data_gap_5d8f8 + 103), ((char*)&data_gap_5d8f8 + 96), ((char*)&data_gap_5d8f8 + 91), ((char*)&data_gap_5d8f8 + 87), ((char*)&data_gap_5d8f8 + 80), ((char*)&data_gap_5d8f8 + 75), ((char*)&data_gap_5d8f8 + 69), ((char*)&data_gap_5d8f8 + 62), ((char*)&data_gap_5d8f8 + 57), ((char*)&data_gap_5d8f8 + 52), ((char*)&data_gap_5d8f8 + 45), ((char*)&data_gap_5d8f8 + 38), ((char*)&data_gap_5d8f8 + 33), ((char*)&data_gap_5d8f8 + 28), ((char*)&data_gap_5d8f8 + 21), ((char*)&data_gap_5d8f8 + 16), ((char*)&data_gap_5d8f8 + 11), ((char*)&data_gap_5d8f8 + 6), &data_gap_5d8f8 };
+char * query_value_strings[20] = { ((char*)data_gap_5d8f8 + 107), ((char*)data_gap_5d8f8 + 103), ((char*)data_gap_5d8f8 + 96), ((char*)data_gap_5d8f8 + 91), ((char*)data_gap_5d8f8 + 87), ((char*)data_gap_5d8f8 + 80), ((char*)data_gap_5d8f8 + 75), ((char*)data_gap_5d8f8 + 69), ((char*)data_gap_5d8f8 + 62), ((char*)data_gap_5d8f8 + 57), ((char*)data_gap_5d8f8 + 52), ((char*)data_gap_5d8f8 + 45), ((char*)data_gap_5d8f8 + 38), ((char*)data_gap_5d8f8 + 33), ((char*)data_gap_5d8f8 + 28), ((char*)data_gap_5d8f8 + 21), ((char*)data_gap_5d8f8 + 16), ((char*)data_gap_5d8f8 + 11), ((char*)data_gap_5d8f8 + 6), data_gap_5d8f8 };
 
 short zone_query_obj_ids[5] = {
     7, 8, 9, 10, 11
@@ -4027,7 +4027,7 @@ short g_graph_timescale = 0;
 
 short g_graph_title_obj = -1;
 
-short * hist_series_ptrs[6] = { &hist_res, &hist_crime, &hist_com, &hist_money, &hist_ind, &hist_pollution };
+short * hist_series_ptrs[6] = { hist_res, hist_crime, hist_com, hist_money, hist_ind, hist_pollution };
 
 short COLOR_ARRAY[6] = {
     14, 12, 3, 6, 13, 5
@@ -5054,7 +5054,7 @@ ushort sprite_monster_f16_pixels[248] = {
 
 SPRITE_FRAME * sprite_monster_frames[17] = { &vec_illegal, &sprite_monster_f1, &sprite_monster_f2, &sprite_monster_f3, &sprite_monster_f4, &sprite_monster_f5, &sprite_monster_f6, &sprite_monster_f7, &sprite_monster_f8, &sprite_monster_f9, &sprite_monster_f10, &sprite_monster_f11, &sprite_monster_f12, &sprite_monster_f13, &sprite_monster_f14, &sprite_monster_f15, &sprite_monster_f16 };
 
-void * g_sprite_table[9] = { &vec_bus_error, &sprite_train_frames, &sprite_helicopter_frames, &sprite_airplane_frames, &sprite_ship_frames, &sprite_monster_frames, &sprite_tornado_frames, &sprite_explosion_frames, 0 };
+void * g_sprite_table[9] = { &vec_bus_error, sprite_train_frames, sprite_helicopter_frames, sprite_airplane_frames, sprite_ship_frames, sprite_monster_frames, sprite_tornado_frames, sprite_explosion_frames, 0 };
 
 short palette_65c86[16] = {
     0, 5, 80, 85, 1280, 1285, 1073, 1365, 546, 551, 626, 631, 1826, 1831, 1906, 1911

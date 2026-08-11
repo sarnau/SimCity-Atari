@@ -103,15 +103,20 @@ syms = sorted([(a, n, sz) for a, n, sz in gsizes]
               + gap_syms + [(a, n, 1) for a, n in funcs.items()])
 addrs = [s[0] for s in syms]
 import bisect
+# K&R (Sozobon): arrays/functions decay to an rvalue pointer, so `&name` is invalid
+# ("not lvalue") - reference them bare; only scalars/structs take `&`.
+DECAY = ({n for a, n, t in globs if '[' in t or t == "TerminatedCString"}
+         | set(funcs.values()) | {n for a, n, sz in gap_syms})
 def resolve(v):
     if v == 0: return "0"
     i = bisect.bisect_right(addrs, v) - 1
     if i < 0: return "(void*)0x%x" % v
     a,n,sz = syms[i]
     off = v - a
-    if off == 0: return "&%s" % n
+    amp = "" if n in DECAY else "&"
+    if off == 0: return "%s%s" % (amp, n)
     if off < max(sz, 4):            # inside the symbol -> base + offset (relink-safe)
-        return "((char*)&%s + %d)" % (n, off)
+        return "((char*)%s%s + %d)" % (amp, n, off)
     return "(void*)0x%x" % v
 
 def rd_elems(a, base, count):
