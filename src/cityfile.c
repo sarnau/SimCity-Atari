@@ -175,6 +175,31 @@ char *ext;
     strcat(path, ext);
 }
 
+/* Split a full path "DRIVE:\DIR\NAME.EXT" into its filename (`name` = everything past the last
+   '\' or ':') and a directory wildcard (`dir` = the part up to and including that separator,
+   then "*.<ext>").  A path with no '\' or ':' is a bare filename: `name` = path, `dir` left as is. */
+void split_path(path, dir, name, ext)
+char *path;
+char *dir;
+char *name;
+char *ext;
+{
+    short i, sep;
+
+    for (i = strlen(path); i != 0 && path[i - 1] != '\\' && path[i - 1] != ':'; i--)
+        ;
+    if (i == 0) {                          /* no separator: the whole path is the name */
+        strcpy(name, path);
+        return;
+    }
+    sep = i;                               /* i = index one past the '\' or ':' */
+    strcpy(name, path + sep);
+    for (i = 0; i < sep; i++)              /* dir = path up to and including the separator */
+        dir[i] = path[i];
+    strcpy(dir + sep, "*.");
+    strcat(dir, ext);
+}
+
 /* Run the GEM file selector for "*.<ext>" files.  `path` is both the seed (an existing path,
    or "") and the result.  Returns YES if the user picked a file - with `path` rebuilt as
    <dir>\<name>.<ext> - or NO on cancel. */
