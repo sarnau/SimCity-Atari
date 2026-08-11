@@ -101,8 +101,8 @@ def rd_elems(a, base, count):
         out.append(str(v))
     return out
 
-def fmt_array(name, base, count, vals, per=16):
-    lines = ["%s %s[%d] = {" % (base, name, count)]
+def fmt_array(name, base, dimstr, count, vals, per=16):
+    lines = ["%s %s%s = {" % (base, name, dimstr)]
     for i in range(0, count, per):
         lines.append("    " + ", ".join(vals[i:i+per]) + ("," if i+per < count else ""))
     lines.append("};")
@@ -110,6 +110,16 @@ def fmt_array(name, base, count, vals, per=16):
 
 bss_out, data_out, skipped = [], [], []
 ARR = re.compile(r'^(.+?)\s*\[(\d+)\]$')
+
+def parse_array(t):
+    """`short[15][13]` -> ('short', [15,13]); scalar -> (t, [])."""
+    dims = []
+    while True:
+        m = ARR.match(t)
+        if not m: break
+        dims.insert(0, int(m.group(2)))
+        t = m.group(1).strip()
+    return t, dims
 
 for a, n, t in sorted(globs):
     seg = "BSS" if BSS[0] <= a < BSS[1] else ("DATA" if DATA[0] <= a < DATA[1] else None)
@@ -119,18 +129,16 @@ for a, n, t in sorted(globs):
     if n in ("_errno","_argc","_argv","_base","etext","edata","_end_","_break","traprtn","environ"):
         continue
     if seg == "BSS":
-        m = ARR.match(t)
-        if m:
-            bss_out.append("%s %s[%s];" % (m.group(1).strip(), n, m.group(2)))
-        elif t.endswith('*'):
-            bss_out.append("%s %s;" % (t, n))
-        else:
-            bss_out.append("%s %s;" % (t, n))
+        base, dims = parse_array(t)
+        dimstr = "".join("[%d]" % d for d in dims)
+        bss_out.append("%s %s%s;" % (base, n, dimstr))
         continue
     # ---- DATA ----
-    m = ARR.match(t)
-    base = m.group(1).strip() if m else t
-    count = int(m.group(2)) if m else 1
+    base, dims = parse_array(t)
+    m = bool(dims)
+    dimstr = "".join("[%d]" % d for d in dims)
+    count = 1
+    for d in dims: count *= d
     # pointer array / pointer
     if base.endswith('*') or (not m and t.endswith('*')):
         raw = mem(a, count*4)
@@ -140,7 +148,7 @@ for a, n, t in sorted(globs):
             for b in raw[i*4:(i+1)*4]: v = (v<<8)|b
             vals.append(resolve(v))
         if m:
-            data_out.append("%s %s[%d] = { %s };" % (base, n, count, ", ".join(vals)))
+            data_out.append("%s %s%s = { %s };" % (base, n, dimstr, ", ".join(vals)))
         else:
             data_out.append("%s %s = %s;" % (t, n, vals[0]))
         continue
@@ -148,7 +156,7 @@ for a, n, t in sorted(globs):
     if base in ELEM and base not in ("void *","code","float"):
         vals = rd_elems(a, base, count)
         if m:
-            data_out.append(fmt_array(n, base, count, vals))
+            data_out.append(fmt_array(n, base, dimstr, count, vals))
         else:
             data_out.append("%s %s = %s;" % (base, n, vals[0]))
         continue

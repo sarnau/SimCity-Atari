@@ -84,7 +84,6 @@
 0x5cdba g_current_tool TOOL_TYPE
 0x5ce04 rci_graph_color COLOR[3]
 0x5ceac s_pct_sep TerminatedCString
-0x5cf32 tool_cost_table long[2][16]
 0x5d134 g_msg_table MSG_INFO[50]
 0x5d262 g_msg_tree_table MSG_TREE_ENTRY[21]
 0x5d2b6 s_empty_string TerminatedCString
