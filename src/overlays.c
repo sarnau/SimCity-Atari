@@ -85,7 +85,7 @@ void crime_scan()
             }
         }
     }
-    g_crime_average = count ? (short)ldiv(sum, count) : 0;
+    g_crime_average = count ? (short)(sum / count) : 0;
     task_yield(0);
     memcpy((char *)g_police_map_view, (char *)g_police_map, 0x186);
     g_new_map_flags[6] = 1;                           /* crime + police minimaps dirty */

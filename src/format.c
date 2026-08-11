@@ -31,7 +31,7 @@ int abbreviate;
     *p = '\0';
 
     if (amount > 999999 && abbreviate) {              /* abbreviate millions as "<n>M" */
-        amount = ldiv(amount, 1000000);
+        amount = (amount / 1000000);
         *--p = 'M';
     }
     do {                                             /* write digits + commas right-to-left */
@@ -39,8 +39,8 @@ int abbreviate;
             *--p = ',';
             group = 0;
         } else {
-            *--p = (char)lrem(amount, 10) + '0';
-            amount = ldiv(amount, 10);
+            *--p = (char)(amount % 10) + '0';
+            amount = (amount / 10);
             group++;
         }
     } while (amount != 0 && start < p);
@@ -86,8 +86,8 @@ short width;
     while (width-- > 0) *p++ = ' ';
     *p = '\0';
     do {
-        *--p = (char)lrem(value, 10) + '0';
-        value = ldiv(value, 10);
+        *--p = (char)(value % 10) + '0';
+        value = (value / 10);
     } while (value != 0 && start < p);
     while ((*start++ = *p++) != '\0')
         ;

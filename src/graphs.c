@@ -111,12 +111,12 @@ int redraw;
     set_blit_source(g_graph_bitmap, 6, 0x40);
     set_graph_clip_rect(0, 0, 0x7f, 0x3f);
 
-    year = (int)ldiv(sim_clock, 48) + 1900;
+    year = (int)(sim_clock / 48) + 1900;
 
     if (g_graph_timescale == 0) {                        /* 10-year (monthly) view */
         major = 12; minor = 3; year_step = 1; label_step = 5;
         label_year = year;
-        time_ctr = (int)(lrem(sim_clock, 48) >> 2);
+        time_ctr = (int)((sim_clock % 48) >> 2);
         max = 0;
         if (g_hist_res_10yr_max > 0)    max = g_hist_res_10yr_max;
         if (max < g_hist_com_10yr_max)  max = g_hist_com_10yr_max;

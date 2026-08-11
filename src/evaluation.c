@@ -196,7 +196,7 @@ ulong calc_traffic_average()
             count++;
         }
     }
-    avg = ldiv(sum, count);
+    avg = (sum / count);
     traffic_average = (short)((double)avg * 2.4);    /* FFP 0x9999A442 = 2.4 */
     return traffic_average;
 }

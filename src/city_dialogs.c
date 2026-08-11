@@ -91,7 +91,7 @@ GRECT *rect;
     OBJECT *tree = get_tree(TREE_EVALUATION);
     int i;
 
-    format_int_rjust(obj_get_spec(tree, 2), ldiv(sim_clock, 48) + 1900, 5);   /* year */
+    format_int_rjust(obj_get_spec(tree, 2), (sim_clock / 48) + 1900, 5);   /* year */
     format_int_rjust(obj_get_spec(tree, 8),  votes_yes, 3);                   /* % approve */
     format_int_rjust(obj_get_spec(tree, 0xd), votes_no, 3);                   /* % disapprove */
 

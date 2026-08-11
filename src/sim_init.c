@@ -109,7 +109,7 @@ void sim_init_loadcity()
     g_res_cap = NO;
     g_com_cap = NO;
     g_ind_cap = NO;
-    g_tax_rate_accum = (short)(lrem(sim_clock, 48) * 7);   /* seed the tax-rate accumulator */
+    g_tax_rate_accum = (short)((sim_clock % 48) * 7);   /* seed the tax-rate accumulator */
 
     memsetw(g_power_map, -1, 800);                   /* all tiles assumed powered until scanned */
     init_power_scan();

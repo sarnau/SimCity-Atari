@@ -143,9 +143,9 @@ void init_rci_demand()
    for display; 655 = 65500 / 100. */
 void calc_rci_percent()
 {
-    budget_row_police.percent = ldiv(misc_state.police_fund, 655);
-    budget_row_fire.percent   = ldiv(misc_state.fire_fund, 655);
-    budget_row_road.percent   = ldiv(misc_state.road_fund, 655);
+    budget_row_police.percent = (misc_state.police_fund / 655);
+    budget_row_fire.percent   = (misc_state.fire_fund / 655);
+    budget_row_road.percent   = (misc_state.road_fund / 655);
 }
 
 /* Recompute each service's funded fraction (drives the budget-dialog bar graphics). */

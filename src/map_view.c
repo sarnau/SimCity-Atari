@@ -83,13 +83,13 @@ BOOL redraw;
         draw_all_sprites();
     }
 
-    v = ldiv(lmul(g_map_cursor, 1000), 120 - g_map_view_w);   /* horizontal thumb position */
+    v = ((long)g_map_cursor * 1000) / (120 - g_map_view_w);   /* horizontal thumb position */
     if (v != g_last_hslide)  { g_last_hslide  = v; wind_set(handle, WF_HSLIDE,  v, 0, 0, 0); }
-    v = ldiv(lmul(g_map_view_y, 1000), 100 - g_map_view_h);   /* vertical thumb position */
+    v = ((long)g_map_view_y * 1000) / (100 - g_map_view_h);   /* vertical thumb position */
     if (v != g_last_vslide)  { g_last_vslide  = v; wind_set(handle, WF_VSLIDE,  v, 0, 0, 0); }
-    v = ldiv(lmul(g_map_view_w, 1000), 120);                  /* horizontal thumb size */
+    v = ((long)g_map_view_w * 1000) / (120);                  /* horizontal thumb size */
     if (v != g_last_hslsize) { g_last_hslsize = v; wind_set(handle, WF_HSLSIZE, v, 0, 0, 0); }
-    v = ldiv(lmul(g_map_view_h, 1000), 100);                  /* vertical thumb size */
+    v = ((long)g_map_view_h * 1000) / (100);                  /* vertical thumb size */
     if (v != g_last_vslsize) { g_last_vslsize = v; wind_set(handle, WF_VSLSIZE, v, 0, 0, 0); }
 
     if (redraw != NO) obj_draw1(main_window_tree, 0x13);
