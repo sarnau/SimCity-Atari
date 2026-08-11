@@ -39,8 +39,8 @@ typedef enum { DIR8_NONE = 0, DIR8_N = 1, DIR8_NE = 2, DIR8_E = 3, DIR8_SE = 4, 
 typedef enum { SPRITE_NONE = 0, SPRITE_TRAIN = 1, SPRITE_HELICOPTER = 2, SPRITE_AIRPLANE = 3, SPRITE_SHIP = 4, SPRITE_MONSTER = 5, SPRITE_TORNADO = 6, SPRITE_EXPLOSION = 7 } SPRITE_TYPE;   /* 2B */
 typedef enum { TASK_BLOCKED = 1, TASK_SLEEPING = 2, TASK_RUNNING = 4, TASK_SUSPENDED = 8 } TASK_STATE;   /* 2B */
 typedef enum { TE_LEFT = 0, TE_RIGHT = 1, TE_CNTR = 2 } TE_JUST;   /* 2B */
-typedef enum { TILE_TYPEMASK = 1023, TILE_ZONE = 1024, TILE_ANIM = 2048, TILE_BULLDOZABLE = 4096, TILE_BURNABLE = 8192, TILE_CONDUCT = 16384, TILE_POWERED = 32768 } TILE_FLAGS;   /* 2B */
-typedef enum { DIRT = 0, RIVER = 2, RIVER_EDGE = 3, CHANNEL = 4, FIRSTRIVEDGE = 5, LASTRIVEDGE = 20, TREEBASE = 21, LASTTREE = 36, WOODS = 37, WOODS2 = 40, WOODS3 = 41, WOODS4 = 42, WOODS5 = 43, RUBBLE = 44, LASTRUBBLE = 47, FLOOD = 48, LASTFLOOD = 51, RADIOACTIVE = 52, FIRE = 56, LASTFIRE = 63, HBRIDGE = 64, VBRIDGE = 65, ROADS = 66, INTERSECTION = 76, HROADPOWER = 77, VROADPOWER = 78, BRWH = 79, LTRFBASE = 80, BRWV = 95, HTRFBASE = 144, LASTROAD = 206, HPOWER = 208, VPOWER = 209, LHPOWER = 210, LVPOWER = 211, RAILHPOWERV = 221, RAILVPOWERH = 222, HRAIL = 224, VRAIL = 225, LHRAIL = 226, LVRAIL = 227, HRAILROAD = 237, VRAILROAD = 238, RESBASE = 240, FREEZ = 244, HOUSE = 249, RZB = 265, HOSPITAL = 409, CHURCH = 418, COMBASE = 423, COMCLR = 427, CZB = 436, COMLAST = 609, INDBASE = 612, INDCLR = 616, IZB = 625, INDLAST = 692, PORTBASE = 693, PORT = 698, LASTPORT = 708, AIRPORTBASE = 709, RADAR = 711, AIRPORT = 716, COALBASE = 745, POWERPLANT = 750, LASTPOWERPLANT = 760, FIRESTBASE = 761, FIRESTATION = 765, POLICESTBASE = 770, POLICESTATION = 774, STADIUMBASE = 779, STADIUM = 784, FULLSTADIUM = 800, NUCLEARBASE = 811, NUCLEAR = 816, LASTZONE = 826, LIGHTNINGBOLT = 827, HBRDG0 = 828, RADAR0 = 832, FOUNTAIN = 840, INDBASE2 = 844, SMOKEBASE = 852, TINYEXP = 860, LASTTINYEXP = 867, COALSMOKE1 = 916, COALSMOKE2 = 920, COALSMOKE3 = 924, COALSMOKE4 = 928, FOOTBALLGAME1 = 932, VBRDG0 = 948, LASTTILE = 959, UNKNOWN = 65535 } TILE_TYPE;   /* 2B */
+/* A map word is one TILE_TYPE: low 10 bits (& TILE_TYPEMASK) = tile id, high bits = flags. */
+typedef enum { DIRT = 0, RIVER = 2, RIVER_EDGE = 3, CHANNEL = 4, FIRSTRIVEDGE = 5, LASTRIVEDGE = 20, TREEBASE = 21, LASTTREE = 36, WOODS = 37, WOODS2 = 40, WOODS3 = 41, WOODS4 = 42, WOODS5 = 43, RUBBLE = 44, LASTRUBBLE = 47, FLOOD = 48, LASTFLOOD = 51, RADIOACTIVE = 52, FIRE = 56, LASTFIRE = 63, HBRIDGE = 64, VBRIDGE = 65, ROADS = 66, INTERSECTION = 76, HROADPOWER = 77, VROADPOWER = 78, BRWH = 79, LTRFBASE = 80, BRWV = 95, HTRFBASE = 144, LASTROAD = 206, HPOWER = 208, VPOWER = 209, LHPOWER = 210, LVPOWER = 211, RAILHPOWERV = 221, RAILVPOWERH = 222, HRAIL = 224, VRAIL = 225, LHRAIL = 226, LVRAIL = 227, HRAILROAD = 237, VRAILROAD = 238, RESBASE = 240, FREEZ = 244, HOUSE = 249, RZB = 265, HOSPITAL = 409, CHURCH = 418, COMBASE = 423, COMCLR = 427, CZB = 436, COMLAST = 609, INDBASE = 612, INDCLR = 616, IZB = 625, INDLAST = 692, PORTBASE = 693, PORT = 698, LASTPORT = 708, AIRPORTBASE = 709, RADAR = 711, AIRPORT = 716, COALBASE = 745, POWERPLANT = 750, LASTPOWERPLANT = 760, FIRESTBASE = 761, FIRESTATION = 765, POLICESTBASE = 770, POLICESTATION = 774, STADIUMBASE = 779, STADIUM = 784, FULLSTADIUM = 800, NUCLEARBASE = 811, NUCLEAR = 816, LASTZONE = 826, LIGHTNINGBOLT = 827, HBRDG0 = 828, RADAR0 = 832, FOUNTAIN = 840, INDBASE2 = 844, SMOKEBASE = 852, TINYEXP = 860, LASTTINYEXP = 867, COALSMOKE1 = 916, COALSMOKE2 = 920, COALSMOKE3 = 924, COALSMOKE4 = 928, FOOTBALLGAME1 = 932, VBRDG0 = 948, LASTTILE = 959, TILE_TYPEMASK = 1023, TILE_ZONE = 1024, TILE_ANIM = 2048, TILE_BULLDOZABLE = 4096, TILE_BURNABLE = 8192, TILE_CONDUCT = 16384, TILE_POWERED = 32768, UNKNOWN = 65535 } TILE_TYPE;   /* 2B; low 10 bits = id, high bits = flags */
 typedef enum { TOOL_NONE = 0, TOOL_BULLDOZER = 1, TOOL_ROAD = 2, TOOL_POWER = 3, TOOL_RAIL = 4, TOOL_PARK = 5, TOOL_RESIDENTIAL = 6, TOOL_COMMERCIAL = 7, TOOL_INDUSTRIAL = 8, TOOL_POLICE = 9, TOOL_FIRE = 10, TOOL_STADIUM = 11, TOOL_NUCLEAR = 12, TOOL_SEAPORT = 13, TOOL_AIRPORT = 14, TOOL_COAL = 15, TOOL_QUERY = 16 } TOOL_TYPE;   /* 2B */
 typedef enum { TRAIN_DIR_NORTH = 0, TRAIN_DIR_EAST = 1, TRAIN_DIR_SOUTH = 2, TRAIN_DIR_WEST = 3, TRAIN_DIR_STOPPED = 4 } TRAIN_DIR;   /* 2B */
 typedef enum { WIN_EDIT = 0, WIN_MAPS = 1, WIN_GRAPHS = 2, WIN_BUDGET = 3, WIN_NONE = 65535 } WINDOW_ID;   /* 2B */
@@ -249,16 +249,16 @@ typedef struct TILE_IMG {
 /* One row of the budget dialog (tree 14).  The four instances alias the fund
    globals: alloc = g_*_fund_alloc, cost = g_*_fund_cost, percent = g_*_fund_percent
    (row 3 = tax rate).  spend_obj / pct_obj are RSC object indices. */
-/* One build tool's descriptor in tool_table[17] (indexed by TOOL_TYPE). */
-typedef struct TOOL_INFO {
-    short  pad0;        /* +0x00 */
-    byte   pad2;        /* +0x02 */
-    byte   size;        /* +0x03 footprint (NxN)          */
-    ushort flags;       /* +0x04 tile flags               */
-    long   cost;        /* +0x06                          */
-    long   water_cost;  /* +0x0a cost when crossing water */
-    ushort base_tile;   /* +0x0e first tile stamped       */
-} TOOL_INFO;   /* 16B */
+/* One build tool's descriptor in tool_table[16] (indexed by TOOL_TYPE). */
+typedef struct TOOL_STRUCT {
+    byte       drag;            /* +0x00 continuous-drag tool (bulldoze/road/wire/rail) */
+    byte       size;            /* +0x01 footprint (NxN: 1/3/4/6) */
+    TILE_TYPE  flags;           /* +0x02 tile flags OR'd when stamped */
+    long       cost;            /* +0x04                          */
+    long       water_cost;      /* +0x08 cost when crossing water */
+    TILE_TYPE  base_tile;       /* +0x0c first tile stamped       */
+    TILE_TYPE  water_base_tile; /* +0x0e tile stamped over water  */
+} TOOL_STRUCT;   /* 16B */
 
 typedef struct BUDGET_ROW {
     short spend_obj;   /* +0x00 TEDINFO object for the $ allocation */

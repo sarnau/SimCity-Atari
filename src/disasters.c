@@ -20,7 +20,7 @@
 
 /* Earthquake (MakeEarthquake): shake the screen and damage 300..1000 random tiles;
    vulnerable ones catch fire (every 4th) or collapse to rubble. */
-void make_earthquake(void)
+void make_earthquake()
 {
     short count, i;
 
@@ -45,7 +45,9 @@ void make_earthquake(void)
 
 /* Spawn the explosion sprite (slot 7) at a random offset near (x,y); waits for the
    slot to free, yielding to the sim, and aborts on a load/new-city request. */
-void make_explosion(int x, int y)
+void make_explosion(x, y)
+int x;
+int y;
 {
     for (;;) {
         if (g_sprite_frame[7] == 0) {
@@ -65,7 +67,9 @@ void make_explosion(int x, int y)
 
 /* Nuclear-meltdown blast at (x,y): explosion sprite, a 4x4 fire core, and 200 fallout
    tiles scattered over the surrounding 40x30 area (non-zone burnable/empty land only). */
-void do_meltdown(short x, short y)
+void do_meltdown(x, y)
+short x;
+short y;
 {
     int i, dx, dy;
 
@@ -94,7 +98,7 @@ void do_meltdown(short x, short y)
 
 /* Trigger a flood (MakeFlood): find a random river-edge tile, then flood the first
    adjacent bare/developed tile - which starts g_flood_timer for do_flood to spread. */
-void make_flood(void)
+void make_flood()
 {
     int tries, i;
 
@@ -126,7 +130,7 @@ void make_flood(void)
 
 /* Fire the loaded scenario's scripted disaster when its countdown elapses, then tick the
    countdown down (clearing the scenario when it reaches 0). */
-void do_scenario_disaster(void)
+void do_scenario_disaster()
 {
     if (g_disaster_event != SCENARIO_DULLSVILLE) {       /* Dullsville has no disaster */
         switch (g_disaster_event) {
@@ -162,7 +166,7 @@ void do_scenario_disaster(void)
 /* ---- disaster tile handlers (frameless C: register-variable locals, no LINK frame) ---- */
 
 /* A radioactive tile has a 1-in-4000 chance each tick to decay back to bare dirt. */
-void do_rad_tile(void)
+void do_rad_tile()
 {
     if (Rand(4000) == 0)
         map_col_ptrs[sim_x][sim_y] = DIRT;
@@ -171,7 +175,7 @@ void do_rad_tile(void)
 /* Trigger a meltdown at the first nuclear plant found.  Faithful to the original, this is a
    flat walk over sim_map with the inner loop stopping at y<99, so the pointer drifts one tile
    per column relative to the reported (x,y). */
-void make_meltdown(void)
+void make_meltdown()
 {
     short *p = map_col_ptrs[0];                       /* sim_map is contiguous, column-major */
     int x, y;
@@ -187,7 +191,7 @@ void make_meltdown(void)
 /* Fire tile behaviour: each of the 4 neighbours has a 1-in-8 chance to catch - burnable tiles
    ignite, and a burning zone building takes damage (large ones throw an explosion sprite).
    The fire itself burns out to rubble at a rate that rises with local fire coverage. */
-void do_fire(void)
+void do_fire()
 {
     int i, cover;
     short rate;
@@ -231,7 +235,7 @@ void do_fire(void)
 /* Flood tile behaviour: once the flood timer expires a flood tile has a 1-in-8 chance to dry
    back to dirt; while it runs, the flood spreads (1-in-8 per neighbour) into burnable/empty/
    woods-rubble tiles, washing out any zone building it reaches. */
-void do_flood(void)
+void do_flood()
 {
     int i;
 
@@ -265,7 +269,7 @@ void do_flood(void)
 /* Per-tick disaster manager: honour the earthquake key-combo, age the flood timer, run any
    scenario disaster, then either service an explicit disaster_request bitmask or (when
    disasters are enabled) roll a random disaster scaled by difficulty. */
-void do_disasters(void)
+void do_disasters()
 {
     DISASTER_REQ req;
 
@@ -307,7 +311,7 @@ void do_disasters(void)
 }
 
 /* Random-disaster fire: up to 20 tries to find a populated building tile and set it ablaze. */
-void make_fire(void)
+void make_fire()
 {
     int tries;
 
@@ -325,7 +329,7 @@ void make_fire(void)
 }
 
 /* Requested fire: up to 40 tries to ignite any burnable tile (trees or buildings). */
-void start_fire(void)
+void start_fire()
 {
     int tries;
 

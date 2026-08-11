@@ -10,7 +10,7 @@
 #include "../include/simcity.h"
 
 /* Reset all runtime simulation state and clear every overlay map (new game / load). */
-void reset_sim_state(void)
+void reset_sim_state()
 {
     g_rand_state = xbios(Random);                    /* reseed from the hardware RNG */
     compute_history_scale();
@@ -44,7 +44,7 @@ void reset_sim_state(void)
 }
 
 /* Bring the engine up for a brand-new (generated) city: clear the history and RCI state. */
-void sim_init_newcity(void)
+void sim_init_newcity()
 {
     sim_reinit_request &= ~SIM_NEWCITY;
     task_yield(0);
@@ -76,7 +76,7 @@ void sim_init_newcity(void)
 
 /* Bring the engine up for a loaded city: restore the saved census/valves/averages, sanitise
    the difficulty/class/score, rebuild the power map and re-run any active scenario. */
-void sim_init_loadcity(void)
+void sim_init_loadcity()
 {
     sim_reinit_request &= ~SIM_LOADCITY;
     task_yield(0);
@@ -121,7 +121,7 @@ void sim_init_loadcity(void)
 
 /* Power every zone centre once at load: flat-scan the map and, for each tile carrying the zone
    bit, recompute whether it is powered.  Frameless C - no LINK frame. */
-void init_power_scan(void)
+void init_power_scan()
 {
     short *p = map_col_ptrs[0];                       /* flat walk over sim_map */
     uint x;
@@ -140,7 +140,7 @@ void init_power_scan(void)
 }
 
 /* Arm the active scenario's disaster + score timers from the selected scenario id. */
-void init_scenario(void)
+void init_scenario()
 {
     if (g_scenario_id > 8)
         g_scenario_id = SCENARIO_NONE;
@@ -156,7 +156,7 @@ void init_scenario(void)
 
 /* Full derived-state rebuild after a new/load city: run every scan once, mark all minimaps
    dirty, and evaluate the city, so real-time simulation resumes from a consistent state. */
-void do_sim_init(void)
+void do_sim_init()
 {
     int i;
 
@@ -177,7 +177,7 @@ void do_sim_init(void)
 
 /* Top of the per-tick simulation dispatch: clear messages, then honour a pending pause (spin
    until unpaused) or a new-city / load-city request. */
-void sim_control(void)
+void sim_control()
 {
     clear_messages();
     if (sim_reinit_request & SIM_PAUSE) {
@@ -197,7 +197,7 @@ void sim_control(void)
    disaster roll, and finally throttles to the selected speed.  A pending new/load-city request
    (sim_reinit_request) restarts the frame from the top after re-initialising.  The per-step
    `continue` checks are the original's "abort this frame and restart" on a reinit request. */
-void sim_task(void)
+void sim_task()
 {
     uint frame;
     long ticks_slow, ticks_avg;

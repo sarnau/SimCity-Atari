@@ -13,17 +13,20 @@
 
 /* --------------------------------------------------------------- simple setters */
 
-void set_message(MSG msg) { g_message = msg; }
+void set_message(msg)
+MSG msg; { g_message = msg; }
 
 /* Post a message only if none is already pending; returns 1 if it took. */
-short send_message(MSG msg)
+short send_message(msg)
+MSG msg;
 {
     if (g_message == MSG_NONE) { g_message = msg; return 1; }
     return 0;
 }
 
 /* Post a message unless it's the same one we last posted (de-dupes repeats). */
-void send_message_once(MSG msg)
+void send_message_once(msg)
+MSG msg;
 {
     if (msg != g_last_message) {
         g_message = msg;
@@ -32,7 +35,10 @@ void send_message_once(MSG msg)
 }
 
 /* Post a message tied to a map location. */
-void send_message_at(MSG msg, short x, short y)
+void send_message_at(msg, x, y)
+MSG msg;
+short x;
+short y;
 {
     flush_pending_message();
     g_message_x = x;
@@ -41,7 +47,10 @@ void send_message_at(MSG msg, short x, short y)
 }
 
 /* Post a disaster message at (x,y) only if none pending (coords clamped to the map). */
-void send_disaster_message(MSG msg, short x, short y)
+void send_disaster_message(msg, x, y)
+MSG msg;
+short x;
+short y;
 {
     if (x > 119) x = 119;
     if (y > 99)  y = 99;
@@ -53,7 +62,10 @@ void send_disaster_message(MSG msg, short x, short y)
 }
 
 /* Force a disaster message at (x,y), replacing any pending one. */
-void set_disaster_message(MSG msg, short x, short y)
+void set_disaster_message(msg, x, y)
+MSG msg;
+short x;
+short y;
 {
     if (x > 0x77) x = 0x77;
     if (y > 99)   y = 99;
@@ -64,7 +76,9 @@ void set_disaster_message(MSG msg, short x, short y)
 
 /* True once more than `interval` VBL ticks have elapsed since *last_tick (which it then
    resets) - a periodic rate limiter on the frame counter. */
-BOOL timer_expired(long *last_tick, ushort interval)
+BOOL timer_expired(last_tick, interval)
+long *last_tick;
+ushort interval;
 {
     if ((ulong)(g_vbl_ticks - *last_tick) > (ulong)interval) {
         *last_tick = g_vbl_ticks;
@@ -75,7 +89,8 @@ BOOL timer_expired(long *last_tick, ushort interval)
 
 /* Pop the modal notice dialog whose RSC tree matches this notice code (impeachment ends
    the game back to the title). */
-void show_notice(MSG msg_code)
+void show_notice(msg_code)
+MSG msg_code;
 {
     MSG_TREE_ENTRY *rsc;
 
@@ -90,7 +105,7 @@ void show_notice(MSG msg_code)
 
 /* ---------------------------------------------------- the per-frame dispatcher */
 
-void send_messages(void)
+void send_messages()
 {
     WINDOW_ID top = get_top_window();
     int   prio = 0;
@@ -188,7 +203,7 @@ void send_messages(void)
 
 /* Flush any pending message now: from the main task run the dispatcher directly, otherwise
    yield until the message has been consumed (or the sim is resetting). */
-void flush_pending_message(void)
+void flush_pending_message()
 {
     if (g_message == MSG_NONE)
         return;
@@ -201,7 +216,7 @@ void flush_pending_message(void)
 }
 
 /* Reset the whole message/notice system to empty (new city / load). */
-void clear_messages(void)
+void clear_messages()
 {
     g_message = MSG_NONE;
     g_prev_notice_code = MSG_NONE;
@@ -209,15 +224,15 @@ void clear_messages(void)
     g_ticker_len = 0;
     g_notice_queue_len = 0;
     g_msg_table[0].priority = 1;
-    g_ticker_text_ptr = s_empty_string;
+    g_ticker_text_ptr = " ";
     g_current_notice = MSG_NONE;
     g_cur_notice_code = MSG_NONE;
-    strcpy(g_message_ticker_text, s_empty_string);
+    strcpy(g_message_ticker_text, " ");
     obj_set_state(main_window_tree, 0x15, OS_DISABLED);   /* grey out the ticker object */
 }
 
 /* Re-show the previously dismissed notice, if any. */
-void restore_message(void)
+void restore_message()
 {
     if (g_prev_notice_code != MSG_NONE) {
         g_current_notice = g_prev_notice_code;
@@ -226,14 +241,14 @@ void restore_message(void)
 }
 
 /* Periodically re-assert the notice window on top (every ~5s, or whenever no notice shows). */
-void refresh_notice_window(void)
+void refresh_notice_window()
 {
     if (timer_expired(&g_notice_time, 300) != NO || g_cur_notice_code == MSG_NONE)
         bring_win_to_top();
 }
 
 /* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
-void tick_status_messages(void)
+void tick_status_messages()
 {
     send_messages();
     if (sim_clock >> 2 != g_title_last_tick) {

@@ -23,12 +23,20 @@
 #define SMOKE_ANIM_FLAGS    (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE | TILE_ANIM)
 
 /* Stamp the 3x3 building whose size/grade select the tile group. */
-void res_plop(int value, int grade) { drop_service_effect((value + grade * 4) * 9 + RES_BUILD_BASE); }
-void com_plop(int value, int grade) { drop_service_effect((value + grade * 5) * 9 + COM_BUILD_BASE); }
-void ind_plop(int value, int grade) { drop_service_effect((value + grade * 4) * 9 + IND_BUILD_BASE); }
+void res_plop(value, grade)
+int value;
+int grade; { drop_service_effect((value + grade * 4) * 9 + RES_BUILD_BASE); }
+void com_plop(value, grade)
+int value;
+int grade; { drop_service_effect((value + grade * 5) * 9 + COM_BUILD_BASE); }
+void ind_plop(value, grade)
+int value;
+int grade; { drop_service_effect((value + grade * 4) * 9 + IND_BUILD_BASE); }
 
 /* Grow a commercial zone one level, capped by local land value (raw map value / 32). */
-void plop_com_zone(short value, short grade)
+void plop_com_zone(value, grade)
+short value;
+short grade;
 {
     if (value <= (land_value_ptrs[sim_x >> 1][sim_y >> 1] >> 5) && value < 5) {
         com_plop(value, grade);
@@ -37,7 +45,9 @@ void plop_com_zone(short value, short grade)
 }
 
 /* Grow an industrial zone one level (max 4). */
-void plop_ind_zone(short value, short grade)
+void plop_ind_zone(value, grade)
+short value;
+short grade;
 {
     if (value < 4) {
         ind_plop(value, grade);
@@ -48,7 +58,9 @@ void plop_ind_zone(short value, short grade)
 /* Grow a residential zone: on an empty zone place a lone house or a small building once
    the neighbourhood is dense enough; on a developed one bump it a level.  Too much
    pollution blocks all growth. */
-void grow_residential(int pop, short grade)
+void grow_residential(pop, grade)
+int pop;
+short grade;
 {
     if (pollution_ptrs[sim_x >> 1][sim_y >> 1] >= 0x81)          /* too polluted */
         return;
@@ -68,7 +80,9 @@ void grow_residential(int pop, short grade)
 }
 
 /* Shrink a commercial zone: to the empty COMBASE tile at level 1, else down a building. */
-void do_com_out(int value, short grade)
+void do_com_out(value, grade)
+int value;
+short grade;
 {
     if (value < 2) {
         if (value == 1) {
@@ -82,7 +96,9 @@ void do_com_out(int value, short grade)
 }
 
 /* Shrink an industrial zone (mirrors do_com_out). */
-void do_ind_out(int value, short grade)
+void do_ind_out(value, grade)
+int value;
+short grade;
 {
     if (value < 2) {
         if (value == 1) {
@@ -97,7 +113,9 @@ void do_ind_out(int value, short grade)
 
 /* Decline a residential zone: big buildings drop to a smaller one; at the tipping point
    (0x10) collapse to an empty zone ringed with houses; otherwise remove one house tile. */
-void build_zone(int value, int grade)
+void build_zone(value, grade)
+int value;
+int grade;
 {
     int dx, dy, i;
 
@@ -141,7 +159,8 @@ void build_zone(int value, int grade)
    smoke cells: when powered they show the animated SMOKEBASE frames, and when the power
    is cut they revert to their static tile.  (The smoke_* tables are the ex-"traffic_*"
    tables, likewise renamed.) */
-void draw_ind_smoke(int powered)
+void draw_ind_smoke(powered)
+int powered;
 {
     uint v;
     int c1x, c1y, c2x, c2y;
@@ -173,7 +192,9 @@ void draw_ind_smoke(int powered)
 /* Score a candidate lot tile (x,y): buildable (bare dirt or an empty residential slot)
    scores 1 plus one for each of its 4 neighbours that offers road/rail access; an
    already-built or blocked tile scores -1. */
-short eval_lot_tile(int x, int y)
+short eval_lot_tile(x, y)
+int x;
+int y;
 {
     uint type = map_col_ptrs[x][y] & TILE_TYPEMASK;
     int score, i;
@@ -194,7 +215,8 @@ short eval_lot_tile(int x, int y)
 
 /* Try to grow an empty residential zone by one house: pick the best-scoring of the 8
    surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
-void eval_lot(int value)
+void eval_lot(value)
+int value;
 {
     int best_score = 0, best_pos = 0, i;
 

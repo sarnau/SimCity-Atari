@@ -6,7 +6,7 @@
  * shipping channel, and lower it again once the ship has passed.  Called from the road
  * tile handler for bridge/road tiles that border a CHANNEL.
  *
- * The seven-entry hbridge_*/vbridge_* tables give, per bridge cell, the (dx,dy) offset
+ * The seven-entry hbridge_* / vbridge_* tables give, per bridge cell, the (dx,dy) offset
  * plus the tile to look for (match) and the tile to write (new) for each transition.
  *
  * NB: the RNG seed arrives in register D3 (the map-scan RNG state threaded through
@@ -15,7 +15,8 @@
  */
 #include "../include/simcity.h"
 
-short do_bridge(short seed)
+short do_bridge(seed)
+short seed;
 {
     int x = sim_x, y = sim_y;
     int i;

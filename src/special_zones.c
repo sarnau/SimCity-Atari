@@ -30,7 +30,10 @@
 
 /* Fire damage to the zone whose centre is (x,y): tank its growth rate, then flag every
    developed tile of the zone footprint bulldozable so the fire can reduce it to rubble. */
-void fire_zone(int x, int y, TILE_TYPE tile)
+void fire_zone(x, y, tile)
+int x;
+int y;
+TILE_TYPE tile;
 {
     int size, dx, dy;
 
@@ -50,7 +53,8 @@ void fire_zone(int x, int y, TILE_TYPE tile)
 
 /* Per-tick handler for the tile at the centre of a special zone (cur_tile is its type,
    powered says whether it has power). */
-void do_special_zone(int powered)
+void do_special_zone(powered)
+int powered;
 {
     short effect;
 
@@ -118,7 +122,7 @@ void do_special_zone(int powered)
 
 /* Per-tick handler for a church or hospital zone centre: count it, animate periodically, and -
    once the city has outgrown its need for one - occasionally let it decay away.  Frameless C. */
-void do_service_zone(void)
+void do_service_zone()
 {
     if (cur_tile == CHURCH) {
         church_count++;
@@ -136,7 +140,7 @@ void do_service_zone(void)
 /* Drop a needed church or hospital: when the city wants one (g_need_* > 0) stamp its 3x3
    building over the current tile and clear the need.  (Ghidra misnamed this
    set_road_traffic_tile; it has nothing to do with roads.)  Frameless C - no LINK frame. */
-void set_road_traffic_tile(void)
+void set_road_traffic_tile()
 {
     if (g_need_church > 0) {
         drop_service_effect(CHURCH - 4);             /* top-left of the 3x3 church */

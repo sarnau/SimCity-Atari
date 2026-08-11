@@ -9,12 +9,12 @@
 #include "../include/simcity.h"
 
 /* New-city dialog: pick a difficulty (which sets the starting treasury) and a name. */
-void new_city_dialog(void)
+void new_city_dialog()
 {
     OBJECT *tree = get_tree(TREE_NEW_CITY);
 
     obj_select(tree, 5);                                 /* preselect Easy */
-    strcpy(city_name, default_city_name);
+    strcpy(city_name, "HERESVILLE");
     *(char **)tree[2].ob_spec = city_name;               /* point the name field's TEDINFO at it */
     run_centered_dialog(tree, 2, &g_dialog_grow_rect, 7);
 
@@ -35,7 +35,9 @@ void new_city_dialog(void)
 /* Zone-query dialog: identify the tile under (x,y) and show its type plus the five
    overlay readings (pop density / land value / crime / pollution / growth); dismiss on
    the next click or key. */
-void run_zone_query_dialog(uint x, uint y)
+void run_zone_query_dialog(x, y)
+uint x;
+uint y;
 {
     OBJECT *tree = get_tree(TREE_ZONE_QUERY);
     GRECT grow;
@@ -83,7 +85,8 @@ void run_zone_query_dialog(uint x, uint y)
 
 /* Yearly evaluation dialog: fill in the public opinion, the four top problems (coloured
    by severity), the city statistics and the mayor score, then show it modally. */
-void run_evaluation_dialog(GRECT *rect)
+void run_evaluation_dialog(rect)
+GRECT *rect;
 {
     OBJECT *tree = get_tree(TREE_EVALUATION);
     int i;
@@ -102,7 +105,7 @@ void run_evaluation_dialog(GRECT *rect)
         } else {
             ted->te_color = (ted->te_color & 0xf0ff) | (votes < 0x14 ? 0x200 : 0x400);  /* colour by severity */
             format_int_rjust(ted->te_ptext, votes, 3);
-            strcat(ted->te_ptext, s_pct_sep);            /* "%  " */
+            strcat(ted->te_ptext, "%  ");
             strcat(ted->te_ptext, g_problem_names[prob]);
         }
     }

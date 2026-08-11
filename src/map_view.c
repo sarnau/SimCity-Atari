@@ -10,7 +10,9 @@
 #include "../include/simcity.h"
 
 /* Centre the editor view on tile (x,y). */
-void set_map_view_pos(int x, int y)
+void set_map_view_pos(x, y)
+int x;
+int y;
 {
     g_map_cursor = x - (g_map_view_w >> 1);          /* view origin = centre - half the span */
     g_map_view_y = y - (g_map_view_h >> 1);
@@ -20,7 +22,7 @@ void set_map_view_pos(int x, int y)
 
 /* "Go to": centre the view on the pending notice location, stashing the old view centre back
    into g_notice_x/y so a second call returns to where we were. */
-void recenter_map_view(void)
+void recenter_map_view()
 {
     short x = g_notice_x, y = g_notice_y;
 
@@ -31,7 +33,9 @@ void recenter_map_view(void)
 
 /* Clip `rect` (x,y,w,h) against `bounds`.  Returns NO if they don't overlap; otherwise YES,
    and if `rect` stuck out past `bounds` its origin is slid back so the whole rect fits. */
-BOOL clip_rect_to_bounds(short *rect, short *bounds)
+BOOL clip_rect_to_bounds(rect, bounds)
+short *rect;
+short *bounds;
 {
     GRECT clipped = *(GRECT *)rect;
 
@@ -46,7 +50,8 @@ BOOL clip_rect_to_bounds(short *rect, short *bounds)
 
 /* Step the simulation scan cursor one tile in `dir` (0=N,1=E,2=S,3=W,4=stay), clamped to the
    map.  Returns 1 if it moved without hitting an edge, 0 if it was clamped (or dir invalid). */
-short move_sim_pos(int dir)
+short move_sim_pos(dir)
+int dir;
 {
     switch (dir) {
     case 0: if (--sim_y < 0)    { sim_y = 0;   return 0; } return 1;
@@ -60,7 +65,8 @@ short move_sim_pos(int dir)
 
 /* Recompute the view size from the window work area, clamp the view origin to the map, redraw
    the tiles/sprites, and push the four scroll-bar positions/sizes (0..1000) to the window. */
-void update_map_sliders(BOOL redraw)
+void update_map_sliders(redraw)
+BOOL redraw;
 {
     short handle = g_window_table[0].handle;
     int v;
@@ -91,7 +97,8 @@ void update_map_sliders(BOOL redraw)
 
 /* Enable/disable each tool button by whether the treasury can afford it, redrawing changed
    buttons only while the editor window is on top. */
-void update_tool_affordability(WINDOW_ID redraw)
+void update_tool_affordability(redraw)
+WINDOW_ID redraw;
 {
     WINDOW_ID top = get_top_window();
     int i;
@@ -114,7 +121,10 @@ void update_tool_affordability(WINDOW_ID redraw)
 /* Query colour level for `overlay` at tile (x,y): maps the overlay map cell to one of the
    QUERY_* bands the minimap and zone-query dialog use (density 0-3, value 4-7, crime 8-11,
    pollution 12-15, growth 16-19). */
-QUERY_LEVEL map_overlay_level(OVERLAY_TYPE overlay, short x, short y)
+QUERY_LEVEL map_overlay_level(overlay, x, y)
+OVERLAY_TYPE overlay;
+short x;
+short y;
 {
     int hx = x >> 1, hy = y >> 1;                     /* 2x-reduced overlay coords */
     int val;

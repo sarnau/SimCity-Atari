@@ -19,20 +19,23 @@
 /* --------------------------------------------------- per-tile population helpers */
 
 /* Population of a developed residential tile: 16, 24, 32 or 40. */
-short res_tile_density(TILE_TYPE tile)
+short res_tile_density(tile)
+TILE_TYPE tile;
 {
     return ((tile - RZB) / 9 & 3) * 8 + 0x10;
 }
 
 /* Population level (0..5) of a commercial tile by building size. */
-short com_pop_level(TILE_TYPE tile)
+short com_pop_level(tile)
+TILE_TYPE tile;
 {
     if (tile == COMCLR) return 0;             /* empty commercial zone */
     return ((tile - CZB) / 9) % 5 + 1;
 }
 
 /* Population level (0..4) of an industrial tile by building size. */
-short ind_pop_level(TILE_TYPE tile)
+short ind_pop_level(tile)
+TILE_TYPE tile;
 {
     if (tile == INDCLR) return 0;             /* empty industrial zone */
     return ((tile - IZB) / 9 & 3) + 1;
@@ -45,7 +48,8 @@ short ind_pop_level(TILE_TYPE tile)
 
 /* Residential zone (DoResidential; the misnamed do_road_tile - roads are handled by
    do_road in map_scan).  Adds population, sends residents commuting, grows/shrinks. */
-void do_road_tile(int powered)
+void do_road_tile(powered)
+int powered;
 {
     int pop, score;
     short traffic;
@@ -77,7 +81,8 @@ void do_road_tile(int powered)
 
 /* Commercial zone (DoCommercial).  Adds population, generates shopper traffic,
    grows/shrinks on the commercial demand valve. */
-void do_commercial(int powered)
+void do_commercial(powered)
+int powered;
 {
     short value = com_pop_level(cur_tile);
     short traffic;
@@ -106,7 +111,8 @@ void do_commercial(int powered)
 
 /* Industrial zone (DoIndustrial).  Animates the smokestacks, adds population, generates
    freight traffic, grows/shrinks on the industrial demand valve. */
-void do_industrial(int powered)
+void do_industrial(powered)
+int powered;
 {
     short value, traffic;
     int score;
@@ -137,7 +143,7 @@ void do_industrial(int powered)
 /* Count the developed residential house tiles in the 3x3 around the current zone centre
    (seeds an empty residential zone's starting population).  Frameless C - keeps its locals
    in registers, so it opens with movem rather than a LINK frame. */
-int res_zone_pop(void)
+int res_zone_pop()
 {
     int count = 0, x, y;
 

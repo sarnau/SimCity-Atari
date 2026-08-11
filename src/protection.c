@@ -14,7 +14,10 @@
    block per iteration and keeping the (challenge+1)-th block.  Each block is 4 binary
    bytes (the value, little-endian) followed by the answer as a NUL-terminated decimal
    string - the cipher and table are crafted so the tail comes out as ASCII. */
-void protection_answer(short challenge, char *out_str, uint *out_val)
+void protection_answer(challenge, out_str, out_val)
+short challenge;
+char *out_str;
+uint *out_val;
 {
     byte  buf[50];                       /* [0..3] = value, [4..] = string (cipher spills over) */
     byte  prev2 = 0;                     /* carries across iterations */
@@ -41,7 +44,7 @@ void protection_answer(short challenge, char *out_str, uint *out_val)
 /* Startup protection task: after a random delay (and once the budget window is closed),
    ask for the population of a random city, giving up to three tries, then show the
    pass/fail dialog and suspend.  challenge 0..351 decomposes into page/row/column. */
-void copy_protection_check_task(void)
+void copy_protection_check_task()
 {
     OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
     short challenge, coin;

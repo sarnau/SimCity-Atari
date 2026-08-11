@@ -11,7 +11,8 @@
 #include "../include/simcity.h"
 
 /* Shared "couldn't create a window" failure (mouse back to arrow + alert). */
-static APP_INIT_STATE win_fail(APP_INIT_STATE st)
+static APP_INIT_STATE win_fail(st)
+APP_INIT_STATE st;
 {
     graf_mouse(ARROW, NULL);
     form_alert(1, get_rsc_string(RSTR_NO_WINDOWS));
@@ -20,7 +21,7 @@ static APP_INIT_STATE win_fail(APP_INIT_STATE st)
 
 /* Open GEM, load the resource file, open a VDI workstation, and create the four windows.
    Returns GEM_INIT_OK, or the state marking how far it got (app_shutdown unwinds it). */
-APP_INIT_STATE gem_init(void)
+APP_INIT_STATE gem_init()
 {
     short work_in[11], dummy;
     int i;
@@ -86,7 +87,7 @@ APP_INIT_STATE gem_init(void)
 
 /* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
    then shut down. */
-void main(void)
+void main()
 {
     APP_INIT_STATE state = gem_init();
 
@@ -108,7 +109,8 @@ void main(void)
 }
 
 /* Unwind whatever gem_init managed to set up (fall-through ladder). */
-void app_shutdown(APP_INIT_STATE state)
+void app_shutdown(state)
+APP_INIT_STATE state;
 {
     switch (state) {
     case GEM_INIT_OK:
@@ -142,7 +144,8 @@ void app_shutdown(APP_INIT_STATE state)
 
 /* New-city flow: pick difficulty + name, reset the sim, generate fresh terrain (behind
    the "terraforming" progress dialog), and start the clock. */
-void start_new_city(BOOL is_startup)
+void start_new_city(is_startup)
+BOOL is_startup;
 {
     OBJECT *tree;
 
@@ -178,7 +181,7 @@ void start_new_city(BOOL is_startup)
 
 /* Show the modal title-screen dialog (with its own palette) and return the button the user
    picked (New City = 1 / Load City = 2 / Scenario = 3), with GEM's double-click bit masked. */
-uint run_title_screen(void)
+uint run_title_screen()
 {
     uint sel;
 
@@ -198,7 +201,7 @@ uint run_title_screen(void)
 
 /* The outer game-start loop: show the title screen and act on the chosen button, retrying
    until a city is actually up (New always starts one; Load/Scenario must succeed). */
-void mainloop(void)
+void mainloop()
 {
     BOOL started = NO;
 
@@ -222,7 +225,7 @@ void mainloop(void)
 
 /* The main game task: record its own task id, wait for the sim task to come up, then loop
    forever running the title menu and the editor event loop.  Frameless C - no LINK frame. */
-void main_task(void)
+void main_task()
 {
     g_main_task_id = task_current_task_index();
     while (g_sim_task_id == -1)
@@ -235,7 +238,7 @@ void main_task(void)
 }
 
 /* Seed the RNG from the hardware random generator (twice, with a throwaway draw between). */
-void random_init(void)
+void random_init()
 {
     g_rand_state = xbios(Random);
     Rand(10);

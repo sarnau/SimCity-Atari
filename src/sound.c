@@ -13,14 +13,17 @@
 #include "../include/simcity.h"
 
 /* Play a one-shot effect on voice 0, if sound is on and the voice is free. */
-void play_sfx(SOUND_FX effect)
+void play_sfx(effect)
+SOUND_FX effect;
 {
     if (g_sound_enabled != NO && sound_voice_free(0) != 0)
         play_sound(effect, 0);
 }
 
 /* Dispatch a sound/tune through the driver, in supervisor mode. */
-void play_sound(SOUND_FX sound, short arg)
+void play_sound(sound, arg)
+SOUND_FX sound;
+short arg;
 {
     (void)sound; (void)arg;      /* passed on to sound_load_dispatch via registers */
     /* trap #1: ssp = Super(0);  -- enter supervisor mode */
@@ -29,7 +32,7 @@ void play_sound(SOUND_FX sound, short arg)
 }
 
 /* Silence all three PSG voices, in supervisor mode. */
-void sound_stop(void)
+void sound_stop()
 {
     /* trap #1: ssp = Super(0); */
     sound_silence_super();

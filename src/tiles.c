@@ -10,7 +10,9 @@
 #include "../include/simcity.h"
 
 /* Tile type (& TILE_TYPEMASK) at pixel (x,y) - 16px tiles; UNKNOWN if off the map. */
-TILE_TYPE get_tile_at_pixel(int x, int y)
+TILE_TYPE get_tile_at_pixel(x, y)
+int x;
+int y;
 {
     if ((x >> 4) < 0x78 && (y >> 4) < 100)          /* 0x78 = 120 tiles wide */
         return map_col_ptrs[x >> 4][y >> 4] & TILE_TYPEMASK;
@@ -18,14 +20,16 @@ TILE_TYPE get_tile_at_pixel(int x, int y)
 }
 
 /* True for rail tiles: the HRAIL..VRAILROAD group plus the two rail/power crossings. */
-BOOL is_rail_tile(TILE_TYPE tile)
+BOOL is_rail_tile(tile)
+TILE_TYPE tile;
 {
     if (tile >= HRAIL && tile <= VRAILROAD) return YES;
     return (tile == RAILHPOWERV || tile == RAILVPOWERH) ? YES : NO;
 }
 
 /* Tiles the auto-bulldozer is allowed to build over. */
-BOOL is_auto_bulldozable(TILE_TYPE tile)
+BOOL is_auto_bulldozable(tile)
+TILE_TYPE tile;
 {
     if (tile >= FIRSTRIVEDGE && tile <= LASTRUBBLE)   return YES;   /* river edges .. rubble  */
     if (tile >= LHPOWER && tile < RAILHPOWERV)        return YES;   /* power-line crossings   */
@@ -35,7 +39,7 @@ BOOL is_auto_bulldozable(TILE_TYPE tile)
 
 /* Set or clear the TILE_POWERED bit on the current tile from check_power();
    returns the power state (used to count powered zones). */
-uint update_tile_power(void)
+uint update_tile_power()
 {
     uint powered = check_power();
     map_col_ptrs[sim_x][sim_y] = powered ? (g_cur_tile_raw | TILE_POWERED)
@@ -44,13 +48,17 @@ uint update_tile_power(void)
 }
 
 /* Zone-class predicates: is a tile in the residential / commercial / industrial range. */
-BOOL is_residential_tile(TILE_TYPE tile) { return (tile >= FREEZ   && tile < COMBASE) ? YES : NO; }
-BOOL is_commercial_tile(TILE_TYPE tile)  { return (tile >= COMBASE && tile < INDBASE) ? YES : NO; }
-BOOL is_industrial_tile(TILE_TYPE tile)  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
+BOOL is_residential_tile(tile)
+TILE_TYPE tile; { return (tile >= FREEZ   && tile < COMBASE) ? YES : NO; }
+BOOL is_commercial_tile(tile)
+TILE_TYPE tile;  { return (tile >= COMBASE && tile < INDBASE) ? YES : NO; }
+BOOL is_industrial_tile(tile)
+TILE_TYPE tile;  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
 
 /* Population contributed by a zone tile: empty residential counts nearby houses;
    developed residential uses tile density; commercial/industrial use their level x8. */
-int get_tile_population(TILE_TYPE tile)
+int get_tile_population(tile)
+TILE_TYPE tile;
 {
     if (tile == FREEZ)      return res_zone_pop();
     if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
@@ -62,7 +70,9 @@ int get_tile_population(TILE_TYPE tile)
 /* True if tile (x,y) lies on the 120x100 map.  The unsigned comparisons also reject
    negative coordinates (they wrap to large values).  Leaf function - no LINK frame; it
    reads its arguments straight off the stack. */
-BOOL in_map_bounds(short x, short y)
+BOOL in_map_bounds(x, y)
+short x;
+short y;
 {
     return ((uint)x < 120 && (uint)y < 100) ? YES : NO;
 }

@@ -7,6 +7,9 @@ typedef unsigned int   uint;
 typedef unsigned long  ulong, undefined4, dword;
 typedef unsigned long long undefined8, ulonglong;
 /* BOOL is defined as an enum { NO, YES } in simcity_types.h. */
-typedef void (*code)(void);
+typedef void (*code)();
+#ifndef NULL
+#define NULL 0
+#endif
 /* NB: Sozobon `int` is 16 bits; treat `int`/`short` accordingly. */
 #endif

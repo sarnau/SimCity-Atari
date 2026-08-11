@@ -16,7 +16,9 @@
 #include "../include/simcity.h"
 
 /* Load a city (or, when scene != SCENARIO_NONE, a bundled scenario). Returns 1 on success. */
-int load_city(char *src_name, SCENARIO_ID scene)
+int load_city(src_name, scene)
+char *src_name;
+SCENARIO_ID scene;
 {
     char filename[82];
     short fh;
@@ -94,7 +96,8 @@ int load_city(char *src_name, SCENARIO_ID scene)
 
 /* Save the current city.  With no name, prompt via the file selector (defaulting to the
    city name, spaces stripped, + ".CTY").  Returns 1 on success. */
-short save_city(char *filename)
+short save_city(filename)
+char *filename;
 {
     char path[82];
     short fh;
@@ -163,7 +166,9 @@ short save_city(char *filename)
 }
 
 /* Build a "<cwd>*.<ext>" wildcard path for the file selector. */
-void build_fsel_path(char *path, char *ext)
+void build_fsel_path(path, ext)
+char *path;
+char *ext;
 {
     get_cwd(path);
     strcat(path, "*.");
@@ -171,7 +176,7 @@ void build_fsel_path(char *path, char *ext)
 }
 
 /* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
-SCENARIO_ID select_scenario(void)
+SCENARIO_ID select_scenario()
 {
     SCENARIO_ID sel;
 
@@ -191,7 +196,7 @@ SCENARIO_ID select_scenario(void)
 }
 
 /* Pick a scenario, load its bundled city file, and play its intro notice. */
-SCENARIO_ID load_scenario(void)
+SCENARIO_ID load_scenario()
 {
     SCENARIO_ID scene = select_scenario();
 
@@ -207,7 +212,7 @@ SCENARIO_ID load_scenario(void)
 
 /* Pack the live runtime state into misc_state ahead of a save.  (The pop fields are stored in a
    rotated order that sim_init_loadcity reads back the same way.)  Frameless C - no LINK frame. */
-void pack_misc_state(void)
+void pack_misc_state()
 {
     misc_state.ext_market   = (short)fp_ftoi(gfloat_ext_market);   /* FFP -> int */
     misc_state.total_pop    = res_pop;
@@ -228,7 +233,7 @@ void pack_misc_state(void)
 
 /* Copy the live options/clock/funds into misc_state ahead of a save, and refresh the budget
    bar fractions.  Frameless C - no LINK frame. */
-void save_misc_state(void)
+void save_misc_state()
 {
     misc_state.total_funds   = g_total_funds;
     misc_state.sim_clock     = sim_clock;
@@ -243,7 +248,7 @@ void save_misc_state(void)
 
 /* Restore the options/clock/funds from misc_state after a load, sanitising the tax rate and
    sim speed, and rebuild the funding percentages. */
-void load_misc_state(void)
+void load_misc_state()
 {
     g_total_funds       = misc_state.total_funds;
     sim_clock           = misc_state.sim_clock;
@@ -265,7 +270,7 @@ void load_misc_state(void)
 
 /* If the current city has unsaved changes, ask (Save / Abandon / Cancel) whether it is OK to
    discard it.  Returns YES to proceed (saved or abandoned), NO to cancel. */
-BOOL confirm_save(void)
+BOOL confirm_save()
 {
     BOOL result = YES;              /* the original leaves this uninitialised when not dirty */
 

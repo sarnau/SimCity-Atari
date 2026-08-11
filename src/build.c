@@ -3,7 +3,7 @@
  *
  * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  do_tool is
  * the central build handler: it maps the click to a tile, reads the current tool's
- * TOOL_INFO descriptor, checks bounds/terrain/funds, auto-bulldozes, stamps the tile(s)
+ * TOOL_STRUCT descriptor, checks bounds/terrain/funds, auto-bulldozes, stamps the tile(s)
  * and charges the cost.  Result codes are MSG_* values (1 = placed, 0 = out of bounds,
  * 0x21 insufficient funds, 0x22 must-bulldoze, 0x2c can't-build-on-water).
  *
@@ -13,13 +13,15 @@
 #include "../include/simcity.h"
 
 /* Adjust the rate-of-growth overlay at the current tile's 8x8 block. */
-void adjust_rog(int delta)
+void adjust_rog(delta)
+int delta;
 {
     g_rate_of_growth[sim_x >> 3][sim_y >> 3] += delta * 4;
 }
 
 /* Footprint size of the zone a tile belongs to (3, 4, or 0 for a single tile). */
-short get_zone_size(int tile)
+short get_zone_size(tile)
+int tile;
 {
     if ((tile >= RESBASE - 1 && tile <= INDLAST) ||        /* residential/commercial/industrial */
         (tile >= FIRESTBASE && tile <= STADIUMBASE - 1))   /* fire/police service buildings */
@@ -32,7 +34,10 @@ short get_zone_size(int tile)
 }
 
 /* From any tile of a special zone, the (dx,dy) back to its origin and the zone size. */
-short get_zone_origin_offset(int tile, int *dx, int *dy)
+short get_zone_origin_offset(tile, dx, dy)
+int tile;
+int *dx;
+int *dy;
 {
     switch (tile) {                                  /* the 4 offsets are the zone's 2x2 core */
     case PORT:     case POWERPLANT:     case STADIUM:     case NUCLEAR:
@@ -55,7 +60,10 @@ short get_zone_origin_offset(int tile, int *dx, int *dy)
 }
 
 /* Reduce a size x size zone to animated rubble (skipping radioactive/fire/empty tiles). */
-void put_rubble(int x, int y, int size)
+void put_rubble(x, y, size)
+int x;
+int y;
+int size;
 {
     int dx, dy;
 
@@ -70,7 +78,10 @@ void put_rubble(int x, int y, int size)
 }
 
 /* Re-fix the connection graphics of the tiles ringing a newly built size x size zone. */
-void connect_zone_borders(short x, short y, int size)
+void connect_zone_borders(x, y, size)
+short x;
+short y;
+int size;
 {
     int i;
 
@@ -86,7 +97,9 @@ void connect_zone_borders(short x, short y, int size)
 
 /* Bulldoze the tile at (x,y): network tiles route through connect_tile; a zone/building
    is rubbled over its whole footprint (and bulldozing a hospital invites a tornado). */
-short do_bulldoze(int x, int y)
+short do_bulldoze(x, y)
+int x;
+int y;
 {
     TILE_TYPE *tile = &map_col_ptrs[x][y];
     TILE_TYPE type = *tile & TILE_TYPEMASK;
@@ -120,7 +133,8 @@ short do_bulldoze(int x, int y)
 /* Stamp a 3x3 building (base_tile + i, conductive/burnable, powered) at the current zone,
    unless any footprint tile is on fire/flood/radioactive.  The centre becomes a powered
    zone.  Used by the res/com/ind plop helpers.  Returns 0 if it aborted. */
-short drop_service_effect(int base_tile)
+short drop_service_effect(base_tile)
+int base_tile;
 {
     int i;
 
@@ -143,7 +157,9 @@ short drop_service_effect(int base_tile)
 /* Destroy the tile under a sprite crash / explosion at pixel (x,y): bridges/wires over
    water revert to river, developed tiles rubble (zones take fire damage + spawn a blast),
    and transit tiles over water go back to river. */
-void destroy_tile_at(uint x, uint y)
+void destroy_tile_at(x, y)
+uint x;
+uint y;
 {
     uint tx = x >> 4, ty = y >> 4;
     TILE_TYPE *p, raw, type;
@@ -175,10 +191,12 @@ void destroy_tile_at(uint x, uint y)
 /* Select `tool` as the current build tool if it's affordable (nuclear optionally prompts
    coal-vs-nuclear), update the tool cursor preview and the palette selection.  Returns 1
    if selected, 0 if unaffordable. */
-short ask_power_plant_type(TOOL_TYPE tool, BOOL ask_type)
+short ask_power_plant_type(tool, ask_type)
+TOOL_TYPE tool;
+BOOL ask_type;
 {
     for (;;) {
-        if (tool_cost_table[tool] <= g_total_funds) {
+        if (tool_cost_table[0][tool] <= g_total_funds) {
             g_current_tool = tool;
             if (tool == TOOL_NUCLEAR && ask_type != NO) {   /* which power plant? */
                 GRECT rect;
@@ -191,8 +209,11 @@ short ask_power_plant_type(TOOL_TYPE tool, BOOL ask_type)
             main_window_tree[0x12].ob_spec = g_tool_preview_ptrs[g_current_tool];   /* cursor preview */
             obj_draw1(main_window_tree, 0x12);
             if (g_current_tool != TOOL_QUERY) {      /* light up the palette button */
-                short obj = (g_current_tool == TOOL_COAL) ? TOOL_AIRPORT
-                                                          : (g_current_tool + TOOL_ROAD);
+                short obj;
+                if (g_current_tool == TOOL_COAL)
+                    obj = TOOL_AIRPORT;              /* coal shares the airport radio slot */
+                else
+                    obj = g_current_tool + TOOL_ROAD;
                 find_selected_radio(main_window_tree, obj);
             }
             return 1;
@@ -204,20 +225,21 @@ short ask_power_plant_type(TOOL_TYPE tool, BOOL ask_type)
     return 0;
 }
 
-/* Apply the current tool at the map position `pos` (screen x,y).  Central handler for
-   every palette/keyboard build action. */
-short do_tool(int *pos)
+/* Apply the current tool at the map position `rect` (screen x,y in g_x/g_y).  Central
+   handler for every palette/keyboard build action.  Returns an MSG_* result code. */
+MSG do_tool(rect)
+GRECT *rect;
 {
-    TOOL_INFO *ti = &tool_table[g_current_tool];
+    TOOL_STRUCT *ti = &tool_table[g_current_tool];
     int    size   = ti->size;
     ushort flags  = ti->flags;
     ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
     long   cost   = ti->cost;
     uint   base   = ti->base_tile;
-    int    water  = *(int *)&tool_table[g_current_tool + 1];   /* +0x10: doubles as the water-build flag */
+    int    water  = ti->water_base_tile;             /* nonzero = this tool can build over water */
     int    bulldoze_cost = 0;
-    int    vx = (pos[0] - g_win0_clip_rect.g_x) >> 3;          /* view (tile) coords */
-    int    vy = (pos[1] - g_win0_clip_rect.g_y) >> 3;
+    int    vx = (rect->g_x - g_win0_clip_rect.g_x) >> 3;       /* view (tile) coords */
+    int    vy = (rect->g_y - g_win0_clip_rect.g_y) >> 3;
     ushort x, y;
     TILE_TYPE *tile, type;
     int    dx, dy;
@@ -268,7 +290,7 @@ short do_tool(int *pos)
                     }
                 } else {                              /* water */
                     if (water == 0) return MSG_CANT_BUILD_WATER;
-                    base = *(uint *)&tool_table[g_current_tool + 1];
+                    base = ti->water_base_tile;
                     cost = ti->water_cost;
                 }
             }

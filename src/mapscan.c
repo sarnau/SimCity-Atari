@@ -14,7 +14,7 @@
 #include "../include/simcity.h"
 
 /* Dispatch one zone-centre tile to its handler, after updating the power counters. */
-void process_map_tile(void)
+void process_map_tile()
 {
     short powered;
 
@@ -36,7 +36,7 @@ void process_map_tile(void)
 /* Rebuild the population-density overlay (Micropolis PopDenScan): stamp each zone's
    population into a half-res scratch map, smooth it, double it into g_pop_density, then
    recompute the commercial-rate map and the city centre (mean of all zone tiles). */
-void growth_rate_scan(void)
+void growth_rate_scan()
 {
     TILE_TYPE *tile = map_col_ptrs[0];
     byte *pop  = pop_density_ptrs[0];
@@ -89,7 +89,7 @@ void growth_rate_scan(void)
    cell, aggregate the 2x2 tile block: natural terrain feeds the coarse terrain map,
    everything else contributes traffic/industry pollution and counts as development.
    Land value = terrain + closeness-to-centre - pollution - crime penalty. */
-void pollution_landvalue_scan(void)
+void pollution_landvalue_scan()
 {
     int cx, cy;
     long lv_sum = 0;
@@ -169,7 +169,7 @@ void pollution_landvalue_scan(void)
 
 /* Per-frame decay of the rate-of-growth overlay: nudge every one of the 195 (15x13) cells one
    step toward zero, clamped to the +-200 band (yields to the scheduler every 32 cells). */
-void decay_rate_of_growth(void)
+void decay_rate_of_growth()
 {
     short *p = g_rate_of_growth[0];
     int i;
@@ -192,7 +192,7 @@ void decay_rate_of_growth(void)
 
 /* Per-tick road handler: count the tile, occasionally crumble it when funding is starved,
    handle bridges, and repaint the road for its congestion level.  Frameless C - no LINK. */
-void do_road(void)
+void do_road()
 {
     TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
     uint density_level, traffic_level;
@@ -235,7 +235,7 @@ void do_road(void)
 
 /* Per-tick rail handler: count the tile, spawn a train if none is running, and occasionally
    let the rail wash out when funding is starved.  Frameless C. */
-void do_rail(void)
+void do_rail()
 {
     rail_total++;
     if (g_sprite_frame[SPRITE_TRAIN] == 0)
@@ -250,9 +250,9 @@ void do_rail(void)
 }
 
 /* Zero all the per-scan counters and clear the fire/police coverage maps before a census. */
-void sim_reset_counters(void)
+void sim_reset_counters()
 {
-    g_powered_zone_count = 0;
+    g_powered_zone_count_x73588 = 0;
     g_unpowered_zone_count = 0;
     fire_count = 0;
     road_total = 0;
@@ -285,7 +285,7 @@ void sim_reset_counters(void)
    neighbours, walk to one and re-push the tile if it is a junction (>=2 such neighbours).  When
    more tiles are powered than the plants can supply (nuclear x2000 + coal x700) the city browns
    out.  Frameless C - no LINK frame. */
-void pop_density_scan(void)
+void pop_density_scan()
 {
     int  sp = power_stack_num;
     long budget = 0;
@@ -348,7 +348,7 @@ void pop_density_scan(void)
 
 /* Age the 60x50 traffic-density overlay each cycle: clear tiny values, else subtract 24
    (or 34 for heavy traffic >= 201).  Frameless C - no LINK frame. */
-void decay_traffic(void)
+void decay_traffic()
 {
     byte *p = traffic_density_ptrs[0];
     int i;
@@ -366,7 +366,7 @@ void decay_traffic(void)
 /* The per-tick full map sweep (Micropolis MapScan): for every non-empty tile, refresh its
    power bit (if conductive) and dispatch by type - flood/radioactive/fire, roads, rail, zone
    centres, or the tiny-explosion animation.  Frameless C - no LINK frame. */
-void map_scan(void)
+void map_scan()
 {
     TILE_TYPE *p = map_col_ptrs[0];
     int x, y;
@@ -410,7 +410,7 @@ void map_scan(void)
 }
 
 /* Push the current scan position onto the power-flood stack (bounded). */
-void push_power_stack(void)
+void push_power_stack()
 {
     if (power_stack_num < 2998) {
         power_stack_num++;
@@ -420,13 +420,13 @@ void push_power_stack(void)
 }
 
 /* Set the power bit for the current tile in the g_power_map bitmap (8 words per row). */
-void set_power_bit(void)
+void set_power_bit()
 {
     g_power_map[sim_y * 8 + (sim_x >> 4)] |= 1 << (sim_x & 0xf);
 }
 
 /* Is the current tile powered?  Power plants always are; otherwise test the g_power_map bit. */
-uint check_power(void)
+uint check_power()
 {
     int idx;
 
@@ -439,7 +439,9 @@ uint check_power(void)
 }
 
 /* Power-map bit test at (x,y): the sign bit (0x8000) if powered, 0 otherwise. */
-short get_power_bit(uint x, int y)
+short get_power_bit(x, y)
+uint x;
+int y;
 {
     int idx = y * 8 + ((int)x >> 4);
 
@@ -451,7 +453,7 @@ short get_power_bit(uint x, int y)
 /* Build the column-pointer tables over the flat backing arrays: map_col_ptrs[x] = &sim_map[x*100]
    for the 120x100 map, plus the 60x50 half-overlays and the 30x25 terrain scratch maps.
    Frameless C - no LINK frame. */
-void init_map_pointers(void)
+void init_map_pointers()
 {
     int i, offs;
 

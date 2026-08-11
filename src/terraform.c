@@ -16,7 +16,7 @@
 #define WOODS_FLAGS  (TILE_BURNABLE | TILE_BULLDOZABLE)
 
 /* Scatter up to 9 lakes; each is a cluster of 2..13 river blobs around a random spot. */
-void make_lakes(void)
+void make_lakes()
 {
     int lakes = sim_rand(10);
     int i;
@@ -38,16 +38,17 @@ void make_lakes(void)
 /* Convert raw river-fill markers (tile value 3) into the proper river-edge tile for
    their neighbourhood: build a 4-bit mask of which neighbours are land, look it up in
    river_edge_table, and dither non-solid edges for a natural shoreline. */
-void smooth_river(void)
+void smooth_river()
 {
     TILE_TYPE *tile = map_col_ptrs[0];
     int x, y, i;
 
     for (x = 0; x < 120; x++)
         for (y = 0; y < 100; y++, tile++) {
+            uint mask = 0;                               /* K&R: declarations before statements */
+            short edge;
             if (*tile != 3)                              /* 3 = raw river-fill marker */
                 continue;
-            uint mask = 0;
             for (i = 0; i < 4; i++) {
                 int nx = river_smooth_dx[i] + x;
                 int ny = river_smooth_dy[i] + y;
@@ -55,7 +56,7 @@ void smooth_river(void)
                 if (in_map_bounds(nx, ny) && map_col_ptrs[nx][ny] != 0)
                     mask |= 1;                           /* neighbour is land */
             }
-            short edge = river_edge_table[mask & 0xf];
+            edge = river_edge_table[mask & 0xf];
             if (edge != RIVER && sim_rand(1) != 0)       /* dither the shoreline variant */
                 edge++;
             *tile = edge;
@@ -64,16 +65,17 @@ void smooth_river(void)
 
 /* Same idea for forests: tidy each woods tile (WOODS_FLAGS set) into the right tree-edge
    tile from its burnable neighbours; isolated tiles become bare dirt. */
-void smooth_trees(void)
+void smooth_trees()
 {
     TILE_TYPE *tile = map_col_ptrs[0];
     int x, y, i;
 
     for (x = 0; x < 120; x++)
         for (y = 0; y < 100; y++, tile++) {
+            uint mask = 0;                               /* K&R: declarations before statements */
+            short edge;
             if ((*tile & WOODS_FLAGS) != WOODS_FLAGS)    /* only actual woods tiles */
                 continue;
-            uint mask = 0;
             for (i = 0; i < 4; i++) {
                 int nx = tree_smooth_dx[i] + x;
                 int ny = tree_smooth_dy[i] + y;
@@ -81,7 +83,7 @@ void smooth_trees(void)
                 if (in_map_bounds(nx, ny) && (map_col_ptrs[nx][ny] & TILE_BURNABLE))
                     mask |= 1;                           /* neighbour is also woods */
             }
-            short edge = tree_edge_table[mask & 0xf];
+            edge = tree_edge_table[mask & 0xf];
             if (edge == 0) {
                 *tile = DIRT;                            /* no neighbours: clear the lone tree */
             } else {
@@ -93,7 +95,8 @@ void smooth_trees(void)
 }
 
 /* Advance the river-drawing cursor (g_gen_x, g_gen_y) one step in direction dir (0..7). */
-void move_river_pos(uint dir)
+void move_river_pos(dir)
+uint dir;
 {
     g_gen_x += river_move_dx[dir & 7];
     g_gen_y += river_move_dy[dir & 7];
@@ -101,7 +104,10 @@ void move_river_pos(uint dir)
 
 /* Lay a river/channel tile at (g_gen_x+dx, g_gen_y+dy): fills empty land, and overwrites
    existing water only when carving a channel through a river. */
-void put_river_tile(int tile, int dx, int dy)
+void put_river_tile(tile, dx, dy)
+int tile;
+int dx;
+int dy;
 {
     int x, y;
     uint cur;
@@ -120,7 +126,9 @@ void put_river_tile(int tile, int dx, int dy)
 
 /* Random-walk a clump of woods out from (x,y): take rand(150)+50 steps in random
    directions, dropping a tree on each empty tile, stopping if the walk leaves the map. */
-void tree_splash(short x, short y)
+void tree_splash(x, y)
+short x;
+short y;
 {
     int steps = sim_rand(150) + 50;
     int i;
@@ -139,7 +147,7 @@ void tree_splash(short x, short y)
 /* ---------------------------------------------- terrain generator (frameless C: no LINK frame) */
 
 /* Stamp the 9x9 big-river brush from big_river_pattern[] at the current pen (g_gen_x,g_gen_y). */
-void plot_big_river(void)
+void plot_big_river()
 {
     short *pat = big_river_pattern;
     int dx, dy;
@@ -150,7 +158,7 @@ void plot_big_river(void)
 }
 
 /* Stamp the 6x6 small-river brush from small_river_pattern[] at the current pen. */
-void plot_small_river(void)
+void plot_small_river()
 {
     short *pat = small_river_pattern;
     int dx, dy;
@@ -162,7 +170,7 @@ void plot_small_river(void)
 
 /* Random-walk a big river across the map: plot the brush, wobble the heading, and occasionally
    snap back to the base direction, until the pen leaves the map. */
-void do_big_river(void)
+void do_big_river()
 {
     while (in_map_bounds(g_gen_x + 4, g_gen_y + 4) != NO) {
         plot_big_river();
@@ -174,7 +182,7 @@ void do_big_river(void)
 }
 
 /* As do_big_river, but the narrow brush and slightly different wobble odds. */
-void do_small_river(void)
+void do_small_river()
 {
     while (in_map_bounds(g_gen_x + 3, g_gen_y + 3) != NO) {
         plot_small_river();
@@ -186,7 +194,7 @@ void do_small_river(void)
 }
 
 /* Pick a random river source near the map centre and park the pen there. */
-void set_river_start(void)
+void set_river_start()
 {
     g_river_start_x = sim_rand(0x28) + 0x28;
     g_river_start_y = sim_rand(0x21) + 0x21;
@@ -196,7 +204,7 @@ void set_river_start(void)
 
 /* Draw the main river system: two big rivers from the source in opposite directions, then a
    small tributary. */
-void do_rivers(void)
+void do_rivers()
 {
     g_river_dir = sim_rand(3);
     g_river_dir2 = g_river_dir;
@@ -215,7 +223,7 @@ void do_rivers(void)
 }
 
 /* Scatter rand(100)+50 clumps of woods across the map, then smooth the tree edges twice. */
-void do_trees(void)
+void do_trees()
 {
     int n = sim_rand(100) + 0x32, i;
 
@@ -227,7 +235,7 @@ void do_trees(void)
 
 /* Generate an island map: fill with water, carve a dirt interior, then ring the edges with big
    and small rivers before smoothing and planting trees. */
-void make_island(void)
+void make_island()
 {
     short *p;
     int x, y;
@@ -260,7 +268,7 @@ void make_island(void)
 
 /* Generate a fresh map: 1-in-10 it is an island, otherwise clear to dirt and lay a river
    system, lakes, and trees.  Seeds the terrain RNG from the VBL tick counter. */
-void generate_terrain(void)
+void generate_terrain()
 {
     g_terrain_seed = (short)(g_vbl_ticks >> 16);
     if (sim_rand(10) == 0) {

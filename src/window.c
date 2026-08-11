@@ -13,7 +13,7 @@
 #include "../include/simcity.h"
 
 /* Which of our windows is currently on top. */
-WINDOW_ID get_top_window(void)
+WINDOW_ID get_top_window()
 {
     short handle, dummy;
     wind_get(0, WF_TOP, &handle, &dummy, &dummy, &dummy);
@@ -22,7 +22,11 @@ WINDOW_ID get_top_window(void)
 
 /* Create a window for `win`: record its tree/spec, size it to fit the dialog tree
    (centred in the work area), create the AES window and set its title. */
-int create_window(WINDOW_ID win, ushort kind, OBJECT *tree, void *spec)
+int create_window(win, kind, tree, spec)
+WINDOW_ID win;
+ushort kind;
+OBJECT *tree;
+void *spec;
 {
     WINDOW *w = &g_window_table[win];
     GRECT full, work;
@@ -56,7 +60,9 @@ int create_window(WINDOW_ID win, ushort kind, OBJECT *tree, void *spec)
 /* Compute and align the work area, store it, and hand back the matching border rect.
    The edit window (WIN_EDIT = 0, the map) is aligned to the 16px tile grid and its tree
    is sized to the work area. */
-void calc_window_work_area(WINDOW_ID win, GRECT *rect)
+void calc_window_work_area(win, rect)
+WINDOW_ID win;
+GRECT *rect;
 {
     WINDOW *w = &g_window_table[win];
     GRECT rr;
@@ -85,7 +91,9 @@ void calc_window_work_area(WINDOW_ID win, GRECT *rect)
 }
 
 /* Open the window with a grow-box animation from `xywh`; if already open, top it. */
-void open_window(WINDOW_ID win, GRECT *xywh)
+void open_window(win, xywh)
+WINDOW_ID win;
+GRECT *xywh;
 {
     WINDOW *w = &g_window_table[win];
 
@@ -100,7 +108,9 @@ void open_window(WINDOW_ID win, GRECT *xywh)
 }
 
 /* Close the window with a shrink-box animation toward `xywh`, saving its position. */
-void close_window(WINDOW_ID win, GRECT *xywh)
+void close_window(win, xywh)
+WINDOW_ID win;
+GRECT *xywh;
 {
     WINDOW *w = &g_window_table[win];
 
@@ -114,7 +124,8 @@ void close_window(WINDOW_ID win, GRECT *xywh)
 }
 
 /* Tear a window down (close it first if open). */
-void delete_window(WINDOW_ID win)
+void delete_window(win)
+WINDOW_ID win;
 {
     if (g_window_table[win].handle > 0) {
         close_window(win, &g_dialog_grow_rect);
@@ -123,7 +134,9 @@ void delete_window(WINDOW_ID win)
 }
 
 /* Redraw a window's tree over each of its AES update rectangles, clipped to `clip`. */
-void redraw_window(int handle, GRECT *clip)
+void redraw_window(handle, clip)
+int handle;
+GRECT *clip;
 {
     OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
     GRECT rect;
@@ -139,7 +152,9 @@ void redraw_window(int handle, GRECT *clip)
 }
 
 /* Post a WM_REDRAW for one object's rectangle (used to refresh a single control). */
-void draw_window_object(int win, short obj)
+void draw_window_object(win, obj)
+int win;
+short obj;
 {
     WINDOW *w = &g_window_table[win];
     AES_MSG message;
@@ -156,7 +171,7 @@ void draw_window_object(int win, short obj)
 
 /* Reset the main editor window after a new city / load: force a title refresh, clear the
    message system, resync the scroll bars, and (re)open the editor window.  Frameless C. */
-void reset_main_window(void)
+void reset_main_window()
 {
     g_title_last_funds = -1;                          /* force the fund display to repaint */
     set_win_title(WIN_MAPS);
@@ -166,7 +181,7 @@ void reset_main_window(void)
 }
 
 /* Redraw every open window (bracketed by a wind_update lock).  Frameless C - no LINK frame. */
-void redraw_all_windows(void)
+void redraw_all_windows()
 {
     int i;
 

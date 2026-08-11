@@ -9,11 +9,15 @@
 #include "../include/simcity.h"
 
 /* Grey out / re-enable a menu entry (OS_DISABLED on the menu tree). */
-void menu_enable_item(MENU_ITEM item)  { obj_clr_state(tree_2, item, OS_DISABLED); }
-void menu_disable_item(MENU_ITEM item) { obj_set_state(tree_2, item, OS_DISABLED); }
+void menu_enable_item(item)
+MENU_ITEM item;  { obj_clr_state(tree_2, item, OS_DISABLED); }
+void menu_disable_item(item)
+MENU_ITEM item; { obj_set_state(tree_2, item, OS_DISABLED); }
 
 /* Act on a menu selection (title, item) and un-highlight the menu title afterwards. */
-void handle_menu_select(MENU_ITEM title, MENU_ITEM item)
+void handle_menu_select(title, item)
+MENU_ITEM title;
+MENU_ITEM item;
 {
     OBJECT *tree;
     GRECT rect;
@@ -100,7 +104,8 @@ void handle_menu_select(MENU_ITEM title, MENU_ITEM item)
 
 /* Keyboard shortcuts: Ctrl+letter menu commands, '0'..'3' sim speed, and the "MONEY"
    cheat-code state machine (spelling MONEY grants $10000).  Returns YES if consumed. */
-BOOL menu_title_normal(uint key)
+BOOL menu_title_normal(key)
+uint key;
 {
     uint ch = key & 0xff;
 

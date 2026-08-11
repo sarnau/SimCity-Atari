@@ -12,7 +12,7 @@
 
 /* Box-smooth the 15x13 police-coverage map in place: each cell becomes (self + neighbour
    average/4) / 2, computed into the city-file scratch buffer and copied back. */
-void smooth_police_map(void)
+void smooth_police_map()
 {
     short *dst = (short *)&cityfile_buf;
     int x, y;
@@ -33,7 +33,7 @@ void smooth_police_map(void)
 
 /* Box-smooth the 30x25 terrain/pollution scratch map: each cell becomes (self + neighbour
    average/4) / 2, reading terrain_mem_ptrs and writing g_terrain_ptrs. */
-void smooth_pollution_map(void)
+void smooth_pollution_map()
 {
     byte *src = terrain_mem_ptrs[0];
     byte *dst = g_terrain_ptrs[0];
@@ -56,7 +56,7 @@ void smooth_pollution_map(void)
    then per cell crime = pop_density + (128 - land_value) - police_coverage, clamped 0..250.
    Land with no value has no crime.  Also updates the city crime average and copies the police
    map to its view. */
-void crime_scan(void)
+void crime_scan()
 {
     byte *crime = crime_ptrs[0];
     byte *lval  = land_value_ptrs[0];
@@ -94,7 +94,7 @@ void crime_scan(void)
 
 /* Box-smooth the 60x50 scratch map map_tem -> map_tem2: each cell becomes (4 neighbours +
    self) / 4 (a slight amplification used by the pollution/land-value passes). */
-void smooth_map(void)
+void smooth_map()
 {
     byte *src = map_tem_ptrs[0];
     byte *dst = map_tem2_ptrs[0];
@@ -115,7 +115,7 @@ void smooth_map(void)
 
 /* Box-smooth the 15x13 fire-coverage map in place: each cell becomes (self + neighbour
    average/4) / 2, via the city-file scratch buffer.  (Same kernel as smooth_police_map.) */
-void smooth_coverage_map(void)
+void smooth_coverage_map()
 {
     short *dst = (short *)&cityfile_buf;
     int x, y;
@@ -135,7 +135,7 @@ void smooth_coverage_map(void)
 }
 
 /* The reverse leg of the smooth_map ping-pong: box-smooth map_tem2 back into map_tem. */
-void smooth_map2(void)
+void smooth_map2()
 {
     byte *dst = map_tem_ptrs[0];
     byte *src = map_tem2_ptrs[0];
@@ -157,7 +157,7 @@ void smooth_map2(void)
 /* Build the 15x13 commercial-desirability map: proximity to the city centre scaled by
    residential population.  NB: the original computes the y-distance from centre too but then
    discards it, so the falloff is along the x axis only. */
-void calc_com_rate(void)
+void calc_com_rate()
 {
     int x, y;
 
@@ -179,7 +179,7 @@ void calc_com_rate(void)
 
 /* Spread the fire coverage (smooth_coverage_map x3) into the fire-map view for the minimap.
    (Named "police" but operates on the fire map - historical.) */
-void smooth_police_effect(void)
+void smooth_police_effect()
 {
     smooth_coverage_map();
     smooth_coverage_map();

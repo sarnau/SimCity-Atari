@@ -10,7 +10,7 @@
 #include "../include/simcity.h"
 
 /* Click in the minimap: centre the editor view box on the clicked point. */
-void handle_map_overview_click(void)
+void handle_map_overview_click()
 {
     short pt[2];                                          /* {x, y} in tiles */
 
@@ -28,7 +28,7 @@ void handle_map_overview_click(void)
 
 /* Modal event loop for the minimap window: dispatch messages, menu keys, and clicks
    (on the map to reposition the view, or on a legend button to change the overlay). */
-void maps_window_loop(void)
+void maps_window_loop()
 {
     AES_MSG msg;
 
@@ -74,7 +74,8 @@ void maps_window_loop(void)
 
 /* Scroll / slider / size messages for the main editor map (WIN_EDIT).  Anything the
    generic handler doesn't take (topping/closing/moving) is a scroll operation here. */
-void handle_map_scroll_message(AES_MSG *msg)
+void handle_map_scroll_message(msg)
+AES_MSG *msg;
 {
     WINDOW_ID win;
 
@@ -125,7 +126,8 @@ void handle_map_scroll_message(AES_MSG *msg)
 /* Redraw the minimap for the current view mode.  When called from the minimap window (win !=
    WIN_EDIT) it first runs the density/services legend sub-dialog, which can toggle to the
    growth or fire sub-view, then forces a redraw.  Returns 1 if it drew, 0 if not dirty. */
-short setup_map_legends(WINDOW_ID win)
+short setup_map_legends(win)
+WINDOW_ID win;
 {
     GRECT rect;
 
@@ -207,7 +209,7 @@ short setup_map_legends(WINDOW_ID win)
 
 /* Update the minimap window's title from the current view mode (looks the mode up in the
    legend table, remembers its index, and pushes the name to the window).  Frameless C. */
-void update_win_name(void)
+void update_win_name()
 {
     int i;
 
@@ -224,7 +226,7 @@ void update_win_name(void)
 }
 
 /* Refresh the whole minimap window: retitle it, mark the current view dirty, and redraw. */
-void refresh_map_window(void)
+void refresh_map_window()
 {
     update_win_name();
     g_new_map_flags[g_map_view_index] = 1;

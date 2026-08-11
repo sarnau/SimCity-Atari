@@ -10,7 +10,7 @@
 #include "../include/simcity.h"
 
 /* Main editor window event loop: run while the map window is on top. */
-void edit_window_loop(void)
+void edit_window_loop()
 {
     GRECT box;                                           /* mouse snapped to the 8px grid */
     AES_MSG msg;
@@ -83,7 +83,8 @@ void edit_window_loop(void)
 
 /* Keyboard handling for the editor window: menu shortcuts, arrow-key scrolling, and the
    single-shot tool shortcuts (B/P/R/T over the map, Q to query the tile under the mouse). */
-void handle_edit_key(uint key)
+void handle_edit_key(key)
+uint key;
 {
     TOOL_TYPE saved_tool = g_current_tool;
     TOOL_TYPE tool = TOOL_NONE;
@@ -130,7 +131,8 @@ void handle_edit_key(uint key)
 /* Apply the current tool at the mouse, with feedback and redraw; if the tool supports
    dragging (its descriptor's +2 byte), keep applying it along the mouse's path, with
    Shift constraining the drag to a straight horizontal/vertical line. */
-void dialog_interact(short btn_mask)
+void dialog_interact(btn_mask)
+short btn_mask;
 {
     short lock_x = 0, lock_y = 0;                         /* held axis while constraining */
     short snap_x = g_ev_mouse_x & 0xfff8;                 /* mouse snapped to the tile grid */
@@ -138,7 +140,7 @@ void dialog_interact(short btn_mask)
     short drag = 0;                                       /* 0 on the first pass also lets a
                                                             failure message through */
     for (;;) {
-        short result = do_tool(&g_view_box_rect.g_x);
+        short result = do_tool(&g_view_box_rect);
 
         if (result == 1) {                               /* 1 = tile(s) placed */
             if (g_current_tool == TOOL_BULLDOZER)  play_bulldoze_sound();
@@ -170,7 +172,7 @@ void dialog_interact(short btn_mask)
                 g_message = result;
         }
 
-        drag = tool_table[g_current_tool * 16 + 2];      /* descriptor +2 = drag-continuous */
+        drag = tool_table[g_current_tool].drag;          /* continuous-drag tool? */
         if (drag == 0)
             break;
 

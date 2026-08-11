@@ -18,7 +18,7 @@
 
 /* Yearly tax collection and service-funding settlement (skipped while a load/new-city
    is pending; deferred a cycle while the budget dialog is up). */
-ulong collect_tax(void)
+ulong collect_tax()
 {
     short avg_tax;
     long  income;
@@ -77,7 +77,9 @@ ulong collect_tax(void)
    the total, cut departments back in priority order road -> fire -> police, recomputing
    each percentage to exactly consume the cash that is left.  Then either open the budget
    dialog or (auto-budget) commit the spend against the treasury. */
-void calc_budget_funding(int show_dialog, void *msg)
+void calc_budget_funding(show_dialog, msg)
+int show_dialog;
+void *msg;
 {
     short auto_ok = g_auto_budget;
     long  cash;
@@ -128,7 +130,7 @@ void calc_budget_funding(int show_dialog, void *msg)
 
 /* Reset the budget to its new-city defaults: 7% tax and all three services fully funded.
    (Named for the RCI/budget bars it feeds; no LINK frame - void, no args.) */
-void init_rci_demand(void)
+void init_rci_demand()
 {
     g_tax_fund = 0;
     g_city_tax = 7;
@@ -139,7 +141,7 @@ void init_rci_demand(void)
 
 /* Convert the three service budgets (0..65500 money units) into funding percentages (0..100)
    for display; 655 = 65500 / 100. */
-void calc_rci_percent(void)
+void calc_rci_percent()
 {
     g_police_fund_percent = ldiv(misc_state.police_fund, 655);
     g_fire_fund_percent   = ldiv(misc_state.fire_fund, 655);
@@ -147,7 +149,7 @@ void calc_rci_percent(void)
 }
 
 /* Recompute each service's funded fraction (drives the budget-dialog bar graphics). */
-void calc_rci_bar_fractions(void)
+void calc_rci_bar_fractions()
 {
     calc_demand_fraction(g_police_fund_percent, (short *)&misc_state.police_fund);
     calc_demand_fraction(g_fire_fund_percent,   (short *)&misc_state.fire_fund);
@@ -156,7 +158,7 @@ void calc_rci_bar_fractions(void)
 
 /* New-city funding/effect defaults: reset the service effect strengths and clamp the chosen
    difficulty to a valid GAME_LEVEL. */
-void init_funding_levels(void)
+void init_funding_levels()
 {
     eval_init();
     road_effect   = 0x20;
@@ -171,7 +173,7 @@ void init_funding_levels(void)
 
 /* Settle a pending budget once collect_tax has flagged one: silence sound, clear messages, run
    the auto-budget allocation, and clear the flag.  Frameless C - no LINK frame. */
-void do_pending_budget(void)
+void do_pending_budget()
 {
     if (budget_pending != 0) {
         sound_stop();

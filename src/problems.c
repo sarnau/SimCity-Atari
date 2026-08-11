@@ -18,7 +18,7 @@
    city problem, apply multiplicative penalties for capped zones, poor road/police/fire
    service and severe unmet demand, weight by population growth, smooth against last
    year, and scale by the powered-zone fraction. */
-void calc_city_score(void)
+void calc_city_score()
 {
     short saved = city_score;
     int score = 0, i;
@@ -32,29 +32,29 @@ void calc_city_score(void)
     if (score > 1000) score = 1000;
     if (score < 0)    score = 0;
 
-    if (g_res_cap != NO) score = (int)(score * 0.85f);   /* each capped sector: -15% */
-    if (g_com_cap != NO) score = (int)(score * 0.85f);
-    if (g_ind_cap != NO) score = (int)(score * 0.85f);
+    if (g_res_cap != NO) score = (int)(score * 0.85);   /* each capped sector: -15% */
+    if (g_com_cap != NO) score = (int)(score * 0.85);
+    if (g_ind_cap != NO) score = (int)(score * 0.85);
 
     if (road_effect < 0x20)                          /* deteriorating roads: linear hit */
         score -= 0x20 - road_effect;
 
     if (police_effect < 1000)                        /* underfunded service: 0.9 .. 1.0 factor */
-        score = (int)(score * (police_effect / 10000.1f + 0.9f));
+        score = (int)(score * (police_effect / 10000.1 + 0.9));
     if (fire_effect < 1000)
-        score = (int)(score * (fire_effect / 10000.1f + 0.9f));
+        score = (int)(score * (fire_effect / 10000.1 + 0.9));
 
-    if (g_res_valve < -1000) score = (int)(score * 0.85f);   /* severe unmet demand: -15% */
-    if (g_com_valve < -1000) score = (int)(score * 0.85f);
-    if (g_ind_valve < -1000) score = (int)(score * 0.85f);
+    if (g_res_valve < -1000) score = (int)(score * 0.85);   /* severe unmet demand: -15% */
+    if (g_com_valve < -1000) score = (int)(score * 0.85);
+    if (g_ind_valve < -1000) score = (int)(score * 0.85);
 
     /* population-growth factor (>1 growing, <1 shrinking) */
     if (city_pop == 0 || city_pop_delta == 0 || city_pop_delta == city_pop)
-        growth = 1.0f;
+        growth = 1.0;
     else if (city_pop_delta < 0)
-        growth = (float)city_pop_delta / (city_pop - city_pop_delta) + 1.0f;
+        growth = (float)city_pop_delta / (city_pop - city_pop_delta) + 1.0;
     else
-        growth = (float)city_pop_delta / city_pop + 1.0f;
+        growth = (float)city_pop_delta / city_pop + 1.0;
     score = (int)(score * growth);
     if (score > 1000) score = 1000;
     if (score < 0)    score = 0;
@@ -70,7 +70,7 @@ void calc_city_score(void)
    posting the first applicable message and returning.  Unhandled ticks fall back to
    the growth sweep (tick 1).  Each *_cap flag records whether a zone type is being
    held back for want of a special building. */
-void detect_city_problems(void)
+void detect_city_problems()
 {
     uint tick;
 
@@ -79,29 +79,29 @@ void detect_city_problems(void)
         check_scenario_result(g_scenario_active);
 
     announce_city_growth();
-    g_total_zone_count = ind_zone_count + com_zone_count + res_zone_count;
+    g_total_zone_count_x7593a = ind_zone_count + com_zone_count + res_zone_count;
 
     tick = sim_clock & 0x3f;
     for (;;) {
         switch (tick) {
         /* ---- growth advisories (the "tick 1" fall-back sweep) ---- */
         case 1:
-            if (res_zone_count <= g_total_zone_count >> 2) { send_message(MSG_MORE_RESIDENTIAL); return; }
+            if (res_zone_count <= g_total_zone_count_x7593a >> 2) { send_message(MSG_MORE_RESIDENTIAL); return; }
             /* fall through */
         case 5:
-            if (com_zone_count <= g_total_zone_count >> 3) { send_message(MSG_MORE_COMMERCIAL); return; }
+            if (com_zone_count <= g_total_zone_count_x7593a >> 3) { send_message(MSG_MORE_COMMERCIAL); return; }
             /* fall through */
         case 10:
-            if (ind_zone_count <= g_total_zone_count >> 3) { send_message(MSG_MORE_INDUSTRIAL); return; }
+            if (ind_zone_count <= g_total_zone_count_x7593a >> 3) { send_message(MSG_MORE_INDUSTRIAL); return; }
             /* fall through */
         case 14:
-            if (g_total_zone_count > 10 && road_total < g_total_zone_count * 2) { send_message(MSG_MORE_ROADS); return; }
+            if (g_total_zone_count_x7593a > 10 && road_total < g_total_zone_count_x7593a * 2) { send_message(MSG_MORE_ROADS); return; }
             /* fall through */
         case 18:
-            if (g_total_zone_count > 50 && rail_total < g_total_zone_count) { send_message(MSG_MORE_RAIL); return; }
+            if (g_total_zone_count_x7593a > 50 && rail_total < g_total_zone_count_x7593a) { send_message(MSG_MORE_RAIL); return; }
             /* fall through */
         case 22:
-            if (g_total_zone_count > 10 && coal_plant_count + nuclear_plant_count == 0) { send_message(MSG_NEED_POWER); return; }
+            if (g_total_zone_count_x7593a > 10 && coal_plant_count + nuclear_plant_count == 0) { send_message(MSG_NEED_POWER); return; }
             /* fall through */
         case 26:
             if (res_pop > 500 && stadium_count == 0) { send_message(MSG_NEED_STADIUM); g_res_cap = YES; return; }
@@ -160,7 +160,7 @@ void detect_city_problems(void)
 
 /* Score the seven city problems into g_problem_table (crime, pollution, land value, taxes,
    traffic, unemployment, fire), vote on them, and record the four worst in g_problem_order. */
-void eval_problems(void)
+void eval_problems()
 {
     int i, j, best, best_idx = 0;
 
@@ -194,7 +194,7 @@ void eval_problems(void)
 
 /* Monte-Carlo vote over the problems: cycle round-robin and tally a vote whenever a random
    0..299 roll falls below that problem's severity, until 100 votes land or 600 rounds pass. */
-void vote_problems(void)
+void vote_problems()
 {
     int idx = 0, votes = 0, round;
 

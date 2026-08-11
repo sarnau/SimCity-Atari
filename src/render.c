@@ -14,7 +14,8 @@
 /* GEM USERDEF callback (USERBLK.ub_code): draw a custom image object - a 3D (or, when
    selected, flat-coloured) bevel drawn into the image, then the image blitted to screen
    clipped to g_screen_rect.  Registered on the map/graph content and title objects. */
-short ud_draw_image(PARMBLK *pb)
+short ud_draw_image(pb)
+PARMBLK *pb;
 {
     IMAGE_DRAW_PARAM *img = pb->pb_parm;
     short r = pb->pb_rect.g_w - 1;                   /* image-local right / bottom edges */
@@ -67,7 +68,9 @@ short ud_draw_image(PARMBLK *pb)
 }
 
 /* Cohen-Sutherland outcode against the current clip rectangle. */
-static int outcode(short x, short y)
+static int outcode(x, y)
+short x;
+short y;
 {
     int c = 0;
     if (x < g_clip_xmin) c |= 1;
@@ -78,7 +81,12 @@ static int outcode(short x, short y)
 }
 
 /* Clip a line to the clip rectangle (Cohen-Sutherland), then draw it. */
-void clip_draw_line(short x1, short y1, short x2, short y2, COLOR color)
+void clip_draw_line(x1, y1, x2, y2, color)
+short x1;
+short y1;
+short x2;
+short y2;
+COLOR color;
 {
     int c1 = outcode(x1, y1);
     int c2 = outcode(x2, y2);
@@ -87,9 +95,11 @@ void clip_draw_line(short x1, short y1, short x2, short y2, COLOR color)
         if (c1 & c2)                                 /* both share an outside edge: reject */
             return;
         if (c1 == 0) {                               /* make (x1,y1) the outside endpoint */
-            short tx = x1; x1 = x2; x2 = tx;
-            short ty = y1; y1 = y2; y2 = ty;
-            int tc = c1; c1 = c2; c2 = tc;
+            short tx = x1, ty = y1;                  /* K&R: declarations before statements */
+            int tc = c1;
+            x1 = x2; x2 = tx;
+            y1 = y2; y2 = ty;
+            c1 = c2; c2 = tc;
         }
         if (c1 & 1) {                                /* left */
             y1 += (short)((long)(y2 - y1) * (g_clip_xmin - x1) / (x2 - x1));
@@ -111,7 +121,8 @@ void clip_draw_line(short x1, short y1, short x2, short y2, COLOR color)
 
 /* Move/redraw the dashed rubber-band box that shows the current tool footprint on the
    map, snapped to the 8px grid and clipped to the map view. */
-void draw_map_view_box(GRECT *rect)
+void draw_map_view_box(rect)
+GRECT *rect;
 {
     erase_map_view_box();
     g_view_box_rect.g_x = rect->g_x & 0xfff8;
@@ -128,7 +139,7 @@ void draw_map_view_box(GRECT *rect)
 
 /* Flash the map at the current notice location for ~250 ticks (the "go-to" attention
    blink), then restore the view. */
-void blink_map_cursor(void)
+void blink_map_cursor()
 {
     short saved = g_map_cursor;
     long  start = g_vbl_ticks;
@@ -160,7 +171,9 @@ void blink_map_cursor(void)
 
 /* Stamp a service/special zone's building tiles into the size x size block around the
    zone centre, numbering them sequentially, over any empty tiles only. */
-void draw_zone_area(TILE_TYPE base_tile, int size)
+void draw_zone_area(base_tile, size)
+TILE_TYPE base_tile;
+int size;
 {
     int tile = base_tile - (size + 1);
     int dx, dy;
@@ -176,7 +189,8 @@ void draw_zone_area(TILE_TYPE base_tile, int size)
 /* Stamp the 4x4 stadium tiles (switching between the empty and match-in-progress
    graphics) and mark the centre powered.  The per-tile word carries its animation/power
    flags; the -0x2000 adjustment folds them in (16-bit wrap). */
-void draw_stadium_tiles(TILE_TYPE base_tile)
+void draw_stadium_tiles(base_tile)
+TILE_TYPE base_tile;
 {
     int tile = base_tile - 5;
     int dx, dy;
@@ -189,7 +203,9 @@ void draw_stadium_tiles(TILE_TYPE base_tile)
 }
 
 /* Update the four animated smoke/glow tiles around a power plant at (x,y). */
-void draw_special_anim_tiles(int x, int y)
+void draw_special_anim_tiles(x, y)
+int x;
+int y;
 {
     int i;
     for (i = 0; i < 4; i++)
@@ -199,7 +215,8 @@ void draw_special_anim_tiles(int x, int y)
 
 /* Draw the minimap's editor-view box at the given point, and (when it fits) scroll the
    main map view to match - this is how clicking the minimap repositions the editor. */
-void draw_editor_cursor_box(short *pt)
+void draw_editor_cursor_box(pt)
+short *pt;
 {
     erase_editor_cursor_box();
     g_cursor_box_rect.g_x = pt[0] + g_win1_clip_rect.g_x;
@@ -217,7 +234,7 @@ void draw_editor_cursor_box(short *pt)
 }
 
 /* Erase the map-view outline in the editor window (XOR it away).  Frameless C - no LINK frame. */
-void erase_map_view_box(void)
+void erase_map_view_box()
 {
     if (g_view_box_drawn != NO) {
         draw_graph(g_window_table[0].handle, &g_view_box_rect.g_x, &g_win0_clip_rect);
@@ -226,7 +243,7 @@ void erase_map_view_box(void)
 }
 
 /* Erase the cursor outline in the minimap window (XOR it away).  Frameless C. */
-void erase_editor_cursor_box(void)
+void erase_editor_cursor_box()
 {
     if (g_cursor_box_drawn != NO) {
         draw_graph(g_window_table[1].handle, &g_cursor_box_rect.g_x, &g_win1_clip_rect);

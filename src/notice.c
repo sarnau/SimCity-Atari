@@ -13,7 +13,7 @@
  */
 #include "../include/simcity.h"
 
-void bring_win_to_top(void)
+void bring_win_to_top()
 {
     WINDOW_ID top = get_top_window();
     int idx;

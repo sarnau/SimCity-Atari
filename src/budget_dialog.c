@@ -11,7 +11,9 @@
 #include "../include/simcity.h"
 
 /* Fill one department row: the $ allocation (skipped for the tax row) and the % field. */
-void update_budget_row(int row, int redraw)
+void update_budget_row(row, redraw)
+int row;
+int redraw;
 {
     BUDGET_ROW *r = budget_row_ptrs[row];
 
@@ -24,7 +26,8 @@ void update_budget_row(int row, int redraw)
 }
 
 /* Update the two summary lines: this year's tax take, and the projected balance. */
-void draw_budget_balance(int redraw)
+void draw_budget_balance(redraw)
+int redraw;
 {
     format_dollars(obj_get_spec(tree_e, 0x31), g_tax_fund - g_total_funding_cost, 10, 1);
     format_dollars(obj_get_spec(tree_e, 0x33),
@@ -37,7 +40,9 @@ void draw_budget_balance(int redraw)
 
 /* Populate every field of the budget dialog from the current finances and open it.
    (mode/arg are passed straight through to the dialog runner.) */
-void setup_budget_dialog(short mode, void *arg)
+void setup_budget_dialog(mode, arg)
+short mode;
+void *arg;
 {
     int row;
 

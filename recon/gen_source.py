@@ -31,6 +31,9 @@ typedef unsigned long  ulong, undefined4, dword;
 typedef unsigned long long undefined8, ulonglong;
 /* BOOL is emitted as `typedef enum { NO, YES } BOOL;` in simcity_types.h. */
 typedef void (*code)();
+#ifndef NULL
+#define NULL 0
+#endif
 /* NB: Sozobon `int` is 16 bits; treat `int`/`short` accordingly. */
 #endif
 """
@@ -80,12 +83,18 @@ gh = ["/* simcity.h - globals + function prototypes (auto-generated from Ghidra)
 for g in sorted(D["globals"], key=lambda x: x["addr"]):
     t = g["type"]
     if t in ("undefined", "") or t.startswith("undefined "): t = "byte"
+    if t == "TerminatedCString":                 # Ghidra's C-string type -> a plain char array
+        gh.append("extern char %s[];   /* %s */" % (g["name"], g["addr"])); continue
     gh.append("extern %s;   /* %s */" % (decl(t, g["name"]), g["addr"]))
 gh.append("\n/* ---- %d function prototypes ---- */" % len(D["functions"]))
 n_sig = 0
 for f in sorted(D["functions"], key=lambda x: x["addr"]):
     if f["sig"]:
-        gh.append("%s;   /* %s */" % (f["sig"], f["addr"])); n_sig += 1
+        # Sozobon hcc is K&R - it rejects ANSI prototypes with typed params, so emit
+        # an empty parameter list (the faithful form; see tools/hatari/README.md).
+        sig = f["sig"]
+        sig_kr = sig[:sig.index("(")] + "()" if "(" in sig else sig
+        gh.append("%s;   /* %s */" % (sig_kr, f["addr"])); n_sig += 1
     else:
         gh.append("/* %s  @%s (signature unrecovered) */" % (f["name"], f["addr"]))
 gh.append("\n#endif")

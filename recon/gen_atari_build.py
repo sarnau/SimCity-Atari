@@ -83,8 +83,7 @@ lines = ["B = %s" % B, "", "check :"]
 for m in CMODULES:
     s = short(m).upper()
     lines.append("\t$B\\ECHO.TTP %s" % s)
-    lines.append("\t-$B\\HCC.TTP %s.C" % s)
-    lines.append("\t-$B\\JAS.TTP -o %s.O %s.S" % (s, s))
+    lines.append("\t-$B\\HCC.TTP %s.C" % s)   # compile-check = does hcc accept it (jas/ld are a later step)
 lines.append("\t$B\\ECHO.TTP CHECK_DONE")
 open(os.path.join(OUT, "MAKEFILE"), "w").write("\n".join(lines) + "\n")
 

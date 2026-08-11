@@ -11,7 +11,7 @@
 #include "../include/simcity.h"
 
 /* Total city population and its class (Village..Megalopolis) from the R/C/I census. */
-void calc_city_pop(void)
+void calc_city_pop()
 {
     long prev = city_pop;
 
@@ -26,21 +26,21 @@ void calc_city_pop(void)
 }
 
 /* Unemployment gauge 0..255: how far the workforce outnumbers the available jobs. */
-int calc_unemployment(void)
+int calc_unemployment()
 {
     int jobs = (ind_pop + com_pop) * 8;
     int u;
 
     if (jobs == 0)
         return 0;
-    u = (int)(((float)res_pop / jobs - 1.0f) * 255);   /* FFP: (res/jobs - 1) * 255 */
+    u = (int)(((float)res_pop / jobs - 1.0) * 255);   /* FFP: (res/jobs - 1) * 255 */
     if (u > 0xff)
         u = 0xff;
     return u;
 }
 
 /* Fire-incidence gauge 0..255 (fire tiles x5). */
-int get_fire_rate(void)
+int get_fire_rate()
 {
     int rate = fire_count * 5;
     if (rate > 0xff)
@@ -49,7 +49,9 @@ int get_fire_rate(void)
 }
 
 /* Split a percentage into a 16.16 fixed-point fraction {integer, fraction}. */
-void calc_demand_fraction(int percent, short *out)
+void calc_demand_fraction(percent, out)
+int percent;
+short *out;
 {
     if (percent == 100) {
         out[0] = 1;                          /* exactly 1.0 */
@@ -62,7 +64,8 @@ void calc_demand_fraction(int percent, short *out)
 
 /* At a scenario's deadline, decide win vs lose by that scenario's goal, announce it, and
    play the matching jingle. */
-void check_scenario_result(SCENARIO_ID scenario)
+void check_scenario_result(scenario)
+SCENARIO_ID scenario;
 {
     MSG msg = MSG_NOTICE_IMPEACHMENT;        /* default: failed -> impeachment */
 
@@ -95,7 +98,7 @@ void check_scenario_result(SCENARIO_ID scenario)
 /* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the
    scores; otherwise recompute assessed value, population/class, problems, score and approval,
    then mark the evaluation valid.  Frameless C - no LINK frame. */
-void city_evaluation(void)
+void city_evaluation()
 {
     g_eval_valid = NO;
     if (total_pop_census == 0) {
@@ -112,7 +115,7 @@ void city_evaluation(void)
 }
 
 /* Assessed city value = (weighted infrastructure count) x 1000.  Frameless C. */
-void calc_city_value(void)
+void calc_city_value()
 {
     city_assessed_value =
         ((long)nuclear_plant_count  * 6000  + (long)coal_plant_count     * 3000  +
@@ -123,7 +126,7 @@ void calc_city_value(void)
 }
 
 /* Reset the evaluation to its zeroed defaults (empty city).  Frameless C - no LINK frame. */
-void eval_init(void)
+void eval_init()
 {
     votes_yes = 0;
     votes_no = 0;
@@ -140,7 +143,7 @@ void eval_init(void)
 
 /* Every 4th tick, recompute total population and fire a one-time milestone notice the first
    time it crosses 2k / 10k / 50k / 100k / 500k.  Frameless C - no LINK frame. */
-void announce_city_growth(void)
+void announce_city_growth()
 {
     long pop = g_last_city_pop;
 
@@ -165,7 +168,7 @@ void announce_city_growth(void)
 }
 
 /* Approval poll: 100 citizens each vote yes if a random 0..999 roll falls under the city score. */
-void eval_vote(void)
+void eval_vote()
 {
     int yes = 0, no = 0, i;
     short score = city_score;
@@ -179,7 +182,7 @@ void eval_vote(void)
 }
 
 /* Average traffic density over developed land (Micropolis AverageTrf), scaled by 2.4. */
-ulong calc_traffic_average(void)
+ulong calc_traffic_average()
 {
     byte *lval = land_value_ptrs[0];
     byte *traf = traffic_density_ptrs[0];

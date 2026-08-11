@@ -10,7 +10,11 @@
 
 /* Run an RSC dialog `tree`, growing from `rect`.  flags: 1 = open (centre + grow + draw),
    2 = interact (form_do), 4 = close (shrink).  Returns the exited object. */
-short run_centered_dialog(OBJECT *tree, short start_obj, GRECT *rect, ushort flags)
+short run_centered_dialog(tree, start_obj, rect, flags)
+OBJECT *tree;
+short start_obj;
+GRECT *rect;
+ushort flags;
 {
     g_dialog_do_result = 0;
 
@@ -35,7 +39,9 @@ short run_centered_dialog(OBJECT *tree, short start_obj, GRECT *rect, ushort fla
 
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
-BOOL handle_form_object(OBJECT *tree, int *obj)
+BOOL handle_form_object(tree, obj)
+OBJECT *tree;
+int *obj;
 {
     ushort flags = tree[*obj].ob_flags;
 
@@ -64,7 +70,9 @@ BOOL handle_form_object(OBJECT *tree, int *obj)
 
 /* Handle a keypress in a dialog: Enter triggers the default button; '0'..'3' pick a speed
    in the speed dialog.  Returns 1 (with the object in *out_obj) if the key was consumed. */
-short handle_dialog_key(OBJECT *tree, short *out_obj)
+short handle_dialog_key(tree, out_obj)
+OBJECT *tree;
+short *out_obj;
 {
     uint key = g_ev_key & 0xff;
 
@@ -90,7 +98,11 @@ short handle_dialog_key(OBJECT *tree, short *out_obj)
    seconds of inactivity, and objects with a non-zero ob_type high byte auto-advance via
    wait_event2.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
    power-plant/notice/copy-protection dialogs. */
-short run_window_dialog(OBJECT *tree, short timeout_sec, void *arg3, ushort phase)
+short run_window_dialog(tree, timeout_sec, arg3, phase)
+OBJECT *tree;
+short timeout_sec;
+void *arg3;
+ushort phase;
 {
     WINDOW *w = &g_window_table[WIN_BUDGET];
     long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */

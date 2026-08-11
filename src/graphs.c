@@ -11,7 +11,8 @@
 
 /* Refresh the graphs window: sync the title, pick the 10-year vs 120-year time scale
    from the active button, and redraw the history graph. */
-void update_graph_window(short redraw)
+void update_graph_window(redraw)
+short redraw;
 {
     update_win_name2();
     if (g_graph_active_obj == 9)       g_graph_timescale = 0;   /* 10-year  */
@@ -21,7 +22,7 @@ void update_graph_window(short redraw)
 
 /* Modal event loop for the graphs window: messages, menu keys, and the graph-select /
    time-scale toggle buttons. */
-void graphs_window_loop(void)
+void graphs_window_loop()
 {
     AES_MSG msg;
 
@@ -57,7 +58,8 @@ void graphs_window_loop(void)
 
 /* Redraw the R/C/I demand bars on the main window when the valves change: a grey grid,
    then one stacked bar per sector (up = positive demand, down = negative). */
-void draw_rci_graph(WINDOW_ID redraw)
+void draw_rci_graph(redraw)
+WINDOW_ID redraw;
 {
     int i, row;
 
@@ -98,7 +100,8 @@ void draw_rci_graph(WINDOW_ID redraw)
    120-entry hist_* arrays.  Series 0..5 = res / crime / com / money / ind / pollution
    (money uses a fixed centred scale).  The 10-year view reads hist offset 0, the
    120-year view offset 120. */
-void draw_history_graph(int redraw)
+void draw_history_graph(redraw)
+int redraw;
 {
     int year, time_ctr, max, arr_off;
     int major, minor, year_step, label_step, label_year;
@@ -181,7 +184,10 @@ void draw_history_graph(int redraw)
 
 /* Draw the double-line border of a graph pane at data[]={x,y,w,h}: an outer rectangle outline
    plus a 1px-inset inner one, clipped to `clip_rect` and to each of the window's update rects. */
-void draw_graph(short graph_win, short *data, GRECT *clip_rect)
+void draw_graph(graph_win, data, clip_rect)
+short graph_win;
+short *data;
+GRECT *clip_rect;
 {
     short x = data[0], y = data[1], w = data[2], h = data[3];
     short pts[20];                                    /* two 5-point polylines, back to back */
@@ -213,7 +219,7 @@ void draw_graph(short graph_win, short *data, GRECT *clip_rect)
 }
 
 /* Refresh the graphs window: retitle it (10yr/120yr) and redraw the trend plot.  Frameless C. */
-void refresh_graph_window(void)
+void refresh_graph_window()
 {
     update_win_name2();
     draw_history_graph(0);
@@ -221,7 +227,7 @@ void refresh_graph_window(void)
 
 /* Set the graphs window title to the active graph's label (looked up in g_graph_labels[] by
    the selected object), deduped via g_graph_title_obj.  Frameless C - no LINK frame. */
-void update_win_name2(void)
+void update_win_name2()
 {
     int i;
 
