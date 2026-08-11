@@ -163,3 +163,74 @@ GRECT *rect_xywh;
     xywh_to_corners(rect_xywh, &corners);
     vs_clip(gl_vdi_handle, clip_flag, &corners);
 }
+
+/* ---- tree navigation, radio groups, rectangle clipping ---- */
+
+/* GEM ob_get_next: the object following `obj` in draw order - its ob_next sibling,
+   or (walking up the ob_next chain) the parent whose ob_tail is `obj`.  -1 at the root. */
+short obj_get_next(tree, obj)
+OBJECT *tree;
+short obj;
+{
+    short next;
+
+    if (obj == -1)
+        return -1;
+    next = tree[obj].ob_next;
+    if (next != -1)
+        while (tree[next].ob_tail != obj) {   /* not obj's parent yet: keep climbing */
+            obj = next;
+            next = tree[next].ob_next;
+        }
+    return next;
+}
+
+/* Deselect `obj` (with redraw) if it is currently selected. */
+void obj_check_deselected(tree, obj)
+OBJECT *tree;
+short obj;
+{
+    if (tree[obj].ob_state & OS_SELECTED)
+        obj_toggle_redraw(tree, obj);
+}
+
+/* Radio behaviour: within `obj`'s parent, deselect every sibling except `obj`, then
+   make sure `obj` itself is selected. */
+void find_selected_radio(tree, obj)
+OBJECT *tree;
+short obj;
+{
+    short parent = obj_get_next(tree, obj);
+    short cur;
+
+    for (cur = tree[parent].ob_head; cur != parent; cur = tree[cur].ob_next)
+        if (cur != obj)
+            obj_check_deselected(tree, cur);
+    obj_check_selected(tree, obj);
+}
+
+/* GEM rc_intersect: clip rectangle `r2` in place to its overlap with `r1`; YES if they
+   overlap (r2 = the intersection), NO if disjoint. */
+BOOL rc_intersect(r1, r2)
+GRECT *r1;
+GRECT *r2;
+{
+    short l, r, t, b;
+
+    l = (r2->g_x > r1->g_x) ? r2->g_x : r1->g_x;                    /* rightmost left edge  */
+    r = (r1->g_x + r1->g_w < r2->g_x + r2->g_w)                     /* leftmost right edge  */
+        ? r1->g_x + r1->g_w : r2->g_x + r2->g_w;
+    r2->g_x = l;
+    if (l >= r)
+        return NO;
+    r2->g_w = r - l;
+
+    t = (r2->g_y > r1->g_y) ? r2->g_y : r1->g_y;                    /* lowest top edge      */
+    b = (r1->g_y + r1->g_h < r2->g_y + r2->g_h)                     /* highest bottom edge  */
+        ? r1->g_y + r1->g_h : r2->g_y + r2->g_h;
+    r2->g_y = t;
+    if (t >= b)
+        return NO;
+    r2->g_h = b - t;
+    return YES;
+}

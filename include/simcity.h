@@ -943,7 +943,7 @@ void obj_calc_offset();   /* 0x30480 */
 void obj_draw1();   /* 0x304d2 */
 void obj_toggle_redraw();   /* 0x30506 */
 void obj_check_selected();   /* 0x30532 */
-short obj_check_deselected();   /* 0x3055c */
+void obj_check_deselected();   /* 0x3055c */
 short obj_get_next();   /* 0x30586 */
 void menu_enable_item();   /* 0x305d6 */
 void menu_disable_item();   /* 0x305f2 */
@@ -977,7 +977,7 @@ void split_path();   /* 0x31382 */
 void build_fsel_path();   /* 0x31426 */
 void get_cwd();   /* 0x31458 */
 short obj_is_visible();   /* 0x314a0 */
-short find_selected_radio();   /* 0x314e6 */
+void find_selected_radio();   /* 0x314e6 */
 short handle_dialog_key();   /* 0x31546 */
 BOOL wait_event();   /* 0x315fa */
 BOOL handle_form_object();   /* 0x316b8 */
