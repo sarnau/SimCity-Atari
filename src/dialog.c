@@ -37,6 +37,37 @@ ushort flags;
     return g_dialog_do_result;
 }
 
+/* Press object `start_obj` and wait: YES if the button is released with the pointer still
+   inside it (a completed click), NO if the pointer leaves its rectangle first (cancel, with
+   the object popped back up).  Yields to the sim on each timer tick so the city keeps running
+   under the dialog. */
+BOOL wait_event(form, start_obj)
+OBJECT *form;
+short start_obj;
+{
+    short    msg[8];
+    EVNT_MASK ev;
+    GRECT    rect;
+
+    obj_calc_offset(form, start_obj, &rect);
+    obj_toggle_redraw(form, start_obj);              /* push the button down */
+    for (;;) {
+        ev = evnt_multi(MU_TIMER | MU_M1 | MU_BUTTON, 1, 1, 0,
+                        1, rect.g_x, rect.g_y, rect.g_w, rect.g_h,   /* M1: leaving `rect` */
+                        0, 0, 0, 0, 0,
+                        msg, 0, 0,
+                        &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg);
+        if (ev & MU_M1) {                            /* pointer left the button: cancel */
+            obj_toggle_redraw(form, start_obj);      /* pop it back up */
+            return NO;
+        }
+        if (ev & MU_BUTTON)                          /* released inside: a real click */
+            return YES;
+        task_yield(0);
+    }
+}
+
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
 BOOL handle_form_object(tree, obj)
