@@ -48,21 +48,9 @@ unsigned char data_gap_58190[2] = {
     0, 0
 };
 
-unsigned char data_gap_5827a[4] = {
-    0, 45, 0, 34
-};
 
-unsigned char data_gap_58288[4] = {
-    0, 43, 0, 24
-};
 
-unsigned char data_gap_58296[4] = {
-    0, 44, 0, 29
-};
 
-unsigned char data_gap_582a4[12] = {
-    0, 12, 0, 5, 0, 0, 0, 0, 0, 0, 0, 20
-};
 
 unsigned char data_gap_582d9[1] = {
     0

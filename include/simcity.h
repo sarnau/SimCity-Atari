@@ -256,17 +256,8 @@ extern short meltdown_chance_by_level[3];   /* 0x0005825c */
 extern short powerplant_anim_tile[4];   /* 0x00058262 */
 extern short powerplant_anim_dx[4];   /* 0x0005826a */
 extern short powerplant_anim_dy[4];   /* 0x00058272 */
-extern long g_fire_fund_alloc;   /* 0x0005827e */
-extern long g_fire_fund_cost;   /* 0x00058282 */
-extern short g_fire_fund_percent;   /* 0x00058286 */
-extern long g_road_fund_alloc;   /* 0x0005828c */
-extern long g_road_fund_cost;   /* 0x00058290 */
-extern short g_road_fund_percent;   /* 0x00058294 */
-extern long g_police_fund_alloc;   /* 0x0005829a */
-extern long g_police_fund_cost;   /* 0x0005829e */
-extern short g_police_fund_percent;   /* 0x000582a2 */
-extern short g_budget_tax_rate;   /* 0x000582b0 */
-extern BUDGET_ROW * budget_row_ptrs[4];   /* 0x000582b2 - road, police, fire, tax */
+extern BUDGET_ROW budget_row_road, budget_row_police, budget_row_fire, budget_row_tax;
+extern BUDGET_ROW * budget_row_ptrs[4];   /* -> road, police, fire, tax */
 extern long * budget_fund_dest_ptrs[3];   /* 0x000582c2 */
 extern CITY_HEADER cityfile_header;   /* 0x000582da */
 extern CITY_SECTION cityfile_table[10];   /* 0x0005835a */
@@ -367,7 +358,7 @@ extern IMAGE_USERBLK tool_airport_userblk;   /* 0x0005c7e0 */
 extern ushort tool_coal_pixels[192];   /* 0x0005c7e8 */
 extern IMAGE_DRAW_PARAM tool_coal_param;   /* 0x0005c968 */
 extern IMAGE_USERBLK tool_coal_userblk;   /* 0x0005c980 */
-extern ushort tool_query_image[192];   /* 0x0005c988 */
+extern ushort tool_query_pixels[192];   /* 0x0005c988 */
 extern IMAGE_DRAW_PARAM tool_query_param;   /* 0x0005cb08 */
 extern IMAGE_USERBLK tool_query_userblk;   /* 0x0005cb20 */
 extern IMAGE_USERBLK * g_tool_preview_ptrs[17];   /* 0x0005cb28 */

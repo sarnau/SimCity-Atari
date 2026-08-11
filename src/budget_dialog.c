@@ -5,8 +5,8 @@
  * These fill the GEM budget dialog's TEDINFO fields from the finance globals and open
  * it; calc_budget_funding (finance.c) calls setup_budget_dialog once the allocations
  * are computed.  The numeric object ids are RSC indices into tree 14.  Sozobon C:
- * int = 16-bit.  The row descriptors (budget_row_ptrs) alias the fund globals - see
- * the BUDGET_ROW struct.
+ * int = 16-bit.  budget_row_ptrs[] points at the four BUDGET_ROW descriptors
+ * (road, police, fire, tax) that hold each department's alloc/cost/percent.
  */
 #include "../include/simcity.h"
 
@@ -50,9 +50,9 @@ void *arg;
     format_int_rjust(obj_get_spec(tree_e, 0x07), sim_clock / 48 + 1900, 5);   /* current year */
     format_dollars(obj_get_spec(tree_e, 0x32), g_total_funds,      10, 1);     /* cash on hand   */
     format_dollars(obj_get_spec(tree_e, 0x0c), g_tax_fund,         10, 1);     /* taxes collected*/
-    format_dollars(obj_get_spec(tree_e, 0x28), g_road_fund_cost,   10, 1);     /* road cost      */
-    format_dollars(obj_get_spec(tree_e, 0x29), g_police_fund_cost, 10, 1);     /* police cost    */
-    format_dollars(obj_get_spec(tree_e, 0x2a), g_fire_fund_cost,   10, 1);     /* fire cost      */
+    format_dollars(obj_get_spec(tree_e, 0x28), budget_row_road.cost,   10, 1);     /* road cost      */
+    format_dollars(obj_get_spec(tree_e, 0x29), budget_row_police.cost, 10, 1);     /* police cost    */
+    format_dollars(obj_get_spec(tree_e, 0x2a), budget_row_fire.cost,   10, 1);     /* fire cost      */
     draw_budget_balance(0);
     for (row = 0; row < 4; row++)
         update_budget_row(row, 0);
