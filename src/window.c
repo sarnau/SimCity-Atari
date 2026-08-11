@@ -287,3 +287,43 @@ WINDOW_ID win;
     }
     update_tool_affordability(win);
 }
+
+/* The top-level window dispatcher (the game's main modal loop).  Until the player quits back
+   to the title screen, control is handed to whichever window is on top: the editor, maps and
+   graphs windows each run their own modal loop; the budget window just idles (its controls are
+   driven by wait_event2) until it is closed.  With no window on top, pump AES messages and
+   menu keystrokes here, yielding to the sim on each idle timer tick. */
+void win_event_loop()
+{
+    AES_MSG   msg;
+    EVNT_MASK ev;
+    WINDOW_ID top;
+
+    while (g_return_to_title == NO) {
+        top = get_top_window();
+        if (top == WIN_NONE) {
+            ev = evnt_multi(MU_TIMER | MU_MESAG | MU_KEYBD, 1, 0, 1,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            (short *)&msg, 0, 0,
+                            &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                            &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
+            wind_update(BEG_UPDATE);
+            if (ev & MU_MESAG)
+                handle_win_message(&msg);
+            if (ev & MU_KEYBD)
+                menu_title_normal(g_ev_key);
+            wind_update(END_UPDATE);
+            if (ev == MU_TIMER)
+                task_yield(0);
+        } else if (top == WIN_EDIT) {
+            edit_window_loop();
+        } else if (top == WIN_MAPS) {
+            maps_window_loop();
+        } else if (top == WIN_GRAPHS) {
+            graphs_window_loop();
+        } else if (top == WIN_BUDGET) {
+            while (get_top_window() == WIN_BUDGET)     /* idle while the budget dialog is up */
+                task_yield(WIN_BUDGET);
+        }
+    }
+}
