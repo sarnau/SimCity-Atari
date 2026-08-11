@@ -98,9 +98,9 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   calc_city_value in `src/evaluation.c`, and `src/sim_init.c` (reset_sim_state, sim_init_newcity,
   sim_init_loadcity).
 - **Assembly modules** (`src/asm/*.s`) hold the genuinely hand-written 68000 code:
-  `connect.s` (the whole connect_tile build/bulldoze/funds subsystem), `sound.s` (the YM2149
-  driver), `tiles.s` (neutralize_road), and `geom.s` (rect_equal - a leaf that could be C but
-  is asm).  Plus the register/SP context-switch capture inline in scheduler.c.  Essentially all
+  `connect.s` (the whole connect_tile build/bulldoze/funds subsystem, incl. neutralize_road),
+  `sound.s` (the YM2149 driver), and `geom.s` (rect_equal - a leaf that could be C but is asm).
+  Plus the register/SP context-switch capture inline in scheduler.c.  Essentially all
   application C is now reconstructed; the remainder is these hand-asm cores and the GEMFAST/dLibs
   libraries (to be replaced by their original sources, not reconstructed).
 - **The no-LINK rule has exceptions.** A missing `link.w A6` does NOT by itself mean assembly:

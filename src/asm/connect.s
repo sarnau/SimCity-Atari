@@ -1,7 +1,8 @@
 * connect.s - Build / connect subsystem (ConnecTile): dispatcher, bulldoze (lay_doze),
-  road/rail/wire laying (do_roads/lay_rail/lay_wire), zone-edge + single-tile graphics
-  fix-up (fix_zone/fix_single_tile), and the register-passing funds transaction
-  (funds_check_afford/funds_deduct/funds_commit; D5=funds, D6=cost, D4=status, A0=tile).
+  road/rail/wire laying (do_roads/lay_rail/lay_wire), the road/rail base-tile normalizer
+  (neutralize_road), zone-edge + single-tile graphics fix-up (fix_zone/fix_single_tile),
+  and the register-passing funds transaction (funds_check_afford/funds_deduct/funds_commit;
+  D5=funds, D6=cost, D4=status, A0=tile).
   The whole subsystem is register-passing hand asm - everything reachable from connect_tile
   stays assembly (never reconstructed as C).
 *
@@ -352,6 +353,17 @@ L3e2c6:  cmp.w #0xe3,D0w
          move.w #0x70de,(A0)
          bra.w funds_deduct
 L3e2d4:  rts
+
+* ---- neutralize_road @ 0x3e5ba ----
+neutralize_road:
+         and.w #0x3ff,D0w
+         cmp.w #0x40,D0w
+         blt.b L3e5d2
+         cmp.w #0xcf,D0w
+         bgt.b L3e5d2
+         and.w #0xf,D0w
+         add.w #0x40,D0w
+L3e5d2:  rts
 
 * ---- fix_zone @ 0x3e2d6 ----
 fix_zone:
