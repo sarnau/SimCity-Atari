@@ -1134,7 +1134,7 @@ void set_win_title(WINDOW_ID win)
     iVar3 = iVar2 >> 0xf;
     sVar4 = strlen(g_main_win_title);
     format_int_rjust((long)(g_main_win_title + sVar4),(char *)CONCAT22(iVar3,iVar2),width);
-    strcat(g_main_win_title,win_title_money_sep);
+    strcat(g_main_win_title,"  ");
     strcat(g_main_win_title,acStack_18);
     wind_set(g_window_table[0].handle,WF_NAME,g_main_win_title,0,0);
   }
