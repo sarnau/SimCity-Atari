@@ -770,11 +770,11 @@ short vbridge_dy[7] = {
     -1, -1, 0, 0, 0, 0, 0
 };
 
-short vbridge_match_tile[7] = {
+TILE_TYPE vbridge_match_tile[7] = {
     829, 831, 828, 2, 79, 2, 830
 };
 
-short vbridge_new_tile[7] = {
+TILE_TYPE vbridge_new_tile[7] = {
     2, 2, 4160, 4160, 4160, 4160, 4160
 };
 

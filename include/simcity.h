@@ -244,8 +244,8 @@ extern short zone3x3_dy[9];   /* 0x000581c4 */
 extern short road_tile_base_by_traffic[3];   /* 0x000581d6 */
 extern short vbridge_dx[7];   /* 0x000581dc */
 extern short vbridge_dy[7];   /* 0x000581ea */
-extern short vbridge_match_tile[7];   /* 0x000581f8 */
-extern short vbridge_new_tile[7];   /* 0x00058206 */
+extern TILE_TYPE vbridge_match_tile[7];   /* 0x000581f8 */
+extern TILE_TYPE vbridge_new_tile[7];   /* 0x00058206 */
 extern short hbridge_dx[7];   /* 0x00058214 */
 extern short hbridge_dy[7];   /* 0x00058222 */
 extern TILE_TYPE hbridge_match_tile[7];   /* 0x00058230 */
