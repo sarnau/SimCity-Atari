@@ -13,7 +13,7 @@
 /* Fill one department row: the $ allocation (skipped for the tax row) and the % field. */
 void update_budget_row(row, redraw)
 int row;
-int redraw;
+BOOL redraw;
 {
     BUDGET_ROW *r = budget_row_ptrs[row];
 
@@ -27,7 +27,7 @@ int redraw;
 
 /* Update the two summary lines: this year's tax take, and the projected balance. */
 void draw_budget_balance(redraw)
-int redraw;
+BOOL redraw;
 {
     format_dollars(obj_get_spec(g_budget_tree, 0x31), g_tax_fund - g_total_funding_cost, 10, 1);
     format_dollars(obj_get_spec(g_budget_tree, 0x33),
