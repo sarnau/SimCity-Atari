@@ -7,7 +7,7 @@
  * make_lakes, do_trees -> tree_splash), then smooth_river / smooth_trees tidy the raw fill
  * and tree markers into the correct edge tiles by looking at each tile's 4 neighbours.
  *
- * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.  The generator
+ * Tile values use the TILE_TYPE enum.  Sozobon C: int = 16-bit.  The generator
  * entry points are frameless C (void/no-arg, so no LINK frame).
  */
 #include "../include/simcity.h"

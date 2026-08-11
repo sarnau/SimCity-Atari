@@ -10,7 +10,7 @@
  * do_service_zone (church/hospital per-tick handler) is also here - it is frameless C
  * (void, no args, so Sozobon emits no LINK frame).
  *
- * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
+ * Tile values use the TILE_TYPE enum.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 

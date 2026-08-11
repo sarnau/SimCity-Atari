@@ -6,7 +6,7 @@
  * remove building tiles as a zone develops.  The second argument throughout is the
  * land-value grade 0..3 from eval_land_value (Ghidra named it "density").
  *
- * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
+ * Tile values use the TILE_TYPE enum.  Sozobon C: int = 16-bit.
  * (set_road_traffic_tile and get_power_bit are assembly - asm/*.)
  */
 #include "../include/simcity.h"

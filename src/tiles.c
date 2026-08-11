@@ -2,7 +2,7 @@
  * tiles.c - Tile utility helpers  (Track B reconstruction, Phase 4)
  *
  * Small, clean map/tile predicates and accessors hand-cleaned from the Ghidra
- * decompile.  Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
+ * decompile.  Tile values use the TILE_TYPE enum.  Sozobon C: int = 16-bit.
  *
  * neutralize_road is hand-written 68000 assembly (register-passed args) and lives in
  * asm/tiles.s instead.  in_map_bounds is a frameless C leaf (no LINK frame) - it is below.

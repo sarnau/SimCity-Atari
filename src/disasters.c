@@ -3,7 +3,7 @@
  *
  * Hand-cleaned from the Ghidra decompile: the disaster manager (do_disasters), earthquake,
  * the explosion-sprite spawn, nuclear-meltdown effects, the fire/flood triggers, and the
- * scenario disaster scheduler.  Tile values use the TILE_TYPE / TILE_FLAGS enums throughout.
+ * scenario disaster scheduler.  Tile values use the TILE_TYPE enum throughout.
  * Sozobon C: int = 16-bit.
  *
  * The lower-level per-tick handlers (do_rad_tile, do_fire, do_flood, make_meltdown - the

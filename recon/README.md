@@ -45,7 +45,7 @@ Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 re
   and river/tree edge smoothing), `src/zone_build.c` (zone grow/decline building placement +
   industrial smoke animation), `src/rci.c` (the RCI demand engine sim_frame, with all FFP
   constants decoded) — faithful, readable C with the artifacts
-  removed, using the TILE_TYPE/TILE_FLAGS enums (never raw hex).
+  removed, using the TILE_TYPE enum (never raw hex).
 - **GEM application-layer modules** (Phase 4, UI) — SimCity's own window/dialog/menu code,
   driving the AES/VDI only through the GEMFAST wrappers (the binding library itself is NOT
   reconstructed): `src/window.c` (window lifecycle over g_window_table[WINDOW_ID]),

@@ -8,7 +8,7 @@
  *   pollution_landvalue_scan - build the 60x50 pollution and land-value overlays in one
  *                      sweep, plus their running averages and the pollution peak location.
  *
- * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
+ * Tile values use the TILE_TYPE enum.  Sozobon C: int = 16-bit.
  * (map_scan itself, and the smooth_map* passes, are assembly - asm/*.)
  */
 #include "../include/simcity.h"

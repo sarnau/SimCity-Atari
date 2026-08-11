@@ -7,7 +7,7 @@
  * and charges the cost.  Result codes are MSG_* values (1 = placed, 0 = out of bounds,
  * 0x21 insufficient funds, 0x22 must-bulldoze, 0x2c can't-build-on-water).
  *
- * Tile values use the TILE_TYPE / TILE_FLAGS enums.  Sozobon C: int = 16-bit.
+ * Tile values use the TILE_TYPE enum.  Sozobon C: int = 16-bit.
  * (set_road_traffic_tile / get_power_bit are asm; the plop helpers live in zone_build.c.)
  */
 #include "../include/simcity.h"
