@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Emit an 8.3 / GEMDOS-safe flat build tree of the reconstruction so the Sozobon
+toolchain can compile it under Hatari (see tools/hatari/).
+
+TOS is 8.3-filename + uppercase and Sozobon's cpp searches the current dir for
+quoted #includes, so we: (1) give every module a unique <=8-char basename,
+(2) put headers + sources flat in one dir, (3) rewrite the 3 include lines to
+bare 8.3 header names.  A Sozobon-syntax MAKEFILE with a compile-check rule
+(hcc + jas per module, ignore-errors, ECHO markers) is emitted too.
+
+Usage: python3 recon/gen_atari_build.py <outdir>   (run from repo root)
+"""
+import os, re, sys, shutil
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "build/atari"
+
+# C modules to build (mirrors the host Makefile CMODULES; asm handled separately)
+CMODULES = """boot bridge budget_dialog build city_dialogs cityfile dialog disasters
+edit_window eval evaluation finance format graphs history map_view
+map_window mapscan menu messages notice overlays problems protection
+rci render scheduler sim_init sound special_zones sprites terraform
+tiles traffic window window_events zone_build zones
+data data_bss data_art data_gaps""".split()
+
+# header 8.3 renames (source name -> GEMDOS name)
+HDRS = {
+    "simcity.h":        "simcity.h",
+    "simcity_types.h":  "sctypes.h",
+    "ghidra_prelude.h": "prelude.h",
+}
+
+def short(name):
+    """unique <=8 char basename for a module"""
+    return name[:8]
+
+# guarantee uniqueness of the 8.3 mapping
+seen = {}
+for m in CMODULES:
+    s = short(m)
+    if s in seen:
+        sys.exit("8.3 collision: %s and %s both -> %s" % (seen[s], m, s))
+    seen[s] = m
+
+os.makedirs(OUT, exist_ok=True)
+for f in os.listdir(OUT):
+    if f.lower().endswith((".c", ".h", ".s")) or f == "MAKEFILE":
+        os.remove(os.path.join(OUT, f))
+
+# Sozobon hcc is a K&R compiler: it REJECTS ANSI `(void)` parameter lists
+# (`int f(void)` and `void (*p)(void)` both fail "expect )").  The original 1990
+# Sozobon source would have used empty K&R param lists, so down-convert the
+# reconstruction's ANSI `(void)` params to `()` for the Atari build.  A leading
+# identifier/`)` plus a trailing `;{,)=` marks a parameter list; the 4 value-
+# discarding casts `(void)expr` (followed by an operand) are left untouched.
+VOID_PARAM = re.compile(r'([A-Za-z0-9_)])(\s*)\(void\)(?=\s*[;{,)=])')
+
+def sozobon_dialect(text):
+    return VOID_PARAM.sub(r'\1\2()', text)
+
+def rewrite_includes(text):
+    # "../include/simcity.h" -> "simcity.h" ; sub-headers -> 8.3 names
+    text = text.replace('"../include/simcity.h"', '"simcity.h"')
+    text = text.replace('"simcity_types.h"',  '"%s"' % HDRS["simcity_types.h"])
+    text = text.replace('"ghidra_prelude.h"', '"%s"' % HDRS["ghidra_prelude.h"])
+    return sozobon_dialect(text)
+
+# headers
+for src, dst in HDRS.items():
+    t = open(os.path.join("include", src)).read()
+    open(os.path.join(OUT, dst.upper()), "w").write(rewrite_includes(t))
+
+# sources -> <SHORT>.C
+namemap = {}
+for m in CMODULES:
+    t = open(os.path.join("src", m + ".c")).read()
+    dst = short(m).upper() + ".C"
+    namemap[m] = short(m)
+    open(os.path.join(OUT, dst), "w").write(rewrite_includes(t))
+
+# Sozobon MAKEFILE: compile-check every module (hcc -> jas), never stop on error
+B = r"C:\SOZOBON\BIN"
+lines = ["B = %s" % B, "", "check :"]
+for m in CMODULES:
+    s = short(m).upper()
+    lines.append("\t$B\\ECHO.TTP %s" % s)
+    lines.append("\t-$B\\HCC.TTP %s.C" % s)
+    lines.append("\t-$B\\JAS.TTP -o %s.O %s.S" % (s, s))
+lines.append("\t$B\\ECHO.TTP CHECK_DONE")
+open(os.path.join(OUT, "MAKEFILE"), "w").write("\n".join(lines) + "\n")
+
+print("emitted %d modules + %d headers -> %s" % (len(CMODULES), len(HDRS), OUT))
+print("8.3 map:", ", ".join("%s->%s" % (m, short(m)) for m in CMODULES if m != short(m)))
