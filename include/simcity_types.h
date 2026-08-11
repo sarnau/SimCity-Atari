@@ -1,6 +1,7 @@
 /* simcity_types.h - enums + structs (auto-generated from Ghidra) */
 #ifndef SIMCITY_TYPES_H
 #define SIMCITY_TYPES_H
+typedef enum { MONEY_CHEAT_NONE = 0, MONEY_CHEAT_M = 1, MONEY_CHEAT_MO = 2, MONEY_CHEAT_MON = 3, MONEY_CHEAT_MONE = 4 } MONEY_CHEAT_STATE;   /* 2B - "MONEY" cheat progress */
 #include "ghidra_prelude.h"
 
 typedef enum { GEM_INIT_OK = 0, GEM_INIT_ERR_BUDGET_WIN = 3, GEM_INIT_ERR_GRAPH_WIN = 4, GEM_INIT_ERR_MAP_WIN = 5, GEM_INIT_ERR_EDIT_WIN = 6, GEM_INIT_ERR_RESOLUTION = 7, GEM_INIT_ERR_VDI = 8, GEM_INIT_ERR_RSC_LOAD = 9, GEM_INIT_ERR_APPL = 10 } APP_INIT_STATE;   /* 2B */

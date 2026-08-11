@@ -133,13 +133,13 @@ uint key;
             }
         } else {                                         /* the M-O-N-E-Y cheat */
             switch (ch) {
-            case 'M': if (g_money_cheat_state == 0) { g_money_cheat_state = 1; return YES; } break;
-            case 'O': if (g_money_cheat_state == 1) { g_money_cheat_state = 2; return YES; } break;
-            case 'N': if (g_money_cheat_state == 2) { g_money_cheat_state = 3; return YES; } break;
-            case 'E': if (g_money_cheat_state == 3) { g_money_cheat_state = 4; return YES; } break;
+            case 'M': if (g_money_cheat_state == MONEY_CHEAT_NONE) { g_money_cheat_state = MONEY_CHEAT_M; return YES; } break;
+            case 'O': if (g_money_cheat_state == MONEY_CHEAT_M) { g_money_cheat_state = MONEY_CHEAT_MO; return YES; } break;
+            case 'N': if (g_money_cheat_state == MONEY_CHEAT_MO) { g_money_cheat_state = MONEY_CHEAT_MON; return YES; } break;
+            case 'E': if (g_money_cheat_state == MONEY_CHEAT_MON) { g_money_cheat_state = MONEY_CHEAT_MONE; return YES; } break;
             case 'Y':
-                if (g_money_cheat_state == 4) {
-                    g_money_cheat_state = 0;
+                if (g_money_cheat_state == MONEY_CHEAT_MONE) {
+                    g_money_cheat_state = MONEY_CHEAT_NONE;
                     if (g_total_funds < 80000) {         /* grant $10000, up to a ceiling */
                         g_total_funds += 10000;
                         set_win_title(WIN_MAPS);
@@ -151,6 +151,6 @@ uint key;
             }
         }
     }
-    g_money_cheat_state = 0;                              /* any other key resets the cheat */
+    g_money_cheat_state = MONEY_CHEAT_NONE;                              /* any other key resets the cheat */
     return NO;
 }

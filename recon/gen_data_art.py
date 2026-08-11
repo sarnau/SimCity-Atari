@@ -162,6 +162,15 @@ for a, n, t in deferred:
     out.append("%s %s = %s;" % (t, n, sval(a, t)))
 
 os.makedirs("src", exist_ok=True)
+# bitmap/mask arrays read better in hex
+def _hexify(m):
+    base, name, size, body = m.groups()
+    w, mask = (8, 0xffffffff) if base in ("ulong", "long", "dword") else (4, 0xffff)
+    vals = [x.strip() for x in body.split(",") if x.strip()]
+    return "%s %s[%s] = { %s };" % (base, name, size,
+        ", ".join("0x%0*x" % (w, int(v) & mask) for v in vals))
+out = [re.sub(r'^(ulong|ushort|long|short) (\w*mask\w*|\w+_pixels)\[(\d+)\] = \{([^}]*)\};$',
+              _hexify, s) for s in out]
 gap_ext = ("/* cross-file: the DATA-segment gap fillers live in data_gaps.c */\n"
            + "\n".join("extern unsigned char %s[%d];" % (n, sz)
                        for a, n, sz in syms if n.startswith("data_gap_")) + "\n\n")
