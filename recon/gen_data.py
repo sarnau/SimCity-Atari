@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Extract the DATA + BSS segments from the live Ghidra program and emit C
+definitions so the reconstruction links.
+
+ - BSS globals (0x6D926..0x8A038)  -> uninitialized definitions (linker zero-fills)
+ - DATA globals (0x43B26..0x6D926) -> initialized definitions with values read from
+   the binary (big-endian).  Numeric arrays/scalars and pointer arrays are handled
+   here; artwork/RSC structs (SPRITE_FRAME / IMAGE_* / OBJECT trees / bitmaps) are a
+   separate pass (see gen_data_art.py) and are listed but skipped.
+
+Output: src/data_bss.c, src/data.c   (run from the repo root)
+"""
+import urllib.request, re, os, sys, json
+
+B = "http://127.0.0.1:8089"
+def get(ep): return urllib.request.urlopen(B + "/" + ep, timeout=120).read().decode()
+def mem(a, n):
+    d = json.loads(get("read_memory?address=0x%x&length=%d" % (a, n)))
+    return d["data"]
+
+DATA = (0x43B26, 0x6D926)
+BSS  = (0x6D926, 0x8A038)
+
+ELEM = {"byte":1,"char":1,"undefined1":1,"undefined":1,
+        "short":2,"ushort":2,"word":2,"undefined2":2,"BOOL":2,
+        "long":4,"ulong":4,"dword":4,"undefined4":4,"uint":4,"int":4,
+        "float":4,"void *":4,"code":4}
+SIGNED = {"short","char","int","long"}
+
+# ---- gather globals + functions (for pointer resolution) --------------------
+globs = []   # (addr, name, type)
+for l in get("list_globals?limit=20000").splitlines():
+    m = re.search(r'(\w+)\s+@\s+([0-9a-fA-F]{1,8})\b.*\((.+)\)\s*$', l.strip())
+    if m: globs.append((int(m.group(2),16), m.group(1), m.group(3).strip()))
+funcs = {}
+for l in get("list_functions?limit=8000").splitlines():
+    m = re.match(r'(\w+) at ([0-9a-fA-F]+)', l.strip())
+    if m: funcs[int(m.group(2),16)] = m.group(1)
+
+# struct sizes (for sizing/symbol ranges)
+struct_size = {}
+def ssize(name):
+    if name in struct_size: return struct_size[name]
+    try:
+        t = get("get_struct_layout?struct_name=%s" % name)
+        m = re.search(r'Size:\s*(\d+)', t)
+        struct_size[name] = int(m.group(1)) if m else 0
+    except Exception:
+        struct_size[name] = 0
+    return struct_size[name]
+
+def tsize(t):
+    """byte size of a Ghidra type string, or None if unknown/complex."""
+    t = t.strip()
+    if t in ELEM: return ELEM[t]
+    m = re.match(r'^(.+?)\s*\[(\d+)\]$', t)          # TYPE[N]
+    if m:
+        base, n = m.group(1).strip(), int(m.group(2))
+        if base.endswith('*'): return n*4
+        if base in ELEM: return n*ELEM[base]
+        # nested array TYPE[a][b]
+        mm = re.match(r'^(.+?)\s*\[(\d+)\]$', base)
+        if mm and mm.group(1).strip() in ELEM: return n*int(mm.group(2))*ELEM[mm.group(1).strip()]
+        s = ssize(base)
+        return n*s if s else None
+    if t.endswith('*'): return 4
+    s = ssize(t)
+    return s or None
+
+# symbol table for pointer resolution: sorted (addr, name, size)
+syms = []
+for a,n,t in globs:
+    sz = tsize(t) or 1
+    syms.append((a, n, sz))
+for a,n in funcs.items():
+    syms.append((a, n, 1))
+syms.sort()
+addrs = [s[0] for s in syms]
+import bisect
+def resolve(v):
+    if v == 0: return "0"
+    i = bisect.bisect_right(addrs, v) - 1
+    if i < 0: return "(void*)0x%x" % v
+    a,n,sz = syms[i]
+    off = v - a
+    if off == 0: return "&%s" % n
+    if off < max(sz, 0x2000):
+        return "((char*)&%s + %d)" % (n, off)
+    return "(void*)0x%x" % v
+
+def rd_elems(a, base, count):
+    """read `count` elements of scalar type `base` -> list of C literals."""
+    esz = ELEM[base]
+    raw = mem(a, count*esz)
+    out = []
+    for i in range(count):
+        chunk = raw[i*esz:(i+1)*esz]
+        v = 0
+        for b in chunk: v = (v<<8) | b
+        if base in SIGNED and v >= (1 << (esz*8-1)): v -= (1 << (esz*8))
+        out.append(str(v))
+    return out
+
+def fmt_array(name, base, count, vals, per=16):
+    lines = ["%s %s[%d] = {" % (base, name, count)]
+    for i in range(0, count, per):
+        lines.append("    " + ", ".join(vals[i:i+per]) + ("," if i+per < count else ""))
+    lines.append("};")
+    return "\n".join(lines)
+
+bss_out, data_out, skipped = [], [], []
+ARR = re.compile(r'^(.+?)\s*\[(\d+)\]$')
+
+for a, n, t in sorted(globs):
+    seg = "BSS" if BSS[0] <= a < BSS[1] else ("DATA" if DATA[0] <= a < DATA[1] else None)
+    if seg is None:
+        continue
+    # skip the crt0/libc bookkeeping symbols (provided by dLibs)
+    if n in ("_errno","_argc","_argv","_base","etext","edata","_end_","_break","traprtn","environ"):
+        continue
+    if seg == "BSS":
+        m = ARR.match(t)
+        if m:
+            bss_out.append("%s %s[%s];" % (m.group(1).strip(), n, m.group(2)))
+        elif t.endswith('*'):
+            bss_out.append("%s %s;" % (t, n))
+        else:
+            bss_out.append("%s %s;" % (t, n))
+        continue
+    # ---- DATA ----
+    m = ARR.match(t)
+    base = m.group(1).strip() if m else t
+    count = int(m.group(2)) if m else 1
+    # pointer array / pointer
+    if base.endswith('*') or (not m and t.endswith('*')):
+        raw = mem(a, count*4)
+        vals = []
+        for i in range(count):
+            v = 0
+            for b in raw[i*4:(i+1)*4]: v = (v<<8)|b
+            vals.append(resolve(v))
+        if m:
+            data_out.append("%s %s[%d] = { %s };" % (base, n, count, ", ".join(vals)))
+        else:
+            data_out.append("%s %s = %s;" % (t, n, vals[0]))
+        continue
+    # numeric scalar / array
+    if base in ELEM and base not in ("void *","code","float"):
+        vals = rd_elems(a, base, count)
+        if m:
+            data_out.append(fmt_array(n, base, count, vals))
+        else:
+            data_out.append("%s %s = %s;" % (base, n, vals[0]))
+        continue
+    # everything else (structs, float, nested arrays, bitmaps-as-struct) -> defer
+    skipped.append((a, n, t))
+
+os.makedirs("src", exist_ok=True)
+hdr = '/* %s - auto-generated by recon/gen_data.py from the DATA/BSS segments. */\n#include "../include/simcity.h"\n\n'
+open("src/data_bss.c","w").write(hdr % "data_bss.c: zero-initialised (BSS) globals" + "\n".join(bss_out) + "\n")
+open("src/data.c","w").write(hdr % "data.c: initialised (DATA) globals - numeric tables + pointer tables" + "\n\n".join(data_out) + "\n")
+
+print("BSS defs: %d  |  DATA defs: %d  |  deferred (structs/art): %d" % (len(bss_out), len(data_out), len(skipped)))
+from collections import Counter
+c = Counter(re.sub(r'\[\d+\]','[]',t) for a,n,t in skipped)
+print("deferred by type:")
+for k,v in sorted(c.items(), key=lambda x:-x[1]): print("   %-24s %d" % (k, v))
+open("recon/data_deferred.txt","w").write("\n".join("0x%05x %s %s"%(a,n,t) for a,n,t in sorted(skipped))+"\n")
