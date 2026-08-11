@@ -54,11 +54,12 @@ COBJ = $(CSRC:.c=.o)
 ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s
 AOBJ = $(ASRC:.s=.o)
 
-# ---- libraries (imported from their ORIGINAL sources, not reconstructed) -----
-#   crt0.o : dLibs 1.2 startup (DSTART.S) - provides _start and the trap gates
-#   LIBS   : dLibs libc + FPLIB (FFP) + GEMFAST (AES/VDI bindings)
-CRT0 ?= $(LIBDIR)/crt0.o
-LIBS ?= $(LIBDIR)/dlibs.a $(LIBDIR)/fplib.a $(LIBDIR)/gemfast.a
+# ---- libraries (imported verbatim from ggnkua/Atari_ST_Sources into lib/) -----
+#   CRT0 : dLibs 1.2 startup object (DSTART.O) - _start + the gemdos/bios/xbios gates
+#   LIBS : dLibs libc + FPLIB (FFP, LIBM.A) + GEMFAST AES + VDI archives
+CRT0 ?= $(LIBDIR)/dlibs/DSTART.O
+LIBS ?= $(LIBDIR)/dlibs/DLIBS.A $(LIBDIR)/fplib/LIBM.A \
+        $(LIBDIR)/gemfast/LIB/AESFAST.A $(LIBDIR)/gemfast/LIB/VDIFAST.A
 
 PRG = SIMCITY.PRG
 
