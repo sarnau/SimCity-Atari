@@ -12,8 +12,8 @@ SOZO="$REPO/tools/sozobon"
 TOS="${TOS:-/Users/sarnau/Documents/Aranym_files/tos104us.img}"
 WORK="${WORK:-$REPO/build/hatari}"
 DRIVE="$WORK/c"
-VBLS="${VBLS:-40000}"      # ~ generous; make exits, then run-vbls caps the tail
-TMO="${TMO:-600}"          # wall-clock watchdog (s)
+VBLS="${VBLS:-260000}"      # ~ generous; make exits, then run-vbls caps the tail
+TMO="${TMO:-1500}"          # wall-clock watchdog (s)
 
 rm -rf "$WORK"; mkdir -p "$DRIVE/SOZOBON"
 # toolchain
@@ -28,10 +28,14 @@ cp "$SOZO/BIN/MAKE.TTP" "$DRIVE/MAKE.TTP"
 python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 
 CONOUT="$WORK/conout.txt"; LOG="$WORK/hatari.log"
+# Overclock for compile speed: 32 MHz CPU (4x the ST's 8 MHz) does more work per VBL,
+# and dropping cycle-exact/prefetch emulation speeds the host loop (timing accuracy is
+# irrelevant for running the compiler).  --run-vbls bounds are set accordingly.
 hatari --tos "$TOS" --machine st --monitor mono \
   -d "$DRIVE" --gemdos-drive C \
   --bios-intercept on --conout 2 \
-  --sound off --fast-forward on --confirm-quit off \
+  --sound off --fast-forward on --confirm-quit off --timer-d on \
+  --cpuclock 32 --compatible off --cpu-exact off --fast-boot on \
   --run-vbls "$VBLS" --auto 'C:\MAKE.TTP' \
   >"$CONOUT" 2>"$LOG" &
 HPID=$!
