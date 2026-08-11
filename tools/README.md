@@ -37,10 +37,14 @@ DOC/       docs
 Filenames were de-padded from the FAT12 trailing-space form (`DLIBS.A  ` -> `DLIBS.A`).
 
 ## Relation to the build
-The reconstruction links against the **same-version** archives already imported under
-`lib/` (dLibs 1.2 / FPLIB 2.0 / GEMFAST 1.2 from `ggnkua/Atari_ST_Sources`), which are
-byte-equivalent to `tools/sozobon/LIB` + `GEMFST12`.  The compiler/assembler/linker here
-(`HCC`/`JAS`/`LD`) drive the actual `make` inside Hatari.
+The `Makefile` links **directly** against these archives (`SOZO = tools/sozobon`):
+`LIB/DSTART.O` + `LIB/DLIBS.A` + `LIB/LIBM.A` + `GEMFST12/LIB/AESFAST.A` + `VDIFAST.A`.
+The compiler/assembler/linker here (`HCC`/`JAS`/`LD`) drive the actual `make` inside Hatari.
 
-Source for these libraries is on the same original disk (`DLIBS.SRC`, `FPLIB.SRC`,
-`GEMFST12/SOURCE`) if a rebuild-from-source is ever needed.
+These supersede an earlier `lib/` import of the same libraries from
+`ggnkua/Atari_ST_Sources`: `DSTART.O`, `LIBM.A`, `AESFAST.A` and `VDIFAST.A` were
+byte-identical, and `DLIBS.A` differed - the copy here is the one from the matched
+Disk Release, so `lib/` was removed as redundant.
+
+Library source, if a rebuild-from-source is ever needed, is `GEMFST12/SOURCE` here
+plus `DLIBS.SRC` / `FPLIB.SRC` on the same original disk.

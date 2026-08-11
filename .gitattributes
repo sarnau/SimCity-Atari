@@ -1,4 +1,3 @@
 # Vendored Atari toolchain + libraries: keep byte-exact (no CRLF<->LF conversion,
 # no text normalization). These are original 1980s-90s files + m68k binaries.
 tools/**  -text
-lib/**    -text

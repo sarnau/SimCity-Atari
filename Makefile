@@ -3,7 +3,8 @@
 #
 #  Builds SIMCITY.PRG from the hand-reconstructed C + asm with **Sozobon C**
 #  (the compiler the original was built with: int = 16-bit, FFP floats) and
-#  dLibs 1.2 / FPLIB / GEMFAST 1.2 linked in from their ORIGINAL sources.
+#  dLibs 1.2 / FPLIB 2.0 / GEMFAST 1.2 linked from the matched toolchain in
+#  tools/sozobon (the verified Disk Release - see tools/README.md).
 #
 #  The toolchain run is deferred - Sozobon is not yet wired up on this host
 #  (the 64-bit host port of megacoder/sozobon is unreliable; the intended path
@@ -26,7 +27,8 @@ RM      ?= rm -f
 SRC     = src
 ASMDIR  = $(SRC)/asm
 INCDIR  = include
-LIBDIR  = lib                  # drop the original dLibs/FPLIB/GEMFAST sources here
+# The verified, SimCity-matched Sozobon "Disk Release" toolchain (see tools/README.md).
+SOZO    = tools/sozobon
 
 # ---- flags -------------------------------------------------------------------
 # -f : FFP (Motorola Fast Floating Point), as in the original build.
@@ -54,12 +56,12 @@ COBJ = $(CSRC:.c=.o)
 ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s
 AOBJ = $(ASRC:.s=.o)
 
-# ---- libraries (imported verbatim from ggnkua/Atari_ST_Sources into lib/) -----
+# ---- libraries (from the matched Sozobon Disk Release under tools/sozobon) ----
 #   CRT0 : dLibs 1.2 startup object (DSTART.O) - _start + the gemdos/bios/xbios gates
-#   LIBS : dLibs libc + FPLIB (FFP, LIBM.A) + GEMFAST AES + VDI archives
-CRT0 ?= $(LIBDIR)/dlibs/DSTART.O
-LIBS ?= $(LIBDIR)/dlibs/DLIBS.A $(LIBDIR)/fplib/LIBM.A \
-        $(LIBDIR)/gemfast/LIB/AESFAST.A $(LIBDIR)/gemfast/LIB/VDIFAST.A
+#   LIBS : dLibs libc + FPLIB (FFP, LIBM.A) + GEMFAST 1.2 AES + VDI archives
+CRT0 ?= $(SOZO)/LIB/DSTART.O
+LIBS ?= $(SOZO)/LIB/DLIBS.A $(SOZO)/LIB/LIBM.A \
+        $(SOZO)/GEMFST12/LIB/AESFAST.A $(SOZO)/GEMFST12/LIB/VDIFAST.A
 
 PRG = SIMCITY.PRG
 
