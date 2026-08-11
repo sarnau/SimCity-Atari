@@ -38,6 +38,67 @@ BOOL redraw;
     }
 }
 
+/* Repeat handler for a held-down budget arrow: step the department's funding percent (or
+   the tax rate for row 3) one unit, accelerating the longer the button is held, re-costing
+   and re-balancing on each step, until the pointer leaves the arrow or the button is
+   released.  `arrow` encodes both which row and the direction: row = (arrow-1)/2, and an odd
+   `arrow` means up (+1).  A funding step that would overspend the treasury is undone. */
+void wait_event2(tree, obj, arrow)
+OBJECT *tree;
+short obj;
+short arrow;
+{
+    short       delta = (arrow & 1) ? 1 : -1;    /* odd arrow = up (+1), even = down (-1) */
+    short       row   = (arrow - 1) >> 1;        /* 0=road 1=police 2=fire 3=tax          */
+    BUDGET_ROW *r     = budget_row_ptrs[row];
+    short       limit = 20, ctr = 20;            /* apply a step, then shrink the delay    */
+    short       msg[8];
+    EVNT_MASK   ev;
+    GRECT       rect;
+
+    obj_calc_offset(tree, obj, &rect);
+    for (;;) {
+        if (++ctr > limit) {                     /* time for the next step */
+            ctr = 0;
+            if ((limit -= 4) < 0)                /* accelerate (delay floors at 0) */
+                limit = 0;
+
+            if (row == 3) {                      /* tax rate: clamp 0..20% */
+                r->percent += delta;
+                if (r->percent < 0)        r->percent = 0;
+                else if (r->percent > 20)  r->percent = 20;
+                g_city_tax = r->percent;
+            } else {                             /* funding: clamp 0..100%, re-cost + afford check */
+                r->percent += delta;
+                if (r->percent < 0)        r->percent = 0;
+                else if (r->percent > 100) r->percent = 100;
+                r->alloc = r->cost * (long)r->percent / 100L;
+                *budget_fund_dest_ptrs[row] = r->alloc;
+                g_total_funding_cost = g_police_fund_spent + g_fire_fund_spent + g_road_fund_spent;
+                if (g_tax_fund + g_total_funds < g_total_funding_cost) {   /* over budget: undo */
+                    r->percent -= delta;
+                    r->alloc = r->cost * (long)r->percent / 100L;
+                    *budget_fund_dest_ptrs[row] = r->alloc;
+                    g_total_funding_cost = g_police_fund_spent + g_fire_fund_spent + g_road_fund_spent;
+                } else {
+                    draw_budget_balance(YES);
+                }
+            }
+            update_budget_row(row, YES);
+        }
+        ev = evnt_multi(MU_TIMER | MU_M1 | MU_BUTTON, 1, 1, 0,
+                        1, rect.g_x, rect.g_y, rect.g_w, rect.g_h,   /* M1: leaving the arrow */
+                        0, 0, 0, 0, 0,
+                        msg, 0, 0,
+                        &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg);
+        if (ev & (MU_M1 | MU_BUTTON))            /* pointer left or button released: stop */
+            break;
+        task_yield(row == 3 ? 1 : 0);            /* tax row runs a touch slower */
+    }
+    obj_check_deselected(tree, obj);             /* pop the arrow back up */
+}
+
 /* Populate every field of the budget dialog from the current finances and open it.
    (mode/arg are passed straight through to the dialog runner.) */
 void setup_budget_dialog(mode, arg)
