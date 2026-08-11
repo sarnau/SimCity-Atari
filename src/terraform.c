@@ -202,6 +202,16 @@ void set_river_start()
     g_gen_y = g_river_start_y;
 }
 
+/* Two rolls of sim_rand(range) returning the smaller - biases the result toward the low
+   end of [0, range), keeping the random river-branch offsets modest. */
+short rand_min2(range)
+short range;
+{
+    short a = sim_rand(range);
+    short b = sim_rand(range);
+    return (a < b) ? a : b;
+}
+
 /* Draw the main river system: two big rivers from the source in opposite directions, then a
    small tributary. */
 void do_rivers()
