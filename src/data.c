@@ -2701,7 +2701,7 @@ short river_smooth_dy[4] = {
     0, 1, 0, -1
 };
 
-short river_edge_table[16] = {
+TILE_TYPE river_edge_table[16] = {
     4109, 4109, 4113, 4111, 4101, 2, 4115, 4113, 4105, 4107, 2, 4109, 4103, 4105, 4101, 2
 };
 

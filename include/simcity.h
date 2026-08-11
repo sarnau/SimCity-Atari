@@ -214,7 +214,7 @@ extern short drive_dest_tile_hi[3];   /* 0x00057f50 */
 extern short g_terrain_seed;   /* 0x00057f56 */
 extern short river_smooth_dx[4];   /* 0x00057f60 */
 extern short river_smooth_dy[4];   /* 0x00057f68 */
-extern short river_edge_table[16];   /* 0x00057f70 */
+extern TILE_TYPE river_edge_table[16];   /* 0x00057f70 */
 extern short tree_smooth_dx[4];   /* 0x00057f90 */
 extern short tree_smooth_dy[4];   /* 0x00057f98 */
 extern short tree_edge_table[16];   /* 0x00057fa0 */
