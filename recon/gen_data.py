@@ -18,6 +18,14 @@ def mem(a, n):
     d = json.loads(get("read_memory?address=0x%x&length=%d" % (a, n)))
     return d["data"]
 
+def cstr_at(a):
+    """C string literal if `a` points at a printable NUL-terminated string, else None."""
+    blk = mem(a, 256)
+    if 0 not in blk: return None
+    s = blk[:blk.index(0)]
+    if any(b < 9 or (13 < b < 32) or b > 126 for b in s): return None
+    return '"' + bytes(s).decode('latin-1').replace('\\', '\\\\').replace('"', '\\"') + '"'
+
 def fmt_bytes(name, raw, per=20):
     lines = ["unsigned char %s[%d] = {" % (name, len(raw))]
     for i in range(0, len(raw), per):
@@ -173,11 +181,21 @@ for a, n, t in sorted(globs):
     # pointer array / pointer
     if base.endswith('*') or (not m and t.endswith('*')):
         raw = mem(a, count*4)
-        vals = []
+        ptrs = []
         for i in range(count):
             v = 0
             for b in raw[i*4:(i+1)*4]: v = (v<<8)|b
-            vals.append(resolve(v))
+            ptrs.append(v)
+        # char* tables that point at constant strings -> inline the literals
+        if base.replace(' ', '') == 'char*':
+            lits = [('0' if v == 0 else cstr_at(v)) for v in ptrs]
+            if all(x is not None for x in lits):
+                if m:
+                    data_out.append("%s %s%s = { %s };" % (base, n, dimstr, ", ".join(lits)))
+                else:
+                    data_out.append("%s %s = %s;" % (t, n, lits[0]))
+                continue
+        vals = [resolve(v) for v in ptrs]
         if m:
             data_out.append("%s %s%s = { %s };" % (base, n, dimstr, ", ".join(vals)))
         else:

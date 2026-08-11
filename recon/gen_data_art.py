@@ -12,6 +12,14 @@ B = "http://127.0.0.1:8089"
 def get(ep): return urllib.request.urlopen(B + "/" + ep, timeout=120).read().decode()
 def mem(a, n): return json.loads(get("read_memory?address=0x%x&length=%d" % (a, n)))["data"]
 
+def cstr_at(a):
+    """C string literal if `a` points at a printable NUL-terminated string, else None."""
+    blk = mem(a, 256)
+    if 0 not in blk: return None
+    s = blk[:blk.index(0)]
+    if any(b < 9 or (13 < b < 32) or b > 126 for b in s): return None
+    return '"' + bytes(s).decode('latin-1').replace('\\', '\\\\').replace('"', '\\"') + '"'
+
 ELEM = {"byte":1,"char":1,"undefined1":1,"undefined":1,
         "short":2,"ushort":2,"word":2,"undefined2":2,
         "long":4,"ulong":4,"dword":4,"undefined4":4,"uint":4,"int":4,
@@ -93,7 +101,12 @@ def sval(a, t):
         base, n = m.group(1).strip(), int(m.group(2))
         esz = tsize(base)
         return "{ " + ", ".join(sval(a + i*esz, base) for i in range(n)) + " }"
-    if t.endswith('*') or t in ("void *","code"):    # pointer
+    if t.replace(' ', '') == 'char*':                # char* -> inline the constant string
+        v = rdint(mem(a,4), False)
+        if v == 0: return "0"
+        lit = cstr_at(v)
+        return lit if lit is not None else resolve(v)
+    if t.endswith('*') or t in ("void *","code"):    # other pointer
         return resolve(rdint(mem(a,4), False))
     if t == "float":
         return ffp(mem(a,4))
