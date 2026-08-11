@@ -51,7 +51,7 @@ typedef enum { END_UPDATE = 0, BEG_UPDATE = 1, END_MCTRL = 2, BEG_MCTRL = 3 } WI
 typedef enum { MN_SELECTED = 10, WM_REDRAW = 20, WM_TOPPED = 21, WM_CLOSED = 22, WM_FULLED = 23, WM_ARROWED = 24, WM_HSLID = 25, WM_VSLID = 26, WM_SIZED = 27, WM_MOVED = 28, WM_NEWTOP = 29, WM_UNTOPPED = 30, WM_ONTOP = 31, WM_BOTTOMED = 33, AC_OPEN = 40, AC_CLOSE = 41 } WM_MSG_TYPE;   /* 2B */
 typedef enum { MD_REPLACE = 1, MD_TRANS = 2, MD_XOR = 3, MD_ERASE = 4 } WRITE_MODE;   /* 2B */
 typedef enum { Initmous = 0, Ssbrk = 1, Physbase = 2, Logbase = 3, Getrez = 4, Setscreen = 5, Setpalette = 6, Setcolor = 7, Floprd = 8, Flopwr = 9, Flopfmt = 10, Midiws = 12, Mfpint = 13, Iorec = 14, Rsconf = 15, Keytbl = 16, Random = 17, Protobt = 18, Flopver = 19, Scrdmp = 20, Cursconf = 21, Settime = 22, Gettime = 23, Bioskeys = 24, Ikbdws = 25, Jdisint = 26, Jenabint = 27, Giaccess = 28, Offgibit = 29, Ongibit = 30, Xbtimer = 31, Dosound = 32, Setprt = 33, Kbdvbase = 34, Kbrate = 35, Prtblk = 36, Vsync = 37, Supexec = 38, Puntaes = 39 } XBIOS_FN;   /* 2B */
-typedef enum { NO = 0, YES = 1 } bool;   /* 1B */
+typedef byte bool;   /* 1B - NO/YES come from the BOOL enum above */
 typedef enum { _CIOB = 1, _CIOCH = 2, _CIOVT = 4 } cfg_ch_flag;   /* 2B */
 typedef enum { E_OK = 0 } errno_t;   /* 2B */
 typedef enum { SEEK_SET = 0, SEEK_CUR = 1, SEEK_END = 2 } seek_origin;   /* 2B */

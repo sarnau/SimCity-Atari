@@ -29,8 +29,8 @@ typedef unsigned short ushort, undefined2, word;
 typedef unsigned int   uint;
 typedef unsigned long  ulong, undefined4, dword;
 typedef unsigned long long undefined8, ulonglong;
-typedef short BOOL;              /* Sozobon int = 16-bit */
-typedef void (*code)(void);
+/* BOOL is emitted as `typedef enum { NO, YES } BOOL;` in simcity_types.h. */
+typedef void (*code)();
 /* NB: Sozobon `int` is 16 bits; treat `int`/`short` accordingly. */
 #endif
 """
@@ -58,6 +58,10 @@ th = ["/* simcity_types.h - enums + structs (auto-generated from Ghidra) */",
       "#ifndef SIMCITY_TYPES_H", "#define SIMCITY_TYPES_H",
       '#include "ghidra_prelude.h"', ""]
 for e in sorted(D["enums"], key=lambda x: x["name"]):
+    # `bool` duplicates BOOL's NO/YES enumerators - emit it as a plain typedef instead.
+    if e["name"] == "bool":
+        th.append("typedef byte bool;   /* %dB - NO/YES come from the BOOL enum */" % e["size"])
+        continue
     mem = ", ".join("%s = %d" % (k, v) for k, v in sorted(e["members"].items(), key=lambda x: x[1]))
     th.append("typedef enum { %s } %s;   /* %dB */" % (mem, e["name"], e["size"]))
 th.append("")
