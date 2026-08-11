@@ -191,3 +191,30 @@ void redraw_all_windows()
             redraw_window(g_window_table[i].handle, &g_window_table[i].work);
     wind_update(END_UPDATE);
 }
+
+/* Rebuild the main window title ("CityName Mon YEAR  $funds") from the sim clock and
+   funds, but only when the month, year, or cash changed since the last redraw; then
+   refresh the palette's tool-affordability shading. */
+void set_win_title(win)
+WINDOW_ID win;
+{
+    int  year  = sim_clock / 48 + 1900;
+    int  month = (sim_clock % 48) >> 2;              /* 0..11 */
+    char funds[20];
+
+    if (g_title_last_month != month || g_title_last_funds != g_total_funds ||
+        g_title_last_year  != year) {
+        format_dollars(funds, g_total_funds, 15, 1);
+        g_title_last_funds = g_total_funds;
+        g_title_last_month = month;
+        g_title_last_year  = year;
+
+        strcpy(g_main_win_title, city_name);
+        strcat(g_main_win_title, g_month_names[month]);
+        format_int_rjust(g_main_win_title + strlen(g_main_win_title), (long)year, 5);
+        strcat(g_main_win_title, "  ");
+        strcat(g_main_win_title, funds);
+        wind_set(g_window_table[0].handle, WF_NAME, g_main_win_title, 0, 0);
+    }
+    update_tool_affordability(win);
+}
