@@ -639,7 +639,9 @@ short drive_dest_tile_hi[3] = {
     816, 698, 423
 };
 
-short g_terrain_seed = 1018;
+short g_rng_state[5] = {
+    1018, 4521, 202, 419, 3     /* sim_rand's 4-tap additive state; [0] = terrain reseed slot */
+};
 
 short river_smooth_dx[4] = {
     -1, 0, 1, 0

@@ -211,7 +211,7 @@ extern short perimeter_dx[12];   /* 0x00057f1a */
 extern short perimeter_dy[12];   /* 0x00057f32 */
 extern short drive_dest_tile_lo[3];   /* 0x00057f4a */
 extern short drive_dest_tile_hi[3];   /* 0x00057f50 */
-extern short g_terrain_seed;   /* 0x00057f56 */
+extern short g_rng_state[5];   /* 0x00057f56 - sim_rand additive-RNG state; [0] = terrain reseed */
 extern short river_smooth_dx[4];   /* 0x00057f60 */
 extern short river_smooth_dy[4];   /* 0x00057f68 */
 extern TILE_TYPE river_edge_table[16];   /* 0x00057f70 */
@@ -983,7 +983,7 @@ BOOL wait_event();   /* 0x315fa */
 BOOL handle_form_object();   /* 0x316b8 */
 short run_window_dialog();   /* 0x31764 */
 short Rand2();   /* 0x31974 */
-ulong sim_rand();   /* 0x3197e */
+short sim_rand();   /* 0x3197e */
 short Rand();   /* 0x31988 */
 short mixrand();   /* 0x319cc - the core additive RNG (was mislabeled srand) */
 BOOL rc_intersect();   /* 0x319e6 */
