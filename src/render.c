@@ -80,6 +80,21 @@ short y;
     return c;
 }
 
+/* Set the rectangle that clip_draw_line / outcode clip against.  The original stores each
+   x/y pair with a single long move (g_clip_xmin+g_clip_ymin, then g_clip_xmax+g_clip_ymax);
+   the four short writes below are equivalent. */
+void set_graph_clip_rect(xmin, ymin, xmax, ymax)
+short xmin;
+short ymin;
+short xmax;
+short ymax;
+{
+    g_clip_xmin = xmin;
+    g_clip_ymin = ymin;
+    g_clip_xmax = xmax;
+    g_clip_ymax = ymax;
+}
+
 /* Clip a line to the clip rectangle (Cohen-Sutherland), then draw it. */
 void clip_draw_line(x1, y1, x2, y2, color)
 short x1;
