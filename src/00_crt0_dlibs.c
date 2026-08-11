@@ -143,7 +143,7 @@ uint run_title_screen(void)
   objc_draw(dlg_title_screen,0,8,0,0,0x140,200);
   uVar1 = form_do(dlg_title_screen,0);
   form_dial(FMD_SHRINK,0xa0,100,0,0,0,0,0x140,200);
-  menu_bar(tree_2,1);
+  menu_bar(g_menu_tree,1);
   form_dial(FMD_FINISH,0xa0,100,0,0,0,0,0x140,200);
   obj_deselect(dlg_title_screen,uVar1 & 0x7fff);
   xbios(Setpalette,palette_65c86);
@@ -157,13 +157,13 @@ SCENARIO_ID select_scenario(void)
   SCENARIO_ID SVar1;
   
   xbios(Setpalette,scenario_select_palette);
-  menu_bar(tree_2,0);
+  menu_bar(g_menu_tree,0);
   form_dial(FMD_START,0xa0,100,0,0,0,0,0x140,200);
   form_dial(FMD_GROW,0xa0,100,0,0,0,0,0x140,200);
   objc_draw(dlg_scenario_select,0,8,0,0,0x140,200);
   SVar1 = form_do(dlg_scenario_select,0);
   form_dial(FMD_SHRINK,0xa0,100,0,0,0,0,0x140,200);
-  menu_bar(tree_2,1);
+  menu_bar(g_menu_tree,1);
   form_dial(FMD_FINISH,0xa0,100,0,0,0,0,0x140,200);
   obj_deselect(dlg_scenario_select,SVar1 & 0x7fff);
   xbios(Setpalette,palette_65c86);
@@ -191,7 +191,7 @@ SCENARIO_ID load_scenario(void)
     uVar3 = 5;
     uVar4 = 0x7d3c;
     sVar2 = strlen(g_city_filename);
-    strcpy((char *)((long)&tree_2 + (long)sVar2 + 1),(char *)CONCAT22(uVar3,uVar4));
+    strcpy((char *)((long)&g_menu_tree + (long)sVar2 + 1),(char *)CONCAT22(uVar3,uVar4));
     g_auto_budget = NO;
     menu_check_item();
   }
@@ -320,14 +320,14 @@ short obj_get_next(OBJECT *tree,short obj)
 void menu_enable_item(MENU_ITEM item)
 
 {
-  obj_clr_state(tree_2,item,8);
+  obj_clr_state(g_menu_tree,item,8);
   return;
 }
 
 void menu_disable_item(MENU_ITEM item)
 
 {
-  obj_set_state(tree_2,item,8);
+  obj_set_state(g_menu_tree,item,8);
   return;
 }
 

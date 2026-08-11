@@ -10,15 +10,15 @@ void draw_budget_balance(int redraw)
   
   sVar3 = 10;
   pcVar2 = (char *)(g_tax_fund - g_total_funding_cost);
-  pvVar1 = obj_get_spec(tree_e,0x31);
+  pvVar1 = obj_get_spec(g_budget_tree,0x31);
   format_dollars((long)pvVar1,pcVar2,sVar3);
   sVar3 = 10;
   pcVar2 = (char *)((g_tax_fund + g_total_funds) - g_total_funding_cost);
-  pvVar1 = obj_get_spec(tree_e,0x33);
+  pvVar1 = obj_get_spec(g_budget_tree,0x33);
   format_dollars((long)pvVar1,pcVar2,sVar3);
   if (redraw != 0) {
-    obj_draw1(tree_e,0x31);
-    obj_draw1(tree_e,0x33);
+    obj_draw1(g_budget_tree,0x31);
+    obj_draw1(g_budget_tree,0x33);
   }
   return;
 }
@@ -34,42 +34,42 @@ void setup_budget_dialog(short mode,void *arg)
   char *buf;
   short sVar5;
   
-  tree_e = get_tree(TREE_BUDGET);
+  g_budget_tree = get_tree(TREE_BUDGET);
   sVar5 = 5;
   lVar1 = ldiv(sim_clock,0x30);
   buf = (char *)(lVar1 + 0x76c);
-  pvVar2 = obj_get_spec(tree_e,7);
+  pvVar2 = obj_get_spec(g_budget_tree,7);
   format_int_rjust((long)pvVar2,buf,sVar5);
   sVar5 = 10;
   uVar3 = (undefined2)((ulong)g_total_funds >> 0x10);
   uVar4 = (undefined2)g_total_funds;
-  pvVar2 = obj_get_spec(tree_e,0x32);
+  pvVar2 = obj_get_spec(g_budget_tree,0x32);
   format_dollars((long)pvVar2,(char *)CONCAT22(uVar3,uVar4),sVar5);
   sVar5 = 10;
   uVar3 = (undefined2)((ulong)g_tax_fund >> 0x10);
   uVar4 = (undefined2)g_tax_fund;
-  pvVar2 = obj_get_spec(tree_e,0xc);
+  pvVar2 = obj_get_spec(g_budget_tree,0xc);
   format_dollars((long)pvVar2,(char *)CONCAT22(uVar3,uVar4),sVar5);
   sVar5 = 10;
   uVar3 = (undefined2)((ulong)g_road_fund_cost >> 0x10);
   uVar4 = (undefined2)g_road_fund_cost;
-  pvVar2 = obj_get_spec(tree_e,0x28);
+  pvVar2 = obj_get_spec(g_budget_tree,0x28);
   format_dollars((long)pvVar2,(char *)CONCAT22(uVar3,uVar4),sVar5);
   sVar5 = 10;
   uVar3 = (undefined2)((ulong)g_police_fund_cost >> 0x10);
   uVar4 = (undefined2)g_police_fund_cost;
-  pvVar2 = obj_get_spec(tree_e,0x29);
+  pvVar2 = obj_get_spec(g_budget_tree,0x29);
   format_dollars((long)pvVar2,(char *)CONCAT22(uVar3,uVar4),sVar5);
   sVar5 = 10;
   uVar3 = (undefined2)((ulong)g_fire_fund_cost >> 0x10);
   uVar4 = (undefined2)g_fire_fund_cost;
-  pvVar2 = obj_get_spec(tree_e,0x2a);
+  pvVar2 = obj_get_spec(g_budget_tree,0x2a);
   format_dollars((long)pvVar2,(char *)CONCAT22(uVar3,uVar4),sVar5);
   draw_budget_balance(0);
   for (row = 0; row < 4; row = row + 1) {
     update_budget_row(row,0);
   }
-  run_window_dialog(tree_e,0x3c,arg,7);
+  run_window_dialog(g_budget_tree,0x3c,arg,7);
   return;
 }
 
@@ -849,7 +849,7 @@ void handle_menu_select(MENU_ITEM title,MENU_ITEM item)
   graf_mouse(ARROW,(void *)0x0);
   if (title == MENU_TITLE_DESK) {
     if (item == MENU_ABOUT) {
-      obj_calc_offset(tree_2,10,&rect);
+      obj_calc_offset(g_menu_tree,10,&rect);
       obj = get_tree(TREE_ABOUT);
       run_window_dialog(obj,0x3c,&rect,7);
     }
@@ -882,7 +882,7 @@ void handle_menu_select(MENU_ITEM title,MENU_ITEM item)
     else if (item == MENU_QUIT) {
       BVar2 = confirm_save();
       if (BVar2 != NO) {
-        menu_tnormal(tree_2,4,YES);
+        menu_tnormal(g_menu_tree,4,YES);
         task_shutdown();
         task_yield(CONCAT22(0xffff,in_stack_ffffffee));
       }
@@ -905,7 +905,7 @@ void handle_menu_select(MENU_ITEM title,MENU_ITEM item)
       }
     }
     else if (item == MENU_SPEED) {
-      obj_calc_offset(tree_2,0x20,&rect);
+      obj_calc_offset(g_menu_tree,0x20,&rect);
       obj = get_tree(TREE_SELECT_SPEED);
       obj_select(obj,6 - g_sim_speed);
       sVar1 = run_window_dialog(obj,0x3c,&rect,7);
@@ -940,44 +940,44 @@ void handle_menu_select(MENU_ITEM title,MENU_ITEM item)
     }
     else if (item == MENU_DISABLE_DISASTERS) {
       g_disasters_disabled = g_disasters_disabled ^ YES;
-      menu_icheck(tree_2,MENU_DISABLE_DISASTERS,g_disasters_disabled);
+      menu_icheck(g_menu_tree,MENU_DISABLE_DISASTERS,g_disasters_disabled);
     }
   }
   else if (title == MENU_TITLE_WINDOWS) {
     if (item == MENU_MAPS) {
-      obj_calc_offset(tree_2,0x2c,&rect);
+      obj_calc_offset(g_menu_tree,0x2c,&rect);
       open_window(WIN_MAPS,&rect);
     }
     else if (item == MENU_GRAPHS) {
-      obj_calc_offset(tree_2,0x2d,&rect);
+      obj_calc_offset(g_menu_tree,0x2d,&rect);
       open_window(WIN_GRAPHS,&rect);
     }
     else if (item == MENU_BUDGET) {
-      obj_calc_offset(tree_2,0x2e,&rect);
+      obj_calc_offset(g_menu_tree,0x2e,&rect);
       calc_budget_funding(1,&rect);
     }
     else if (item == MENU_EDIT) {
-      obj_calc_offset(tree_2,0x30,&rect);
+      obj_calc_offset(g_menu_tree,0x30,&rect);
       open_window(WIN_EDIT,&rect);
     }
     else if (item == MENU_EVALUATION) {
-      obj_calc_offset(tree_2,0x30,&rect);
+      obj_calc_offset(g_menu_tree,0x30,&rect);
       run_evaluation_dialog(&rect);
     }
   }
-  menu_tnormal(tree_2,title,YES);
+  menu_tnormal(g_menu_tree,title,YES);
   return;
 }
 
 void menu_check_item(void)
 
 {
-  menu_icheck(tree_2,MENU_AUTO_BULLDOZE,g_auto_bulldoze);
-  menu_icheck(tree_2,MENU_AUTO_BUDGET,g_auto_budget);
-  menu_icheck(tree_2,MENU_AUTO_GOTO,g_opt_auto_goto);
-  menu_icheck(tree_2,MENU_SOUND,g_sound_enabled);
-  menu_icheck(tree_2,MENU_ANIMATE_ALL,g_opt_bg_window_update);
-  menu_icheck(tree_2,MENU_DISABLE_DISASTERS,g_disasters_disabled);
+  menu_icheck(g_menu_tree,MENU_AUTO_BULLDOZE,g_auto_bulldoze);
+  menu_icheck(g_menu_tree,MENU_AUTO_BUDGET,g_auto_budget);
+  menu_icheck(g_menu_tree,MENU_AUTO_GOTO,g_opt_auto_goto);
+  menu_icheck(g_menu_tree,MENU_SOUND,g_sound_enabled);
+  menu_icheck(g_menu_tree,MENU_ANIMATE_ALL,g_opt_bg_window_update);
+  menu_icheck(g_menu_tree,MENU_DISABLE_DISASTERS,g_disasters_disabled);
   return;
 }
 
@@ -1851,38 +1851,38 @@ BOOL menu_title_normal(uint key)
     if (uVar2 < 0x21) {
       cVar1 = g_key_caps_table[key >> 8];
       if (cVar1 == 'B') {
-        menu_tnormal(tree_2,7,NO);
+        menu_tnormal(g_menu_tree,7,NO);
         handle_menu_select(MENU_TITLE_WINDOWS,MENU_BUDGET);
         return YES;
       }
       if (cVar1 == 'E') {
-        menu_tnormal(tree_2,7,NO);
+        menu_tnormal(g_menu_tree,7,NO);
         handle_menu_select(MENU_TITLE_WINDOWS,MENU_EVALUATION);
         return YES;
       }
       if (cVar1 == 'G') {
-        menu_tnormal(tree_2,7,NO);
+        menu_tnormal(g_menu_tree,7,NO);
         handle_menu_select(MENU_TITLE_WINDOWS,MENU_GRAPHS);
         return YES;
       }
       if (cVar1 == 'L') {
-        menu_tnormal(tree_2,4,NO);
+        menu_tnormal(g_menu_tree,4,NO);
         handle_menu_select(MENU_TITLE_FILE,MENU_LOAD_CITY);
         return YES;
       }
       if (cVar1 == 'M') {
-        menu_tnormal(tree_2,7,NO);
+        menu_tnormal(g_menu_tree,7,NO);
         handle_menu_select(MENU_TITLE_WINDOWS,MENU_MAPS);
         return YES;
       }
       if (cVar1 == 'P') {
-        menu_tnormal(tree_2,4,NO);
+        menu_tnormal(g_menu_tree,4,NO);
         handle_menu_select(MENU_TITLE_FILE,MENU_LOAD_SCENARIO);
         return YES;
       }
       if (cVar1 == 'S') {
-        menu_tnormal(tree_2,4,NO);
-        sVar3 = obj_is_enabled(tree_2,0x17);
+        menu_tnormal(g_menu_tree,4,NO);
+        sVar3 = obj_is_enabled(g_menu_tree,0x17);
         if (sVar3 == 0) {
           handle_menu_select(MENU_TITLE_FILE,MENU_SAVE_AS);
         }

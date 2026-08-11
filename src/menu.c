@@ -2,7 +2,7 @@
  * menu.c - Menu bar handling  (Track B reconstruction, Phase 4)
  *
  * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The GEM
- * menu bar (RSC tree 2 = tree_2): item enable/disable, the main menu-selection dispatch,
+ * menu bar (RSC tree 2 = g_menu_tree): item enable/disable, the main menu-selection dispatch,
  * and the keyboard shortcut / cheat-code handler.  AES via the GEMFAST wrappers.
  * Sozobon C: int = 16-bit.
  */
@@ -10,9 +10,9 @@
 
 /* Grey out / re-enable a menu entry (OS_DISABLED on the menu tree). */
 void menu_enable_item(item)
-MENU_ITEM item;  { obj_clr_state(tree_2, item, OS_DISABLED); }
+MENU_ITEM item;  { obj_clr_state(g_menu_tree, item, OS_DISABLED); }
 void menu_disable_item(item)
-MENU_ITEM item; { obj_set_state(tree_2, item, OS_DISABLED); }
+MENU_ITEM item; { obj_set_state(g_menu_tree, item, OS_DISABLED); }
 
 /* Act on a menu selection (title, item) and un-highlight the menu title afterwards. */
 void handle_menu_select(title, item)
@@ -27,7 +27,7 @@ MENU_ITEM item;
     switch (title) {
     case MENU_TITLE_DESK:
         if (item == MENU_ABOUT) {
-            obj_calc_offset(tree_2, 10, &rect);
+            obj_calc_offset(g_menu_tree, 10, &rect);
             run_window_dialog(get_tree(TREE_ABOUT), 0x3c, &rect, 7);
         }
         break;
@@ -41,7 +41,7 @@ MENU_ITEM item;
         case MENU_SAVE_AS:       save_city(NULL); break;
         case MENU_QUIT:
             if (confirm_save() != NO) {
-                menu_tnormal(tree_2, MENU_TITLE_FILE, YES);
+                menu_tnormal(g_menu_tree, MENU_TITLE_FILE, YES);
                 task_shutdown();
                 task_yield(-1);                          /* never returns after shutdown */
             }
@@ -60,7 +60,7 @@ MENU_ITEM item;
             break;
         case MENU_SPEED: {
             short picked;
-            obj_calc_offset(tree_2, 0x20, &rect);
+            obj_calc_offset(g_menu_tree, 0x20, &rect);
             tree = get_tree(TREE_SELECT_SPEED);
             obj_select(tree, 6 - g_sim_speed);           /* preselect the current speed */
             picked = run_window_dialog(tree, 0x3c, &rect, 7);
@@ -83,23 +83,23 @@ MENU_ITEM item;
         case MENU_MONSTER:    disaster_request |= DISASTER_MONSTER; break;
         case MENU_DISABLE_DISASTERS:
             g_disasters_disabled ^= YES;
-            menu_icheck(tree_2, MENU_DISABLE_DISASTERS, g_disasters_disabled);
+            menu_icheck(g_menu_tree, MENU_DISABLE_DISASTERS, g_disasters_disabled);
             break;
         }
         break;
 
     case MENU_TITLE_WINDOWS:
         switch (item) {
-        case MENU_MAPS:       obj_calc_offset(tree_2, 0x2c, &rect); open_window(WIN_MAPS, &rect); break;
-        case MENU_GRAPHS:     obj_calc_offset(tree_2, 0x2d, &rect); open_window(WIN_GRAPHS, &rect); break;
-        case MENU_BUDGET:     obj_calc_offset(tree_2, 0x2e, &rect); calc_budget_funding(1, &rect); break;
-        case MENU_EDIT:       obj_calc_offset(tree_2, 0x30, &rect); open_window(WIN_EDIT, &rect); break;
-        case MENU_EVALUATION: obj_calc_offset(tree_2, 0x30, &rect); run_evaluation_dialog(&rect); break;
+        case MENU_MAPS:       obj_calc_offset(g_menu_tree, 0x2c, &rect); open_window(WIN_MAPS, &rect); break;
+        case MENU_GRAPHS:     obj_calc_offset(g_menu_tree, 0x2d, &rect); open_window(WIN_GRAPHS, &rect); break;
+        case MENU_BUDGET:     obj_calc_offset(g_menu_tree, 0x2e, &rect); calc_budget_funding(1, &rect); break;
+        case MENU_EDIT:       obj_calc_offset(g_menu_tree, 0x30, &rect); open_window(WIN_EDIT, &rect); break;
+        case MENU_EVALUATION: obj_calc_offset(g_menu_tree, 0x30, &rect); run_evaluation_dialog(&rect); break;
         }
         break;
     }
 
-    menu_tnormal(tree_2, title, YES);                    /* un-highlight the title */
+    menu_tnormal(g_menu_tree, title, YES);                    /* un-highlight the title */
 }
 
 /* Keyboard shortcuts: Ctrl+letter menu commands, '0'..'3' sim speed, and the "MONEY"
@@ -112,15 +112,15 @@ uint key;
     if (ch != 0) {
         if (ch < 0x21) {                                 /* Ctrl+letter menu shortcut */
             switch (g_key_caps_table[key >> 8]) {
-            case 'B': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_BUDGET); return YES;
-            case 'E': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_EVALUATION); return YES;
-            case 'G': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_GRAPHS); return YES;
-            case 'M': menu_tnormal(tree_2, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_MAPS); return YES;
-            case 'L': menu_tnormal(tree_2, 4, NO); handle_menu_select(MENU_TITLE_FILE, MENU_LOAD_CITY); return YES;
-            case 'P': menu_tnormal(tree_2, 4, NO); handle_menu_select(MENU_TITLE_FILE, MENU_LOAD_SCENARIO); return YES;
+            case 'B': menu_tnormal(g_menu_tree, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_BUDGET); return YES;
+            case 'E': menu_tnormal(g_menu_tree, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_EVALUATION); return YES;
+            case 'G': menu_tnormal(g_menu_tree, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_GRAPHS); return YES;
+            case 'M': menu_tnormal(g_menu_tree, 7, NO); handle_menu_select(MENU_TITLE_WINDOWS, MENU_MAPS); return YES;
+            case 'L': menu_tnormal(g_menu_tree, 4, NO); handle_menu_select(MENU_TITLE_FILE, MENU_LOAD_CITY); return YES;
+            case 'P': menu_tnormal(g_menu_tree, 4, NO); handle_menu_select(MENU_TITLE_FILE, MENU_LOAD_SCENARIO); return YES;
             case 'S':
-                menu_tnormal(tree_2, 4, NO);
-                if (obj_is_enabled(tree_2, 0x17) == 0)   /* no current filename -> Save As */
+                menu_tnormal(g_menu_tree, 4, NO);
+                if (obj_is_enabled(g_menu_tree, 0x17) == 0)   /* no current filename -> Save As */
                     handle_menu_select(MENU_TITLE_FILE, MENU_SAVE_AS);
                 else
                     handle_menu_select(MENU_TITLE_FILE, MENU_SAVE);

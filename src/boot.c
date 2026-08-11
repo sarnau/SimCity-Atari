@@ -70,7 +70,7 @@ APP_INIT_STATE gem_init()
     if (create_window(WIN_BUDGET, 0, get_tree(TREE_BUDGET), NULL) == 0)
         return win_fail(GEM_INIT_ERR_BUDGET_WIN);
 
-    tree_2 = get_tree(TREE_MENU);
+    g_menu_tree = get_tree(TREE_MENU);
     wind_set(0, WF_NEWDESK, &g_newdesk_object, 0, 0);    /* install our desktop background */
     graf_mouse(ARROW, NULL);
     wind_update(END_UPDATE);
@@ -191,7 +191,7 @@ uint run_title_screen()
     objc_draw(dlg_title_screen, 0, 8, 0, 0, 0x140, 200);
     sel = form_do(dlg_title_screen, 0);
     form_dial(FMD_SHRINK, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
-    menu_bar(tree_2, 1);                                     /* restore the game menu bar */
+    menu_bar(g_menu_tree, 1);                                     /* restore the game menu bar */
     form_dial(FMD_FINISH, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
     obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
     xbios(Setpalette, palette_65c86);                        /* back to the game palette */

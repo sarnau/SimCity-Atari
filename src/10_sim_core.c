@@ -345,7 +345,7 @@ APP_INIT_STATE gem_init(void)
                 state = GEM_INIT_ERR_BUDGET_WIN;
               }
               else {
-                tree_2 = get_tree(TREE_MENU);
+                g_menu_tree = get_tree(TREE_MENU);
                 wind_set(0,WF_NEWDESK,&g_newdesk_object,0,0);
                 graf_mouse(ARROW,(void *)0x0);
                 wind_update(END_UPDATE);
@@ -6179,19 +6179,19 @@ void update_budget_row(int row,int redraw)
     sVar7 = 10;
     uVar3 = (undefined2)((ulong)*(undefined4 *)(psVar1 + 2) >> 0x10);
     uVar4 = (undefined2)*(undefined4 *)(psVar1 + 2);
-    pvVar2 = obj_get_spec(tree_e,*psVar1);
+    pvVar2 = obj_get_spec(g_budget_tree,*psVar1);
     format_dollars((long)pvVar2,(char *)CONCAT22(uVar3,uVar4),sVar7);
     if (redraw != 0) {
-      obj_draw1(tree_e,*psVar1);
+      obj_draw1(g_budget_tree,*psVar1);
     }
   }
   sVar7 = 3;
   iVar6 = psVar1[6];
   iVar5 = iVar6 >> 0xf;
-  pvVar2 = obj_get_spec(tree_e,psVar1[1]);
+  pvVar2 = obj_get_spec(g_budget_tree,psVar1[1]);
   format_int_rjust((long)pvVar2,(char *)CONCAT22(iVar5,iVar6),sVar7);
   if (redraw != 0) {
-    obj_draw1(tree_e,psVar1[1]);
+    obj_draw1(g_budget_tree,psVar1[1]);
   }
   return;
 }

@@ -645,7 +645,7 @@ extern byte g_task_old_conterm;   /* 0x00072ee2 */
 extern short g_old_kbrate;   /* 0x00072ee4 */
 extern void * g_task_old_vbl;   /* 0x00072ee6 */
 extern short g_old_palette[16];   /* 0x00072eea */
-extern OBJECT * tree_e;   /* 0x00072f0a */
+extern OBJECT * g_budget_tree;   /* 0x00072f0a */
 extern long g_total_funding_cost;   /* 0x00072f0e */
 extern short g_map_view_box_shown;   /* 0x00072f12 */
 extern long g_title_last_funds;   /* 0x00072f14 */
@@ -715,14 +715,14 @@ extern SPRITE_DIR8 g_ship_new_dir;   /* 0x00072fca */
 extern void * aes_pblock[6];   /* 0x00072fcc */
 extern short aes_contrl[5];   /* 0x00072fe4 */
 extern short aes_global[15];   /* 0x00072fee */
-extern OBJECT * tree_2;   /* 0x0007300c */
+extern OBJECT * g_menu_tree;   /* 0x0007300c */
 extern char g_city_filename[82];   /* 0x00073010 */
 extern BOOL g_auto_budget;   /* 0x00073062 */
 extern WINDOW g_window_table[4];   /* 0x00073064 */
 extern WINDOW g_windows[4];   /* 0x00073064 */
 extern short g_win_handle0;   /* 0x00073066 */
 extern BOOL g_win_isopen0;   /* 0x00073068 */
-extern OBJECT * g_win_tree0;   /* 0x0007307a */
+extern OBJECT * g_window0_tree;   /* 0x0007307a */
 extern short gl_vdi_handle;   /* 0x000730e4 */
 extern short gl_apid;   /* 0x000730e6 */
 extern GRECT g_desk_area;   /* 0x000730e8 */
