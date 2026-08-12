@@ -107,7 +107,10 @@ def sval(a, t):
         lit = cstr_at(v)
         return lit if lit is not None else resolve(v)
     if t.endswith('*') or t in ("void *","code"):    # other pointer
-        return resolve(rdint(mem(a,4), False))
+        r = resolve(rdint(mem(a,4), False))
+        if t == "void *" and r != "0" and not r.startswith("(void*)"):
+            r = "(void*)" + r                          # K&R needs the explicit void* cast
+        return r
     if t == "float":
         return ffp(mem(a,4))
     if t in ELEM:                                    # scalar

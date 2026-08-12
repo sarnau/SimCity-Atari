@@ -670,7 +670,7 @@ extern short g_crime_map_ready;   /* 0x000735a4 */
 extern short g_police_map_ready;   /* 0x000735a6 */
 extern short g_dynamic_map_ready;   /* 0x000735a8 */
 extern short total_pop_census;   /* 0x000735aa */
-extern short * map_col_ptrs[120];   /* 0x000735ac */
+extern TILE_TYPE * map_col_ptrs[120];   /* 0x000735ac */
 extern short sim_x;   /* 0x0007378c */
 extern short sim_y;   /* 0x0007378e */
 extern TILE_TYPE g_cur_tile_raw;   /* 0x00073790 */
@@ -804,7 +804,7 @@ extern byte city_file_buffer[27120];   /* 0x00075c64 */
 extern byte g_map_tem[3000];   /* 0x00075fcc - 60x50 smooth scratch */
 extern byte g_map_tem2[3000];   /* 0x00076f6c - 60x50 smooth scratch */
 extern byte g_terrain_mem2[750];   /* 0x00077f0c - 30x25 terrain */
-extern short sim_map[12000];   /* 0x0007c654 */
+extern TILE_TYPE sim_map[12000];   /* 0x0007c654 */
 extern TASK task_tcb_array[5];   /* 0x00082428 */
 extern TASK_TIMER task_timer_table[5];   /* 0x00082478 */
 extern long task_stack_top;   /* 0x000824a0 */

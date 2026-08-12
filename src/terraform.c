@@ -252,13 +252,13 @@ void do_trees()
    and small rivers before smoothing and planting trees. */
 void make_island()
 {
-    short *p;
+    TILE_TYPE *p;
     int x, y;
 
     memsetw(map_col_ptrs[0], RIVER, 12000);         /* whole map to water */
     p = map_col_ptrs[5] + 5;                         /* carve the dirt interior (5..0x72, 5..0x5e) */
     for (x = 5; x < 115; x++) {
-        short *q = p;
+        TILE_TYPE *q = p;
         for (y = 5; y < 95; y++)
             *q++ = DIRT;
         p += 100;

@@ -3310,7 +3310,7 @@ SPRITE_FRAME * sprite_monster_frames[17] = { (SPRITE_FRAME *)16, &sprite_monster
    NOT a pointer), then one SPRITE_FRAME*[] per sprite type indexed by SPRITE_TYPE (1..7).  Each
    of those frame tables is likewise count-prefixed: [0] = frame count, then the SPRITE_FRAME
    pointers (so draw_sprite's frames[frame] uses 1-based frame numbers). */
-void * g_sprite_table[9] = { (void *)8, sprite_train_frames, sprite_helicopter_frames, sprite_airplane_frames, sprite_ship_frames, sprite_monster_frames, sprite_tornado_frames, sprite_explosion_frames, 0 };
+void * g_sprite_table[9] = { (void *)8, (void*)sprite_train_frames, (void*)sprite_helicopter_frames, (void*)sprite_airplane_frames, (void*)sprite_ship_frames, (void*)sprite_monster_frames, (void*)sprite_tornado_frames, (void*)sprite_explosion_frames, 0 };
 
 /* Atari ST hardware palette words (0x0RGB, each nibble a 0..7 channel). */
 short game_palette[16] = {

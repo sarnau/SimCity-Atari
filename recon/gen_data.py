@@ -196,6 +196,8 @@ for a, n, t in sorted(globs):
                     data_out.append("%s %s = %s;" % (t, n, lits[0]))
                 continue
         vals = [resolve(v) for v in ptrs]
+        if base.replace(' ', '') == 'void*':          # K&R needs the explicit void* cast
+            vals = [v if (v == '0' or v.startswith('(void*)')) else '(void*)' + v for v in vals]
         if m:
             data_out.append("%s %s%s = { %s };" % (base, n, dimstr, ", ".join(vals)))
         else:

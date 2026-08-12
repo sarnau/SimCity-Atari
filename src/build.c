@@ -206,7 +206,7 @@ BOOL ask_type;
                 if (sel == 0 || sel == 4)
                     g_current_tool = TOOL_COAL;
             }
-            main_window_tree[0x12].ob_spec = g_tool_preview_ptrs[g_current_tool];   /* cursor preview */
+            main_window_tree[0x12].ob_spec = (void *)g_tool_preview_ptrs[g_current_tool];   /* cursor preview */
             obj_draw1(main_window_tree, 0x12);
             if (g_current_tool != TOOL_QUERY) {      /* light up the palette button */
                 short obj;

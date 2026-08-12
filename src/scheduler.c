@@ -38,7 +38,7 @@ void *entry;
     if (queue_mode == TASK_ENQUEUED) {                       /* block on a wait-queue */
         TASK_QUEUE *q;                                       /* the wait-queue arrives in reg A4 */
         q->tasks[q->count++] = task;
-        task->wait_obj = q;
+        task->wait_obj = (void *)q;
         task->reserved = 0;
         task->state = TASK_BLOCKED;
     } else if (start_delay == -1) {                          /* created but not scheduled */
@@ -66,7 +66,7 @@ long ticks;
     t->countdown = ticks;
     t->task = task;
     task->state = TASK_SLEEPING;
-    task->wait_obj = t;
+    task->wait_obj = (void *)t;
 }
 
 /* Park the current task (sleep for `delay` VBLs, or suspend if delay == -1) and hand the
@@ -85,7 +85,7 @@ long delay;
             ;
         t->task = self;
         t->countdown = delay;
-        self->wait_obj = t;
+        self->wait_obj = (void *)t;
     }
     self->retval = 0;
     task_tcb_array[0].state = TASK_RUNNING;                  /* the scheduler runs next */
@@ -171,7 +171,7 @@ short do_save_state;
 
     ssp = Super(0);                                   /* enter supervisor mode */
     g_is_pal = (vid_sync_mode & 2) != 0;             /* Shifter sync: 50Hz PAL vs 60Hz NTSC */
-    q = _vblqueue;
+    q = (ulong *)_vblqueue;
     n = nvbls;
 
     if (do_save_state == 0) {                         /* --- uninstall --- */

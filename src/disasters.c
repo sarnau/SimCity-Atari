@@ -177,7 +177,7 @@ void do_rad_tile()
    per column relative to the reported (x,y). */
 void make_meltdown()
 {
-    short *p = map_col_ptrs[0];                       /* sim_map is contiguous, column-major */
+    TILE_TYPE *p = map_col_ptrs[0];                   /* sim_map is contiguous, column-major */
     int x, y;
 
     for (x = 0; x <= 118; x++)

@@ -97,7 +97,7 @@ GRECT *rect;
     format_int_rjust(obj_get_spec(tree, 0xd), votes_no, 3);                   /* % disapprove */
 
     for (i = 0; i < 4; i++) {                            /* the four most-cited problems */
-        TEDINFO *ted = tree[eval_problem_obj_idx[i]].ob_spec;
+        TEDINFO *ted = (TEDINFO *)tree[eval_problem_obj_idx[i]].ob_spec;
         int prob = g_problem_order[i];
         int votes = g_problem_votes[prob];
 

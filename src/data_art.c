@@ -4,19 +4,19 @@
 
 /* cross-file: the DATA-segment gap fillers live in data_gaps.c */
 
-IMAGE_DRAW_PARAM title_screen_mfdb = { { title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_DRAW_PARAM title_screen_param = { { title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK title_screen_userblk = { ud_draw_image, &title_screen_param };
+IMAGE_DRAW_PARAM title_screen_mfdb = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_DRAW_PARAM title_screen_param = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK title_screen_userblk = { (void*)ud_draw_image, &title_screen_param };
 OBJECT dlg_title_screen[4] = {
-    { -1, 1, 3, 24, 0, 0, &title_screen_userblk, 0, 0, 320, 200 },
+    { -1, 1, 3, 24, 0, 0, (void*)&title_screen_userblk, 0, 0, 320, 200 },
     { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },
     { 3, -1, -1, 25, 5, 0, (void*)0x1100, 64, 123, 87, 11 },
     { 0, -1, -1, 25, 37, 0, (void*)0x1100, 156, 123, 87, 11 }
 };
-IMAGE_DRAW_PARAM scenario_select_param = { { scenario_select_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK scenario_select_userblk = { ud_draw_image, &scenario_select_param };
+IMAGE_DRAW_PARAM scenario_select_param = { { (void*)scenario_select_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK scenario_select_userblk = { (void*)ud_draw_image, &scenario_select_param };
 OBJECT dlg_scenario_select[9] = {
-    { -1, 1, 8, 24, 0, 0, &scenario_select_userblk, 0, 0, 320, 200 },
+    { -1, 1, 8, 24, 0, 0, (void*)&scenario_select_userblk, 0, 0, 320, 200 },
     { 2, -1, -1, 25, 5, 0, (void*)0x1100, 3, 36, 74, 77 },
     { 3, -1, -1, 25, 5, 0, (void*)0x1100, 83, 36, 74, 77 },
     { 4, -1, -1, 25, 5, 0, (void*)0x1100, 163, 36, 74, 77 },
@@ -33,84 +33,84 @@ float road_cost_levels[3] = { 0.7, 0.9, 1.2 };
 float tax_income_levels[3] = { 1.4, 1.2, 0.8 };
 CITY_HEADER cityfile_header = { 13, { 67, 73, 84, 89, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 67, 73, 84, 89, 77, 67, 82, 80 }, { 1, 0, 0, 0, 0, 0, 0, 0, 136, 0, 0, 0, 105, 240, 0, 0, 0, 0, 159, 229, 228, 0, 159, 242, 105, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
 CITY_SECTION cityfile_table[10] = {
-    { &cityfile_header, 128 },
-    { hist_res, 480 },
-    { hist_com, 480 },
-    { hist_ind, 480 },
-    { hist_crime, 480 },
-    { hist_pollution, 480 },
-    { hist_money, 480 },
-    { &misc_state, 240 },
-    { sim_map, 24000 },
+    { (void*)&cityfile_header, 128 },
+    { (void*)hist_res, 480 },
+    { (void*)hist_com, 480 },
+    { (void*)hist_ind, 480 },
+    { (void*)hist_crime, 480 },
+    { (void*)hist_pollution, 480 },
+    { (void*)hist_money, 480 },
+    { (void*)&misc_state, 240 },
+    { (void*)sim_map, 24000 },
     { 0, 0 }
 };
-IMAGE_DRAW_PARAM tool_bulldozer_btn_param = { { tool_bulldozer_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_bulldozer_btn_userblk = { ud_draw_image, &tool_bulldozer_btn_param };
-IMAGE_DRAW_PARAM tool_road_btn_param = { { tool_road_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_road_btn_userblk = { ud_draw_image, &tool_road_btn_param };
-IMAGE_DRAW_PARAM tool_power_btn_param = { { tool_power_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_power_btn_userblk = { ud_draw_image, &tool_power_btn_param };
-IMAGE_DRAW_PARAM tool_rail_btn_param = { { tool_rail_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_rail_btn_userblk = { ud_draw_image, &tool_rail_btn_param };
-IMAGE_DRAW_PARAM tool_park_btn_param = { { tool_park_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_park_btn_userblk = { ud_draw_image, &tool_park_btn_param };
-IMAGE_DRAW_PARAM tool_residential_btn_param = { { tool_residential_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_residential_btn_userblk = { ud_draw_image, &tool_residential_btn_param };
-IMAGE_DRAW_PARAM tool_commercial_btn_param = { { tool_commercial_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_commercial_btn_userblk = { ud_draw_image, &tool_commercial_btn_param };
-IMAGE_DRAW_PARAM tool_industrial_btn_param = { { tool_industrial_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_industrial_btn_userblk = { ud_draw_image, &tool_industrial_btn_param };
-IMAGE_DRAW_PARAM tool_police_btn_param = { { tool_police_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_police_btn_userblk = { ud_draw_image, &tool_police_btn_param };
-IMAGE_DRAW_PARAM tool_fire_btn_param = { { tool_fire_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_fire_btn_userblk = { ud_draw_image, &tool_fire_btn_param };
-IMAGE_DRAW_PARAM tool_stadium_btn_param = { { tool_stadium_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_stadium_btn_userblk = { ud_draw_image, &tool_stadium_btn_param };
-IMAGE_DRAW_PARAM tool_nuclear_btn_param = { { tool_nuclear_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_nuclear_btn_userblk = { ud_draw_image, &tool_nuclear_btn_param };
-IMAGE_DRAW_PARAM tool_seaport_btn_param = { { tool_seaport_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_seaport_btn_userblk = { ud_draw_image, &tool_seaport_btn_param };
-IMAGE_DRAW_PARAM tool_airport_btn_param = { { tool_airport_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK tool_airport_btn_userblk = { ud_draw_image, &tool_airport_btn_param };
-IMAGE_DRAW_PARAM mainwin_corner_param = { { mainwin_corner_pixels, 16, 10, 1, 0, 4, 0, 0, 0 }, 7, 0 };
-IMAGE_USERBLK mainwin_corner_userblk = { ud_draw_image, &mainwin_corner_param };
-IMAGE_DRAW_PARAM rci_graph_param = { { rci_graph_pixels, 64, 34, 4, 0, 4, 0, 0, 0 }, 7, 0 };
-IMAGE_USERBLK rci_graph_userblk = { ud_draw_image, &rci_graph_param };
-IMAGE_DRAW_PARAM tool_bulldozer_param = { { tool_bulldozer_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_bulldozer_userblk = { ud_draw_image, &tool_bulldozer_param };
-IMAGE_DRAW_PARAM tool_road_param = { { tool_road_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_road_userblk = { ud_draw_image, &tool_road_param };
-IMAGE_DRAW_PARAM tool_power_param = { { tool_power_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_power_userblk = { ud_draw_image, &tool_power_param };
-IMAGE_DRAW_PARAM tool_rail_param = { { tool_rail_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_rail_userblk = { ud_draw_image, &tool_rail_param };
-IMAGE_DRAW_PARAM tool_park_param = { { tool_park_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_park_userblk = { ud_draw_image, &tool_park_param };
-IMAGE_DRAW_PARAM tool_residential_param = { { tool_residential_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_residential_userblk = { ud_draw_image, &tool_residential_param };
-IMAGE_DRAW_PARAM tool_commercial_param = { { tool_commercial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_commercial_userblk = { ud_draw_image, &tool_commercial_param };
-IMAGE_DRAW_PARAM tool_industrial_param = { { tool_industrial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_industrial_userblk = { ud_draw_image, &tool_industrial_param };
-IMAGE_DRAW_PARAM tool_police_param = { { tool_police_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_police_userblk = { ud_draw_image, &tool_police_param };
-IMAGE_DRAW_PARAM tool_fire_param = { { tool_fire_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_fire_userblk = { ud_draw_image, &tool_fire_param };
-IMAGE_DRAW_PARAM tool_stadium_param = { { tool_stadium_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_stadium_userblk = { ud_draw_image, &tool_stadium_param };
-IMAGE_DRAW_PARAM tool_nuclear_param = { { tool_nuclear_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_nuclear_userblk = { ud_draw_image, &tool_nuclear_param };
-IMAGE_DRAW_PARAM tool_seaport_param = { { tool_seaport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_seaport_userblk = { ud_draw_image, &tool_seaport_param };
-IMAGE_DRAW_PARAM tool_airport_param = { { tool_airport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_airport_userblk = { ud_draw_image, &tool_airport_param };
-IMAGE_DRAW_PARAM tool_coal_param = { { tool_coal_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_coal_userblk = { ud_draw_image, &tool_coal_param };
-IMAGE_DRAW_PARAM tool_query_param = { { tool_query_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK tool_query_userblk = { ud_draw_image, &tool_query_param };
-IMAGE_DRAW_PARAM g_map_mfdb = { { map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_DRAW_PARAM map_view_param = { { map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK map_view_userblk = { ud_draw_image, &map_view_param };
+IMAGE_DRAW_PARAM tool_bulldozer_btn_param = { { (void*)tool_bulldozer_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_bulldozer_btn_userblk = { (void*)ud_draw_image, &tool_bulldozer_btn_param };
+IMAGE_DRAW_PARAM tool_road_btn_param = { { (void*)tool_road_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_road_btn_userblk = { (void*)ud_draw_image, &tool_road_btn_param };
+IMAGE_DRAW_PARAM tool_power_btn_param = { { (void*)tool_power_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_power_btn_userblk = { (void*)ud_draw_image, &tool_power_btn_param };
+IMAGE_DRAW_PARAM tool_rail_btn_param = { { (void*)tool_rail_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_rail_btn_userblk = { (void*)ud_draw_image, &tool_rail_btn_param };
+IMAGE_DRAW_PARAM tool_park_btn_param = { { (void*)tool_park_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_park_btn_userblk = { (void*)ud_draw_image, &tool_park_btn_param };
+IMAGE_DRAW_PARAM tool_residential_btn_param = { { (void*)tool_residential_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_residential_btn_userblk = { (void*)ud_draw_image, &tool_residential_btn_param };
+IMAGE_DRAW_PARAM tool_commercial_btn_param = { { (void*)tool_commercial_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_commercial_btn_userblk = { (void*)ud_draw_image, &tool_commercial_btn_param };
+IMAGE_DRAW_PARAM tool_industrial_btn_param = { { (void*)tool_industrial_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_industrial_btn_userblk = { (void*)ud_draw_image, &tool_industrial_btn_param };
+IMAGE_DRAW_PARAM tool_police_btn_param = { { (void*)tool_police_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_police_btn_userblk = { (void*)ud_draw_image, &tool_police_btn_param };
+IMAGE_DRAW_PARAM tool_fire_btn_param = { { (void*)tool_fire_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_fire_btn_userblk = { (void*)ud_draw_image, &tool_fire_btn_param };
+IMAGE_DRAW_PARAM tool_stadium_btn_param = { { (void*)tool_stadium_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_stadium_btn_userblk = { (void*)ud_draw_image, &tool_stadium_btn_param };
+IMAGE_DRAW_PARAM tool_nuclear_btn_param = { { (void*)tool_nuclear_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_nuclear_btn_userblk = { (void*)ud_draw_image, &tool_nuclear_btn_param };
+IMAGE_DRAW_PARAM tool_seaport_btn_param = { { (void*)tool_seaport_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_seaport_btn_userblk = { (void*)ud_draw_image, &tool_seaport_btn_param };
+IMAGE_DRAW_PARAM tool_airport_btn_param = { { (void*)tool_airport_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK tool_airport_btn_userblk = { (void*)ud_draw_image, &tool_airport_btn_param };
+IMAGE_DRAW_PARAM mainwin_corner_param = { { (void*)mainwin_corner_pixels, 16, 10, 1, 0, 4, 0, 0, 0 }, 7, 0 };
+IMAGE_USERBLK mainwin_corner_userblk = { (void*)ud_draw_image, &mainwin_corner_param };
+IMAGE_DRAW_PARAM rci_graph_param = { { (void*)rci_graph_pixels, 64, 34, 4, 0, 4, 0, 0, 0 }, 7, 0 };
+IMAGE_USERBLK rci_graph_userblk = { (void*)ud_draw_image, &rci_graph_param };
+IMAGE_DRAW_PARAM tool_bulldozer_param = { { (void*)tool_bulldozer_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_bulldozer_userblk = { (void*)ud_draw_image, &tool_bulldozer_param };
+IMAGE_DRAW_PARAM tool_road_param = { { (void*)tool_road_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_road_userblk = { (void*)ud_draw_image, &tool_road_param };
+IMAGE_DRAW_PARAM tool_power_param = { { (void*)tool_power_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_power_userblk = { (void*)ud_draw_image, &tool_power_param };
+IMAGE_DRAW_PARAM tool_rail_param = { { (void*)tool_rail_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_rail_userblk = { (void*)ud_draw_image, &tool_rail_param };
+IMAGE_DRAW_PARAM tool_park_param = { { (void*)tool_park_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_park_userblk = { (void*)ud_draw_image, &tool_park_param };
+IMAGE_DRAW_PARAM tool_residential_param = { { (void*)tool_residential_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_residential_userblk = { (void*)ud_draw_image, &tool_residential_param };
+IMAGE_DRAW_PARAM tool_commercial_param = { { (void*)tool_commercial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_commercial_userblk = { (void*)ud_draw_image, &tool_commercial_param };
+IMAGE_DRAW_PARAM tool_industrial_param = { { (void*)tool_industrial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_industrial_userblk = { (void*)ud_draw_image, &tool_industrial_param };
+IMAGE_DRAW_PARAM tool_police_param = { { (void*)tool_police_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_police_userblk = { (void*)ud_draw_image, &tool_police_param };
+IMAGE_DRAW_PARAM tool_fire_param = { { (void*)tool_fire_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_fire_userblk = { (void*)ud_draw_image, &tool_fire_param };
+IMAGE_DRAW_PARAM tool_stadium_param = { { (void*)tool_stadium_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_stadium_userblk = { (void*)ud_draw_image, &tool_stadium_param };
+IMAGE_DRAW_PARAM tool_nuclear_param = { { (void*)tool_nuclear_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_nuclear_userblk = { (void*)ud_draw_image, &tool_nuclear_param };
+IMAGE_DRAW_PARAM tool_seaport_param = { { (void*)tool_seaport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_seaport_userblk = { (void*)ud_draw_image, &tool_seaport_param };
+IMAGE_DRAW_PARAM tool_airport_param = { { (void*)tool_airport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_airport_userblk = { (void*)ud_draw_image, &tool_airport_param };
+IMAGE_DRAW_PARAM tool_coal_param = { { (void*)tool_coal_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_coal_userblk = { (void*)ud_draw_image, &tool_coal_param };
+IMAGE_DRAW_PARAM tool_query_param = { { (void*)tool_query_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK tool_query_userblk = { (void*)ud_draw_image, &tool_query_param };
+IMAGE_DRAW_PARAM g_map_mfdb = { { (void*)map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_DRAW_PARAM map_view_param = { { (void*)map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK map_view_userblk = { (void*)ud_draw_image, &map_view_param };
 /* TEDINFO for the main window's scrolling message-ticker boxtext (main_window_tree[20],
    a G_BOXTEXT).  te_ptext is the live ticker buffer; template/valid are empty. */
 TEDINFO message_ticker_ted = {
@@ -122,25 +122,25 @@ OBJECT main_window_tree[22] = {
     { -1, 1, 21, 25, 0, 0, 0, 0, 0, 304, 170 },
     { 19, 2, 18, 25, 0, 0, 0, 0, 0, 48, 168 },
     { 17, 3, 16, 25, 0, 0, 0, 0, 16, 48, 112 },
-    { 4, -1, -1, 24, 21, 0, &tool_bulldozer_btn_userblk, 0, 0, 24, 16 },
-    { 5, -1, -1, 24, 21, 0, &tool_road_btn_userblk, 24, 0, 24, 16 },
-    { 6, -1, -1, 24, 21, 0, &tool_power_btn_userblk, 0, 16, 24, 16 },
-    { 7, -1, -1, 24, 21, 0, &tool_rail_btn_userblk, 24, 16, 24, 16 },
-    { 8, -1, -1, 24, 21, 0, &tool_park_btn_userblk, 0, 32, 24, 16 },
-    { 9, -1, -1, 24, 21, 1, &tool_residential_btn_userblk, 24, 32, 24, 16 },
-    { 10, -1, -1, 24, 21, 0, &tool_commercial_btn_userblk, 0, 48, 24, 16 },
-    { 11, -1, -1, 24, 21, 0, &tool_industrial_btn_userblk, 24, 48, 24, 16 },
-    { 12, -1, -1, 24, 21, 0, &tool_police_btn_userblk, 0, 64, 24, 16 },
-    { 13, -1, -1, 24, 21, 0, &tool_fire_btn_userblk, 24, 64, 24, 16 },
-    { 14, -1, -1, 24, 21, 0, &tool_stadium_btn_userblk, 0, 80, 24, 16 },
-    { 15, -1, -1, 24, 21, 0, &tool_nuclear_btn_userblk, 24, 80, 24, 16 },
-    { 16, -1, -1, 24, 21, 0, &tool_seaport_btn_userblk, 0, 96, 24, 16 },
-    { 2, -1, -1, 24, 21, 0, &tool_airport_btn_userblk, 24, 96, 24, 16 },
-    { 18, -1, -1, 24, 0, 0, &rci_graph_userblk, 0, 128, 48, 34 },
-    { 1, -1, -1, 24, 0, 0, &tool_residential_userblk, 0, 0, 48, 16 },
-    { 20, -1, -1, 24, 0, 0, &map_view_userblk, 48, 10, 256, 160 },
-    { 21, -1, -1, 22, 0, 0, &message_ticker_ted, 56, 0, 256, 10 },
-    { 0, -1, -1, 24, 37, 0, &mainwin_corner_userblk, 48, 0, 8, 10 }
+    { 4, -1, -1, 24, 21, 0, (void*)&tool_bulldozer_btn_userblk, 0, 0, 24, 16 },
+    { 5, -1, -1, 24, 21, 0, (void*)&tool_road_btn_userblk, 24, 0, 24, 16 },
+    { 6, -1, -1, 24, 21, 0, (void*)&tool_power_btn_userblk, 0, 16, 24, 16 },
+    { 7, -1, -1, 24, 21, 0, (void*)&tool_rail_btn_userblk, 24, 16, 24, 16 },
+    { 8, -1, -1, 24, 21, 0, (void*)&tool_park_btn_userblk, 0, 32, 24, 16 },
+    { 9, -1, -1, 24, 21, 1, (void*)&tool_residential_btn_userblk, 24, 32, 24, 16 },
+    { 10, -1, -1, 24, 21, 0, (void*)&tool_commercial_btn_userblk, 0, 48, 24, 16 },
+    { 11, -1, -1, 24, 21, 0, (void*)&tool_industrial_btn_userblk, 24, 48, 24, 16 },
+    { 12, -1, -1, 24, 21, 0, (void*)&tool_police_btn_userblk, 0, 64, 24, 16 },
+    { 13, -1, -1, 24, 21, 0, (void*)&tool_fire_btn_userblk, 24, 64, 24, 16 },
+    { 14, -1, -1, 24, 21, 0, (void*)&tool_stadium_btn_userblk, 0, 80, 24, 16 },
+    { 15, -1, -1, 24, 21, 0, (void*)&tool_nuclear_btn_userblk, 24, 80, 24, 16 },
+    { 16, -1, -1, 24, 21, 0, (void*)&tool_seaport_btn_userblk, 0, 96, 24, 16 },
+    { 2, -1, -1, 24, 21, 0, (void*)&tool_airport_btn_userblk, 24, 96, 24, 16 },
+    { 18, -1, -1, 24, 0, 0, (void*)&rci_graph_userblk, 0, 128, 48, 34 },
+    { 1, -1, -1, 24, 0, 0, (void*)&tool_residential_userblk, 0, 0, 48, 16 },
+    { 20, -1, -1, 24, 0, 0, (void*)&map_view_userblk, 48, 10, 256, 160 },
+    { 21, -1, -1, 22, 0, 0, (void*)&message_ticker_ted, 56, 0, 256, 10 },
+    { 0, -1, -1, 24, 37, 0, (void*)&mainwin_corner_userblk, 48, 0, 8, 10 }
 };
 TOOL_TYPE g_current_tool = TOOL_RESIDENTIAL;
 COLOR rci_graph_color[3] = { 1, 2, 14 };
@@ -219,44 +219,44 @@ MSG_TREE_ENTRY g_msg_tree_table[21] = {
     { 8, -4 },
     { 0, 0 }
 };
-IMAGE_DRAW_PARAM mapleg_city_form_param = { { mapleg_city_form_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_city_form_userblk = { ud_draw_image, &mapleg_city_form_param };
-IMAGE_DRAW_PARAM mapleg_power_param = { { mapleg_power_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_power_userblk = { ud_draw_image, &mapleg_power_param };
-IMAGE_DRAW_PARAM mapleg_transport_param = { { mapleg_transport_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_transport_userblk = { ud_draw_image, &mapleg_transport_param };
-IMAGE_DRAW_PARAM mapleg_pop_density_param = { { mapleg_pop_density_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_pop_density_userblk = { ud_draw_image, &mapleg_pop_density_param };
-IMAGE_DRAW_PARAM mapleg_traffic_param = { { mapleg_traffic_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_traffic_userblk = { ud_draw_image, &mapleg_traffic_param };
-IMAGE_DRAW_PARAM mapleg_pollution_param = { { mapleg_pollution_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_pollution_userblk = { ud_draw_image, &mapleg_pollution_param };
-IMAGE_DRAW_PARAM mapleg_crime_param = { { mapleg_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_crime_userblk = { ud_draw_image, &mapleg_crime_param };
-IMAGE_DRAW_PARAM mapleg_land_value_param = { { mapleg_land_value_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_land_value_userblk = { ud_draw_image, &mapleg_land_value_param };
-IMAGE_DRAW_PARAM mapleg_police_param = { { mapleg_police_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK mapleg_police_userblk = { ud_draw_image, &mapleg_police_param };
-MFDB maplegend_scalebar_mfdbs[2] = { { maplegend_scale_maxmin_pixels, 32, 70, 2, 0, 4, 0, 0, 0 }, { maplegend_scale_posneg_pixels, 32, 70, 2, 0, 4, 0, 0, 0 } };
-IMAGE_DRAW_PARAM maplegend_scalebar_param = { { maplegend_scalebar_mfdbs, 32, 70, 2, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK maplegend_scalebar_userblk = { ud_draw_image, &maplegend_scalebar_param };
-IMAGE_DRAW_PARAM graph_view_param = { { g_minimap_bitmap, 128, 100, 8, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK graph_view_userblk = { ud_draw_image, &graph_view_param };
+IMAGE_DRAW_PARAM mapleg_city_form_param = { { (void*)mapleg_city_form_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_city_form_userblk = { (void*)ud_draw_image, &mapleg_city_form_param };
+IMAGE_DRAW_PARAM mapleg_power_param = { { (void*)mapleg_power_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_power_userblk = { (void*)ud_draw_image, &mapleg_power_param };
+IMAGE_DRAW_PARAM mapleg_transport_param = { { (void*)mapleg_transport_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_transport_userblk = { (void*)ud_draw_image, &mapleg_transport_param };
+IMAGE_DRAW_PARAM mapleg_pop_density_param = { { (void*)mapleg_pop_density_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_pop_density_userblk = { (void*)ud_draw_image, &mapleg_pop_density_param };
+IMAGE_DRAW_PARAM mapleg_traffic_param = { { (void*)mapleg_traffic_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_traffic_userblk = { (void*)ud_draw_image, &mapleg_traffic_param };
+IMAGE_DRAW_PARAM mapleg_pollution_param = { { (void*)mapleg_pollution_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_pollution_userblk = { (void*)ud_draw_image, &mapleg_pollution_param };
+IMAGE_DRAW_PARAM mapleg_crime_param = { { (void*)mapleg_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_crime_userblk = { (void*)ud_draw_image, &mapleg_crime_param };
+IMAGE_DRAW_PARAM mapleg_land_value_param = { { (void*)mapleg_land_value_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_land_value_userblk = { (void*)ud_draw_image, &mapleg_land_value_param };
+IMAGE_DRAW_PARAM mapleg_police_param = { { (void*)mapleg_police_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK mapleg_police_userblk = { (void*)ud_draw_image, &mapleg_police_param };
+MFDB maplegend_scalebar_mfdbs[2] = { { (void*)maplegend_scale_maxmin_pixels, 32, 70, 2, 0, 4, 0, 0, 0 }, { (void*)maplegend_scale_posneg_pixels, 32, 70, 2, 0, 4, 0, 0, 0 } };
+IMAGE_DRAW_PARAM maplegend_scalebar_param = { { (void*)maplegend_scalebar_mfdbs, 32, 70, 2, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK maplegend_scalebar_userblk = { (void*)ud_draw_image, &maplegend_scalebar_param };
+IMAGE_DRAW_PARAM graph_view_param = { { (void*)g_minimap_bitmap, 128, 100, 8, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK graph_view_userblk = { (void*)ud_draw_image, &graph_view_param };
 OBJECT map_overview_tree[14] = {
     { -1, 1, 12, 25, 0, 0, 0, 0, 0, 208, 100 },
     { 11, 2, 10, 20, 0, 0, (void*)0x111b1, 0, 0, 48, 100 },
-    { 3, -1, -1, 24, 21, 1, &mapleg_city_form_userblk, 0, 10, 24, 16 },
-    { 4, -1, -1, 24, 21, 0, &mapleg_power_userblk, 24, 10, 24, 16 },
-    { 5, -1, -1, 24, 21, 0, &mapleg_transport_userblk, 0, 26, 24, 16 },
-    { 6, -1, -1, 24, 21, 0, &mapleg_pop_density_userblk, 24, 26, 24, 16 },
-    { 7, -1, -1, 24, 21, 0, &mapleg_traffic_userblk, 0, 42, 24, 16 },
-    { 8, -1, -1, 24, 21, 0, &mapleg_pollution_userblk, 24, 42, 24, 16 },
-    { 9, -1, -1, 24, 21, 0, &mapleg_crime_userblk, 0, 58, 24, 16 },
-    { 10, -1, -1, 24, 21, 0, &mapleg_land_value_userblk, 24, 58, 24, 16 },
-    { 1, -1, -1, 24, 21, 0, &mapleg_police_userblk, 0, 74, 24, 16 },
-    { 12, -1, -1, 24, 0, 0, &graph_view_userblk, 48, 0, 120, 100 },
+    { 3, -1, -1, 24, 21, 1, (void*)&mapleg_city_form_userblk, 0, 10, 24, 16 },
+    { 4, -1, -1, 24, 21, 0, (void*)&mapleg_power_userblk, 24, 10, 24, 16 },
+    { 5, -1, -1, 24, 21, 0, (void*)&mapleg_transport_userblk, 0, 26, 24, 16 },
+    { 6, -1, -1, 24, 21, 0, (void*)&mapleg_pop_density_userblk, 24, 26, 24, 16 },
+    { 7, -1, -1, 24, 21, 0, (void*)&mapleg_traffic_userblk, 0, 42, 24, 16 },
+    { 8, -1, -1, 24, 21, 0, (void*)&mapleg_pollution_userblk, 24, 42, 24, 16 },
+    { 9, -1, -1, 24, 21, 0, (void*)&mapleg_crime_userblk, 0, 58, 24, 16 },
+    { 10, -1, -1, 24, 21, 0, (void*)&mapleg_land_value_userblk, 24, 58, 24, 16 },
+    { 1, -1, -1, 24, 21, 0, (void*)&mapleg_police_userblk, 0, 74, 24, 16 },
+    { 12, -1, -1, 24, 0, 0, (void*)&graph_view_userblk, 48, 0, 120, 100 },
     { 0, 13, 13, 20, 0, 0, (void*)0x111b1, 168, 0, 40, 100 },
-    { 12, -1, -1, 24, 160, 0, &maplegend_scalebar_userblk, 8, 15, 20, 70 }
+    { 12, -1, -1, 24, 160, 0, (void*)&maplegend_scalebar_userblk, 8, 15, 20, 70 }
 };
 MAP_VIEW_MODE g_map_view_mode = MAP_VIEW_CITY_FORM;
 MAP_LEGEND g_map_legends[11] = {
@@ -272,37 +272,37 @@ MAP_LEGEND g_map_legends[11] = {
     { "Fire Protection",    MAP_VIEW_FIRE },
     { "Population Growth",  MAP_VIEW_POP_GROWTH }
 };
-IMAGE_DRAW_PARAM graph_population_param = { { graph_population_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK graph_population_userblk = { ud_draw_image, &graph_population_param };
-IMAGE_DRAW_PARAM graph_crime_param = { { graph_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 12, 0 };
-IMAGE_USERBLK graph_crime_userblk = { ud_draw_image, &graph_crime_param };
-IMAGE_DRAW_PARAM graph_commerce_param = { { graph_commerce_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 3, 0 };
-IMAGE_USERBLK graph_commerce_userblk = { ud_draw_image, &graph_commerce_param };
-IMAGE_DRAW_PARAM graph_cashflow_param = { { graph_cashflow_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 6, 0 };
-IMAGE_USERBLK graph_cashflow_userblk = { ud_draw_image, &graph_cashflow_param };
-IMAGE_DRAW_PARAM graph_industry_param = { { graph_industry_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 13, 0 };
-IMAGE_USERBLK graph_industry_userblk = { ud_draw_image, &graph_industry_param };
-IMAGE_DRAW_PARAM graph_pollution_param = { { graph_pollution_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 5, 0 };
-IMAGE_USERBLK graph_pollution_userblk = { ud_draw_image, &graph_pollution_param };
-IMAGE_DRAW_PARAM graph_last10yr_param = { { graph_last10yr_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK graph_last10yr_userblk = { ud_draw_image, &graph_last10yr_param };
-IMAGE_DRAW_PARAM graph_last120yr_param = { { graph_last120yr_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-IMAGE_USERBLK graph_last120yr_userblk = { ud_draw_image, &graph_last120yr_param };
-IMAGE_DRAW_PARAM graph_plot_param = { { g_graph_bitmap, 128, 80, 8, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK graph_plot_userblk = { ud_draw_image, &graph_plot_param };
+IMAGE_DRAW_PARAM graph_population_param = { { (void*)graph_population_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK graph_population_userblk = { (void*)ud_draw_image, &graph_population_param };
+IMAGE_DRAW_PARAM graph_crime_param = { { (void*)graph_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 12, 0 };
+IMAGE_USERBLK graph_crime_userblk = { (void*)ud_draw_image, &graph_crime_param };
+IMAGE_DRAW_PARAM graph_commerce_param = { { (void*)graph_commerce_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 3, 0 };
+IMAGE_USERBLK graph_commerce_userblk = { (void*)ud_draw_image, &graph_commerce_param };
+IMAGE_DRAW_PARAM graph_cashflow_param = { { (void*)graph_cashflow_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 6, 0 };
+IMAGE_USERBLK graph_cashflow_userblk = { (void*)ud_draw_image, &graph_cashflow_param };
+IMAGE_DRAW_PARAM graph_industry_param = { { (void*)graph_industry_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 13, 0 };
+IMAGE_USERBLK graph_industry_userblk = { (void*)ud_draw_image, &graph_industry_param };
+IMAGE_DRAW_PARAM graph_pollution_param = { { (void*)graph_pollution_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 5, 0 };
+IMAGE_USERBLK graph_pollution_userblk = { (void*)ud_draw_image, &graph_pollution_param };
+IMAGE_DRAW_PARAM graph_last10yr_param = { { (void*)graph_last10yr_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK graph_last10yr_userblk = { (void*)ud_draw_image, &graph_last10yr_param };
+IMAGE_DRAW_PARAM graph_last120yr_param = { { (void*)graph_last120yr_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
+IMAGE_USERBLK graph_last120yr_userblk = { (void*)ud_draw_image, &graph_last120yr_param };
+IMAGE_DRAW_PARAM graph_plot_param = { { (void*)g_graph_bitmap, 128, 80, 8, 0, 4, 0, 0, 0 }, 0, 0 };
+IMAGE_USERBLK graph_plot_userblk = { (void*)ud_draw_image, &graph_plot_param };
 OBJECT graph_window_tree[12] = {
     { -1, 1, 11, 25, 0, 0, 0, 0, 0, 176, 80 },
     { 11, 2, 8, 20, 0, 0, (void*)0x111b1, 0, 0, 48, 80 },
-    { 3, -1, -1, 24, 5, 0, &graph_population_userblk, 0, 8, 24, 16 },
-    { 4, -1, -1, 24, 5, 0, &graph_crime_userblk, 24, 8, 24, 16 },
-    { 5, -1, -1, 24, 5, 0, &graph_commerce_userblk, 0, 24, 24, 16 },
-    { 6, -1, -1, 24, 5, 0, &graph_cashflow_userblk, 24, 24, 24, 16 },
-    { 7, -1, -1, 24, 5, 0, &graph_industry_userblk, 0, 40, 24, 16 },
-    { 8, -1, -1, 24, 5, 0, &graph_pollution_userblk, 24, 40, 24, 16 },
+    { 3, -1, -1, 24, 5, 0, (void*)&graph_population_userblk, 0, 8, 24, 16 },
+    { 4, -1, -1, 24, 5, 0, (void*)&graph_crime_userblk, 24, 8, 24, 16 },
+    { 5, -1, -1, 24, 5, 0, (void*)&graph_commerce_userblk, 0, 24, 24, 16 },
+    { 6, -1, -1, 24, 5, 0, (void*)&graph_cashflow_userblk, 24, 24, 24, 16 },
+    { 7, -1, -1, 24, 5, 0, (void*)&graph_industry_userblk, 0, 40, 24, 16 },
+    { 8, -1, -1, 24, 5, 0, (void*)&graph_pollution_userblk, 24, 40, 24, 16 },
     { 1, 9, 10, 25, 0, 0, 0, 0, 56, 48, 24 },
-    { 10, -1, -1, 24, 21, 1, &graph_last10yr_userblk, 0, 8, 24, 16 },
-    { 8, -1, -1, 24, 21, 0, &graph_last120yr_userblk, 24, 8, 24, 16 },
-    { 0, -1, -1, 24, 32, 0, &graph_plot_userblk, 48, 0, 128, 80 }
+    { 10, -1, -1, 24, 21, 1, (void*)&graph_last10yr_userblk, 0, 8, 24, 16 },
+    { 8, -1, -1, 24, 21, 0, (void*)&graph_last120yr_userblk, 24, 8, 24, 16 },
+    { 0, -1, -1, 24, 32, 0, (void*)&graph_plot_userblk, 48, 0, 128, 80 }
 };
 GRAPH_LABEL g_graph_labels[8] = {
     { "Population",     2 },

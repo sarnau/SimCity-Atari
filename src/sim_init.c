@@ -123,7 +123,7 @@ void sim_init_loadcity()
    bit, recompute whether it is powered.  Frameless C - no LINK frame. */
 void init_power_scan()
 {
-    short *p = map_col_ptrs[0];                       /* flat walk over sim_map */
+    TILE_TYPE *p = map_col_ptrs[0];                   /* flat walk over sim_map */
     uint x;
     int y;
 

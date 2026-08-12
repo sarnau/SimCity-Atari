@@ -69,7 +69,7 @@ void copy_protection_check_task()
         *(void **)tree[4].ob_spec = *(void **)protection_image_table[(challenge % 88) / 12];  /* row  */
         *(void **)tree[5].ob_spec = *(void **)protection_image_table[(challenge % 88) % 12];  /* col  */
 
-        input = obj_get_spec(tree, 6);
+        input = (char *)obj_get_spec(tree, 6);
         strcpy(input, "");               /* clear the answer field */
         obj_deselect(tree, run_centered_dialog(tree, 6, &g_dialog_grow_rect, 7));
         redraw_all_windows();
