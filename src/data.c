@@ -2,9 +2,6 @@
 #include "../include/simcity.h"
 
 /* cross-file: the DATA-segment gap fillers live in data_gaps.c */
-extern unsigned char data_gap_5cb8c[28];
-extern unsigned char data_gap_5efbc[158];
-extern unsigned char data_gap_5fb94[84];
 
 /* Atari ST hardware palette words, one 0x0RGB triplet per colour (each nibble a 0..7 channel). */
 short title_screen_palette[16] = {
@@ -1098,9 +1095,9 @@ byte protection_seed_table[4397] = {
     0x32, 0x4B, 0x94, 0x25, 0xA1, 0x1D, 0xE8, 0x6A, 0x58, 0x42, 0x48, 0x3B, 0x00
 };
 
-BOOL g_auto_bulldoze = 1;
+BOOL g_auto_bulldoze = YES;
 
-BOOL g_sound_enabled = 1;
+BOOL g_sound_enabled = YES;
 
 short tile_anim_next[956] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,

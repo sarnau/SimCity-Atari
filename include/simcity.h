@@ -426,6 +426,7 @@ extern IMAGE_USERBLK graph_view_userblk;   /* 0x0005ee1e */
 extern OBJECT map_overview_tree[14];   /* 0x0005ee26 */
 extern MAP_VIEW_MODE g_map_view_mode;   /* 0x0005ef76 */
 extern short g_map_view_index;   /* 0x0005ef78 */
+extern TEDINFO message_ticker_ted;   /* 0x0005cb8c */
 extern MAP_LEGEND g_map_legends[11];   /* 0x0005ef7a */
 extern ulong minimap_overlay_mask_top[16];   /* 0x0005f05a */
 extern ulong minimap_overlay_mask_bot[16];   /* 0x0005f09a */
