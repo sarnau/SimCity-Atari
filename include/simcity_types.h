@@ -594,6 +594,7 @@ typedef enum {
     INDBASE2 = 844,
     LASTINDBASE2 = 851,
     SMOKEBASE = 852,
+    LASTSMOKE = 859,
     TINYEXP = 860,
     LASTTINYEXP = 867,
     COALSMOKE1 = 916,
