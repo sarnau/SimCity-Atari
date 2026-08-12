@@ -45,7 +45,7 @@ GRECT *vals;
 /* wind_calc wrapper: convert between border and work rectangles, rects passed as GRECTs. */
 short win_calc(type, kind, in, out)
 WIND_CALC type;
-short kind;
+WIND_ATTR kind;
 GRECT *in;
 GRECT *out;
 {
@@ -65,7 +65,7 @@ WINDOW_ID get_top_window()
    (centred in the work area), create the AES window and set its title. */
 int create_window(win, kind, tree, spec)
 WINDOW_ID win;
-ushort kind;
+WIND_ATTR kind;
 OBJECT *tree;
 void *spec;
 {
@@ -93,8 +93,8 @@ void *spec;
     w->handle = wind_create(kind, full.g_x, full.g_y, full.g_w, full.g_h);
     if (w->handle == -1)
         return 0;
-    if (kind & 1)                                    /* has a title bar (NAME) */
-        wind_set(w->handle, WF_NAME, (short)((ulong)spec >> 16), (short)(long)spec, 0, 0);
+    if (kind & WA_NAME)                              /* has a title bar */
+        wind_set(w->handle, WF_NAME, spec, 0, 0);
     return 1;
 }
 
@@ -215,7 +215,7 @@ short obj;
 void reset_main_window()
 {
     g_title_last_funds = -1;                          /* force the fund display to repaint */
-    set_win_title(WIN_MAPS);
+    update_main_win_title(WIN_MAPS);
     clear_messages();
     update_map_sliders(NO);
     open_window(WIN_EDIT, &g_dialog_grow_rect);
@@ -264,7 +264,7 @@ WINDOW_ID redraw;
 /* Rebuild the main window title ("CityName Mon YEAR  $funds") from the sim clock and
    funds, but only when the month, year, or cash changed since the last redraw; then
    refresh the palette's tool-affordability shading. */
-void set_win_title(win)
+void update_main_win_title(win)
 WINDOW_ID win;
 {
     int  year  = sim_clock / 48 + 1900;

@@ -125,7 +125,7 @@ void *msg;
     } else {
         g_total_funds += g_tax_fund - g_total_funding_cost;
     }
-    set_win_title(WIN_MAPS);
+    update_main_win_title(WIN_MAPS);
 }
 
 /* Reset the budget to its new-city defaults: 7% tax and all three services fully funded.

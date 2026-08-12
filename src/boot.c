@@ -54,20 +54,27 @@ APP_INIT_STATE gem_init()
 
     vswr_mode(gl_vdi_handle, MD_XOR);                    /* view boxes draw in XOR */
     vsl_color(gl_vdi_handle, COLOR_WHITE);
-    g_screen_base = (long)xbios(Physbase);
+    g_screen_base = (long)Physbase();
     wind_get(0, WF_WORKXYWH, &g_desk_area.g_x, &g_desk_area.g_y, &g_desk_area.g_w, &g_desk_area.g_h);
     g_dialog_grow_rect.g_x = g_desk_area.g_w >> 1;       /* dialogs grow from screen centre */
     g_dialog_grow_rect.g_y = g_desk_area.g_h >> 1;
     g_dialog_grow_rect.g_w = 10;
     g_dialog_grow_rect.g_h = 10;
 
-    if (create_window(WIN_EDIT, 0xfef, main_window_tree, g_main_win_title) == 0)
+    /* Main edit window: every gadget except the info line (0xfef). */
+    if (create_window(WIN_EDIT,
+                      WA_NAME | WA_CLOSER | WA_FULLER | WA_MOVER | WA_SIZER |
+                      WA_UPARROW | WA_DNARROW | WA_VSLIDE |
+                      WA_LFARROW | WA_RTARROW | WA_HSLIDE,
+                      main_window_tree, g_main_win_title) == 0)
         return win_fail(GEM_INIT_ERR_EDIT_WIN);
-    if (create_window(WIN_MAPS, 0xb, map_overview_tree, g_map_win_title) == 0)
+    if (create_window(WIN_MAPS, WA_NAME | WA_CLOSER | WA_MOVER,
+                      map_overview_tree, g_map_win_title) == 0)
         return win_fail(GEM_INIT_ERR_MAP_WIN);
-    if (create_window(WIN_GRAPHS, 0xb, graph_window_tree, g_win2_title) == 0)
+    if (create_window(WIN_GRAPHS, WA_NAME | WA_CLOSER | WA_MOVER,
+                      graph_window_tree, g_win2_title) == 0)
         return win_fail(GEM_INIT_ERR_GRAPH_WIN);
-    if (create_window(WIN_BUDGET, 0, get_tree(TREE_BUDGET), NULL) == 0)
+    if (create_window(WIN_BUDGET, 0, get_tree(TREE_BUDGET), NULL) == 0)   /* no gadgets */
         return win_fail(GEM_INIT_ERR_BUDGET_WIN);
 
     g_menu_tree = get_tree(TREE_MENU);
@@ -76,8 +83,8 @@ APP_INIT_STATE gem_init()
     wind_update(END_UPDATE);
 
     {   /* cache the caps-lock key table for the Ctrl+letter shortcuts */
-        long keytbl = xbios(Keytbl, -1, -1, -1);
-        g_key_caps_table = *(char **)(keytbl + 8);
+        KEYTAB *keytbl = (KEYTAB *)Keytbl(-1, -1, -1);
+        g_key_caps_table = keytbl->capslock;
     }
     for (i = 0; i < 12; i++)                             /* pre-load the copy-protection images */
         protection_image_table[i] = get_rsc_image(rsc_image_id_table[i]);
@@ -97,10 +104,10 @@ void main()
         get_cwd(g_cwd_path);
         g_city_filename[0] = '\0';
         task_init();
-        task_create(700, 0,  2, main_task);              /* the UI / game task */
-        task_create(500, 0,  2, sim_task);               /* the simulation task */
-        task_create(500, 0,  2, refresh_window2_task);   /* background window refresh */
-        task_create(700, 0, 20, copy_protection_check_task);
+        task_create(700, TASK_SCHEDULED,  2, main_task);              /* the UI / game task */
+        task_create(500, TASK_SCHEDULED,  2, sim_task);               /* the simulation task */
+        task_create(500, TASK_SCHEDULED,  2, refresh_window2_task);   /* background window refresh */
+        task_create(700, TASK_SCHEDULED, 20, copy_protection_check_task);
         g_sim_task_id = -1;
         g_main_task_id = -1;
         task_scheduler();                                /* runs until quit */
@@ -185,7 +192,7 @@ uint run_title_screen()
 {
     uint sel;
 
-    xbios(Setpalette, palette_43b64);                        /* title-screen palette */
+    Setpallete(title_screen_palette);
     form_dial(FMD_START,  160, 100, 0, 0, 0, 0, 320, 200);
     form_dial(FMD_GROW,   160, 100, 0, 0, 0, 0, 320, 200);
     objc_draw(dlg_title_screen, 0, 8, 0, 0, 320, 200);
@@ -194,7 +201,7 @@ uint run_title_screen()
     menu_bar(g_menu_tree, 1);                                     /* restore the game menu bar */
     form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
     obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
-    xbios(Setpalette, palette_65c86);                        /* back to the game palette */
+    Setpallete(game_palette);                                /* restore the in-game colours */
     redraw_all_windows();
     return sel & 0x7fff;
 }
@@ -240,7 +247,7 @@ void main_task()
 /* Seed the RNG from the hardware random generator (twice, with a throwaway draw between). */
 void random_init()
 {
-    g_sim_rng[1] = xbios(Random);
+    g_sim_rng[1] = Random();
     Rand(10);
-    g_sim_rng[1] = xbios(Random);
+    g_sim_rng[1] = Random();
 }

@@ -142,7 +142,7 @@ uint key;
                     g_money_cheat_state = MONEY_CHEAT_NONE;
                     if (g_total_funds < 80000) {         /* grant $10000, up to a ceiling */
                         g_total_funds += 10000;
-                        set_win_title(WIN_MAPS);
+                        update_main_win_title(WIN_MAPS);
                         g_quake_key_count++;             /* overuse invites earthquakes */
                     }
                     return YES;

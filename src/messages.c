@@ -253,6 +253,6 @@ void tick_status_messages()
     send_messages();
     if (sim_clock >> 2 != g_title_last_tick) {
         g_title_last_tick = sim_clock >> 2;
-        set_win_title(WIN_EDIT);
+        update_main_win_title(WIN_EDIT);
     }
 }

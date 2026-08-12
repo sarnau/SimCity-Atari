@@ -8,10 +8,9 @@
  *   header(128) | hist_res/com/ind/crime/pollution/money (6x480) | misc_state(240) |
  *   sim_map(24000).  See the simcity-cityfile-format notes.  Sozobon C: int = 16-bit.
  *
- * GEMDOS is reached through the gemdos() dispatcher (0x3f=Fread, 0x3e=Fclose,
- * 0x40=Fwrite); higher-level opens go through dos_open/dos_create and, for scenarios,
- * the dLibs buffile_* layer.  load_misc_state / save_misc_state (the 120-scalar block)
- * are assembly.
+ * GEMDOS is reached through the osbind.h mnemonics (Fopen/Fread/Fwrite/Fclose); higher-level
+ * opens go through dos_open/dos_create and, for scenarios, the dLibs buffile_* layer.
+ * load_misc_state / save_misc_state (the 120-scalar block) are assembly.
  */
 #include "../include/simcity.h"
 
@@ -21,7 +20,7 @@
 short buffile_open(path)
 char *path;
 {
-    g_buffile_handle = gemdos(0x3d, path, 0);            /* Fopen for reading */
+    g_buffile_handle = Fopen(path, 0);                   /* open for reading */
     if (g_buffile_handle <= 0)
         return 0;
     lzss_decompress_init(g_graph_bitmap, 0);             /* stage compressed data in g_graph_bitmap */
@@ -41,7 +40,7 @@ long len;
         done = lzss_decompress(buf, (short)len);
     while (done < len) {                                 /* ran dry: refill from the file */
         g_lzss_src = g_graph_bitmap;
-        g_lzss_avail = gemdos(0x3f, g_buffile_handle, 0x1388L, g_graph_bitmap);   /* Fread 5000 */
+        g_lzss_avail = Fread(g_buffile_handle, 0x1388L, g_graph_bitmap);   /* refill: 5000 bytes */
         if (g_lzss_avail <= 0)
             break;                                       /* end of file */
         done += lzss_decompress((char *)buf + done, (short)(len - done));
@@ -52,7 +51,7 @@ long len;
 /* Close the buffered input file. */
 void buffile_close()
 {
-    gemdos(0x3e, g_buffile_handle);                      /* Fclose */
+    Fclose(g_buffile_handle);
 }
 
 int load_city(src_name, scene)
@@ -96,8 +95,8 @@ SCENARIO_ID scene;
     sim_request_pause();
 
     if (scene == SCENARIO_NONE) {
-        nread = gemdos(0x3f, fh, 0x6a70, &cityfile_buf); /* Fread */
-        gemdos(0x3e, fh);                                /* Fclose */
+        nread = Fread(fh, 0x6a70, &cityfile_buf);
+        Fclose(fh);
     } else {
         nread = buffile_read(&cityfile_buf, 0x6a70);     /* the full 27248-byte city record */
         buffile_close();
@@ -190,8 +189,8 @@ char *filename;
             dest += cp->nbytes;
         }
     }
-    nwritten = gemdos(0x40, fh, 0x6a70, &cityfile_buf);  /* Fwrite */
-    gemdos(0x3e, fh);                                    /* Fclose */
+    nwritten = Fwrite(fh, 0x6a70, &cityfile_buf);
+    Fclose(fh);
     graf_mouse(ARROW, NULL);
 
     if (nwritten != 0x6a70) {
@@ -289,7 +288,7 @@ SCENARIO_ID select_scenario()
 {
     SCENARIO_ID sel;
 
-    xbios(Setpalette, scenario_select_palette);
+    Setpallete(scenario_select_palette);
     menu_bar(g_menu_tree, 0);
     form_dial(FMD_START, 160, 100, 0, 0, 0, 0, 320, 200);
     form_dial(FMD_GROW,  160, 100, 0, 0, 0, 0, 320, 200);
@@ -299,7 +298,7 @@ SCENARIO_ID select_scenario()
     menu_bar(g_menu_tree, 1);
     form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
     obj_deselect(dlg_scenario_select, sel);
-    xbios(Setpalette, palette_65c86);
+    Setpallete(game_palette);
     redraw_all_windows();
     return sel;
 }

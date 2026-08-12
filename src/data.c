@@ -28,8 +28,9 @@ extern unsigned char data_gap_5f0da[32];
 extern unsigned char data_gap_5fb94[84];
 extern unsigned char data_gap_5fda9[25];
 
-short palette_43b64[16] = {
-    0, 1911, 546, 819, 1092, 1638, 310, 582, 16, 562, 1057, 1073, 1091, 1616, 1792, 1031
+/* Atari ST hardware palette words, one 0x0RGB triplet per colour (each nibble a 0..7 channel). */
+short title_screen_palette[16] = {
+    0x000, 0x777, 0x222, 0x333, 0x444, 0x666, 0x136, 0x246, 0x010, 0x232, 0x421, 0x431, 0x443, 0x650, 0x700, 0x407
 };
 
 ushort title_screen_pixels[20480] = {
@@ -291,8 +292,9 @@ ushort title_screen_pixels[20480] = {
     0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0000, 0x0000, 0x0000
 };
 
+/* Atari ST hardware palette words (0x0RGB, each nibble a 0..7 channel). */
 short scenario_select_palette[16] = {
-    0, 5, 80, 85, 1280, 1285, 1312, 1365, 546, 551, 626, 631, 1826, 1831, 1906, 1911
+    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x520, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
 };
 
 ushort scenario_select_pixels[20480] = {
@@ -2284,23 +2286,38 @@ short g_graph_title_obj = -1;
 
 short * hist_series_ptrs[6] = { hist_res, hist_crime, hist_com, hist_money, hist_ind, hist_pollution };
 
-short COLOR_ARRAY[6] = {
-    14, 12, 3, 6, 13, 5
+/* Pen colour for each of the 6 history-graph series (res/com/ind/crime/pollution/money). */
+COLOR COLOR_ARRAY[6] = {
+    COLOR_YELLOW, COLOR_RED, COLOR_DARK_CYAN, COLOR_BROWN, COLOR_MAGENTA, COLOR_DARK_MAGENTA
 };
 
-byte line_color_planes[140] = {
-    0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0,
-    0, 0, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0,
-    0, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0,
-    0, 0, 255, 255, 255, 255, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0,
-    0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255,
-    0, 0, 255, 255, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 255, 255,
-    0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 255, 255, 255, 255,
-    0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-    3, 250, 17, 169, 0, 202, 254, 93, 0, 3, 155, 168
+/* Per-colour bitplane masks for draw_line: 16 palette colours, 4 plane words each
+   (0xFFFF = plane set, 0x0000 = clear); draw_line movem.l's the 4 words as the pen pattern. */
+ushort line_color_planes[16][4] = {
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0xFFFF, 0x0000, 0x0000, 0x0000 },
+    { 0x0000, 0xFFFF, 0x0000, 0x0000 },
+    { 0xFFFF, 0xFFFF, 0x0000, 0x0000 },
+    { 0x0000, 0x0000, 0xFFFF, 0x0000 },
+    { 0xFFFF, 0x0000, 0xFFFF, 0x0000 },
+    { 0x0000, 0xFFFF, 0xFFFF, 0x0000 },
+    { 0xFFFF, 0xFFFF, 0xFFFF, 0x0000 },
+    { 0x0000, 0x0000, 0x0000, 0xFFFF },
+    { 0xFFFF, 0x0000, 0x0000, 0xFFFF },
+    { 0x0000, 0xFFFF, 0x0000, 0xFFFF },
+    { 0xFFFF, 0xFFFF, 0x0000, 0xFFFF },
+    { 0x0000, 0x0000, 0xFFFF, 0xFFFF },
+    { 0xFFFF, 0x0000, 0xFFFF, 0xFFFF },
+    { 0x0000, 0xFFFF, 0xFFFF, 0xFFFF },
+    { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF },
 };
 
-short g_sprite_frame_counter = 468;
+/* Sprite RNG state (Rand2): 7 words indexed downward from rand_tabl+14, slot [0] the running sum.
+   Slot [6] doubles as the sprite frame counter - move_objects pokes g_sprite_cycle into it each
+   frame, folding entropy into the walk.  Same seed table as g_sim_rng. */
+short rand_tabl[7] = {
+    1018, 4521, 202, -419, 3, -25688, 468
+};
 
 short ship_dir_dx[9] = {
     0, 0, 1, 1, 1, 0, -1, -1, -1
@@ -2318,8 +2335,9 @@ short ship_move_dy[9] = {
     0, -2, -2, 0, 2, 2, 2, 0, -2
 };
 
-short ship_valid_tiles[8] = {
-    2, 4, 208, 209, 224, 225, 79, 95
+/* Tiles a ship may sit on: open water plus water crossed by a bridge/power line/rail. */
+TILE_TYPE ship_valid_tiles[8] = {
+    RIVER, CHANNEL, HPOWER, VPOWER, HRAIL, VRAIL, BRWH, BRWV
 };
 
 short monster_dx[5] = {
@@ -3311,81 +3329,50 @@ SPRITE_FRAME * sprite_monster_frames[17] = { &vec_illegal, &sprite_monster_f1, &
 
 void * g_sprite_table[9] = { &vec_bus_error, sprite_train_frames, sprite_helicopter_frames, sprite_airplane_frames, sprite_ship_frames, sprite_monster_frames, sprite_tornado_frames, sprite_explosion_frames, 0 };
 
-short palette_65c86[16] = {
-    0, 5, 80, 85, 1280, 1285, 1073, 1365, 546, 551, 626, 631, 1826, 1831, 1906, 1911
+/* Atari ST hardware palette words (0x0RGB, each nibble a 0..7 channel). */
+short game_palette[16] = {
+    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x431, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
 };
 
-byte map_icon8_bitmaps[1120] = {
-    255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255,
-    255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255,
-    255, 119, 136, 119, 255, 238, 17, 238, 255, 221, 34, 221, 255, 187, 68, 187,
-    255, 119, 136, 119, 255, 238, 17, 238, 255, 221, 34, 221, 255, 187, 68, 187,
-    255, 85, 170, 85, 255, 170, 85, 170, 255, 85, 170, 85, 255, 170, 85, 170,
-    255, 85, 170, 85, 255, 170, 85, 170, 255, 85, 170, 85, 255, 170, 85, 170,
-    255, 34, 221, 34, 255, 68, 187, 68, 255, 136, 119, 136, 255, 17, 238, 17,
-    255, 34, 221, 34, 255, 68, 187, 68, 255, 136, 119, 136, 255, 17, 238, 17,
-    255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0,
-    255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0,
-    119, 0, 255, 136, 238, 0, 255, 17, 221, 0, 255, 34, 187, 0, 255, 68,
-    119, 0, 255, 136, 238, 0, 255, 17, 221, 0, 255, 34, 187, 0, 255, 68,
-    85, 0, 255, 170, 170, 0, 255, 85, 85, 0, 255, 170, 170, 0, 255, 85,
-    85, 0, 255, 170, 170, 0, 255, 85, 85, 0, 255, 170, 170, 0, 255, 85,
-    34, 0, 255, 221, 68, 0, 255, 187, 136, 0, 255, 119, 17, 0, 255, 238,
-    34, 0, 255, 221, 68, 0, 255, 187, 136, 0, 255, 119, 17, 0, 255, 238,
-    0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,
-    0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,
-    255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0,
-    255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0,
-    119, 136, 136, 136, 238, 17, 17, 17, 221, 34, 34, 34, 187, 68, 68, 68,
-    119, 136, 136, 136, 238, 17, 17, 17, 221, 34, 34, 34, 187, 68, 68, 68,
-    85, 170, 170, 170, 170, 85, 85, 85, 85, 170, 170, 170, 170, 85, 85, 85,
-    85, 170, 170, 170, 170, 85, 85, 85, 85, 170, 170, 170, 170, 85, 85, 85,
-    34, 221, 221, 221, 68, 187, 187, 187, 136, 119, 119, 119, 17, 238, 238, 238,
-    34, 221, 221, 221, 68, 187, 187, 187, 136, 119, 119, 119, 17, 238, 238, 238,
-    0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255,
-    0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255,
-    0, 119, 255, 255, 0, 238, 255, 255, 0, 221, 255, 255, 0, 187, 255, 255,
-    0, 119, 255, 255, 0, 238, 255, 255, 0, 221, 255, 255, 0, 187, 255, 255,
-    0, 85, 255, 255, 0, 170, 255, 255, 0, 85, 255, 255, 0, 170, 255, 255,
-    0, 85, 255, 255, 0, 170, 255, 255, 0, 85, 255, 255, 0, 170, 255, 255,
-    0, 34, 255, 255, 0, 68, 255, 255, 0, 136, 255, 255, 0, 17, 255, 255,
-    0, 34, 255, 255, 0, 68, 255, 255, 0, 136, 255, 255, 0, 17, 255, 255,
-    0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,
-    0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255,
-    255, 255, 124, 255, 255, 255, 198, 255, 255, 255, 206, 255, 255, 255, 222, 255,
-    255, 255, 246, 255, 255, 255, 230, 255, 255, 255, 124, 255, 255, 255, 0, 255,
-    255, 255, 24, 255, 255, 255, 56, 255, 255, 255, 24, 255, 255, 255, 24, 255,
-    255, 255, 24, 255, 255, 255, 24, 255, 255, 255, 60, 255, 255, 255, 0, 255,
-    255, 255, 124, 255, 255, 255, 6, 255, 255, 255, 6, 255, 255, 255, 28, 255,
-    255, 255, 48, 255, 255, 255, 96, 255, 255, 255, 126, 255, 255, 255, 0, 255,
-    255, 255, 124, 255, 255, 255, 6, 255, 255, 255, 6, 255, 255, 255, 28, 255,
-    255, 255, 6, 255, 255, 255, 6, 255, 255, 255, 124, 255, 255, 255, 0, 255,
-    255, 255, 28, 255, 255, 255, 60, 255, 255, 255, 108, 255, 255, 255, 204, 255,
-    255, 255, 254, 255, 255, 255, 12, 255, 255, 255, 12, 255, 255, 255, 0, 255,
-    255, 255, 126, 255, 255, 255, 96, 255, 255, 255, 124, 255, 255, 255, 6, 255,
-    255, 255, 6, 255, 255, 255, 6, 255, 255, 255, 124, 255, 255, 255, 0, 255,
-    255, 255, 30, 255, 255, 255, 48, 255, 255, 255, 96, 255, 255, 255, 124, 255,
-    255, 255, 102, 255, 255, 255, 102, 255, 255, 255, 60, 255, 255, 255, 0, 255,
-    255, 255, 126, 255, 255, 255, 6, 255, 255, 255, 12, 255, 255, 255, 24, 255,
-    255, 255, 48, 255, 255, 255, 96, 255, 255, 255, 96, 255, 255, 255, 0, 255,
-    255, 255, 60, 255, 255, 255, 102, 255, 255, 255, 102, 255, 255, 255, 60, 255,
-    255, 255, 102, 255, 255, 255, 102, 255, 255, 255, 60, 255, 255, 255, 0, 255,
-    255, 255, 60, 255, 255, 255, 102, 255, 255, 255, 102, 255, 255, 255, 62, 255,
-    255, 255, 6, 255, 255, 255, 6, 255, 255, 255, 60, 255, 255, 255, 0, 255,
-    0, 0, 0, 0, 124, 124, 124, 124, 192, 192, 192, 192, 192, 192, 192, 192,
-    120, 120, 120, 120, 12, 12, 12, 12, 12, 12, 12, 12, 248, 248, 248, 248,
-    0, 0, 0, 0, 248, 248, 248, 248, 204, 204, 204, 204, 204, 204, 204, 204,
-    248, 248, 248, 248, 240, 240, 240, 240, 216, 216, 216, 216, 204, 204, 204, 204,
-    0, 0, 0, 0, 252, 252, 252, 252, 192, 192, 192, 192, 192, 192, 192, 192,
-    248, 248, 248, 248, 192, 192, 192, 192, 192, 192, 192, 192, 252, 252, 252, 252,
-    0, 0, 0, 0, 198, 198, 198, 198, 238, 238, 238, 238, 254, 254, 254, 254,
-    214, 214, 214, 214, 198, 198, 198, 198, 198, 198, 198, 198, 198, 198, 198, 198,
-    0, 0, 0, 0, 252, 252, 252, 252, 48, 48, 48, 48, 48, 48, 48, 48,
-    48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48,
-    0, 0, 0, 0, 204, 204, 204, 204, 204, 204, 204, 204, 204, 204, 204, 204,
-    252, 252, 252, 252, 204, 204, 204, 204, 204, 204, 204, 204, 204, 204, 204, 204,
-    0, 0, 0, 0, 48, 48, 48, 48, 120, 120, 120, 120, 204, 204, 204, 204,
-    204, 204, 204, 204, 252, 252, 252, 252, 204, 204, 204, 204, 204, 204, 204, 204
+/* 35 minimap glyphs, each an 8x8 4-plane (16-colour) tile in Atari interleaved format:
+   8 scanlines, one 32-bit word per line packing the 4 plane bytes as 0xP0P1P2P3.
+   draw_map_icon8 movep.l's each word straight into the 4 planes of g_minimap_bitmap. */
+ulong map_icon8_bitmaps[35][8] = {
+    { 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF },
+    { 0xFF778877, 0xFFEE11EE, 0xFFDD22DD, 0xFFBB44BB, 0xFF778877, 0xFFEE11EE, 0xFFDD22DD, 0xFFBB44BB },
+    { 0xFF55AA55, 0xFFAA55AA, 0xFF55AA55, 0xFFAA55AA, 0xFF55AA55, 0xFFAA55AA, 0xFF55AA55, 0xFFAA55AA },
+    { 0xFF22DD22, 0xFF44BB44, 0xFF887788, 0xFF11EE11, 0xFF22DD22, 0xFF44BB44, 0xFF887788, 0xFF11EE11 },
+    { 0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00 },
+    { 0x7700FF88, 0xEE00FF11, 0xDD00FF22, 0xBB00FF44, 0x7700FF88, 0xEE00FF11, 0xDD00FF22, 0xBB00FF44 },
+    { 0x5500FFAA, 0xAA00FF55, 0x5500FFAA, 0xAA00FF55, 0x5500FFAA, 0xAA00FF55, 0x5500FFAA, 0xAA00FF55 },
+    { 0x2200FFDD, 0x4400FFBB, 0x8800FF77, 0x1100FFEE, 0x2200FFDD, 0x4400FFBB, 0x8800FF77, 0x1100FFEE },
+    { 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF },
+    { 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000 },
+    { 0x77888888, 0xEE111111, 0xDD222222, 0xBB444444, 0x77888888, 0xEE111111, 0xDD222222, 0xBB444444 },
+    { 0x55AAAAAA, 0xAA555555, 0x55AAAAAA, 0xAA555555, 0x55AAAAAA, 0xAA555555, 0x55AAAAAA, 0xAA555555 },
+    { 0x22DDDDDD, 0x44BBBBBB, 0x88777777, 0x11EEEEEE, 0x22DDDDDD, 0x44BBBBBB, 0x88777777, 0x11EEEEEE },
+    { 0x00FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x00FFFFFF },
+    { 0x0077FFFF, 0x00EEFFFF, 0x00DDFFFF, 0x00BBFFFF, 0x0077FFFF, 0x00EEFFFF, 0x00DDFFFF, 0x00BBFFFF },
+    { 0x0055FFFF, 0x00AAFFFF, 0x0055FFFF, 0x00AAFFFF, 0x0055FFFF, 0x00AAFFFF, 0x0055FFFF, 0x00AAFFFF },
+    { 0x0022FFFF, 0x0044FFFF, 0x0088FFFF, 0x0011FFFF, 0x0022FFFF, 0x0044FFFF, 0x0088FFFF, 0x0011FFFF },
+    { 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF, 0x0000FFFF },
+    { 0xFFFF7CFF, 0xFFFFC6FF, 0xFFFFCEFF, 0xFFFFDEFF, 0xFFFFF6FF, 0xFFFFE6FF, 0xFFFF7CFF, 0xFFFF00FF },
+    { 0xFFFF18FF, 0xFFFF38FF, 0xFFFF18FF, 0xFFFF18FF, 0xFFFF18FF, 0xFFFF18FF, 0xFFFF3CFF, 0xFFFF00FF },
+    { 0xFFFF7CFF, 0xFFFF06FF, 0xFFFF06FF, 0xFFFF1CFF, 0xFFFF30FF, 0xFFFF60FF, 0xFFFF7EFF, 0xFFFF00FF },
+    { 0xFFFF7CFF, 0xFFFF06FF, 0xFFFF06FF, 0xFFFF1CFF, 0xFFFF06FF, 0xFFFF06FF, 0xFFFF7CFF, 0xFFFF00FF },
+    { 0xFFFF1CFF, 0xFFFF3CFF, 0xFFFF6CFF, 0xFFFFCCFF, 0xFFFFFEFF, 0xFFFF0CFF, 0xFFFF0CFF, 0xFFFF00FF },
+    { 0xFFFF7EFF, 0xFFFF60FF, 0xFFFF7CFF, 0xFFFF06FF, 0xFFFF06FF, 0xFFFF06FF, 0xFFFF7CFF, 0xFFFF00FF },
+    { 0xFFFF1EFF, 0xFFFF30FF, 0xFFFF60FF, 0xFFFF7CFF, 0xFFFF66FF, 0xFFFF66FF, 0xFFFF3CFF, 0xFFFF00FF },
+    { 0xFFFF7EFF, 0xFFFF06FF, 0xFFFF0CFF, 0xFFFF18FF, 0xFFFF30FF, 0xFFFF60FF, 0xFFFF60FF, 0xFFFF00FF },
+    { 0xFFFF3CFF, 0xFFFF66FF, 0xFFFF66FF, 0xFFFF3CFF, 0xFFFF66FF, 0xFFFF66FF, 0xFFFF3CFF, 0xFFFF00FF },
+    { 0xFFFF3CFF, 0xFFFF66FF, 0xFFFF66FF, 0xFFFF3EFF, 0xFFFF06FF, 0xFFFF06FF, 0xFFFF3CFF, 0xFFFF00FF },
+    { 0x00000000, 0x7C7C7C7C, 0xC0C0C0C0, 0xC0C0C0C0, 0x78787878, 0x0C0C0C0C, 0x0C0C0C0C, 0xF8F8F8F8 },
+    { 0x00000000, 0xF8F8F8F8, 0xCCCCCCCC, 0xCCCCCCCC, 0xF8F8F8F8, 0xF0F0F0F0, 0xD8D8D8D8, 0xCCCCCCCC },
+    { 0x00000000, 0xFCFCFCFC, 0xC0C0C0C0, 0xC0C0C0C0, 0xF8F8F8F8, 0xC0C0C0C0, 0xC0C0C0C0, 0xFCFCFCFC },
+    { 0x00000000, 0xC6C6C6C6, 0xEEEEEEEE, 0xFEFEFEFE, 0xD6D6D6D6, 0xC6C6C6C6, 0xC6C6C6C6, 0xC6C6C6C6 },
+    { 0x00000000, 0xFCFCFCFC, 0x30303030, 0x30303030, 0x30303030, 0x30303030, 0x30303030, 0x30303030 },
+    { 0x00000000, 0xCCCCCCCC, 0xCCCCCCCC, 0xCCCCCCCC, 0xFCFCFCFC, 0xCCCCCCCC, 0xCCCCCCCC, 0xCCCCCCCC },
+    { 0x00000000, 0x30303030, 0x78787878, 0xCCCCCCCC, 0xCCCCCCCC, 0xFCFCFCFC, 0xCCCCCCCC, 0xCCCCCCCC },
 };
 
 TOOL_STRUCT tool_table[16] = {   /* per-tool descriptor @0x5cfb2 (drag,size,flags,cost,water_cost,base_tile,water_base_tile) */

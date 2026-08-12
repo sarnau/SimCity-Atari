@@ -24,7 +24,7 @@
    after start_delay VBL ticks.  Returns the new task id. */
 short task_create(stack_size, queue_mode, start_delay, entry)
 short stack_size;
-short queue_mode;
+TASK_QUEUE_MODE queue_mode;
 short start_delay;
 void *entry;
 {
@@ -35,7 +35,7 @@ void *entry;
     task_stack_top -= (stack_size & 0xfffe) + 0x24;          /* reserve stack + 0x24 frame */
     *(void **)((char *)task->saved_sp + 0x24) = entry;       /* first resume jumps to entry */
 
-    if (queue_mode != 0) {                                   /* block on a wait-queue */
+    if (queue_mode == TASK_ENQUEUED) {                       /* block on a wait-queue */
         TASK_QUEUE *q;                                       /* the wait-queue arrives in reg A4 */
         q->tasks[q->count++] = task;
         task->wait_obj = q;
@@ -160,16 +160,16 @@ short do_save_state;
 
     sound_stop();
     if (do_save_state == 0) {
-        xbios(Kbrate, (uint)g_old_kbrate >> 8, g_old_kbrate & 0xff);   /* restore key repeat */
-        xbios(Setpalette, g_old_palette);
+        Kbrate((uint)g_old_kbrate >> 8, g_old_kbrate & 0xff);          /* restore key repeat */
+        Setpallete(g_old_palette);
     } else {
-        g_old_kbrate = xbios(Kbrate, -1, -1);                          /* snapshot key repeat */
-        xbios(Kbrate, 0x10, 6);                                        /* slow it right down */
+        g_old_kbrate = Kbrate(-1, -1);                                 /* snapshot key repeat */
+        Kbrate(0x10, 6);                                               /* slow it right down */
         for (i = 0; i < 16; i++)                                       /* snapshot the palette */
-            g_old_palette[i] = xbios(Setcolor, i, -1);
+            g_old_palette[i] = Setcolor(i, -1);
     }
 
-    ssp = gemdos(0x20, 0);                            /* Super: enter supervisor mode */
+    ssp = Super(0);                                   /* enter supervisor mode */
     g_is_pal = (vid_sync_mode & 2) != 0;             /* Shifter sync: 50Hz PAL vs 60Hz NTSC */
     q = _vblqueue;
     n = nvbls;
@@ -180,7 +180,7 @@ short do_save_state;
             ret = (void *)*q;
             if (ret == old_handler) {                /* found our slot: put new_handler back */
                 *q = (ulong)new_handler;
-                gemdos(0x20, ssp);
+                Super(ssp);                          /* back to user mode */
                 return NULL;
             }
         }
@@ -190,12 +190,12 @@ short do_save_state;
         for (i = 0; i < n; i++, q++)
             if (*q == 0) {                           /* first free slot */
                 *q = (ulong)old_handler;
-                gemdos(0x20, ssp);
+                Super(ssp);                          /* back to user mode */
                 return NULL;
             }
         ret = (void *)q[-1];                          /* queue full: reuse the last slot */
         q[-1] = (ulong)old_handler;
-        gemdos(0x20, ssp);
+        Super(ssp);                                   /* back to user mode */
     }
     return ret;
 }
@@ -249,12 +249,12 @@ void task_init()
     g_task_old_vbl = task_vbl_install(task_vbl_tick, NULL, 1);
     task_stack_top = (long)task_get_stack_ptr();
     task_stack_limit = _break;                        /* heap break = bottom of task stacks */
-    g_vbl_ticks = xbios(Random);
+    g_vbl_ticks = Random();
     g_task_quit = NO;
     task_next_ptr = task_tcb_array;
     task_count = 0;
     memset((char *)task_timer_table, 0, 40);          /* 5 x TASK_TIMER */
-    task_create(0x100, 0, 0, task_scheduler);
+    task_create(0x100, TASK_SCHEDULED, 0, task_scheduler);
 }
 
 /* Ask the scheduler to stop after the current pass. */

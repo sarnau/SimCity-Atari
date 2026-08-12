@@ -141,7 +141,7 @@ WINDOW_ID win;
             if (run_window_dialog(get_tree(TREE_LEGEND_SERVICES), 0xf, &rect, 7) == 2)
                 g_map_view_mode = MAP_VIEW_FIRE;               /* police -> fire sub-view */
         }
-        update_win_name();
+        update_map_win_title();
         g_new_map_flags[g_map_view_index] = 1;                 /* force the redraw below */
     }
 
@@ -209,7 +209,7 @@ WINDOW_ID win;
 
 /* Update the minimap window's title from the current view mode (looks the mode up in the
    legend table, remembers its index, and pushes the name to the window).  Frameless C. */
-void update_win_name()
+void update_map_win_title()
 {
     int i;
 
@@ -220,7 +220,7 @@ void update_win_name()
         if (g_map_view_mode == g_map_legends[i].view_mode) {
             g_map_view_index = i;
             strcpy(g_map_win_title, g_map_legends[i].title);
-            wind_set(g_window_table[1].handle, WF_NAME, 7, 0x355c, 0, 0);   /* &g_map_win_title */
+            wind_set(g_window_table[1].handle, WF_NAME, g_map_win_title, 0, 0);
             return;
         }
 }
@@ -228,7 +228,7 @@ void update_win_name()
 /* Refresh the whole minimap window: retitle it, mark the current view dirty, and redraw. */
 void refresh_map_window()
 {
-    update_win_name();
+    update_map_win_title();
     g_new_map_flags[g_map_view_index] = 1;
     setup_map_legends(WIN_EDIT);
 }

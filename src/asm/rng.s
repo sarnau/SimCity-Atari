@@ -1,33 +1,49 @@
-| rng.s - The simulation RNG: Rand + mixrand (zones, disasters, sprites, tools) (hand-written 68000 assembly).
+| rng.s - The additive (lagged-Fibonacci) RNGs: Rand2, sim_rand, Rand, mixrand (hand-written 68000 assembly).
 |
-| One asm unit, because the two entries share a code region (and the binary's sim_rand jumps
-| into Rand's tail too).  Rand(range): an additive generator over g_sim_rng[7], then the same
-| 15-bit divs scaling into 0..range that sim_rand uses.  mixrand(): the same additive step but
-| WITHOUT clearing the accumulator or scaling - it folds fresh entropy into the caller's d0 and
-| returns it.  sim_rand (0x3197e) is the third entry into this cluster; it is reconstructed as C
-| (terraform.c) and carries its own copy of the shared tail, so it is not here.
+| One asm unit, because three of the four entries share a single scaling tail (rand_core @ 0x31990):
+|   Rand2(range)    0x31974 - the SPRITE   RNG over rand_tabl[7]     (6 taps); branches to rand_core.
+|   sim_rand(range) 0x3197e - the TERRAIN  RNG over g_mapgen_rng[5]  (4 taps); branches to rand_core.
+|   Rand(range)     0x31988 - the SIM      RNG over g_sim_rng[7]     (6 taps); falls into rand_core.
+|   mixrand()       0x319cc - folds fresh entropy into the caller's d0 over g_sim_rng (no clear/scale).
 |
-| Both entries index g_sim_rng by its END address (g_sim_rng+14 = one past the 7-word
-| array; slot [0] is the running-sum accumulator) and walk downward with predecrement - they
-| operate on g_sim_rng, NOT on the neighbouring smoke_valid[] that merely starts at that address.
+| Each entry points a0 at the END of its table (base + size, e.g. g_sim_rng+14 = one past the 7-word
+| array) and the loop walks DOWNWARD with predecrement: the state words live BELOW that address, and
+| slot [0] (the lowest word) receives the running sum.  rand_core sums d1+1 taps into d0, shifts the
+| whole state down one word, stores the sum at the head, then scales the low 15 bits of the sum into
+| the closed range 0..range (range at 4(sp)).  mixrand is the same additive step WITHOUT the clear or
+| scale - it adds the taps to the incoming d0 and returns it.
 | VERIFIED byte-exact by recon/verify_asm.py.
 
 	.text
 
-| ---- Rand @ 0x31988 (94 bytes) ----
-	.globl	Rand
-	.globl	mixrand
-Rand:
-	movea.l	#g_sim_rng+14,%a0	| a0 = &g_sim_rng[7] (one past; the loop walks down)
+| ---- Rand2 @ 0x31974 (10 bytes) ----
+	.globl	Rand2
+Rand2:
+	movea.l	#rand_tabl+14,%a0	| a0 = &rand_tabl[7] (one past; the sprite RNG)
 	moveq	#5,%d1			| 6 taps (dbf 5..0)
-LRand_tail:				| sim_rand branches here in the binary (its C copy stands alone)
+	bra.s	rand_core
+
+| ---- sim_rand @ 0x3197e (10 bytes) ----
+	.globl	sim_rand
+sim_rand:
+	movea.l	#g_mapgen_rng+10,%a0	| a0 = &g_mapgen_rng[5] (one past; the terrain RNG)
+	moveq	#3,%d1			| 4 taps (dbf 3..0)
+	bra.s	rand_core
+
+| ---- Rand @ 0x31988 (68 bytes) ----
+	.globl	Rand
+	.globl	rand_core
+Rand:
+	movea.l	#g_sim_rng+14,%a0	| a0 = &g_sim_rng[7] (one past; the simulation RNG)
+	moveq	#5,%d1			| 6 taps
+rand_core:				| shared tail: Rand2/sim_rand branch here; Rand falls in
 	clr.w	%d0
 	lea	(-0x2,%a0),%a1
-LRand_sum:
+Lrand_sum:
 	move.w	-(%a1),%d2
 	add.w	%d2,%d0			| accumulate the tap
 	move.w	%d2,-(%a0)		| shift the state down one word
-	dbf	%d1,LRand_sum
+	dbf	%d1,Lrand_sum
 	move.w	%d0,(%a1)		| store the new sum at the head
 	move.w	(0x4,%sp),%d1		| d1 = range
 	addq.w	#1,%d1
@@ -38,17 +54,20 @@ LRand_sum:
 	ext.l	%d0
 	divs.w	%d2,%d0			| d0 = (sum & 0x7fff) / divisor
 	tst.w	%d0
-	bge.s	LRand_pos
+	bge.s	Lrand_pos
 	clr.w	%d0			| (unreachable for range>=0)
 	rts
-LRand_pos:
+Lrand_pos:
 	subq.w	#1,%d1			| d1 = range
 	cmp.w	%d1,%d0
-	bgt.s	LRand_clamp
+	bgt.s	Lrand_clamp
 	rts
-LRand_clamp:
+Lrand_clamp:
 	move.w	%d1,%d0			| clamp to range
 	rts
+
+| ---- mixrand @ 0x319cc (26 bytes) ----
+	.globl	mixrand
 mixrand:
 	movea.l	#g_sim_rng+14,%a0
 	lea	(-0x2,%a0),%a1

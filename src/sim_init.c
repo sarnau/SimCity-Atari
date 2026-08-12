@@ -12,7 +12,7 @@
 /* Reset all runtime simulation state and clear every overlay map (new game / load). */
 void reset_sim_state()
 {
-    g_sim_rng[1] = xbios(Random);                    /* reseed from the hardware RNG */
+    g_sim_rng[1] = Random();                         /* reseed from the hardware RNG */
     compute_history_scale();
     road_effect = 0x20;
     police_effect = 1000;

@@ -39,6 +39,8 @@ typedef enum { SND_BULLDOZE = 0, SND_MONSTER = 2, SND_EXPLOSION = 4, SND_TORNADO
 typedef enum { DIR8_NONE = 0, DIR8_N = 1, DIR8_NE = 2, DIR8_E = 3, DIR8_SE = 4, DIR8_S = 5, DIR8_SW = 6, DIR8_W = 7, DIR8_NW = 8 } SPRITE_DIR8;   /* 2B */
 typedef enum { SPRITE_NONE = 0, SPRITE_TRAIN = 1, SPRITE_HELICOPTER = 2, SPRITE_AIRPLANE = 3, SPRITE_SHIP = 4, SPRITE_MONSTER = 5, SPRITE_TORNADO = 6, SPRITE_EXPLOSION = 7 } SPRITE_TYPE;   /* 2B */
 typedef enum { TASK_BLOCKED = 1, TASK_SLEEPING = 2, TASK_RUNNING = 4, TASK_SUSPENDED = 8 } TASK_STATE;   /* 2B */
+/* task_create's queue_mode: schedule the new task normally, or start it blocked on a wait-queue. */
+typedef enum { TASK_SCHEDULED = 0, TASK_ENQUEUED = 1 } TASK_QUEUE_MODE;   /* 2B */
 typedef enum { TE_LEFT = 0, TE_RIGHT = 1, TE_CNTR = 2 } TE_JUST;   /* 2B */
 /* A map word is one TILE_TYPE: low 10 bits (& TILE_TYPEMASK) = tile id, high bits = flags. */
 typedef enum { DIRT = 0, RIVER = 2, RIVER_EDGE = 3, CHANNEL = 4, FIRSTRIVEDGE = 5, LASTRIVEDGE = 20, TREEBASE = 21, LASTTREE = 36, WOODS = 37, WOODS2 = 40, WOODS3 = 41, WOODS4 = 42, WOODS5 = 43, RUBBLE = 44, LASTRUBBLE = 47, FLOOD = 48, LASTFLOOD = 51, RADIOACTIVE = 52, FIRE = 56, LASTFIRE = 63, HBRIDGE = 64, VBRIDGE = 65, ROADS = 66, INTERSECTION = 76, HROADPOWER = 77, VROADPOWER = 78, BRWH = 79, LTRFBASE = 80, BRWV = 95, HTRFBASE = 144, LASTROAD = 206, HPOWER = 208, VPOWER = 209, LHPOWER = 210, LVPOWER = 211, RAILHPOWERV = 221, RAILVPOWERH = 222, HRAIL = 224, VRAIL = 225, LHRAIL = 226, LVRAIL = 227, HRAILROAD = 237, VRAILROAD = 238, RESBASE = 240, FREEZ = 244, HOUSE = 249, RZB = 265, HOSPITAL = 409, CHURCH = 418, COMBASE = 423, COMCLR = 427, CZB = 436, COMLAST = 609, INDBASE = 612, INDCLR = 616, IZB = 625, INDLAST = 692, PORTBASE = 693, PORT = 698, LASTPORT = 708, AIRPORTBASE = 709, RADAR = 711, AIRPORT = 716, COALBASE = 745, POWERPLANT = 750, LASTPOWERPLANT = 760, FIRESTBASE = 761, FIRESTATION = 765, POLICESTBASE = 770, POLICESTATION = 774, STADIUMBASE = 779, STADIUM = 784, FULLSTADIUM = 800, NUCLEARBASE = 811, NUCLEAR = 816, LASTZONE = 826, LIGHTNINGBOLT = 827, HBRDG0 = 828, RADAR0 = 832, FOUNTAIN = 840, INDBASE2 = 844, SMOKEBASE = 852, TINYEXP = 860, LASTTINYEXP = 867, COALSMOKE1 = 916, COALSMOKE2 = 920, COALSMOKE3 = 924, COALSMOKE4 = 928, FOOTBALLGAME1 = 932, VBRDG0 = 948, LASTTILE = 959, TILE_TYPEMASK = 1023, TILE_ZONE = 1024, TILE_ANIM = 2048, TILE_BULLDOZABLE = 4096, TILE_BURNABLE = 8192, TILE_CONDUCT = 16384, TILE_POWERED = 32768, UNKNOWN = 65535 } TILE_TYPE;   /* 2B; low 10 bits = id, high bits = flags */
@@ -52,6 +54,14 @@ typedef enum { END_UPDATE = 0, BEG_UPDATE = 1, END_MCTRL = 2, BEG_MCTRL = 3 } WI
 typedef enum { MN_SELECTED = 10, WM_REDRAW = 20, WM_TOPPED = 21, WM_CLOSED = 22, WM_FULLED = 23, WM_ARROWED = 24, WM_HSLID = 25, WM_VSLID = 26, WM_SIZED = 27, WM_MOVED = 28, WM_NEWTOP = 29, WM_UNTOPPED = 30, WM_ONTOP = 31, WM_BOTTOMED = 33, AC_OPEN = 40, AC_CLOSE = 41 } WM_MSG_TYPE;   /* 2B */
 typedef enum { MD_REPLACE = 1, MD_TRANS = 2, MD_XOR = 3, MD_ERASE = 4 } WRITE_MODE;   /* 2B */
 typedef enum { Initmous = 0, Ssbrk = 1, Physbase = 2, Logbase = 3, Getrez = 4, Setscreen = 5, Setpalette = 6, Setcolor = 7, Floprd = 8, Flopwr = 9, Flopfmt = 10, Midiws = 12, Mfpint = 13, Iorec = 14, Rsconf = 15, Keytbl = 16, Random = 17, Protobt = 18, Flopver = 19, Scrdmp = 20, Cursconf = 21, Settime = 22, Gettime = 23, Bioskeys = 24, Ikbdws = 25, Jdisint = 26, Jenabint = 27, Giaccess = 28, Offgibit = 29, Ongibit = 30, Xbtimer = 31, Dosound = 32, Setprt = 33, Kbdvbase = 34, Kbrate = 35, Prtblk = 36, Vsync = 37, Supexec = 38, Puntaes = 39 } XBIOS_FN;   /* 2B */
+/* Keyboard-translation tables returned by Keytbl() (XBIOS 16); Sozobon's osbind.h
+   lacks this struct, so we define it here. */
+typedef struct KEYTAB {
+    char * unshift;    /* +0x00 - unshifted scancode->ASCII table */
+    char * shift;      /* +0x04 - shifted table                   */
+    char * capslock;   /* +0x08 - caps-lock table                 */
+} KEYTAB;   /* 12B */
+
 typedef byte bool;   /* 1B - NO/YES come from the BOOL enum above */
 typedef enum { _CIOB = 1, _CIOCH = 2, _CIOVT = 4 } cfg_ch_flag;   /* 2B */
 typedef enum { E_OK = 0 } errno_t;   /* 2B */
@@ -270,7 +280,7 @@ typedef struct BUDGET_ROW {
 } BUDGET_ROW;   /* 14B */
 
 typedef struct WINDOW {
-    ushort kind;   /* +0x00 */
+    WIND_ATTR kind;   /* +0x00 - window-element bitfield (WA_NAME | WA_CLOSER | ...) */
     short handle;   /* +0x02 */
     BOOL is_open;   /* +0x04 */
     GRECT work;   /* +0x06 */

@@ -2,6 +2,7 @@
 #ifndef SIMCITY_H
 #define SIMCITY_H
 #include "simcity_types.h"
+#include <osbind.h>     /* GEMDOS/BIOS/XBIOS mnemonics: Physbase(), Setpallete(), Random(), Keytbl(), ... */
 
 /* ---- 924 globals ---- */
 extern long initial_ssp;   /* 0x00000000 */
@@ -173,7 +174,7 @@ extern void * _base;   /* 0x00043b54 */
 extern void * etext;   /* 0x00043b58 */
 extern void * edata;   /* 0x00043b5c */
 extern void * _end_;   /* 0x00043b60 */
-extern short palette_43b64[16];   /* 0x00043b64 */
+extern short title_screen_palette[16];   /* 0x00043b64 */
 extern ushort title_screen_pixels[20480];   /* 0x00043b84 */
 extern IMAGE_DRAW_PARAM title_screen_mfdb;   /* 0x0004db84 */
 extern IMAGE_DRAW_PARAM title_screen_param;   /* 0x0004db84 */
@@ -459,14 +460,14 @@ extern short g_graph_active_obj;   /* 0x0005fb3a */
 extern short g_graph_timescale;   /* 0x0005fb3c - 0 = 10-year, 1 = 120-year */
 extern short g_graph_title_obj;   /* 0x0005fb3e */
 extern GRAPH_LABEL g_graph_labels[8];   /* 0x0005fb40 */
-extern short COLOR_ARRAY[6];   /* 0x0005fb88 */
-extern byte line_color_planes[140];   /* 0x0005fbe8 */
-extern short g_sprite_frame_counter;   /* 0x0005fc74 */
+extern COLOR COLOR_ARRAY[6];   /* 0x0005fb88 */
+extern ushort line_color_planes[16][4];   /* 0x0005fbe8 - per-colour 4-plane pen masks */
+extern short rand_tabl[7];   /* 0x0005fc68 - sprite RNG state (Rand2); [6] is the frame counter */
 extern short ship_dir_dx[9];   /* 0x0005fc76 */
 extern short ship_dir_dy[9];   /* 0x0005fc88 */
 extern short ship_move_dx[9];   /* 0x0005fc9a */
 extern short ship_move_dy[9];   /* 0x0005fcac */
-extern short ship_valid_tiles[8];   /* 0x0005fcbe */
+extern TILE_TYPE ship_valid_tiles[8];   /* 0x0005fcbe */
 extern short monster_dx[5];   /* 0x0005fcce */
 extern short monster_dy[5];   /* 0x0005fcd8 */
 extern short monster_turn_dir_a[4];   /* 0x0005fce2 */
@@ -604,9 +605,9 @@ extern ushort sprite_monster_f16_pixels[248];   /* 0x00065a26 */
 extern SPRITE_FRAME sprite_monster_f16;   /* 0x00065c16 */
 extern SPRITE_FRAME * sprite_monster_frames[17];   /* 0x00065c1e */
 extern void * g_sprite_table[9];   /* 0x00065c62 */
-extern short palette_65c86[16];   /* 0x00065c86 */
+extern short game_palette[16];   /* 0x00065c86 */
 extern TILE_IMG g_tile_images[961];   /* 0x00065ca6 */
-extern byte map_icon8_bitmaps[1120];   /* 0x0006d4c6 */
+extern ulong map_icon8_bitmaps[35][8];   /* 0x0006d4c6 - 35 8x8 4-plane minimap glyphs */
 extern void * _break;   /* 0x0006d926 */
 extern void * traprtn;   /* 0x0006d92a */
 extern short g_dialog_x;   /* 0x0006d92e */
@@ -673,7 +674,7 @@ extern short g_notice_y;   /* 0x00072f6c */
 extern long g_ticker_timer;   /* 0x00072f6e */
 extern long g_notice_redraw_timer;   /* 0x00072f72 */
 extern long g_disaster_notice_timer;   /* 0x00072f76 */
-extern short g_last_map_view_mode;   /* 0x00072f7a */
+extern MAP_VIEW_MODE g_last_map_view_mode;   /* 0x00072f7a */
 extern byte * g_draw_dst_base;   /* 0x00072f7c */
 extern short g_draw_row_shift;   /* 0x00072f80 */
 extern long g_draw_row_bytes;   /* 0x00072f82 */
@@ -1190,7 +1191,7 @@ void handle_menu_select();   /* 0x3b3d0 */
 void menu_check_item();   /* 0x3b7d8 */
 void animate_tiles();   /* 0x3b86a */
 void draw_map_tile();   /* 0x3b8d0 */
-void set_win_title();   /* 0x3b9b2 */
+void update_main_win_title();   /* 0x3b9b2 */
 void reset_main_window();   /* 0x3bafa */
 void zoom_window();   /* 0x3bb2e */
 void update_map_sliders();   /* 0x3bc22 */
@@ -1254,7 +1255,7 @@ BOOL timer_expired();   /* 0x3f016 */
 void run_zone_query_dialog();   /* 0x3f044 */
 QUERY_LEVEL map_overlay_level();   /* 0x3f21e */
 void refresh_map_window();   /* 0x3f36c */
-void update_win_name();   /* 0x3f38c */
+void update_map_win_title();   /* 0x3f38c */
 short setup_map_legends();   /* 0x3f40e */
 void handle_map_overview_click();   /* 0x3f706 */
 void maps_window_loop();   /* 0x3f7a6 */
@@ -1265,7 +1266,7 @@ void draw_minimap_overlay();   /* 0x3fc14 */
 void draw_minimap_coverage();   /* 0x3fca2 */
 void draw_map_icon8();   /* 0x3fd12 */
 void refresh_graph_window();   /* 0x3fd76 */
-void update_win_name2();   /* 0x3fd82 */
+void update_graph_win_title();   /* 0x3fd82 */
 void update_graph_window();   /* 0x3fdfe */
 void draw_history_graph();   /* 0x3fe34 */
 void graphs_window_loop();   /* 0x401d4 */

@@ -715,7 +715,7 @@ void move_objects()
 {
     if (g_sim_speed == SIM_SPEED_PAUSE)
         return;
-    g_sprite_cycle = g_sprite_frame_counter = g_sprite_cycle + 1;
+    g_sprite_cycle = rand_tabl[6] = g_sprite_cycle + 1;   /* also seeds the sprite RNG (Rand2) */
     if (g_sprite_frame[SPRITE_TRAIN])      do_train_sprite();
     if (g_sprite_frame[SPRITE_HELICOPTER]) update_helicopter();
     if (g_sprite_frame[SPRITE_AIRPLANE])   update_airplane();

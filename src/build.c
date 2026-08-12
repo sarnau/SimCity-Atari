@@ -264,7 +264,7 @@ GRECT *rect;
         short r = connect_tile(x, y, tile, g_current_tool);
         if (r != 0) {
             if (r != MSG_INSUFFICIENT_FUNDS) return r;
-            set_win_title(WIN_MAPS);
+            update_main_win_title(WIN_MAPS);
             return MSG_INSUFFICIENT_FUNDS;
         }
     } else {
@@ -312,6 +312,6 @@ GRECT *rect;
     }
 
 done:
-    set_win_title(WIN_MAPS);
+    update_main_win_title(WIN_MAPS);
     return 1;
 }

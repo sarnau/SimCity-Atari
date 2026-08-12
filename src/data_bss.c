@@ -64,7 +64,7 @@ short g_notice_y;
 long g_ticker_timer;
 long g_notice_redraw_timer;
 long g_disaster_notice_timer;
-short g_last_map_view_mode;
+MAP_VIEW_MODE g_last_map_view_mode;
 byte * g_draw_dst_base;
 short g_draw_row_shift;
 long g_draw_row_bytes;

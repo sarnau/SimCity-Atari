@@ -14,7 +14,7 @@
 void update_graph_window(redraw)
 short redraw;
 {
-    update_win_name2();
+    update_graph_win_title();
     if (g_graph_active_obj == 9)       g_graph_timescale = 0;   /* 10-year  */
     else if (g_graph_active_obj == 10) g_graph_timescale = 1;   /* 120-year */
     draw_history_graph(redraw);
@@ -221,13 +221,13 @@ GRECT *clip_rect;
 /* Refresh the graphs window: retitle it (10yr/120yr) and redraw the trend plot.  Frameless C. */
 void refresh_graph_window()
 {
-    update_win_name2();
+    update_graph_win_title();
     draw_history_graph(0);
 }
 
 /* Set the graphs window title to the active graph's label (looked up in g_graph_labels[] by
    the selected object), deduped via g_graph_title_obj.  Frameless C - no LINK frame. */
-void update_win_name2()
+void update_graph_win_title()
 {
     int i;
 

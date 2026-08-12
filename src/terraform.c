@@ -202,33 +202,10 @@ void set_river_start()
     g_gen_y = g_river_start_y;
 }
 
-/* The map-generation RNG (sim_rand): a four-tap additive (lagged-Fibonacci) generator over the
-   five words of g_mapgen_rng - it drives terrain generation only (rivers/lakes/trees), and is
-   distinct from the simulation RNG g_sim_rng that Rand/mixrand use.  Each call sums the four
-   live taps (word arithmetic, so mod 2^16),
-   shifts the state up one slot, and drops the sum into slot 0 (also the seed slot poked by
-   generate_terrain); the low 15 bits of that sum are then scaled to an integer in the closed
-   range 0..range.  The original returns the divide's remainder in the high word of D0 too,
-   but every caller uses only the low-word result. */
-short sim_rand(range)
-short range;
-{
-    short  i;
-    ushort sum = 0;
-    short  divisor, result;
-
-    for (i = 3; i >= 0; i--) {                     /* sum taps 0..3, shifting each up a slot */
-        sum += g_mapgen_rng[i];
-        g_mapgen_rng[i + 1] = g_mapgen_rng[i];
-    }
-    g_mapgen_rng[0] = sum;
-
-    divisor = 0x7fff / (range + 1);
-    result  = (short)(sum & 0x7fff) / divisor;
-    if (result > range)                            /* sum==0x7fff can overshoot by one: clamp */
-        result = range;
-    return result;
-}
+/* The map-generation RNG sim_rand(range) - a four-tap additive (lagged-Fibonacci) generator over
+   g_mapgen_rng[5], driving terrain generation only (rivers/lakes/trees) - is hand-written 68000
+   assembly: it shares the additive+scale tail (rand_core) with the sprite RNG (Rand2) and the
+   simulation RNG (Rand/mixrand).  See src/asm/rng.s. */
 
 /* Two rolls of sim_rand(range) returning the smaller - biases the result toward the low
    end of [0, range), keeping the random river-branch offsets modest. */
