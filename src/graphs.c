@@ -68,9 +68,9 @@ WINDOW_ID redraw;
 
     set_blit_source(rci_graph_param.mfdb.fd_addr, 5, 0x20);
 
-    for (row = 3; row < 0xd; row++) {                          /* two grey grid bands */
-        draw_line(0xb, row, 0x27, row, COLOR_LIGHT_GRAY);
-        draw_line(0xb, row + 0x12, 0x27, row + 0x12, COLOR_LIGHT_GRAY);
+    for (row = 3; row < 13; row++) {                          /* two grey grid bands */
+        draw_line(11, row, 39, row, COLOR_LIGHT_GRAY);
+        draw_line(11, row + 18, 39, row + 18, COLOR_LIGHT_GRAY);
     }
 
     for (i = 0; i < 3; i++) {                                  /* R, C, I bars */
@@ -79,8 +79,8 @@ WINDOW_ID redraw;
         int y, dir, len;
         COLOR color;
 
-        if (val < 0) { y = 0x15; val = -val; dir = 1; }        /* negative: grow downward */
-        else         { y = 0xc;  dir = -1; }                   /* positive: grow upward   */
+        if (val < 0) { y = 21; val = -val; dir = 1; }        /* negative: grow downward */
+        else         { y = 12;  dir = -1; }                   /* positive: grow upward   */
 
         len = (val * 10) / rci_graph_scale[i];
         color = rci_graph_color[i];
@@ -109,7 +109,7 @@ int redraw;
 
     clear_graph_bitmap();
     set_blit_source(g_graph_bitmap, 6, 0x40);
-    set_graph_clip_rect(0, 0, 0x7f, 0x3f);
+    set_graph_clip_rect(0, 0, 127, 63);
 
     year = (int)(sim_clock / 48) + 1900;
 
@@ -151,14 +151,14 @@ int redraw;
                         for (p = buf; *p != '\0'; p++, cx++)
                             if ((uint)cx < 0x10)
                                 draw_map_icon8(g_graph_bitmap, *p - MAP_ICON_EXPLOSION, cx, row);
-                        draw_line(x, 0, x, 0x42, COLOR_BLUE);
+                        draw_line(x, 0, x, 66, COLOR_BLUE);
                     } else {
-                        draw_line(x, 0, x, 0x3f, COLOR_BLUE);
+                        draw_line(x, 0, x, 63, COLOR_BLUE);
                     }
                     label_year -= year_step;
                 } else if (time_ctr % minor == 0) {      /* minor tick top & bottom */
                     draw_line(x, 0, x, 4, COLOR_BLUE);
-                    draw_line(x, 0x3f, x, 0x3b, COLOR_BLUE);
+                    draw_line(x, 63, x, 59, COLOR_BLUE);
                 }
             } else {                                     /* ---- one series polyline ---- */
                 int y;

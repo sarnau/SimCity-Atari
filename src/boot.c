@@ -186,13 +186,13 @@ uint run_title_screen()
     uint sel;
 
     xbios(Setpalette, palette_43b64);                        /* title-screen palette */
-    form_dial(FMD_START,  0xa0, 100, 0, 0, 0, 0, 0x140, 200);
-    form_dial(FMD_GROW,   0xa0, 100, 0, 0, 0, 0, 0x140, 200);
-    objc_draw(dlg_title_screen, 0, 8, 0, 0, 0x140, 200);
+    form_dial(FMD_START,  160, 100, 0, 0, 0, 0, 320, 200);
+    form_dial(FMD_GROW,   160, 100, 0, 0, 0, 0, 320, 200);
+    objc_draw(dlg_title_screen, 0, 8, 0, 0, 320, 200);
     sel = form_do(dlg_title_screen, 0);
-    form_dial(FMD_SHRINK, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
     menu_bar(g_menu_tree, 1);                                     /* restore the game menu bar */
-    form_dial(FMD_FINISH, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
     obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
     xbios(Setpalette, palette_65c86);                        /* back to the game palette */
     redraw_all_windows();

@@ -291,13 +291,13 @@ SCENARIO_ID select_scenario()
 
     xbios(Setpalette, scenario_select_palette);
     menu_bar(g_menu_tree, 0);
-    form_dial(FMD_START, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
-    form_dial(FMD_GROW,  0xa0, 100, 0, 0, 0, 0, 0x140, 200);
-    objc_draw(dlg_scenario_select, 0, 8, 0, 0, 0x140, 200);
+    form_dial(FMD_START, 160, 100, 0, 0, 0, 0, 320, 200);
+    form_dial(FMD_GROW,  160, 100, 0, 0, 0, 0, 320, 200);
+    objc_draw(dlg_scenario_select, 0, 8, 0, 0, 320, 200);
     sel = form_do(dlg_scenario_select, 0) & 0x7fff;
-    form_dial(FMD_SHRINK, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
     menu_bar(g_menu_tree, 1);
-    form_dial(FMD_FINISH, 0xa0, 100, 0, 0, 0, 0, 0x140, 200);
+    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
     obj_deselect(dlg_scenario_select, sel);
     xbios(Setpalette, palette_65c86);
     redraw_all_windows();

@@ -114,8 +114,8 @@ AES_MSG *msg;
     case WM_SIZED:
         win = win_find_by_handle(msg->handle);
         if (msg->rect.g_w > g_desk_area.g_w) msg->rect.g_w = g_desk_area.g_w;
-        if (msg->rect.g_w < 0x6c) msg->rect.g_w = 0x6c;  /* min 108 x 82 */
-        if (msg->rect.g_h < 0x52) msg->rect.g_h = 0x52;
+        if (msg->rect.g_w < 108) msg->rect.g_w = 108;  /* min 108 x 82 */
+        if (msg->rect.g_h < 82) msg->rect.g_h = 82;
         calc_window_work_area(win, &msg->rect);
         win_set(win, WF_CURRXYWH, &msg->rect);
         update_map_sliders(NO);
