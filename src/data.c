@@ -2,31 +2,9 @@
 #include "../include/simcity.h"
 
 /* cross-file: the DATA-segment gap fillers live in data_gaps.c */
-extern unsigned char data_gap_43b26[38];
-extern unsigned char data_gap_57d3c[104];
-extern unsigned char data_gap_57e20[68];
-extern unsigned char data_gap_57e65[1];
-extern unsigned char data_gap_57f58[8];
-extern unsigned char data_gap_580ce[2];
-extern unsigned char data_gap_580d2[8];
-extern unsigned char data_gap_5817e[2];
-extern unsigned char data_gap_58190[2];
-extern unsigned char data_gap_582d9[1];
-extern unsigned char data_gap_58396[86];
-extern unsigned char data_gap_59519[3];
 extern unsigned char data_gap_5cb8c[28];
-extern unsigned char data_gap_5cdb8[2];
-extern unsigned char data_gap_5cdbb[1];
-extern unsigned char data_gap_5ce05[5];
-extern unsigned char data_gap_5ceb0[130];
-extern unsigned char data_gap_5d260[2];
-extern unsigned char data_gap_5d2b8[1288];
-extern unsigned char data_gap_5d8f8[486];
-extern unsigned char data_gap_5ef77[1];
 extern unsigned char data_gap_5efbc[158];
-extern unsigned char data_gap_5f0da[32];
 extern unsigned char data_gap_5fb94[84];
-extern unsigned char data_gap_5fda9[25];
 
 /* Atari ST hardware palette words, one 0x0RGB triplet per colour (each nibble a 0..7 channel). */
 short title_screen_palette[16] = {
