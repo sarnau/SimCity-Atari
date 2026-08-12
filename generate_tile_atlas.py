@@ -280,10 +280,46 @@ SECTIONS = [
  ]),
 ]
 
+# ---- flag-bit legend --------------------------------------------------------------
+# The 16-bit tile word: low 10 bits = tile id, high 6 bits = flags (MSB..LSB, L->R).
+FLAGS = [
+    (0x8000, 15, "TILE_POWERED",     "getting power now"),
+    (0x4000, 14, "TILE_CONDUCT",     "carries power"),
+    (0x2000, 13, "TILE_BURNABLE",    "flammable"),
+    (0x1000, 12, "TILE_BULLDOZABLE", "removable"),
+    (0x0800, 11, "TILE_ANIM",        "animated cell"),
+    (0x0400, 10, "TILE_ZONE",        "zone centre"),
+]
+LEGEND_H = 104
+
+def draw_legend(d, x, y, w):
+    title = "Tile word  ·  16-bit map cell"
+    d.text((x + 2, y), title, font=F_SEC, fill=ACCENT)
+    d.text((x + 2 + tw(title, F_SEC) + 24, y + 6),
+           "low 10 bits = tile id (TILE_TYPEMASK 0x3FF)  ·  high 6 bits = flags",
+           font=F_HSUB, fill=DIM)
+    top = y + 34
+    ch = 60
+    gap = 8
+    unit = (w - gap * 6) / 8.0          # 6 flag chips (1u) + id chip (2u)
+    cx = x
+    def chip(cw, hx, bit, name, meaning, idchip=False):
+        d.rounded_rectangle([cx, top, cx + cw, top + ch], radius=6,
+                            fill=BAND if idchip else CARD, outline=CARD_BD)
+        d.text((cx + 10, top + 6), hx, font=F_SUB, fill=IDCLR)
+        if bit:
+            d.text((cx + cw - tw(bit, F_SUB) - 10, top + 6), bit, font=F_SUB, fill=DIM)
+        d.text((cx + 10, top + 22), name, font=F_NAME, fill=ACCENT if idchip else INK)
+        d.text((cx + 10, top + 42), meaning, font=F_SUB, fill=DIM)
+    for hexv, bit, name, meaning in FLAGS:
+        chip(unit, "0x%04X" % hexv, "bit %d" % bit, name, meaning)
+        cx += unit + gap
+    chip(unit * 2, "0x0000-0x03FF", "bits 9-0", "TILE_TYPEMASK  —  tile id 0-959", "", idchip=True)
+
 # ---- lay out (flow) then paint ----------------------------------------------------
 HEADER = 92
 plan = []            # (item, x, y)
-y = HEADER
+y = HEADER + LEGEND_H
 for title, items in SECTIONS:
     plan.append(("__sec__", PAD, y, title)); y += 40
     cx, rowh = PAD, 0
@@ -311,6 +347,7 @@ d.text((PAD, 62), "Grouped tile atlas  ·  961 map tiles decoded from g_tile_ima
                   "(8x8, 4-plane)  ·  multi-tile buildings re-assembled",
        font=F_HSUB, fill=DIM)
 d.line([(PAD, HEADER - 12), (WIDTH - PAD, HEADER - 12)], fill=CARD_BD, width=2)
+draw_legend(d, PAD, HEADER, WIDTH - 2 * PAD)
 
 for entry in plan:
     if entry[0] == "__sec__":
