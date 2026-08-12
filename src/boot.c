@@ -54,7 +54,7 @@ APP_INIT_STATE gem_init()
 
     vswr_mode(gl_vdi_handle, MD_XOR);                    /* view boxes draw in XOR */
     vsl_color(gl_vdi_handle, COLOR_WHITE);
-    g_screen_base = (long)Physbase();
+    g_screen_base = (void *)Physbase();
     wind_get(0, WF_WORKXYWH, &g_desk_area.g_x, &g_desk_area.g_y, &g_desk_area.g_w, &g_desk_area.g_h);
     g_dialog_grow_rect.g_x = g_desk_area.g_w >> 1;       /* dialogs grow from screen centre */
     g_dialog_grow_rect.g_y = g_desk_area.g_h >> 1;
@@ -188,7 +188,7 @@ BOOL is_startup;
 
 /* Show the modal title-screen dialog (with its own palette) and return the button the user
    picked (New City = 1 / Load City = 2 / Scenario = 3), with GEM's double-click bit masked. */
-uint run_title_screen()
+short run_title_screen()
 {
     uint sel;
 

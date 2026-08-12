@@ -125,7 +125,7 @@ short g_ev_mouse_x;
 short g_ev_mouse_y;
 short g_is_pal;
 long g_vbl_ticks;
-long g_screen_base;
+void * g_screen_base;
 short gl_work_out[57];
 char g_cwd_path[80];
 short g_main_task_id;

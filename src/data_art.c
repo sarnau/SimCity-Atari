@@ -44,8 +44,6 @@ CITY_SECTION cityfile_table[10] = {
     { sim_map, 24000 },
     { 0, 0 }
 };
-BOOL g_auto_bulldoze = YES;
-BOOL g_sound_enabled = YES;
 IMAGE_DRAW_PARAM tool_bulldozer_btn_param = { { tool_bulldozer_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
 IMAGE_USERBLK tool_bulldozer_btn_userblk = { ud_draw_image, &tool_bulldozer_btn_param };
 IMAGE_DRAW_PARAM tool_road_btn_param = { { tool_road_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
@@ -274,8 +272,6 @@ MAP_LEGEND g_map_legends[11] = {
     { "Fire Protection",    MAP_VIEW_FIRE },
     { "Population Growth",  MAP_VIEW_POP_GROWTH }
 };
-ulong minimap_overlay_mask_top[16] = { 0xffff00ff, 0xffff00ff, 0xffbb44bb, 0xffbb44bb, 0xffaa55aa, 0xffaa55aa, 0xff11ee11, 0xff11ee11, 0xff00ff00, 0xbb00ff44, 0xbb00ff44, 0xaa00ff55, 0xaa00ff55, 0x1100ffee, 0x1100ffee, 0x0000ffff };
-ulong minimap_overlay_mask_bot[16] = { 0xffff00ff, 0xffff00ff, 0xff778877, 0xff778877, 0xff55aa55, 0xff55aa55, 0xff22dd22, 0xff22dd22, 0xff00ff00, 0x7700ff88, 0x7700ff88, 0x5500ffaa, 0x5500ffaa, 0x2200ffdd, 0x2200ffdd, 0x0000ffff };
 IMAGE_DRAW_PARAM graph_population_param = { { graph_population_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
 IMAGE_USERBLK graph_population_userblk = { ud_draw_image, &graph_population_param };
 IMAGE_DRAW_PARAM graph_crime_param = { { graph_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 12, 0 };

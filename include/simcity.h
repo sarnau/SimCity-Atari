@@ -736,7 +736,7 @@ extern short g_ev_mouse_x;   /* 0x00073100 */
 extern short g_ev_mouse_y;   /* 0x00073102 */
 extern short g_is_pal;   /* 0x00073104 */
 extern long g_vbl_ticks;   /* 0x00073106 */
-extern long g_screen_base;   /* 0x0007310a */
+extern void * g_screen_base;   /* 0x0007310a */
 extern short gl_work_out[57];   /* 0x00073436 */
 extern char g_cwd_path[80];   /* 0x000734a8 */
 extern short g_main_task_id;   /* 0x000734fa */
@@ -931,7 +931,7 @@ long bios();   /* 0x300c4 */
 long xbios();   /* 0x300ce */
 int bdos();   /* 0x300d8 */
 void chkstk();   /* 0x300f0 */
-uint run_title_screen();   /* 0x3012c */
+short run_title_screen();   /* 0x3012c */
 SCENARIO_ID select_scenario();   /* 0x30232 */
 SCENARIO_ID load_scenario();   /* 0x30348 */
 void obj_set_state();   /* 0x303c6 */
