@@ -102,12 +102,15 @@ QUICK = {'moveq', 'addq', 'subq', 'asl', 'asr', 'lsl', 'lsr', 'rol', 'ror', 'rox
          'bset', 'bclr', 'btst', 'bchg', 'trap', 'stop'}
 BRANCH = re.compile(r'^(b\w+|dbf|db\w+|jmp|jsr|bsr|pea)(\.\w)?$')
 
+IMM_EA_FAM = {'and': 0xC000, 'or': 0x8000, 'add': 0xD000, 'sub': 0x9000, 'cmp': 0xB000}
 def is_imm_ea(op0, raw):
-    """and/cmp/sub with EA=immediate (mode 7 reg 4): original used the non-canonical form."""
-    if not raw or op0[:3] not in ('and', 'cmp', 'sub'): return False
+    """and/or/add/sub/cmp with EA=immediate (mode 7 reg 4) and a Dn destination: the original
+    assembler emitted this non-canonical form where GNU as emits andi/ori/addi/subi/cmpi."""
+    key = op0.split('.')[0]
+    if key not in IMM_EA_FAM or not raw: return False
     w = (raw[0] << 8) | raw[1]
-    fam = {'and': 0xC000, 'cmp': 0xB000, 'sub': 0x9000}[op0[:3]]
-    return (w & 0xF000) == fam and (w & 0x003F) == 0x003C
+    return ((w & 0xF000) == IMM_EA_FAM[key] and ((w >> 6) & 7) in (0, 1, 2)
+            and (w & 0x003F) == 0x003C)
 
 def emit(addr):
     rows = []
