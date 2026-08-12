@@ -889,3 +889,145 @@ Lbo_wide_hi_row:
 Lbo_exit:
 	movem.l	(%a7)+,%d3-%d7/%a3
 	rts
+
+; ---- blit_offscreen_masked @ 0x42454 (302 bytes) ----
+	.globl	blit_offscreen_masked
+	| blit_offscreen_masked(short *pos, short *dims, short *clip): like blit_offscreen but clips
+	| the sprite to the map edges.  A negative clip x/y (bit 31 flag in d7) trims the source and
+	| shifts a3/a4; a right edge past 0x100 (clears bit 6 = "no right column") drops the trailing
+	| 16px group.  Each row shifts the four plane words right (lsr.l) and AND/OR-masks them in.
+blit_offscreen_masked:
+	movea.l	4(%a7),%a0
+	movea.l	8(%a7),%a1
+	movea.l	0xc(%a7),%a2
+	movem.l	%d3-%d7/%a3-%a6,-(%a7)
+	moveq	#0,%d0
+	moveq	#0,%d7			| d7 = flags (bit31 = clipped left, bit6 = right column)
+	movea.l	#g_map_offscreen,%a4
+	movea.l	4(%a0),%a3		| a3 = source plane data
+	move.w	4(%a2),%d6		| width
+	subq.w	#1,%d6
+	asr.w	#4,%d6
+	addq.w	#1,%d6			| d6 = 16px groups
+	move.w	%d6,%d0
+	asl.w	#3,%d0
+	movea.l	%d0,%a5			| a5 = group stride in bytes
+	move.w	6(%a1),%d5		| height
+	move.w	(%a2),%d0		| clip x
+	bpl.s	Lbm_xpos
+	neg.w	%d0			| ---- negative x: trim left ----
+	bset	#0x1f,%d7
+	subq.w	#1,%d0
+	asr.w	#4,%d0
+	addq.w	#1,%d0
+	sub.w	%d0,%d6
+	asl.w	#3,%d0
+	adda.l	%d0,%a3
+	bra.s	Lbm_x2
+Lbm_xpos:
+	asr.w	#1,%d0
+	.word	0xc07c, 0xfff8		| and.w #-8,%d0    (immediate-EA form)
+	adda.l	%d0,%a4
+Lbm_x2:
+	move.w	2(%a2),%d1		| clip y
+	bpl.s	Lbm_ypos
+	neg.w	%d1			| ---- negative y: trim top ----
+	move.l	%a5,%d0
+	mulu.w	%d1,%d0
+	adda.l	%d0,%a3
+	bra.s	Lbm_y2
+Lbm_ypos:
+	asl.w	#7,%d1
+	ext.l	%d1
+	adda.l	%d1,%a4
+Lbm_y2:
+	bset	#0x6,%d7		| assume a trailing right column
+	move.w	(%a2),%d0
+	move.w	%d0,%d4
+	.word	0xc87c, 0x000f		| and.w #0xf,%d4   (left shift amount)
+	add.w	(%a0),%d0
+	.word	0xb07c, 0x0100		| cmp.w #0x100,%d0
+	ble.s	Lbm_nort
+	bclr	#0x6,%d7		| clipped at right edge: no trailing column
+	move.w	4(%a1),%d6
+	move.w	%d6,%d0
+	asr.w	#4,%d6
+	.word	0xc07c, 0x000f		| and.w #0xf,%d0
+	beq.s	Lbm_nort
+	addq.w	#1,%d6
+Lbm_nort:
+	subq.w	#1,%d5
+	move.w	%d5,%d0
+	move.w	%d4,%d5			| d5 = shift amount
+	movea.l	%d6,%a6
+Lbm_yloop:
+	movea.l	%d0,%a0			| a0 = remaining rows
+	move.l	%a6,%d6
+	movea.l	%a3,%a1
+	movea.l	%a4,%a2
+	tst.l	%d7
+	blt.s	Lbm_skip1		| clipped left: skip the first group's fetch
+	moveq	#0,%d1
+	move.l	%d1,%d2
+	move.l	%d1,%d3
+	move.l	%d1,%d4
+	bra.s	Lbm_load
+Lbm_xloop:
+	move.w	(%a1)+,%d1
+	move.w	(%a1)+,%d2
+	move.w	(%a1)+,%d3
+	move.w	(%a1)+,%d4
+	lsr.l	%d5,%d1
+	lsr.l	%d5,%d2
+	lsr.l	%d5,%d3
+	lsr.l	%d5,%d4
+	move.l	%d1,%d0
+	or.l	%d2,%d0
+	or.l	%d3,%d0
+	or.l	%d4,%d0
+	not.l	%d0
+	and.w	%d0,(%a2)
+	or.w	%d1,(%a2)+
+	and.w	%d0,(%a2)
+	or.w	%d2,(%a2)+
+	and.w	%d0,(%a2)
+	or.w	%d3,(%a2)+
+	and.w	%d0,(%a2)
+	or.w	%d4,(%a2)+
+Lbm_skip1:
+	move.l	-8(%a1),%d1
+	move.l	-6(%a1),%d2
+	move.l	-4(%a1),%d3
+	move.l	-2(%a1),%d4
+Lbm_load:
+	dbf	%d6,Lbm_xloop
+	btst	#0x6,%d7		| trailing right column?
+	beq.s	Lbm_next
+	clr.w	%d1
+	clr.w	%d2
+	clr.w	%d3
+	clr.w	%d4
+	lsr.l	%d5,%d1
+	lsr.l	%d5,%d2
+	lsr.l	%d5,%d3
+	lsr.l	%d5,%d4
+	move.l	%d1,%d0
+	or.l	%d2,%d0
+	or.l	%d3,%d0
+	or.l	%d4,%d0
+	not.l	%d0
+	and.w	%d0,(%a2)
+	or.w	%d1,(%a2)+
+	and.w	%d0,(%a2)
+	or.w	%d2,(%a2)+
+	and.w	%d0,(%a2)
+	or.w	%d3,(%a2)+
+	and.w	%d0,(%a2)
+	or.w	%d4,(%a2)+
+Lbm_next:
+	lea	0x80(%a4),%a4
+	adda.l	%a5,%a3
+	move.l	%a0,%d0
+	dbf	%d0,Lbm_yloop
+	movem.l	(%a7)+,%d3-%d7/%a3-%a6
+	rts
