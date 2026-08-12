@@ -1833,7 +1833,7 @@ short unused_conn_flags_table[17] = {
 };
 
 TILE_TYPE tile_query_bounds[37] = {
-    DIRT, RIVER, TREEBASE, WOODS2, RUBBLE, FLOOD, RADIOACTIVE, RADIOACTIVE+1,
+    DIRT, RIVER, TREEBASE, PARK2, RUBBLE, FLOOD, RADIOACTIVE, RADIOACTIVE+1,
     HBRIDGE, HPOWER, HRAIL, RESBASE, RZB+140, CHURCH+5, COMBASE, CZB+91,
     CZB+92, INDBASE, PORTBASE, AIRPORTBASE, COALBASE, FIRESTBASE, POLICESTBASE, STADIUMBASE,
     NUCLEARBASE, LIGHTNINGBOLT, RADAR0, FOUNTAIN, INDBASE2, TINYEXP, LASTTINYEXP+1, COALSMOKE1,
@@ -3364,7 +3364,7 @@ TOOL_STRUCT tool_table[16] = {   /* per-tool descriptor @0x5cfb2 (drag, size, fl
     { 1, 1, TILE_BULLDOZABLE,                                       10, 40, ROADS,        HBRIDGE   },   /*  2 ROAD */
     { 1, 1, TILE_BULLDOZABLE | TILE_CONDUCT,                         5, 10, LHPOWER,      HPOWER    },   /*  3 POWER */
     { 1, 1, TILE_BULLDOZABLE,                                       20, 40, LHRAIL,       HRAIL     },   /*  4 RAIL */
-    { 1, 1, TILE_BULLDOZABLE,                                       10, 40, WOODS2,       DIRT      },   /*  5 PARK */
+    { 1, 1, TILE_BULLDOZABLE,                                       10, 40, PARK2,       DIRT      },   /*  5 PARK */
     { 0, 3, TILE_BULLDOZABLE | TILE_BURNABLE | TILE_CONDUCT,       100,  0, RESBASE,      DIRT      },   /*  6 RESIDENTIAL */
     { 0, 3, TILE_BURNABLE | TILE_CONDUCT,                          100,  0, COMBASE,      DIRT      },   /*  7 COMMERCIAL */
     { 0, 3, TILE_BURNABLE | TILE_CONDUCT,                          100,  0, INDBASE,      DIRT      },   /*  8 INDUSTRIAL */

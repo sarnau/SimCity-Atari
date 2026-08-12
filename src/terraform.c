@@ -13,7 +13,7 @@
 #include "../include/simcity.h"
 
 /* Woods tiles carry both the burnable and bulldozable flags. */
-#define WOODS_FLAGS  (TILE_BURNABLE | TILE_BULLDOZABLE)
+#define PARK_FLAGS  (TILE_BURNABLE | TILE_BULLDOZABLE)
 
 /* Scatter up to 9 lakes; each is a cluster of 2..13 river blobs around a random spot. */
 void make_lakes()
@@ -63,7 +63,7 @@ void smooth_river()
         }
 }
 
-/* Same idea for forests: tidy each woods tile (WOODS_FLAGS set) into the right tree-edge
+/* Same idea for forests: tidy each woods tile (PARK_FLAGS set) into the right tree-edge
    tile from its burnable neighbours; isolated tiles become bare dirt. */
 void smooth_trees()
 {
@@ -74,7 +74,7 @@ void smooth_trees()
         for (y = 0; y < 100; y++, tile++) {
             uint mask = 0;                               /* K&R: declarations before statements */
             short edge;
-            if ((*tile & WOODS_FLAGS) != WOODS_FLAGS)    /* only actual woods tiles */
+            if ((*tile & PARK_FLAGS) != PARK_FLAGS)    /* only actual woods tiles */
                 continue;
             for (i = 0; i < 4; i++) {
                 int nx = tree_smooth_dx[i] + x;
@@ -87,9 +87,9 @@ void smooth_trees()
             if (edge == 0) {
                 *tile = DIRT;                            /* no neighbours: clear the lone tree */
             } else {
-                if (edge != WOODS && ((x + y) & 1))      /* checkerboard variant */
+                if (edge != PARK && ((x + y) & 1))      /* checkerboard variant */
                     edge -= 8;
-                *tile = edge + WOODS_FLAGS;
+                *tile = edge + PARK_FLAGS;
             }
         }
 }
@@ -140,7 +140,7 @@ short y;
         if (in_map_bounds(g_gen_x, g_gen_y) == NO)
             return;
         if (map_col_ptrs[g_gen_x][g_gen_y] == DIRT)
-            map_col_ptrs[g_gen_x][g_gen_y] = WOODS | WOODS_FLAGS;
+            map_col_ptrs[g_gen_x][g_gen_y] = PARK | PARK_FLAGS;
     }
 }
 

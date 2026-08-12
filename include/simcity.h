@@ -5,92 +5,10 @@
 #include "osbind.h"     /* GEMDOS/BIOS/XBIOS mnemonics: Physbase(), Setpallete(), Random(), Keytbl(), ... */
 
 /* ---- 924 globals ---- */
-extern long initial_ssp;   /* 0x00000000 */
-extern void * initial_pc;   /* 0x00000004 */
-extern void * vec_bus_error;   /* 0x00000008 */
-extern void * vec_addr_error;   /* 0x0000000c */
-extern void * vec_illegal;   /* 0x00000010 */
-extern void * vec_div_zero;   /* 0x00000014 */
-extern void * vec_chk;   /* 0x00000018 */
-extern void * vec_trapv;   /* 0x0000001c */
-extern void * vec_privilege;   /* 0x00000020 */
-extern void * vec_trace;   /* 0x00000024 */
-extern void * vec_line_a;   /* 0x00000028 */
-extern void * vec_line_f;   /* 0x0000002c */
-extern void * vec_spurious;   /* 0x00000060 */
-extern void * vec_autoint1;   /* 0x00000064 */
-extern void * vec_hbl;   /* 0x00000068 */
-extern void * vec_autoint3;   /* 0x0000006c */
-extern void * vec_vbl;   /* 0x00000070 */
-extern void * vec_autoint5;   /* 0x00000074 */
-extern void * vec_mfp;   /* 0x00000078 */
-extern void * vec_autoint7;   /* 0x0000007c */
-extern void * vec_trap0;   /* 0x00000080 */
-extern void * vec_trap1_gemdos;   /* 0x00000084 */
-extern void * vec_trap2_gem;   /* 0x00000088 */
-extern void * vec_trap3;   /* 0x0000008c */
-extern void * vec_trap13_bios;   /* 0x000000b4 */
-extern void * vec_trap14_xbios;   /* 0x000000b8 */
-extern void * vec_trap15;   /* 0x000000bc */
-extern void * etv_timer;   /* 0x00000400 */
-extern void * etv_critic;   /* 0x00000404 */
-extern void * etv_term;   /* 0x00000408 */
-extern void * etv_xtra;   /* 0x0000040c */
-extern long memvalid;   /* 0x00000420 */
-extern byte memcntlr;   /* 0x00000424 */
-extern long resvalid;   /* 0x00000426 */
-extern void * resvector;   /* 0x0000042a */
-extern void * phystop;   /* 0x0000042e */
-extern void * _membot;   /* 0x00000432 */
-extern void * _memtop;   /* 0x00000436 */
-extern long memval2;   /* 0x0000043a */
-extern short flock;   /* 0x0000043e */
-extern short seekrate;   /* 0x00000440 */
-extern short _timr_ms;   /* 0x00000442 */
-extern short _fverify;   /* 0x00000444 */
-extern short _bootdev;   /* 0x00000446 */
-extern short palmode;   /* 0x00000448 */
-extern byte defshiftmd;   /* 0x0000044a */
-extern short sshiftmd;   /* 0x0000044c */
-extern void * _v_bas_ad;   /* 0x0000044e */
-extern short vblsem;   /* 0x00000452 */
 extern short nvbls;   /* 0x00000454 */
 extern void * _vblqueue;   /* 0x00000456 */
-extern void * colorptr;   /* 0x0000045a */
-extern void * screenpt;   /* 0x0000045e */
-extern long _vbclock;   /* 0x00000462 */
-extern long _frclock;   /* 0x00000466 */
-extern void * hdv_init;   /* 0x0000046a */
-extern void * swv_vec;   /* 0x0000046e */
-extern void * hdv_bpb;   /* 0x00000472 */
-extern void * hdv_rw;   /* 0x00000476 */
-extern void * hdv_boot;   /* 0x0000047a */
-extern void * hdv_mediach;   /* 0x0000047e */
-extern short _cmdload;   /* 0x00000482 */
 extern byte conterm;   /* 0x00000484 */
 extern byte vid_sync_mode;   /* 0x00FF820A - ST Shifter sync mode (bit 1 = 50Hz PAL) */
-extern void * trp14ret;   /* 0x00000486 */
-extern void * criticret;   /* 0x0000048a */
-extern long themd;   /* 0x0000048e */
-extern void * savptr;   /* 0x000004a2 */
-extern short _nflops;   /* 0x000004a6 */
-extern void * con_state;   /* 0x000004a8 */
-extern short save_row;   /* 0x000004ac */
-extern void * sav_context;   /* 0x000004ae */
-extern void * _bufl_kbd;   /* 0x000004b2 */
-extern void * _bufl_midi;   /* 0x000004b6 */
-extern long _hz_200;   /* 0x000004ba */
-extern long the_env;   /* 0x000004be */
-extern long _drvbits;   /* 0x000004c2 */
-extern void * _dskbufp;   /* 0x000004c6 */
-extern void * _autopath;   /* 0x000004ca */
-extern void * _vbl_list;   /* 0x000004ce */
-extern short _prt_cnt;   /* 0x000004ee */
-extern short _prtabt;   /* 0x000004f0 */
-extern void * _sysbase;   /* 0x000004f2 */
-extern void * _shell_p;   /* 0x000004f6 */
-extern void * end_os;   /* 0x000004fa */
-extern void * exec_os;   /* 0x000004fe */
 extern byte snd_tempo_step;   /* 0x000426bc */
 extern byte snd_tempo_accum;   /* 0x000426bd */
 extern byte psg_toneA_shadow;   /* 0x000428da */
@@ -167,13 +85,6 @@ extern byte g_snd_voice_noise[3];   /* 0x000430b8 */
 extern void * g_linea_base;   /* 0x000430be */
 extern short mouse_cursor_form;   /* 0x000430c2 */
 extern byte g_fsel_scratch[74];   /* 0x0004328a */
-extern short _errno;   /* 0x00043b4c */
-extern short _argc;   /* 0x00043b4e */
-extern char * * _argv;   /* 0x00043b50 */
-extern void * _base;   /* 0x00043b54 */
-extern void * etext;   /* 0x00043b58 */
-extern void * edata;   /* 0x00043b5c */
-extern void * _end_;   /* 0x00043b60 */
 extern short title_screen_palette[16];   /* 0x00043b64 */
 extern ushort title_screen_pixels[20480];   /* 0x00043b84 */
 extern IMAGE_DRAW_PARAM title_screen_mfdb;   /* 0x0004db84 */
@@ -610,7 +521,6 @@ extern short game_palette[16];   /* 0x00065c86 */
 extern TILE_IMG g_tile_images[961];   /* 0x00065ca6 */
 extern ulong map_icon8_bitmaps[35][8];   /* 0x0006d4c6 - 35 8x8 4-plane minimap glyphs */
 extern void * _break;   /* 0x0006d926 */
-extern void * traprtn;   /* 0x0006d92a */
 extern short g_dialog_x;   /* 0x0006d92e */
 extern short g_dialog_y;   /* 0x0006d930 */
 extern short g_dialog_w;   /* 0x0006d932 */

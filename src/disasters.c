@@ -258,7 +258,7 @@ void do_flood()
             continue;
         t = &map_col_ptrs[x][y];
         type = *t & TILE_TYPEMASK;
-        if ((*t & TILE_BURNABLE) || *t == DIRT || (type > WOODS4 && type < FLOOD)) {
+        if ((*t & TILE_BURNABLE) || *t == DIRT || (type > PARK4 && type < FLOOD)) {
             if (*t & TILE_ZONE)
                 fire_zone(x, y, *t);
             *t = (FLOOD | TILE_ANIM) + sim_rand(3);

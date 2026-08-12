@@ -270,12 +270,12 @@ GRECT *rect;
     } else {
         if (g_current_tool == TOOL_PARK) {
             short r;
-            if (type == FOUNTAIN || (type > WOODS2 && type < WOODS5))
+            if (type == FOUNTAIN || (type > PARK2 && type < PARK5))
                 goto done;                            /* already parkland */
             r = sim_rand(4);
             noanim = 0;
             base = (r == 4) ? ((TILE_BURNABLE | TILE_BULLDOZABLE | TILE_ANIM) | FOUNTAIN)
-                            : ((TILE_BURNABLE | TILE_BULLDOZABLE) | WOODS2) + r;
+                            : ((TILE_BURNABLE | TILE_BULLDOZABLE) | PARK2) + r;
         }
 
         for (dx = 0; dx < size; dx++)                 /* check the footprint is buildable */
