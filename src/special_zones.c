@@ -17,8 +17,8 @@
 /* Full tile-words (flags | type) the zones write into the map. */
 #define RADAR_STATIC (TILE_CONDUCT | TILE_BURNABLE | RADAR)                            /* 0x62c7 */
 #define RADAR_ANIM   (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE | TILE_ANIM | RADAR0)/* 0xeb40 */
-#define FOOTBALL_L   (TILE_POWERED | TILE_ANIM | FOOTBALLGAME1)                        /* 0x8ba4 */
-#define FOOTBALL_R   (TILE_POWERED | TILE_ANIM | FOOTBALLGAME2)                        /* 0x8bac */
+#define FOOTBALL_TOP    (TILE_POWERED | TILE_ANIM | FOOTBALLGAME1)                     /* 0x8ba4 */
+#define FOOTBALL_BOTTOM (TILE_POWERED | TILE_ANIM | FOOTBALLGAME2)                     /* 0x8bac */
 #define NUKE_ANIM    (TILE_POWERED | TILE_CONDUCT | TILE_ANIM | NUCLEARSWIRL)          /* 0xcbb8 */
 
 /* One cell of an 8x8-tile coverage map (fire/police/rate-of-growth): indexed [block_x][block_y]. */
@@ -95,8 +95,8 @@ int powered;
         if ((sim_clock & 0xf) == 0) draw_zone_area(STADIUM, 4);
         if (powered && (sim_clock & 0x1f) == 0) {            /* kick off a football game */
             draw_stadium_tiles(FULLSTADIUM);
-            map_col_ptrs[sim_x + 1][sim_y]     = FOOTBALL_L;
-            map_col_ptrs[sim_x + 1][sim_y + 1] = FOOTBALL_R;
+            map_col_ptrs[sim_x + 1][sim_y]     = FOOTBALL_TOP;     /* upper field cell */
+            map_col_ptrs[sim_x + 1][sim_y + 1] = FOOTBALL_BOTTOM;  /* lower field cell */
         }
 
     } else if (cur_tile == FULLSTADIUM) {

@@ -604,8 +604,8 @@ typedef enum {
     COALSMOKE2 = 920,
     COALSMOKE3 = 924,
     COALSMOKE4 = 928,
-    FOOTBALLGAME1 = 932,     /* stadium "game on" overlay - left field cell  (8-frame anim 932-939) */
-    FOOTBALLGAME2 = 940,     /* right field cell (8-frame anim 940-947); FOOTBALL_R uses this */
+    FOOTBALLGAME1 = 932,     /* stadium "game on" overlay - upper field cell at (x+1,y)   (8-frame 932-939) */
+    FOOTBALLGAME2 = 940,     /* lower field cell at (x+1,y+1) (8-frame 940-947); stacked vertically */
     LASTFOOTBALLGAME = 947,
     VBRDG0 = 948,
     VBRDG1 = 949,
