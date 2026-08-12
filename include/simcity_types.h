@@ -547,6 +547,7 @@ typedef enum {
     COMLAST = 609,
     INDBASE = 612,
     INDCLR = 616,
+    IND_BUILD_BASE = 621,   /* 8 building zones x 9 tiles: 4 density x 2 land-value; centre = 625+k*9 */
     IZB = 625,
     INDLAST = 692,
     PORTBASE = 693,

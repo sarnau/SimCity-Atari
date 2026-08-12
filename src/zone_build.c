@@ -13,7 +13,6 @@
 
 /* Developed zone tiles carry conductive + burnable + bulldozable. */
 #define ZONE_FLAGS      (TILE_CONDUCT | TILE_BURNABLE | TILE_BULLDOZABLE)   /* 0x7000 */
-#define IND_BUILD_BASE  0x26d    /* first industrial building tile  */
 
 /* Smoke tiles: static frame carries conductive+burnable; the animated frame adds the
    animation bit and the power bit, and its type is SMOKEBASE + a per-building offset. */
