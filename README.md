@@ -61,6 +61,19 @@ Findings (function names, prototypes, structs, enums, comments) are applied dire
 - The in-memory tile map (`short[12000]`, column-major) with its `TILE_FLAGS` bit layout, and the 60×50 byte
   overlay maps.
 
+## Building & verifying
+
+Alongside the annotated disassembly there is a **Track B reconstruction** — clean K&R C (`src/*.c`) plus
+byte-exact 68000 assembly (`src/asm/*.s`). Two commands check it, and both are expected to pass:
+
+```sh
+make check        # compile all C modules with Sozobon C on the host (ROM-free 68000 emulator, ~10s)
+make verify-asm   # assemble each hand-asm routine and diff it byte-for-byte against SIMCITY.PRG
+```
+
+`make check && make verify-asm` is the one-shot gate (currently green: 0 errors / 0 warnings, 47/47 asm
+routines byte-exact). See **[docs/VERIFICATION.md](docs/VERIFICATION.md)** for details and prerequisites.
+
 ## Status
 
 Work in progress. The runtime/library layers and the core simulation and rendering pipelines are named and
