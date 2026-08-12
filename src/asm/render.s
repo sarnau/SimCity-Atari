@@ -569,3 +569,323 @@ Ldmt_anim:
 	beq.s	Ldmt_plot
 	move.w	#0x33b,%d0		| force the blink tile
 	bra.s	Ldmt_plot
+
+; ---- blit_offscreen @ 0x421ba (666 bytes) ----
+	.globl	blit_offscreen
+	| blit_offscreen(short *desc, short *xy): masked 4-plane BitBlt of a sprite from `desc`
+	| (width, then per-row plane words + a source pointer) into g_map_offscreen at cell xy={x,y}.
+	| d0's low nibble is the pixel shift; the code branches to a word-aligned fast path, a
+	| shift-<=7 path, and a shift->7 path (each rotating the 4 plane words and AND/OR-masking
+	| them into the destination a word at a time).
+blit_offscreen:
+	movea.l	4(%a7),%a0
+	movea.l	8(%a7),%a1
+	movem.l	%d3-%d7/%a3,-(%a7)
+	movem.w	(%a1),%d0-%d1		| d0 = x, d1 = y
+	asl.w	#7,%d1
+	movea.l	#g_map_offscreen,%a1
+	movea.l	#0x80,%a2		| row stride
+	lea	(0,%a1,%d1.w),%a1
+	move.w	%d0,%d1
+	.word	0xc23c, 0x00f0		| and.b #-0x10,%d1  (immediate-EA form)
+	asr.w	#1,%d1
+	lea	(0,%a1,%d1.w),%a1	| a1 = destination word
+	movem.w	(%a0)+,%d1-%d2		| d1 = width, d2 = height
+	subq.w	#1,%d2
+	movea.l	(%a0),%a0		| a0 = source plane data
+	.word	0xc07c, 0x000f		| and.w #0xf,%d0    (pixel shift)
+	bne.s	Lbo_shift
+	subq.w	#1,%d1			| ---- word-aligned fast path ----
+	asr.w	#4,%d1
+Lbo_al_col:
+	movea.l	%a1,%a3
+	move.w	%d1,%d0
+Lbo_al_row:
+	movem.l	(%a0)+,%d3-%d4
+	move.l	%d3,%d5
+	or.l	%d4,%d5
+	move.l	%d5,%d6
+	swap	%d6
+	or.l	%d6,%d5
+	not.l	%d5
+	and.l	%d5,(%a3)
+	or.l	%d3,(%a3)+
+	and.l	%d5,(%a3)
+	or.l	%d4,(%a3)+
+	dbf	%d0,Lbo_al_row
+	adda.l	%a2,%a1
+	dbf	%d2,Lbo_al_col
+	bra.w	Lbo_exit
+Lbo_shift:
+	.word	0xb23c, 0x0010		| cmp.b #0x10,%d1   (width == 16?)
+	bne.w	Lbo_wide
+	.word	0xb07c, 0x0007		| cmp.w #0x7,%d0
+	bgt.s	Lbo_s16hi
+	moveq	#0x10,%d3		| ---- 16px, shift<=7 ----
+	suba.l	%d3,%a2
+Lbo_s16lo:
+	moveq	#0,%d3
+	move.l	%d3,%d4
+	move.l	%d3,%d5
+	move.l	%d3,%d6
+	move.w	(%a0)+,%d3
+	move.w	(%a0)+,%d4
+	move.w	(%a0)+,%d5
+	move.w	(%a0)+,%d6
+	ror.l	%d0,%d3
+	ror.l	%d0,%d4
+	ror.l	%d0,%d5
+	ror.l	%d0,%d6
+	move.l	%d3,%d7
+	or.l	%d4,%d7
+	or.l	%d5,%d7
+	or.l	%d6,%d7
+	not.l	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	swap	%d3
+	swap	%d4
+	swap	%d5
+	swap	%d6
+	swap	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	adda.l	%a2,%a1
+	dbf	%d2,Lbo_s16lo
+	bra.w	Lbo_exit
+Lbo_s16hi:
+	.word	0x907c, 0x0010		| sub.w #0x10,%d0  (immediate-EA form)
+					| ---- 16px, shift>7 ----
+	neg.w	%d0
+	lea	0x8(%a1),%a3
+	subq.l	#0x8,%a2
+Lbo_s16hi_row:
+	moveq	#0,%d3
+	move.l	%d3,%d4
+	move.l	%d3,%d5
+	move.l	%d3,%d6
+	move.w	(%a0)+,%d3
+	move.w	(%a0)+,%d4
+	move.w	(%a0)+,%d5
+	move.w	(%a0)+,%d6
+	asl.l	%d0,%d3
+	asl.l	%d0,%d4
+	asl.l	%d0,%d5
+	asl.l	%d0,%d6
+	move.l	%d3,%d7
+	or.l	%d4,%d7
+	or.l	%d5,%d7
+	or.l	%d6,%d7
+	not.l	%d7
+	and.w	%d7,(%a3)
+	or.w	%d3,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d4,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d5,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d6,(%a3)+
+	swap	%d3
+	swap	%d4
+	swap	%d5
+	swap	%d6
+	swap	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	adda.l	%a2,%a1
+	adda.l	%a2,%a3
+	dbf	%d2,Lbo_s16hi_row
+	bra.w	Lbo_exit
+Lbo_wide:
+	.word	0xb07c, 0x0007		| cmp.w #0x7,%d0
+	bgt.w	Lbo_wide_hi
+	moveq	#0x18,%d3		| ---- 24px, shift<=7 ----
+	suba.l	%d3,%a2
+Lbo_wide_lo:
+	moveq	#0,%d3
+	move.l	%d3,%d4
+	move.l	%d3,%d5
+	move.l	%d3,%d6
+	move.w	(%a0)+,%d3
+	move.w	(%a0)+,%d4
+	move.w	(%a0)+,%d5
+	move.w	(%a0)+,%d6
+	ror.l	%d0,%d3
+	ror.l	%d0,%d4
+	ror.l	%d0,%d5
+	ror.l	%d0,%d6
+	move.l	%d3,%d7
+	or.l	%d4,%d7
+	or.l	%d5,%d7
+	or.l	%d6,%d7
+	not.l	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	swap	%d3
+	swap	%d4
+	swap	%d5
+	swap	%d6
+	swap	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	moveq	#0,%d3
+	move.l	%d3,%d4
+	move.l	%d3,%d5
+	move.l	%d3,%d6
+	move.w	(%a0)+,%d3
+	move.w	(%a0)+,%d4
+	move.w	(%a0)+,%d5
+	move.w	(%a0)+,%d6
+	ror.l	%d0,%d3
+	ror.l	%d0,%d4
+	ror.l	%d0,%d5
+	ror.l	%d0,%d6
+	move.l	%d3,%d7
+	or.l	%d4,%d7
+	or.l	%d5,%d7
+	or.l	%d6,%d7
+	not.l	%d7
+	subq.l	#0x8,%a1
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	swap	%d3
+	swap	%d4
+	swap	%d5
+	swap	%d6
+	swap	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	adda.l	%a2,%a1
+	dbf	%d2,Lbo_wide_lo
+	bra.w	Lbo_exit
+Lbo_wide_hi:
+	.word	0x907c, 0x0010		| sub.w #0x10,%d0  (immediate-EA form)
+	neg.w	%d0
+	lea	0x8(%a1),%a3
+	moveq	#0x10,%d3
+	suba.l	%d3,%a2
+Lbo_wide_hi_row:
+	moveq	#0,%d3
+	move.l	%d3,%d4
+	move.l	%d3,%d5
+	move.l	%d3,%d6
+	move.w	(%a0)+,%d3
+	move.w	(%a0)+,%d4
+	move.w	(%a0)+,%d5
+	move.w	(%a0)+,%d6
+	asl.l	%d0,%d3
+	asl.l	%d0,%d4
+	asl.l	%d0,%d5
+	asl.l	%d0,%d6
+	move.l	%d3,%d7
+	or.l	%d4,%d7
+	or.l	%d5,%d7
+	or.l	%d6,%d7
+	not.l	%d7
+	and.w	%d7,(%a3)
+	or.w	%d3,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d4,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d5,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d6,(%a3)+
+	swap	%d3
+	swap	%d4
+	swap	%d5
+	swap	%d6
+	swap	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	moveq	#0,%d3
+	move.l	%d3,%d4
+	move.l	%d3,%d5
+	move.l	%d3,%d6
+	move.w	(%a0)+,%d3
+	move.w	(%a0)+,%d4
+	move.w	(%a0)+,%d5
+	move.w	(%a0)+,%d6
+	asl.l	%d0,%d3
+	asl.l	%d0,%d4
+	asl.l	%d0,%d5
+	asl.l	%d0,%d6
+	move.l	%d3,%d7
+	or.l	%d4,%d7
+	or.l	%d5,%d7
+	or.l	%d6,%d7
+	not.l	%d7
+	and.w	%d7,(%a3)
+	or.w	%d3,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d4,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d5,(%a3)+
+	and.w	%d7,(%a3)
+	or.w	%d6,(%a3)+
+	swap	%d3
+	swap	%d4
+	swap	%d5
+	swap	%d6
+	swap	%d7
+	and.w	%d7,(%a1)
+	or.w	%d3,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d4,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d5,(%a1)+
+	and.w	%d7,(%a1)
+	or.w	%d6,(%a1)+
+	adda.l	%a2,%a1
+	adda.l	%a2,%a3
+	dbf	%d2,Lbo_wide_hi_row
+Lbo_exit:
+	movem.l	(%a7)+,%d3-%d7/%a3
+	rts
