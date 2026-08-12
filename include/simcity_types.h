@@ -529,7 +529,10 @@ typedef enum {
     RESBASE = 240,
     FREEZ = 244,
     HOUSE = 249,
+    LASTHOUSE = 260,
+    RES_BUILD_BASE = 261,   /* 16 building zones x 9 tiles (4 density x 4 land-value), centre = 265+k*9 */
     RZB = 265,
+    LASTRES = 404,
     CHURCHBASE = 405,
     CHURCH = 409,
     LASTCHURCH = 413,

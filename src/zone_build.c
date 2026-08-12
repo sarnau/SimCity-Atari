@@ -13,7 +13,6 @@
 
 /* Developed zone tiles carry conductive + burnable + bulldozable. */
 #define ZONE_FLAGS      (TILE_CONDUCT | TILE_BURNABLE | TILE_BULLDOZABLE)   /* 0x7000 */
-#define RES_BUILD_BASE  0x105    /* first residential building tile */
 #define COM_BUILD_BASE  0x1b0    /* first commercial building tile  */
 #define IND_BUILD_BASE  0x26d    /* first industrial building tile  */
 
