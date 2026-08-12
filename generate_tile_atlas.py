@@ -291,8 +291,10 @@ SECTIONS = [
  ]),
  ("Disasters & Transient", [
     strip("Rubble", 44, 47, cols=4), strip("Flood", 48, 51, cols=4),
-    strip("Radioactive", 52, 55, cols=4), strip("Fire", 56, 63, cols=8),
-    strip("Small explosion (TINYEXP)", 860, 867, cols=8, note="8-frame one-shot (ends at 867)"),
+    strip("Radioactive", 52, 55, cols=4),
+    strip("Fire", 56, 63, cols=8, note="8-frame loop · spreads, then burns out to rubble"),
+    strip("Small explosion (TINYEXP)", 860, 867, cols=8,
+          note="8-frame one-shot (ends at 867) · map scan then turns it to rubble"),
     strip("Smoke puffs (SMOKEBASE)", 852, 859, cols=8, note="one 8-frame cycle"),
     tilecard("Power-out bolt", 827, sub="827 LIGHTNINGBOLT"),
  ]),
