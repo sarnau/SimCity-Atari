@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
 """
-generate_tile_atlas.py - Labeled PNG atlas of all 961 SimCity map tiles.
+generate_tile_atlas.py - Grouped, composite tile atlas for SimCity Atari ST.
 
-Each of the 8x8x4-plane tiles in g_tile_images (0x65ca6) is rendered and laid out
-in a 4-column grid; each cell shows, in a row:  ID | name | image.
-  name = TILE_TYPE enum constant if the id is a named boundary, else the tile-query
-         category ("Water", "Road", "Residential", ...); the other is shown as sub-text.
+Unlike a flat 961-cell dump, this atlas understands the tile map's STRUCTURE:
 
-Needs: SIMCITY.PRG, tile_meta.json (TILE_TYPE + query tables), Pillow.
+  * Multi-tile buildings (police station, stadium, airport, ...) are re-assembled
+    into a single combined image.  The engine stamps a footprint row-major from a
+    base tile (draw_zone_area: tile = centre-(size+1), then `for dy: for dx: id++`),
+    so a size x size building = tiles base .. base+size*size-1 laid out row by row.
+  * Zone families (residential / commercial / industrial) show every developed
+    building composite (density x land-value grid) plus the empty zone.
+  * Connection sets (roads, rail, power, water edges, forest) and animation cycles
+    (drawbridges, radar, fountain, football, smoke) are shown as labelled strips.
+
+Tiles are decoded straight from g_tile_images @0x65CA6 (8x8, 4 bit-planes) with the
+in-game palette @0x65C86.  Self-contained: needs only SIMCITY.PRG + Pillow.
+
 Usage: python3 generate_tile_atlas.py [out.png]
 """
-import os, json, struct, sys
+import os, struct, sys
 from PIL import Image, ImageDraw, ImageFont
 
-OUT  = sys.argv[1] if len(sys.argv) > 1 else "artwork/tile_atlas.png"
-META = json.load(open(os.path.join(os.path.dirname(__file__),
-        "../../../../private/tmp/claude-501/-Users-sarnau-Desktop-SimCity-Atari/"
-        "ca4545ee-4ba7-4003-af0b-931ca3fd536b/scratchpad/tile_meta.json"))) \
-       if False else json.load(open("tile_meta.json"))
-TT     = {int(k): v for k, v in META["tt"].items()}
-BOUNDS = META["bounds"]
-NAMES  = META["names"]
+OUT = sys.argv[1] if len(sys.argv) > 1 else "artwork/tile_atlas.png"
 
+# ---- decode tiles from the binary -------------------------------------------------
 PRG = open("simcity/SIMCITY.PRG", "rb").read()
 HDR, TB = 28, 0x30000
 def fo(m): return HDR + (m - TB)
@@ -32,70 +34,292 @@ for i in range(16):
     w = ru(0x65c86 + i * 2)
     PAL.append(((w >> 8 & 7) * 255 // 7, (w >> 4 & 7) * 255 // 7, (w & 7) * 255 // 7))
 
-TILE_BASE, N = 0x65ca6, 961
+TILE_BASE, NTILES = 0x65ca6, 961
 
-def tile_img(tid, scale):
+def tile_raw(tid):
+    """8x8 RGB image for one tile id (no scaling)."""
     mem = TILE_BASE + tid * 32
     im = Image.new("RGB", (8, 8))
+    px = im.load()
     for y in range(8):
         o = fo(mem) + y * 4
         p0, p1, p2, p3 = PRG[o], PRG[o + 1], PRG[o + 2], PRG[o + 3]
         for x in range(8):
             b = 7 - x
             c = (p0 >> b & 1) | (p1 >> b & 1) << 1 | (p2 >> b & 1) << 2 | (p3 >> b & 1) << 3
-            im.putpixel((x, y), PAL[c])
-    return im.resize((8 * scale, 8 * scale), Image.NEAREST)
+            px[x, y] = PAL[c]
+    return im
 
-def category(tid):
-    i = 1
-    t = tid & 0x3ff
-    while i < len(BOUNDS) and BOUNDS[i] <= t:
-        i += 1
-    return NAMES[i] if i < len(NAMES) else "?"
+def tile_img(tid, scale):
+    return tile_raw(tid).resize((8 * scale, 8 * scale), Image.NEAREST)
 
-# ---- layout -------------------------------------------------------------------
-COLS = int(sys.argv[2]) if len(sys.argv) > 2 else 3
-CELL_W, CELL_H = 246, 52
-GAP, MARGIN, HEADER = 8, 24, 84
-TSC = 5                                    # 8x8 -> 40x40
-rows = (N + COLS - 1) // COLS
-W = MARGIN * 2 + COLS * CELL_W + (COLS - 1) * GAP
-H = HEADER + MARGIN + rows * (CELL_H + GAP) - GAP + MARGIN
+def composite_img(base, w, h, scale):
+    """Re-assemble a w x h footprint (row-major, tile=base+dy*w+dx) into one image."""
+    im = Image.new("RGB", (w * 8, h * 8))
+    for dy in range(h):
+        for dx in range(w):
+            im.paste(tile_raw(base + dy * w + dx), (dx * 8, dy * 8))
+    return im.resize((w * 8 * scale, h * 8 * scale), Image.NEAREST)
 
-BG, CELL_BG, CELL_BD = (244, 241, 234), (255, 255, 255), (223, 217, 204)
-INK, DIM, ACCENT = (34, 37, 43), (128, 133, 141), (183, 111, 20)
+# ---- theme ------------------------------------------------------------------------
+BG       = (24, 26, 32)
+BAND     = (36, 40, 51)
+CARD     = (32, 36, 45)
+CARD_BD  = (55, 61, 74)
+TILE_BD  = (70, 77, 92)
+INK      = (228, 231, 236)
+DIM      = (144, 151, 162)
+ACCENT   = (232, 170, 66)     # amber - section titles / building names
+IDCLR    = (110, 190, 205)    # teal  - tile ids
 
 def font(sz, bold=False):
-    p = "/System/Library/Fonts/Menlo.ttc"
-    try: return ImageFont.truetype(p, sz, index=1 if bold else 0)
-    except Exception: return ImageFont.load_default()
-F_ID, F_NAME, F_SUB, F_H1, F_H2 = font(12, True), font(13), font(10), font(28, True), font(13)
+    for p in ("/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Monaco.ttf"):
+        try: return ImageFont.truetype(p, sz, index=1 if bold else 0)
+        except Exception: pass
+    return ImageFont.load_default()
+F_H1   = font(30, True)
+F_HSUB = font(13)
+F_SEC  = font(19, True)
+F_NAME = font(14, True)
+F_SUB  = font(11)
+F_ID   = font(9)
+F_SH   = font(12, True)   # sub-heading inside a section
 
-img = Image.new("RGB", (W, H), BG)
+WIDTH = 1680
+PAD   = 34
+GAP   = 14
+_mimg = Image.new("RGB", (4, 4)); _md = ImageDraw.Draw(_mimg)
+def tw(s, f):
+    b = _md.textbbox((0, 0), s, font=f); return b[2] - b[0]
+
+# ---- item model -------------------------------------------------------------------
+# Each item is a dict with a 'kind'; measure() gives (w,h); draw() paints at (x,y).
+# 'strip'/'subhead' are full-width blocks (always start a fresh row).
+
+def comp(name, base, w, h, sub=None, star=False):
+    return dict(kind="comp", name=name, base=base, w=w, h=h, sub=sub, star=star)
+
+def tilecard(name, tid, sub=None):
+    return dict(kind="tile", name=name, tid=tid, sub=sub)
+
+def strip(label, start, end, note=None):
+    return dict(kind="strip", label=label, start=start, end=end, note=note)
+
+def subhead(text):
+    return dict(kind="subhead", text=text)
+
+SC = {3: 7, 4: 6, 6: 4}          # per-footprint upscale so buildings end ~equal size
+STRIP_SCALE = 4                  # 32px tiles in strips
+
+def comp_scale(w, h): return SC.get(max(w, h), 5)
+
+def measure(it):
+    if it["kind"] == "comp":
+        s = comp_scale(it["w"], it["h"])
+        iw, ih = it["w"] * 8 * s, it["h"] * 8 * s
+        cw = max(iw + 20, tw(it["name"], F_NAME) + 20, 116)
+        ch = 24 + ih + (16 if it["sub"] else 4) + 12
+        return cw, ch
+    if it["kind"] == "tile":
+        iw = 8 * 7
+        cw = max(iw + 20, tw(it["name"], F_SUB) + 16, 84)
+        ch = 20 + iw + (14 if it["sub"] else 2) + 10
+        return cw, ch
+    if it["kind"] == "strip":
+        n = it["end"] - it["start"] + 1
+        cell = 8 * STRIP_SCALE + 6           # tile + id row + gap
+        cellw = 8 * STRIP_SCALE + 6
+        inner = WIDTH - 2 * PAD - 20
+        per = max(1, inner // cellw)
+        rows = (n + per - 1) // per
+        h = 26 + rows * (8 * STRIP_SCALE + 16) + 10
+        return WIDTH - 2 * PAD, h
+    if it["kind"] == "subhead":
+        return WIDTH - 2 * PAD, 26
+    return 0, 0
+
+def draw_item(d, it, x, y):
+    w, h = measure(it)
+    if it["kind"] == "comp":
+        s = comp_scale(it["w"], it["h"])
+        iw, ih = it["w"] * 8 * s, it["h"] * 8 * s
+        d.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=CARD, outline=CARD_BD)
+        nm = it["name"] + (" ★" if it["star"] else "")
+        d.text((x + 10, y + 6), nm, font=F_NAME, fill=ACCENT if it["star"] else INK)
+        bx = x + (w - iw) // 2
+        by = y + 24
+        img.paste(composite_img(it["base"], it["w"], it["h"], s), (bx, by))
+        d.rectangle([bx - 1, by - 1, bx + iw, by + ih], outline=TILE_BD)
+        if it["sub"]:
+            d.text((x + 10, by + ih + 3), it["sub"], font=F_SUB, fill=DIM)
+        return
+    if it["kind"] == "tile":
+        iw = 8 * 7
+        d.rounded_rectangle([x, y, x + w, y + h], radius=5, fill=CARD, outline=CARD_BD)
+        d.text((x + 8, y + 5), it["name"], font=F_SUB, fill=INK)
+        bx = x + (w - iw) // 2; by = y + 20
+        img.paste(tile_img(it["tid"], 7), (bx, by))
+        d.rectangle([bx - 1, by - 1, bx + iw, by + iw], outline=TILE_BD)
+        if it["sub"]:
+            d.text((x + 8, by + iw + 2), it["sub"], font=F_ID, fill=IDCLR)
+        return
+    if it["kind"] == "strip":
+        d.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=CARD, outline=CARD_BD)
+        d.text((x + 12, y + 6), it["label"], font=F_SH, fill=INK)
+        if it["note"]:
+            lw = tw(it["label"], F_SH)
+            d.text((x + 12 + lw + 12, y + 7), it["note"], font=F_SUB, fill=DIM)
+        ts = 8 * STRIP_SCALE
+        cellw = ts + 6
+        inner = w - 24
+        per = max(1, inner // cellw)
+        gx, gy = x + 12, y + 26
+        for i, tid in enumerate(range(it["start"], it["end"] + 1)):
+            r, c = divmod(i, per)
+            px = gx + c * cellw
+            py = gy + r * (ts + 16)
+            img.paste(tile_img(tid, STRIP_SCALE), (px, py))
+            d.rectangle([px - 1, py - 1, px + ts, py + ts], outline=TILE_BD)
+            ids = str(tid)
+            d.text((px + (ts - tw(ids, F_ID)) // 2, py + ts + 2), ids, font=F_ID, fill=IDCLR)
+        return
+    if it["kind"] == "subhead":
+        d.text((x + 2, y + 8), it["text"], font=F_SH, fill=ACCENT)
+        d.line([(x + tw(it["text"], F_SH) + 12, y + 15), (x + w, y + 15)], fill=CARD_BD)
+        return
+
+# ---- build the zone-family composites --------------------------------------------
+def res_zones():
+    out = []
+    for k in range(16):                      # (value + grade*4)*9 + RES_BUILD_BASE
+        base = 261 + k * 9
+        out.append(comp(str(base + 4), base, 3, 3, sub="%d-%d" % (base, base + 8)))
+    return out
+
+def com_zones():
+    out = []
+    for k in range(20):                      # (value + grade*5)*9 + COM_BUILD_BASE
+        base = 432 + k * 9
+        star = base <= 527 <= base + 8       # zone holding the Maxis easter-egg
+        nm = "Maxis" if star else str(base + 4)
+        out.append(comp(nm, base, 3, 3, sub="%d-%d" % (base, base + 8), star=star))
+    return out
+
+def ind_zones():
+    out = []
+    for k in range(8):                       # (value + grade*4)*9 + IND_BUILD_BASE
+        base = 621 + k * 9
+        out.append(comp(str(base + 4), base, 3, 3, sub="%d-%d" % (base, base + 8)))
+    return out
+
+def houses():
+    return [tilecard("", t, sub=str(t)) for t in range(249, 261)]
+
+# ---- the document -----------------------------------------------------------------
+SECTIONS = [
+ ("Terrain & Nature", [
+    strip("Bare land & water", 0, 20, "0 dirt · 2 river · 3 edge · 4 channel · 5-20 smoothed shoreline"),
+    strip("Forest", 21, 36, "smoothed tree-edge variants (smooth_trees)"),
+    strip("Park & grass", 37, 43, "37 park · 40-43 grass/fountain variants"),
+ ]),
+ ("Disasters & Transient", [
+    strip("Rubble", 44, 47), strip("Flood", 48, 51),
+    strip("Radioactive", 52, 55), strip("Fire", 56, 63),
+    strip("Small explosion (TINYEXP)", 860, 867),
+    strip("Smoke puffs", 852, 859),
+ ]),
+ ("Transport Networks", [
+    strip("Roads, bridges, traffic & wired roads", 64, 206,
+          "64-65 bridge · 66-79 road · 80-143 light traffic · 144-206 heavy traffic"),
+    strip("Power lines", 208, 223, "H/V, corners, crossings, rail-over-power"),
+    strip("Rail & rail-power", 224, 238),
+ ]),
+ ("Residential zone", [
+    subhead("Empty zone & single houses"),
+    comp("Empty", 240, 3, 3, sub="240-248 (centre FREEZ 244)"),
+    strip("Single houses — low density (HOUSE)", 249, 260),
+    subhead("Developed — 16 buildings (4 density x 4 land-value)"),
+ ] + res_zones()),
+ ("Commercial zone", [
+    subhead("Empty zone"),
+    comp("Empty", 423, 3, 3, sub="423-431 (centre COMCLR 427)"),
+    subhead("Developed — 20 buildings (5 density x 4 land-value)  ★ = Maxis easter-egg"),
+ ] + com_zones()),
+ ("Industrial zone", [
+    subhead("Empty zone"),
+    comp("Empty", 612, 3, 3, sub="612-620 (centre INDCLR 616)"),
+    subhead("Developed — 8 buildings (4 density x 2 land-value)"),
+ ] + ind_zones() + [
+    subhead("Smoke-industry buildings & animated smokestacks"),
+    strip("INDBASE2 static", 844, 851),
+    strip("Smoke-industry buildings (SMOKE_IND_BASE)", 868, 883),
+    strip("Animated smokestack cells (SMOKE_IND_ANIM = SMOKEBASE+32..+63)", 884, 915),
+ ]),
+ ("Civic services  —  3x3 buildings", [
+    comp("Fire Station", 761, 3, 3, sub="761-769 (centre 765)"),
+    comp("Police Station", 770, 3, 3, sub="770-778 (centre 774)"),
+    comp("Church", 405, 3, 3, sub="405-413 (centre 409)"),
+    comp("Hospital", 414, 3, 3, sub="414-422 (centre 418)"),
+ ]),
+ ("Power & major facilities", [
+    comp("Coal Power Plant", 745, 4, 4, sub="745-760 (centre 750)"),
+    comp("Nuclear Power Plant", 811, 4, 4, sub="811-826 (centre 816)"),
+    comp("Sea Port", 693, 4, 4, sub="693-708 (centre 698)"),
+    comp("Stadium", 779, 4, 4, sub="779-794 (centre 784)"),
+    comp("Stadium — game on", 795, 4, 4, sub="795-810 (FULLSTADIUM 800)"),
+    comp("Airport", 709, 6, 6, sub="709-744 (centre 716)"),
+ ]),
+ ("Animation cycles", [
+    strip("Horizontal drawbridge (HBRDG)", 828, 831),
+    strip("Vertical drawbridge (VBRDG)", 948, 951),
+    strip("Airport radar dish (RADAR)", 832, 839),
+    strip("Park fountain (FOUNTAIN)", 840, 843),
+    strip("Coal-plant smoke (COALSMOKE 1-4)", 916, 931),
+    strip("Football game — stadium overlay (FOOTBALLGAME)", 932, 947),
+    strip("Misc / unused", 952, 958, "827 LIGHTNINGBOLT (power-out) · 952-955 misc anim · 956-958 blank"),
+ ]),
+]
+
+# ---- lay out (flow) then paint ----------------------------------------------------
+HEADER = 92
+plan = []            # (item, x, y)
+y = HEADER
+for title, items in SECTIONS:
+    plan.append(("__sec__", PAD, y, title)); y += 40
+    cx, rowh = PAD, 0
+    for it in items:
+        w, h = measure(it)
+        full = it["kind"] in ("strip", "subhead")
+        if full or cx + w > WIDTH - PAD:
+            if cx > PAD:                      # close current row
+                y += rowh + GAP; rowh = 0
+            cx = PAD
+        plan.append((it, cx, y))
+        if full:
+            y += h + GAP
+        else:
+            cx += w + GAP; rowh = max(rowh, h)
+    if rowh:
+        y += rowh + GAP
+    y += 16                                    # gap between sections
+H = y + PAD
+
+img = Image.new("RGB", (WIDTH, H), BG)
 d = ImageDraw.Draw(img)
-d.text((MARGIN, 20), "SimCity Atari ST", font=F_H1, fill=INK)
-d.text((MARGIN, 54), f"Tile atlas  ·  {N} map tiles (8x8x4-plane, g_tile_images @0x65CA6)  ·  "
-                     f"name = TILE_TYPE / query category", font=F_H2, fill=DIM)
-d.line([(MARGIN, HEADER - 8), (W - MARGIN, HEADER - 8)], fill=CELL_BD, width=2)
+d.text((PAD, 26), "SimCity  ·  Atari ST", font=F_H1, fill=INK)
+d.text((PAD, 62), "Grouped tile atlas  ·  961 map tiles decoded from g_tile_images @0x65CA6 "
+                  "(8x8, 4-plane)  ·  multi-tile buildings re-assembled",
+       font=F_HSUB, fill=DIM)
+d.line([(PAD, HEADER - 12), (WIDTH - PAD, HEADER - 12)], fill=CARD_BD, width=2)
 
-for tid in range(N):
-    r, c = divmod(tid, COLS)
-    x0 = MARGIN + c * (CELL_W + GAP)
-    y0 = HEADER + MARGIN + r * (CELL_H + GAP)
-    d.rounded_rectangle([x0, y0, x0 + CELL_W, y0 + CELL_H], radius=5,
-                        fill=CELL_BG, outline=CELL_BD, width=1)
-    d.text((x0 + 10, y0 + 6), f"{tid:03d}", font=F_ID, fill=ACCENT)
-    named = TT.get(tid)
-    cat = category(tid)
-    name = named or cat
-    sub = cat if named else ""
-    d.text((x0 + 54, y0 + 6), name[:22], font=F_NAME, fill=INK)
-    if sub:
-        d.text((x0 + 54, y0 + 24), sub[:24], font=F_SUB, fill=DIM)
-    t = tile_img(tid, TSC)
-    bx, by = x0 + CELL_W - 8 * TSC - 10, y0 + (CELL_H - 8 * TSC) // 2
-    d.rectangle([bx - 1, by - 1, bx + 8 * TSC, by + 8 * TSC], outline=CELL_BD)
-    img.paste(t, (bx, by))
+for entry in plan:
+    if entry[0] == "__sec__":
+        _, x, yy, title = entry
+        d.rounded_rectangle([x, yy, WIDTH - PAD, yy + 30], radius=6, fill=BAND)
+        d.text((x + 12, yy + 5), title, font=F_SEC, fill=ACCENT)
+    else:
+        it, x, yy = entry
+        draw_item(d, it, x, yy)
 
 img.save(OUT)
-print(f"wrote {OUT}  ({W}x{H}, {N} tiles, {rows}x{COLS} grid)")
+print("wrote %s  (%dx%d)" % (OUT, WIDTH, H))
