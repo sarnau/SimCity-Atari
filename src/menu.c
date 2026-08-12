@@ -154,3 +154,15 @@ uint key;
     g_money_cheat_state = MONEY_CHEAT_NONE;                              /* any other key resets the cheat */
     return NO;
 }
+
+/* Sync the six toggle-menu checkmarks to their option globals (auto-bulldoze, auto-budget,
+   auto-goto, sound, background window redraw, disasters). */
+void menu_check_item()
+{
+    menu_icheck(g_menu_tree, 0x1c, g_auto_bulldoze);
+    menu_icheck(g_menu_tree, 0x1d, g_auto_budget);
+    menu_icheck(g_menu_tree, 0x1e, g_opt_auto_goto);
+    menu_icheck(g_menu_tree, 0x1f, g_sound_enabled);
+    menu_icheck(g_menu_tree, 0x21, g_opt_bg_window_update);
+    menu_icheck(g_menu_tree, 0x2a, g_disasters_disabled);
+}

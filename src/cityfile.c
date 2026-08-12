@@ -16,6 +16,45 @@
 #include "../include/simcity.h"
 
 /* Load a city (or, when scene != SCENARIO_NONE, a bundled scenario). Returns 1 on success. */
+/* Open `path` as a buffered, LZSS-decompressing input file (used for the bundled scenario
+   files).  Returns 1 on success - the GEMDOS handle is kept in g_buffile_handle - else 0. */
+short buffile_open(path)
+char *path;
+{
+    g_buffile_handle = gemdos(0x3d, path, 0);            /* Fopen for reading */
+    if (g_buffile_handle <= 0)
+        return 0;
+    lzss_decompress_init(g_graph_bitmap, 0);             /* stage compressed data in g_graph_bitmap */
+    return 1;
+}
+
+/* Read `len` decompressed bytes into `buf`, refilling the staging buffer (g_graph_bitmap, 5000
+   bytes at a time via Fread) whenever the LZSS decompressor runs dry.  Returns the number of
+   bytes produced (short of `len` only at end-of-file). */
+long buffile_read(buf, len)
+void *buf;
+long len;
+{
+    long done = 0;
+
+    if (g_lzss_avail > 0)                                /* decompress what is already staged */
+        done = lzss_decompress(buf, (short)len);
+    while (done < len) {                                 /* ran dry: refill from the file */
+        g_lzss_src = g_graph_bitmap;
+        g_lzss_avail = gemdos(0x3f, g_buffile_handle, 0x1388L, g_graph_bitmap);   /* Fread 5000 */
+        if (g_lzss_avail <= 0)
+            break;                                       /* end of file */
+        done += lzss_decompress((char *)buf + done, (short)(len - done));
+    }
+    return done;
+}
+
+/* Close the buffered input file. */
+void buffile_close()
+{
+    gemdos(0x3e, g_buffile_handle);                      /* Fclose */
+}
+
 int load_city(src_name, scene)
 char *src_name;
 SCENARIO_ID scene;
@@ -60,7 +99,7 @@ SCENARIO_ID scene;
         nread = gemdos(0x3f, fh, 0x6a70, &cityfile_buf); /* Fread */
         gemdos(0x3e, fh);                                /* Fclose */
     } else {
-        nread = buffile_read(&cityfile_buf, 0);
+        nread = buffile_read(&cityfile_buf, 0x6a70);     /* the full 27248-byte city record */
         buffile_close();
     }
 
