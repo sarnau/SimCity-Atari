@@ -45,34 +45,43 @@ LABEL = re.compile(r"^(\w+):")
 
 def verify(path, syms):
     ok = bad = 0
-    for name, addr, length, body in functions(path):
-        # symbols DEFINED in this routine (its own label + local labels) must not be .set
-        defined = {m.group(1) for m in (LABEL.match(l) for l in body) if m}
-        prelude = "".join("\t.set %s,0x%x\n" % (n, a)
-                          for n, a in syms.items() if n not in defined)
-        # assemble at the routine's REAL address so PC-relative refs to external targets
-        # (a shared helper reached by bsr, a neighbouring entry point) encode identically.
-        src = prelude + "\t.text\n\t.org 0x%x\n" % addr + "\n".join(body) + "\n"
-        with tempfile.TemporaryDirectory() as td:
-            s, o, b = td + "/a.s", td + "/a.o", td + "/a.bin"
-            open(s, "w").write(src)
-            r = subprocess.run(["m68k-elf-as", "-m68000", "-o", o, s],
-                               capture_output=True, text=True)
-            if r.returncode:
-                msg = [l for l in r.stderr.splitlines() if "Error" in l or "error" in l]
-                print("  ASM-ERR %-24s %s" % (name, (msg[0] if msg else r.stderr.strip())[:120])); bad += 1; continue
-            subprocess.run(["m68k-elf-objcopy", "-O", "binary", "--only-section=.text", o, b],
-                           check=True)
-            got = open(b, "rb").read()[addr:addr + length]     # slice out the routine
-            want = orig_bytes(addr, length)
-            if got == want:
-                print("  OK      %-24s @0x%05x  %d bytes" % (name, addr, length)); ok += 1
-            else:
-                print("  MISMATCH %-23s @0x%05x  recon=%d orig=%d" % (name, addr, len(got), len(want)))
-                for j in range(min(len(got), len(want))):
-                    if got[j] != want[j]:
-                        print("     first diff at +0x%x: recon=%02x orig=%02x" % (j, got[j], want[j])); break
-                bad += 1
+    funcs = list(functions(path))
+    if not funcs:
+        return 0, 0
+    # every label defined anywhere in the file (routine names, inner entries, local labels)
+    # is a real in-file symbol, so it must NOT also be pinned by the .set prelude
+    defined = set()
+    for name, addr, length, body in funcs:
+        defined.add(name)
+        defined |= {m.group(1) for m in (LABEL.match(l) for l in body) if m}
+    prelude = "".join("\t.set %s,0x%x\n" % (n, a) for n, a in syms.items() if n not in defined)
+    # assemble ALL routines in one unit, each at its real .org (sorted, so .org never rewinds).
+    # inter-routine bsr/jmp then resolve to real labels and encode PC-relative exactly.
+    src = [prelude, "\t.text"]
+    for name, addr, length, body in sorted(funcs, key=lambda f: f[1]):
+        src.append("\t.org 0x%x" % addr)
+        src.extend(body)
+    with tempfile.TemporaryDirectory() as td:
+        s, o, b = td + "/a.s", td + "/a.o", td + "/a.bin"
+        open(s, "w").write("\n".join(src) + "\n")
+        r = subprocess.run(["m68k-elf-as", "-m68000", "-o", o, s], capture_output=True, text=True)
+        if r.returncode:
+            for l in r.stderr.splitlines():
+                if "rror" in l: print("  ASM-ERR", l.strip()[:140])
+            return 0, len(funcs)
+        subprocess.run(["m68k-elf-objcopy", "-O", "binary", "--only-section=.text", o, b], check=True)
+        image = open(b, "rb").read()
+    for name, addr, length, body in funcs:
+        got = image[addr:addr + length]
+        want = orig_bytes(addr, length)
+        if got == want:
+            print("  OK      %-24s @0x%05x  %d bytes" % (name, addr, length)); ok += 1
+        else:
+            print("  MISMATCH %-23s @0x%05x  recon=%d orig=%d" % (name, addr, len(got), len(want)))
+            for j in range(min(len(got), len(want))):
+                if got[j] != want[j]:
+                    print("     first diff at +0x%x: recon=%02x orig=%02x" % (j, got[j], want[j])); break
+            bad += 1
     return ok, bad
 
 if __name__ == "__main__":

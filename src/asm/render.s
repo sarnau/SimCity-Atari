@@ -99,3 +99,57 @@ draw_map_icon8_plot:
 	move.l	(%a0),%d0
 	movep.l	%d0,0x1c0(%a2)		| row 7
 	rts
+
+; ---- draw_minimap_coverage @ 0x3fca2 (112 bytes) ----
+	.globl	draw_minimap_coverage
+	| draw_minimap_coverage(short *src, short mode): render the 15x13 coverage overlay into
+	| g_minimap_bitmap, one 8x8 glyph per cell.  Each source value is clamped, shifted to a
+	| 0..15 index into minimap_coverage_glyphs (mode picks the table half), and plotted via
+	| draw_map_icon8_plot at cell (14-col, (12-row)*8).
+draw_minimap_coverage:
+	movea.l	4(%a7),%a0		| a0 = source overlay map
+	move.w	8(%a7),%d0		| d0 = mode
+	movem.l	%d3-%d7/%a3-%a4,-(%a7)
+	movea.l	%a0,%a3			| a3 walks the source
+	move.w	%d0,%d3			| d3 = mode
+	move.w	#0xf0,%d6		| value mask
+	moveq	#0x10,%d7		| upper-half table offset
+	movea.l	#minimap_coverage_glyphs,%a4
+	movea.l	#g_minimap_bitmap,%a1
+	moveq	#0x0e,%d4		| columns 14..0
+Lcov_col:
+	moveq	#0x0c,%d5		| rows 12..0
+Lcov_row:
+	move.w	(%a3)+,%d0		| d0 = coverage value
+	beq.s	Lcov_skip		| zero: nothing to draw
+	tst.w	%d3
+	bne.s	Lcov_signed
+	.word	0xb07c, 0x00ff		| cmp.w #0xff,%d0   (immediate-EA form)
+	bcs.s	Lcov_plot
+	move.w	#0xff,%d0		| clamp to 255
+	bra.s	Lcov_plot
+Lcov_signed:
+	move.w	%d7,%d3
+	.word	0xb07c, 0x007f		| cmp.w #0x7f,%d0
+	ble.s	Lcov_lo
+	moveq	#0x7f,%d0		| clamp high
+Lcov_lo:
+	.word	0xb07c, 0xff81		| cmp.w #0xff81,%d0
+	bge.s	Lcov_plot
+	moveq	#-127,%d0		| clamp low
+Lcov_plot:
+	and.w	%d6,%d0			| value & 0xf0
+	lsr.w	#4,%d0			| -> 0..15
+	add.w	%d3,%d0			| + table half
+	move.b	(0,%a4,%d0.w),%d0	| glyph = minimap_coverage_glyphs[idx]
+	moveq	#0x0e,%d1
+	sub.w	%d4,%d1			| x = 14 - col
+	moveq	#0x0c,%d2
+	sub.w	%d5,%d2			| y = 12 - row
+	asl.w	#3,%d2			| y * 8
+	bsr.s	draw_map_icon8_plot
+Lcov_skip:
+	dbf	%d5,Lcov_row
+	dbf	%d4,Lcov_col
+	movem.l	(%a7)+,%d3-%d7/%a3-%a4
+	rts
