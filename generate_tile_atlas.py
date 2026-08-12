@@ -292,8 +292,8 @@ SECTIONS = [
  ("Disasters & Transient", [
     strip("Rubble", 44, 47, cols=4), strip("Flood", 48, 51, cols=4),
     strip("Radioactive", 52, 55, cols=4), strip("Fire", 56, 63, cols=8),
-    strip("Small explosion (TINYEXP)", 860, 867, cols=8),
-    strip("Smoke puffs (SMOKEBASE)", 852, 859, cols=4, note="2 cells x 4 frames"),
+    strip("Small explosion (TINYEXP)", 860, 867, cols=8, note="8-frame one-shot (ends at 867)"),
+    strip("Smoke puffs (SMOKEBASE)", 852, 859, cols=8, note="one 8-frame cycle"),
     tilecard("Power-out bolt", 827, sub="827 LIGHTNINGBOLT"),
  ]),
  ("Transport Networks", [
@@ -350,7 +350,8 @@ SECTIONS = [
     strip("Airport radar dish (RADAR)", 832, 839, cols=8, note="8-frame spin"),
     strip("Park fountain (FOUNTAIN)", 840, 843, cols=4),
     strip("Coal-plant smoke (COALSMOKE 1-4)", 916, 931, cols=4, note="4 stacks x 4 frames"),
-    strip("Football game — stadium overlay (FOOTBALLGAME)", 932, 947, cols=4, note="4 cells x 4 frames"),
+    strip("Football game — stadium overlay (FOOTBALLGAME)", 932, 947, cols=8,
+          note="2 cells (L/R) x 8 frames", row_labels=["field · left half", "field · right half"]),
     strip("Misc anim / blank", 952, 958, cols=4, note="952-955 misc 4-frame · 956-958 blank"),
  ]),
 ]
