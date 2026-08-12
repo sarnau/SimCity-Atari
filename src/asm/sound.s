@@ -1,487 +1,504 @@
-* sound.s - David Whittaker YM2149 sound/music driver
-*
-* Hand-written 68000 assembly (no LINK frame) - kept as assembly, NOT reconstructed as C
-* (see feedback-asm-no-link). The 3-voice PSG engine: the VBL-ticked player/sequencer, the
-* per-voice frequency/volume/envelope updaters, LFSR noise, voice load/free, and the SFX
-* trigger helpers. The C entry wrappers are in ../sound.c. Symbolic listing via recon/gen_asm.py.
+; sound.s - YM2149 (PSG) sound driver + game SFX triggers (hand-written 68000 assembly).
+;
+; Reconstructed from the Ghidra disassembly into GNU-as Motorola syntax and VERIFIED
+; byte-exact by recon/verify_asm.py.  Line comments use '|'.  Kept as assembly (the original
+; was hand-written; not reconstructable as portable C - direct PSG register I/O, LFSR noise).
 
-* ---- sound_player @ 0x426c0 ----
+	.text
+
+; ---- sound_player @ 0x426c0 (434 bytes) ----
+	.globl	sound_player
 sound_player:
-         lea (-0x69c,PC),A3
-         move.b #0x0,(0x696,A3)
-         btst.b #0x7,(mfp_gpip).l
-         bne.b L426dc
-         move.b #0x48,(0x696,A3)
-         bra.b L426ec
-L426dc:  btst.b #0x1,(vid_sync_mode).l
-         bne.b L426ec
-         move.b #0x2b,(0x696,A3)
-L426ec:  move.b (-0x32,PC),D0b
-         add.b D0b,(0x697,A3)
-         bcs.b snd_tempo_step+0x2
-         bsr.w sound_sequencer
-         tst.b (0x8d0,A3)
-         beq.b L4272c
-         move.b (0x1e7,PC),(0x8b4,A3)
-         move.b (0x1e0,PC),(0x8b5,A3)
-         move.b (0x946,PC),D0b
-         btst.l #0x3,D0
-         bne.b L4271c
-         move.b (0x1d6,PC),(0x8ba,A3)
-L4271c:  ori.b #0x9,(0x8bb,A3)
-         and.b D0b,(0x8bb,A3)
-         move.b (0x1c8,PC),(0x8bc,A3)
-L4272c:  tst.b (0x8d1,A3)
-         beq.b L42760
-         move.b (0x1b7,PC),(0x8b6,A3)
-         move.b (0x1b0,PC),(0x8b7,A3)
-         move.b (0x92e,PC),D0b
-         btst.l #0x3,D0
-         bne.b L4274e
-         move.b (0x1a4,PC),(0x8ba,A3)
-L4274e:  ori.b #0x12,(0x8bb,A3)
-         rol.b #0x1,D0b
-         and.b D0b,(0x8bb,A3)
-         move.b (0x195,PC),(0x8bd,A3)
-L42760:  tst.b (0x8d2,A3)
-         beq.b L42794
-         move.b (0x185,PC),(0x8b8,A3)
-         move.b (0x17e,PC),(0x8b9,A3)
-         move.b (0x914,PC),D0b
-         btst.l #0x3,D0
-         bne.b L42782
-         move.b (0x170,PC),(0x8ba,A3)
-L42782:  ori.b #0x24,(0x8bb,A3)
-         rol.b #0x2,D0b
-         and.b D0b,(0x8bb,A3)
-         move.b (0x162,PC),(0x8be,A3)
-L42794:  andi.b #0x3f,(0x8bb,A3)
-         move SR,D1w
-         move #0x2700,SR
-         clr.b D2b
-         move.b #0x6,(psg_select).l
-         move.b (0x134,PC),(psg_write).l
-         move.b #0x0,(psg_select).l
-         move.b (0x11e,PC),(psg_write).l
-         move.b #0x1,(psg_select).l
-         move.b (0x10f,PC),(psg_write).l
-         move.b #0x8,(psg_select).l
-         move.b (0x106,PC),(psg_write).l
-         ori.b #0x9,D2b
-         move.b #0x2,(psg_select).l
-         move.b (0xec,PC),(psg_write).l
-         move.b #0x3,(psg_select).l
-         move.b (0xdd,PC),(psg_write).l
-         move.b #0x9,(psg_select).l
-         move.b (0xd3,PC),(psg_write).l
-         ori.b #0x12,D2b
-         move.b #0x4,(psg_select).l
-         move.b (0xba,PC),(psg_write).l
-         move.b #0x5,(psg_select).l
-         move.b (0xab,PC),(psg_write).l
-         move.b #0xa,(psg_select).l
-         move.b (0xa0,PC),(psg_write).l
-         ori.b #0x24,D2b
-         move.b #0x7,(psg_select).l
-         move.b (psg_select).l,D0b
-         move.b (0x83,PC),D3b
-         eor.b D0b,D3b
-         and.b D2b,D3b
-         eor.b D0b,D3b
-         move.b D3b,(psg_write).l
-         move D1w,SR
-         bra.w snd_tempo_step+0x2
+         lea	-0x69c(%pc),%a3
+         move.b	#0x0,0x696(%a3)
+         btst.b	#0x7,mfp_gpip
+         bne.b	L426dc
+         move.b	#0x48,0x696(%a3)
+         bra.b	L426ec
+L426dc:  btst.b	#0x1,vid_sync_mode
+         bne.b	L426ec
+         move.b	#0x2b,0x696(%a3)
+L426ec:  move.b	-0x32(%pc),%d0
+         add.b	%d0,0x697(%a3)
+         bcs.b	snd_tempo_step+0x2
+         bsr.w	sound_sequencer
+         tst.b	0x8d0(%a3)
+         beq.b	L4272c
+         move.b	0x1e7(%pc),0x8b4(%a3)
+         move.b	0x1e0(%pc),0x8b5(%a3)
+         move.b	0x946(%pc),%d0
+         btst.l	#0x3,%d0
+         bne.b	L4271c
+         move.b	0x1d6(%pc),0x8ba(%a3)
+L4271c:  ori.b	#0x9,0x8bb(%a3)
+         and.b	%d0,0x8bb(%a3)
+         move.b	0x1c8(%pc),0x8bc(%a3)
+L4272c:  tst.b	0x8d1(%a3)
+         beq.b	L42760
+         move.b	0x1b7(%pc),0x8b6(%a3)
+         move.b	0x1b0(%pc),0x8b7(%a3)
+         move.b	0x92e(%pc),%d0
+         btst.l	#0x3,%d0
+         bne.b	L4274e
+         move.b	0x1a4(%pc),0x8ba(%a3)
+L4274e:  ori.b	#0x12,0x8bb(%a3)
+         rol.b	#0x1,%d0
+         and.b	%d0,0x8bb(%a3)
+         move.b	0x195(%pc),0x8bd(%a3)
+L42760:  tst.b	0x8d2(%a3)
+         beq.b	L42794
+         move.b	0x185(%pc),0x8b8(%a3)
+         move.b	0x17e(%pc),0x8b9(%a3)
+         move.b	0x914(%pc),%d0
+         btst.l	#0x3,%d0
+         bne.b	L42782
+         move.b	0x170(%pc),0x8ba(%a3)
+L42782:  ori.b	#0x24,0x8bb(%a3)
+         rol.b	#0x2,%d0
+         and.b	%d0,0x8bb(%a3)
+         move.b	0x162(%pc),0x8be(%a3)
+L42794:  andi.b	#0x3f,0x8bb(%a3)
+         move	%sr,%d1
+         move	#0x2700,%sr
+         clr.b	%d2
+         move.b	#0x6,psg_select
+         move.b	0x134(%pc),psg_write
+         move.b	#0x0,psg_select
+         move.b	0x11e(%pc),psg_write
+         move.b	#0x1,psg_select
+         move.b	0x10f(%pc),psg_write
+         move.b	#0x8,psg_select
+         move.b	0x106(%pc),psg_write
+         ori.b	#0x9,%d2
+         move.b	#0x2,psg_select
+         move.b	0xec(%pc),psg_write
+         move.b	#0x3,psg_select
+         move.b	0xdd(%pc),psg_write
+         move.b	#0x9,psg_select
+         move.b	0xd3(%pc),psg_write
+         ori.b	#0x12,%d2
+         move.b	#0x4,psg_select
+         move.b	0xba(%pc),psg_write
+         move.b	#0x5,psg_select
+         move.b	0xab(%pc),psg_write
+         move.b	#0xa,psg_select
+         move.b	0xa0(%pc),psg_write
+         ori.b	#0x24,%d2
+         move.b	#0x7,psg_select
+         move.b	psg_select,%d0
+         move.b	0x83(%pc),%d3
+         eor.b	%d0,%d3
+         and.b	%d2,%d3
+         eor.b	%d0,%d3
+         move.b	%d3,psg_write
+         move	%d1,%sr
+         bra.w	snd_tempo_step+0x2
 
-* ---- sound_sequencer @ 0x42a4a ----
+; ---- sound_sequencer @ 0x42a4a (40 bytes) ----
+	.globl	sound_sequencer
 sound_sequencer:
-         lea (-0xa26,PC),A3
-         bsr.w sound_lfsr
-         tst.b (0x8d0,A3)
-         bmi.b snd_tempo_step+0x38c
-         beq.b L42a5c
-         bsr.b sound_voice1_update
-L42a5c:  tst.b (0x8d1,A3)
-         beq.b L42a66
-         bsr.w sound_voice2_update
-L42a66:  tst.b (0x8d2,A3)
-         beq.b L42a70
-         bsr.w sound_voice3_update
-L42a70:  bra.b snd_tempo_step+0x38c
+         lea	-0xa26(%pc),%a3
+         bsr.w	sound_lfsr
+         tst.b	0x8d0(%a3)
+         bmi.b	snd_tempo_step+0x38c
+         beq.b	L42a5c
+         bsr.b	sound_voice1_update
+L42a5c:  tst.b	0x8d1(%a3)
+         beq.b	L42a66
+         bsr.w	sound_voice2_update
+L42a66:  tst.b	0x8d2(%a3)
+         beq.b	L42a70
+         bsr.w	sound_voice3_update
+L42a70:  bra.b	snd_tempo_step+0x38c
 
-* ---- sound_load_dispatch @ 0x426ae ----
+; ---- sound_load_dispatch @ 0x426ae (14 bytes) ----
+	.globl	sound_load_dispatch
 sound_load_dispatch:
-         movem.l {  A6 A5 A4 A3 A2 A1 A0 D7 D6 D5 D4 D3 D2 D1 D0},-(SP)
-         bsr.w sound_load_voice
-         movem.l (SP)+,{ D0 D1 D2 D3 D4 D5 D6 D7 A0 A1 A2 A3 A4 A5 A6}
-         rts
+         movem.l	%d0-%d7/%a0-%a6,-(%a7)
+         bsr.w	sound_load_voice
+         movem.l	(%a7)+,%d0-%d7/%a0-%a6
+         rts	
 
-* ---- sound_load_voice @ 0x428fa ----
+; ---- sound_load_voice @ 0x428fa (334 bytes) ----
+	.globl	sound_load_voice
 sound_load_voice:
-         lea (-0x8d6,PC),A3
-         cmp.b #0x0,D1b
-         bne.b L4296e
-         sf (0x8d0,A3)
-         ext.w D0w
-         add.w D0w,D0w
-         lea (0x392,PC),A0
-         movea.w (0x0,A0,D0w*0x1),A0
-         adda.l A3,A0
-         moveq 0xd,D0
-         lea (0x734,PC),A1
-L4291c:  move.b (A0)+,(A1)+
-         dbf D0w,L4291c
-         move.b (0x72b,PC),(0x1036,A3)
-         move.w (0x726,PC),(0x8c2,A3)
-         btst.b #0x3,(0x102e,A3)
-         bne.b L4293c
-         move.b (0x719,PC),(0x8c8,A3)
-L4293c:  move.b (0x71b,PC),(0x1037,A3)
-         move.b (0x717,PC),(0x1038,A3)
-         move.b (0x70e,PC),D0b
-         ext.w D0w
-         add.w D0w,D0w
-         lea (0x64e,PC),A2
-         movea.w (0x0,A2,D0w*0x1),A2
-         adda.l A3,A2
-         move.l A2,(0x103a,A3)
-         move.l A2,(0x103e,A3)
-         move.b (A2),(0x8ca,A3)
-         move.b #0x1,(0x8d0,A3)
-         rts
-L4296e:  cmp.b #0x1,D1b
-         bne.b L429de
-         sf (0x8d1,A3)
-         ext.w D0w
-         add.w D0w,D0w
-         lea (0x322,PC),A0
-         movea.w (0x0,A0,D0w*0x1),A0
-         adda.l A3,A0
-         moveq 0xd,D0
-         lea (0x6de,PC),A1
-L4298c:  move.b (A0)+,(A1)+
-         dbf D0w,L4298c
-         move.b (0x6d5,PC),(0x1050,A3)
-         move.w (0x6d0,PC),(0x8c4,A3)
-         btst.b #0x3,(0x1048,A3)
-         bne.b L429ac
-         move.b (0x6c3,PC),(0x8c8,A3)
-L429ac:  move.b (0x6c5,PC),(0x1051,A3)
-         move.b (0x6c1,PC),(0x1052,A3)
-         move.b (0x6b8,PC),D0b
-         ext.w D0w
-         add.w D0w,D0w
-         lea (0x5de,PC),A2
-         movea.w (0x0,A2,D0w*0x1),A2
-         adda.l A3,A2
-         move.l A2,(0x1054,A3)
-         move.l A2,(0x1058,A3)
-         move.b (A2),(0x8cb,A3)
-         move.b #0x1,(0x8d1,A3)
-         rts
-L429de:  sf (0x8d2,A3)
-         ext.w D0w
-         add.w D0w,D0w
-         lea (0x2b8,PC),A0
-         movea.w (0x0,A0,D0w*0x1),A0
-         adda.l A3,A0
-         moveq 0xd,D0
-         lea (0x68e,PC),A1
-L429f6:  move.b (A0)+,(A1)+
-         dbf D0w,L429f6
-         move.b (0x685,PC),(0x106a,A3)
-         move.w (0x680,PC),(0x8c6,A3)
-         btst.b #0x3,(0x1062,A3)
-         bne.b L42a16
-         move.b (0x673,PC),(0x8c8,A3)
-L42a16:  move.b (0x675,PC),(0x106b,A3)
-         move.b (0x671,PC),(0x106c,A3)
-         move.b (0x668,PC),D0b
-         ext.w D0w
-         add.w D0w,D0w
-         lea (0x574,PC),A2
-         movea.w (0x0,A2,D0w*0x1),A2
-         adda.l A3,A2
-         move.l A2,(0x106e,A3)
-         move.l A2,(0x1072,A3)
-         move.b (A2),(0x8cc,A3)
-         move.b #0x1,(0x8d2,A3)
-         rts
+         lea	-0x8d6(%pc),%a3
+         .word	0xb23c, 0x0000	| cmp.b #0x0,%d1
+         bne.b	L4296e
+         sf	0x8d0(%a3)
+         ext.w	%d0
+         add.w	%d0,%d0
+         lea	0x392(%pc),%a0
+         movea.w	0x0(%a0,%d0.w),%a0
+         adda.l	%a3,%a0
+         moveq	#0xd,%d0
+         lea	0x734(%pc),%a1
+L4291c:  move.b	(%a0)+,(%a1)+
+         dbf	%d0,L4291c
+         move.b	0x72b(%pc),0x1036(%a3)
+         move.w	0x726(%pc),0x8c2(%a3)
+         btst.b	#0x3,0x102e(%a3)
+         bne.b	L4293c
+         move.b	0x719(%pc),0x8c8(%a3)
+L4293c:  move.b	0x71b(%pc),0x1037(%a3)
+         move.b	0x717(%pc),0x1038(%a3)
+         move.b	0x70e(%pc),%d0
+         ext.w	%d0
+         add.w	%d0,%d0
+         lea	0x64e(%pc),%a2
+         movea.w	0x0(%a2,%d0.w),%a2
+         adda.l	%a3,%a2
+         move.l	%a2,0x103a(%a3)
+         move.l	%a2,0x103e(%a3)
+         move.b	(%a2),0x8ca(%a3)
+         move.b	#0x1,0x8d0(%a3)
+         rts	
+L4296e:  .word	0xb23c, 0x0001	| cmp.b #0x1,%d1
+         bne.b	L429de
+         sf	0x8d1(%a3)
+         ext.w	%d0
+         add.w	%d0,%d0
+         lea	0x322(%pc),%a0
+         movea.w	0x0(%a0,%d0.w),%a0
+         adda.l	%a3,%a0
+         moveq	#0xd,%d0
+         lea	0x6de(%pc),%a1
+L4298c:  move.b	(%a0)+,(%a1)+
+         dbf	%d0,L4298c
+         move.b	0x6d5(%pc),0x1050(%a3)
+         move.w	0x6d0(%pc),0x8c4(%a3)
+         btst.b	#0x3,0x1048(%a3)
+         bne.b	L429ac
+         move.b	0x6c3(%pc),0x8c8(%a3)
+L429ac:  move.b	0x6c5(%pc),0x1051(%a3)
+         move.b	0x6c1(%pc),0x1052(%a3)
+         move.b	0x6b8(%pc),%d0
+         ext.w	%d0
+         add.w	%d0,%d0
+         lea	0x5de(%pc),%a2
+         movea.w	0x0(%a2,%d0.w),%a2
+         adda.l	%a3,%a2
+         move.l	%a2,0x1054(%a3)
+         move.l	%a2,0x1058(%a3)
+         move.b	(%a2),0x8cb(%a3)
+         move.b	#0x1,0x8d1(%a3)
+         rts	
+L429de:  sf	0x8d2(%a3)
+         ext.w	%d0
+         add.w	%d0,%d0
+         lea	0x2b8(%pc),%a0
+         movea.w	0x0(%a0,%d0.w),%a0
+         adda.l	%a3,%a0
+         moveq	#0xd,%d0
+         lea	0x68e(%pc),%a1
+L429f6:  move.b	(%a0)+,(%a1)+
+         dbf	%d0,L429f6
+         move.b	0x685(%pc),0x106a(%a3)
+         move.w	0x680(%pc),0x8c6(%a3)
+         btst.b	#0x3,0x1062(%a3)
+         bne.b	L42a16
+         move.b	0x673(%pc),0x8c8(%a3)
+L42a16:  move.b	0x675(%pc),0x106b(%a3)
+         move.b	0x671(%pc),0x106c(%a3)
+         move.b	0x668(%pc),%d0
+         ext.w	%d0
+         add.w	%d0,%d0
+         lea	0x574(%pc),%a2
+         movea.w	0x0(%a2,%d0.w),%a2
+         adda.l	%a3,%a2
+         move.l	%a2,0x106e(%a3)
+         move.l	%a2,0x1072(%a3)
+         move.b	(%a2),0x8cc(%a3)
+         move.b	#0x1,0x8d2(%a3)
+         rts	
 
-* ---- sound_voice1_update @ 0x42a72 ----
+; ---- sound_voice1_update @ 0x42a72 (186 bytes) ----
+	.globl	sound_voice1_update
 sound_voice1_update:
-         tst.b (0x1028,A3)
-         bne.b L42a88
-         tst.b (0x1034,A3)
-         bne.b L42a88
-         sf (0x8d0,A3)
-         clr.b (0x8bc,A3)
-         rts
-L42a88:  subq.b #0x1,(0x1028,A3)
-         tst.b (0x1036,A3)
-         bne.b L42ac6
-         tst.b (0x1034,A3)
-         bne.b L42a9e
-         tst.b (0x1031,A3)
-         beq.b L42b02
-L42a9e:  subq.b #0x1,(0x1031,A3)
-         move.b (0x5ab,PC),(0x1036,A3)
-         move.b (0x5ab,PC),D0b
-         beq.b L42ab2
-         move.b (0x608,PC),D0b
-L42ab2:  move.b (0x59d,PC),D1b
-         add.b D0b,D1b
-         move.b D1b,(0x8c3,A3)
-         move.b (0x592,PC),D1b
-         addx.b D0b,D1b
-         move.b D1b,(0x8c2,A3)
-L42ac6:  subq.b #0x1,(0x1036,A3)
-         move.b (0x58f,PC),D0b
-         beq.b L42ada
-         subq.b #0x1,(0x1038,A3)
-         bne.b L42af4
-         move.b D0b,(0x1038,A3)
-L42ada:  tst.b (0x1030,A3)
-         beq.b L42af4
-         bpl.b L42aec
-         move.w (0x56e,PC),D0w
-         add.w D0w,(0x8c2,A3)
-         bra.b L42af4
-L42aec:  move.w (0x564,PC),D0w
-         sub.w D0w,(0x8c2,A3)
-L42af4:  btst.b #0x3,(0x102e,A3)
-         bne.b L42b02
-         move.b (-0x215,PC),(0x8c8,A3)
-L42b02:  subq.b #0x1,(0x1037,A3)
-         bne.b L42b2a
-         move.b (0x54f,PC),(0x1037,A3)
-         movea.l (0x554,PC),A2
-         move.b (A2)+,D0b
-         bpl.b L42b22
-         cmp.b #-0x80,D0b
-         bne.b L42b2a
-         movea.l (0x542,PC),A2
-         move.b (A2)+,D0b
-L42b22:  move.l A2,(0x103e,A3)
-         move.b D0b,(0x8ca,A3)
-L42b2a:  rts
+         tst.b	0x1028(%a3)
+         bne.b	L42a88
+         tst.b	0x1034(%a3)
+         bne.b	L42a88
+         sf	0x8d0(%a3)
+         clr.b	0x8bc(%a3)
+         rts	
+L42a88:  subq.b	#0x1,0x1028(%a3)
+         tst.b	0x1036(%a3)
+         bne.b	L42ac6
+         tst.b	0x1034(%a3)
+         bne.b	L42a9e
+         tst.b	0x1031(%a3)
+         beq.b	L42b02
+L42a9e:  subq.b	#0x1,0x1031(%a3)
+         move.b	0x5ab(%pc),0x1036(%a3)
+         move.b	0x5ab(%pc),%d0
+         beq.b	L42ab2
+         move.b	0x608(%pc),%d0
+L42ab2:  move.b	0x59d(%pc),%d1
+         add.b	%d0,%d1
+         move.b	%d1,0x8c3(%a3)
+         move.b	0x592(%pc),%d1
+         addx.b	%d0,%d1
+         move.b	%d1,0x8c2(%a3)
+L42ac6:  subq.b	#0x1,0x1036(%a3)
+         move.b	0x58f(%pc),%d0
+         beq.b	L42ada
+         subq.b	#0x1,0x1038(%a3)
+         bne.b	L42af4
+         move.b	%d0,0x1038(%a3)
+L42ada:  tst.b	0x1030(%a3)
+         beq.b	L42af4
+         bpl.b	L42aec
+         move.w	0x56e(%pc),%d0
+         add.w	%d0,0x8c2(%a3)
+         bra.b	L42af4
+L42aec:  move.w	0x564(%pc),%d0
+         sub.w	%d0,0x8c2(%a3)
+L42af4:  btst.b	#0x3,0x102e(%a3)
+         bne.b	L42b02
+         move.b	-0x215(%pc),0x8c8(%a3)
+L42b02:  subq.b	#0x1,0x1037(%a3)
+         bne.b	L42b2a
+         move.b	0x54f(%pc),0x1037(%a3)
+         movea.l	0x554(%pc),%a2
+         move.b	(%a2)+,%d0
+         bpl.b	L42b22
+         .word	0xb03c, 0x0080	| cmp.b #-0x80,%d0
+         bne.b	L42b2a
+         movea.l	0x542(%pc),%a2
+         move.b	(%a2)+,%d0
+L42b22:  move.l	%a2,0x103e(%a3)
+         move.b	%d0,0x8ca(%a3)
+L42b2a:  rts	
 
-* ---- sound_voice2_update @ 0x42b2c ----
+; ---- sound_voice2_update @ 0x42b2c (186 bytes) ----
+	.globl	sound_voice2_update
 sound_voice2_update:
-         tst.b (0x1042,A3)
-         bne.b L42b42
-         tst.b (0x104e,A3)
-         bne.b L42b42
-         sf (0x8d1,A3)
-         clr.b (0x8bd,A3)
-         rts
-L42b42:  subq.b #0x1,(0x1042,A3)
-         tst.b (0x1050,A3)
-         bne.b L42b80
-         tst.b (0x104e,A3)
-         bne.b L42b58
-         tst.b (0x104b,A3)
-         beq.b L42bbc
-L42b58:  subq.b #0x1,(0x104b,A3)
-         move.b (0x50b,PC),(0x1050,A3)
-         move.b (0x50b,PC),D0b
-         beq.b L42b6c
-         move.b (0x54f,PC),D0b
-L42b6c:  move.b (0x4fd,PC),D1b
-         add.b D0b,D1b
-         move.b D1b,(0x8c5,A3)
-         move.b (0x4f2,PC),D1b
-         addx.b D0b,D1b
-         move.b D1b,(0x8c4,A3)
-L42b80:  subq.b #0x1,(0x1050,A3)
-         move.b (0x4ef,PC),D0b
-         beq.b L42b94
-         subq.b #0x1,(0x1052,A3)
-         bne.b L42bae
-         move.b D0b,(0x1052,A3)
-L42b94:  tst.b (0x104a,A3)
-         beq.b L42bae
-         bpl.b L42ba6
-         move.w (0x4ce,PC),D0w
-         add.w D0w,(0x8c4,A3)
-         bra.b L42bae
-L42ba6:  move.w (0x4c4,PC),D0w
-         sub.w D0w,(0x8c4,A3)
-L42bae:  btst.b #0x3,(0x1048,A3)
-         bne.b L42bbc
-         move.b (-0x2cd,PC),(0x8c8,A3)
-L42bbc:  subq.b #0x1,(0x1051,A3)
-         bne.b L42be4
-         move.b (0x4af,PC),(0x1051,A3)
-         movea.l (0x4b4,PC),A2
-         move.b (A2)+,D0b
-         bpl.b L42bdc
-         cmp.b #-0x80,D0b
-         bne.b L42be4
-         movea.l (0x4a2,PC),A2
-         move.b (A2)+,D0b
-L42bdc:  move.l A2,(0x1058,A3)
-         move.b D0b,(0x8cb,A3)
-L42be4:  rts
+         tst.b	0x1042(%a3)
+         bne.b	L42b42
+         tst.b	0x104e(%a3)
+         bne.b	L42b42
+         sf	0x8d1(%a3)
+         clr.b	0x8bd(%a3)
+         rts	
+L42b42:  subq.b	#0x1,0x1042(%a3)
+         tst.b	0x1050(%a3)
+         bne.b	L42b80
+         tst.b	0x104e(%a3)
+         bne.b	L42b58
+         tst.b	0x104b(%a3)
+         beq.b	L42bbc
+L42b58:  subq.b	#0x1,0x104b(%a3)
+         move.b	0x50b(%pc),0x1050(%a3)
+         move.b	0x50b(%pc),%d0
+         beq.b	L42b6c
+         move.b	0x54f(%pc),%d0
+L42b6c:  move.b	0x4fd(%pc),%d1
+         add.b	%d0,%d1
+         move.b	%d1,0x8c5(%a3)
+         move.b	0x4f2(%pc),%d1
+         addx.b	%d0,%d1
+         move.b	%d1,0x8c4(%a3)
+L42b80:  subq.b	#0x1,0x1050(%a3)
+         move.b	0x4ef(%pc),%d0
+         beq.b	L42b94
+         subq.b	#0x1,0x1052(%a3)
+         bne.b	L42bae
+         move.b	%d0,0x1052(%a3)
+L42b94:  tst.b	0x104a(%a3)
+         beq.b	L42bae
+         bpl.b	L42ba6
+         move.w	0x4ce(%pc),%d0
+         add.w	%d0,0x8c4(%a3)
+         bra.b	L42bae
+L42ba6:  move.w	0x4c4(%pc),%d0
+         sub.w	%d0,0x8c4(%a3)
+L42bae:  btst.b	#0x3,0x1048(%a3)
+         bne.b	L42bbc
+         move.b	-0x2cd(%pc),0x8c8(%a3)
+L42bbc:  subq.b	#0x1,0x1051(%a3)
+         bne.b	L42be4
+         move.b	0x4af(%pc),0x1051(%a3)
+         movea.l	0x4b4(%pc),%a2
+         move.b	(%a2)+,%d0
+         bpl.b	L42bdc
+         .word	0xb03c, 0x0080	| cmp.b #-0x80,%d0
+         bne.b	L42be4
+         movea.l	0x4a2(%pc),%a2
+         move.b	(%a2)+,%d0
+L42bdc:  move.l	%a2,0x1058(%a3)
+         move.b	%d0,0x8cb(%a3)
+L42be4:  rts	
 
-* ---- sound_voice3_update @ 0x42be6 ----
+; ---- sound_voice3_update @ 0x42be6 (186 bytes) ----
+	.globl	sound_voice3_update
 sound_voice3_update:
-         tst.b (0x105c,A3)
-         bne.b L42bfc
-         tst.b (0x1068,A3)
-         bne.b L42bfc
-         sf (0x8d2,A3)
-         clr.b (0x8be,A3)
-         rts
-L42bfc:  subq.b #0x1,(0x105c,A3)
-         tst.b (0x106a,A3)
-         bne.b L42c3a
-         tst.b (0x1068,A3)
-         bne.b L42c12
-         tst.b (0x1065,A3)
-         beq.b L42c76
-L42c12:  subq.b #0x1,(0x1065,A3)
-         move.b (0x46b,PC),(0x106a,A3)
-         move.b (0x46b,PC),D0b
-         beq.b L42c26
-         move.b (0x496,PC),D0b
-L42c26:  move.b (0x45d,PC),D1b
-         add.b D0b,D1b
-         move.b D1b,(0x8c7,A3)
-         move.b (0x452,PC),D1b
-         addx.b D0b,D1b
-         move.b D1b,(0x8c6,A3)
-L42c3a:  subq.b #0x1,(0x106a,A3)
-         move.b (0x44f,PC),D0b
-         beq.b L42c4e
-         subq.b #0x1,(0x106c,A3)
-         bne.b L42c68
-         move.b D0b,(0x106c,A3)
-L42c4e:  tst.b (0x1064,A3)
-         beq.b L42c68
-         bpl.b L42c60
-         move.w (0x42e,PC),D0w
-         add.w D0w,(0x8c6,A3)
-         bra.b L42c68
-L42c60:  move.w (0x424,PC),D0w
-         sub.w D0w,(0x8c6,A3)
-L42c68:  btst.b #0x3,(0x1062,A3)
-         bne.b L42c76
-         move.b (-0x385,PC),(0x8c8,A3)
-L42c76:  subq.b #0x1,(0x106b,A3)
-         bne.b L42c9e
-         move.b (0x40f,PC),(0x106b,A3)
-         movea.l (0x414,PC),A2
-         move.b (A2)+,D0b
-         bpl.b L42c96
-         cmp.b #-0x80,D0b
-         bne.b L42c9e
-         movea.l (0x402,PC),A2
-         move.b (A2)+,D0b
-L42c96:  move.l A2,(0x1072,A3)
-         move.b D0b,(0x8cc,A3)
-L42c9e:  rts
+         tst.b	0x105c(%a3)
+         bne.b	L42bfc
+         tst.b	0x1068(%a3)
+         bne.b	L42bfc
+         sf	0x8d2(%a3)
+         clr.b	0x8be(%a3)
+         rts	
+L42bfc:  subq.b	#0x1,0x105c(%a3)
+         tst.b	0x106a(%a3)
+         bne.b	L42c3a
+         tst.b	0x1068(%a3)
+         bne.b	L42c12
+         tst.b	0x1065(%a3)
+         beq.b	L42c76
+L42c12:  subq.b	#0x1,0x1065(%a3)
+         move.b	0x46b(%pc),0x106a(%a3)
+         move.b	0x46b(%pc),%d0
+         beq.b	L42c26
+         move.b	0x496(%pc),%d0
+L42c26:  move.b	0x45d(%pc),%d1
+         add.b	%d0,%d1
+         move.b	%d1,0x8c7(%a3)
+         move.b	0x452(%pc),%d1
+         addx.b	%d0,%d1
+         move.b	%d1,0x8c6(%a3)
+L42c3a:  subq.b	#0x1,0x106a(%a3)
+         move.b	0x44f(%pc),%d0
+         beq.b	L42c4e
+         subq.b	#0x1,0x106c(%a3)
+         bne.b	L42c68
+         move.b	%d0,0x106c(%a3)
+L42c4e:  tst.b	0x1064(%a3)
+         beq.b	L42c68
+         bpl.b	L42c60
+         move.w	0x42e(%pc),%d0
+         add.w	%d0,0x8c6(%a3)
+         bra.b	L42c68
+L42c60:  move.w	0x424(%pc),%d0
+         sub.w	%d0,0x8c6(%a3)
+L42c68:  btst.b	#0x3,0x1062(%a3)
+         bne.b	L42c76
+         move.b	-0x385(%pc),0x8c8(%a3)
+L42c76:  subq.b	#0x1,0x106b(%a3)
+         bne.b	L42c9e
+         move.b	0x40f(%pc),0x106b(%a3)
+         movea.l	0x414(%pc),%a2
+         move.b	(%a2)+,%d0
+         bpl.b	L42c96
+         .word	0xb03c, 0x0080	| cmp.b #-0x80,%d0
+         bne.b	L42c9e
+         movea.l	0x402(%pc),%a2
+         move.b	(%a2)+,%d0
+L42c96:  move.l	%a2,0x1072(%a3)
+         move.b	%d0,0x8cc(%a3)
+L42c9e:  rts	
 
-* ---- sound_silence @ 0x42872 ----
+; ---- sound_silence @ 0x42872 (104 bytes) ----
+	.globl	sound_silence
 sound_silence:
-         lea (-0x84e,PC),A3
-         clr.w (0x8bc,A3)
-         clr.b (0x8be,A3)
-         move.b #0x3f,(0x8bb,A3)
-         clr.l (0x8d0,A3)
-         move SR,D2w
-         move #0x2700,SR
-         move.b #0x7,(psg_select).l
-         move.b (psg_select).l,D1b
-         ori.b #0x3f,D1b
-         move.b D1b,(psg_write).l
-         move.b #0x8,(psg_select).l
-         move.b #0x0,(psg_write).l
-         move.b #0x9,(psg_select).l
-         move.b #0x0,(psg_write).l
-         move.b #0xa,(psg_select).l
-         move.b #0x0,(psg_write).l
-         move D2w,SR
-         rts
+         lea	-0x84e(%pc),%a3
+         clr.w	0x8bc(%a3)
+         clr.b	0x8be(%a3)
+         move.b	#0x3f,0x8bb(%a3)
+         clr.l	0x8d0(%a3)
+         move	%sr,%d2
+         move	#0x2700,%sr
+         move.b	#0x7,psg_select
+         move.b	psg_select,%d1
+         ori.b	#0x3f,%d1
+         move.b	%d1,psg_write
+         move.b	#0x8,psg_select
+         move.b	#0x0,psg_write
+         move.b	#0x9,psg_select
+         move.b	#0x0,psg_write
+         move.b	#0xa,psg_select
+         move.b	#0x0,psg_write
+         move	%d2,%sr
+         rts	
 
-* ---- sound_silence_super @ 0x426a0 ----
+; ---- sound_silence_super @ 0x426a0 (14 bytes) ----
+	.globl	sound_silence_super
 sound_silence_super:
-         movem.l {  A6 A5 A4 A3 A2 A1 A0 D7 D6 D5 D4 D3 D2 D1 D0},-(SP)
-         bsr.w sound_silence
-         movem.l (SP)+,{ D0 D1 D2 D3 D4 D5 D6 D7 A0 A1 A2 A3 A4 A5 A6}
-         rts
+         movem.l	%d0-%d7/%a0-%a6,-(%a7)
+         bsr.w	sound_silence
+         movem.l	(%a7)+,%d0-%d7/%a0-%a6
+         rts	
 
-* ---- sound_voice_free @ 0x4267a ----
+; ---- sound_voice_free @ 0x4267a (24 bytes) ----
+	.globl	sound_voice_free
 sound_voice_free:
-         move.w (0x4,SP),D0w
-         movea.l #snd_voice0_active,A0
-         tst.b (0x0,A0,D0w*0x1)
-         beq.b L4268e
-         moveq 0x0,D0
-         rts
-L4268e:  moveq 0x1,D0
-         rts
+         move.w	0x4(%a7),%d0
+         movea.l	#0x428f6,%a0
+         tst.b	0x0(%a0,%d0.w)
+         beq.b	L4268e
+         moveq	#0x0,%d0
+         rts	
+L4268e:  moveq	#0x1,%d0
+         rts	
 
-* ---- sound_lfsr @ 0x4309c ----
+; ---- sound_lfsr @ 0x4309c (28 bytes) ----
+	.globl	sound_lfsr
 sound_lfsr:
-         move.b (0x1a,PC),D0b
-         andi.b #0x48,D0b
-         addi.b #0x38,D0b
-         lsl.b #0x2,D0b
-         roxl (0x1094,A3)
-         roxl (0x1092,A3)
-         move.b (0x4,PC),D0b
-         rts
+         move.b	0x1a(%pc),%d0
+         andi.b	#0x48,%d0
+         addi.b	#0x38,%d0
+         lsl.b	#0x2,%d0
+         roxl	0x1094(%a3)
+         roxl	0x1092(%a3)
+         move.b	0x4(%pc),%d0
+         rts	
 
-* ---- sound_vbl @ 0x42692 ----
+; ---- sound_vbl @ 0x42692 (14 bytes) ----
+	.globl	sound_vbl
 sound_vbl:
-         movem.l {  A6 A5 A4 A3 A2 A1 A0 D7 D6 D5 D4 D3 D2 D1 D0},-(SP)
-         bsr.w sound_player
-         movem.l (SP)+,{ D0 D1 D2 D3 D4 D5 D6 D7 A0 A1 A2 A3 A4 A5 A6}
-         rts
+         movem.l	%d0-%d7/%a0-%a6,-(%a7)
+         bsr.w	sound_player
+         movem.l	(%a7)+,%d0-%d7/%a0-%a6
+         rts	
 
-* ---- play_bulldoze_sound @ 0x425ac ----
+; ---- play_bulldoze_sound @ 0x425ac (40 bytes) ----
+	.globl	play_bulldoze_sound
 play_bulldoze_sound:
-         tst.w (g_sound_enabled).l
-         beq.b L425d2
-         move.w #0x1,-(SP)
-         jsr sound_voice_free.l
-         addq.l #0x2,SP
-         tst.w D0w
-         beq.b L425d2
-         move.w #0x1,-(SP)
-         clr.w -(SP)
-         jsr play_sound.l
-         addq.l #0x4,SP
-L425d2:  rts
+         tst.w	g_sound_enabled
+         beq.b	L425d2
+         move.w	#0x1,-(%a7)
+         jsr	0x0004267a.l
+         addq.l	#0x2,%a7
+         tst.w	%d0
+         beq.b	L425d2
+         move.w	#0x1,-(%a7)
+         clr.w	-(%a7)
+         jsr	0x0004264e.l
+         addq.l	#0x4,%a7
+L425d2:  rts	
 
-* ---- play_drag_tick_sound @ 0x425d4 ----
+; ---- play_drag_tick_sound @ 0x425d4 (24 bytes) ----
+	.globl	play_drag_tick_sound
 play_drag_tick_sound:
-         tst.w (g_sound_enabled).l
-         beq.b L425ea
-         move.l #0x2f0001,-(SP)
-         jsr play_sound.l
-         addq.l #0x4,SP
-L425ea:  rts
+         tst.w	g_sound_enabled
+         beq.b	L425ea
+         move.l	#0x2f0001,-(%a7)
+         jsr	0x0004264e.l
+         addq.l	#0x4,%a7
+L425ea:  rts	
 
-* ---- play_helicopter_sound @ 0x425ec ----
+; ---- play_helicopter_sound @ 0x425ec (40 bytes) ----
+	.globl	play_helicopter_sound
 play_helicopter_sound:
-         tst.w (g_sound_enabled).l
-         beq.b L42612
-         move.w #0x2,-(SP)
-         jsr sound_voice_free.l
-         addq.l #0x2,SP
-         tst.w D0w
-         beq.b L42612
-         move.l #0xb0002,-(SP)
-         jsr play_sound.l
-         addq.l #0x4,SP
-L42612:  rts
+         tst.w	g_sound_enabled
+         beq.b	L42612
+         move.w	#0x2,-(%a7)
+         jsr	0x0004267a.l
+         addq.l	#0x2,%a7
+         tst.w	%d0
+         beq.b	L42612
+         move.l	#0xb0002,-(%a7)
+         jsr	0x0004264e.l
+         addq.l	#0x4,%a7
+L42612:  rts	
 
-* ---- play_helicopter_sound2 @ 0x42614 ----
+; ---- play_helicopter_sound2 @ 0x42614 (24 bytes) ----
+	.globl	play_helicopter_sound2
 play_helicopter_sound2:
-         tst.w (g_sound_enabled).l ; SND_HELICOPTER2 (0x2f) also reused as the tool-drag UI tick via play_ui_sound2
-         beq.b L4262a
-         move.l #0x2f0002,-(SP)
-         jsr play_sound.l
-         addq.l #0x4,SP
-L4262a:  rts
+         tst.w	g_sound_enabled	| SND_HELICOPTER2 (0x2f) also reused as the tool-drag UI tick via play_ui_sound2
+         beq.b	L4262a
+         move.l	#0x2f0002,-(%a7)
+         jsr	0x0004264e.l
+         addq.l	#0x4,%a7
+L4262a:  rts	

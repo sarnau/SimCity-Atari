@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Convert Ghidra disassembly of hand-asm routines into GNU-as (m68k) Motorola syntax,
+in the '; ---- name @ addr (N bytes) ----' block format that recon/verify_asm.py checks.
+
+Ghidra already prints operands in src,dest order (like Motorola), so this mostly rewrites
+tokens: registers -> %-prefixed lowercase, size suffixes off registers, immediates get '#',
+(disp,An,Xn) -> disp(An,Xn.w), absolute (0xADDR).l -> the global's name, and intra-routine
+branch targets -> local Lxxxxx labels (targets elsewhere -> the symbol at that address).
+
+The original assembler emitted immediate-EA forms of and/cmp/sub (0xC.3C/0x7C, 0xB.., 0x9..)
+where GNU as emits canonical andi/cmpi/subi; those are detected from the opcode and emitted as
+raw .word so the bytes match.  Output still needs a human pass for comments/label names, and a
+verify_asm.py run to confirm byte-exactness.
+
+Usage: python3 recon/ghidra_to_gas.py <func> [<func> ...]
+"""
+import urllib.request, json, re, sys, subprocess, tempfile, os
+
+B = "http://127.0.0.1:8089"
+def get(ep): return urllib.request.urlopen(B + "/" + ep, timeout=60).read().decode()
+
+funcs, globs = {}, {}
+for l in get("list_functions?limit=8000").splitlines():
+    m = re.match(r"(\w+) at ([0-9a-fA-F]+)", l.strip())
+    if m: funcs[int(m.group(2), 16)] = m.group(1)
+for l in get("list_globals?limit=20000").splitlines():
+    m = re.search(r"(\w+) @ ([0-9a-fA-F]{5,8})", l)
+    if m: globs.setdefault(int(m.group(2), 16), m.group(1))
+
+def sym(a):
+    if a in funcs: return funcs[a]
+    if a in globs: return globs[a]
+    for base in sorted(globs):
+        if base < a < base + 0x400 and globs[base]:
+            return "%s+0x%x" % (globs[base], a - base)
+    return None
+
+def bytes_at(a, n):
+    return bytes.fromhex(json.loads(get("read_memory?address=0x%x&length=%d" % (a, n)))["hex"])
+
+def insn_len(addr):
+    """byte length of the single instruction at addr, via a linear objdump (no branch follow)."""
+    raw = bytes_at(addr, 12)
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
+        f.write(raw); path = f.name
+    try:
+        out = subprocess.run(["m68k-elf-objdump", "-b", "binary", "-m", "m68k:68000", "-D", path],
+                             capture_output=True, text=True).stdout
+    finally:
+        os.unlink(path)
+    offs = [int(m.group(1), 16) for m in re.finditer(r'^\s*([0-9a-f]+):', out, re.M)]
+    return offs[1] - offs[0] if len(offs) > 1 else 2
+
+REG = re.compile(r'\b([AD])(\d)[wbl]?\b')
+def reg(t):
+    t = re.sub(r'\bSP\b', '%a7', t)
+    t = re.sub(r'\bPC\b', '%pc', t)
+    t = re.sub(r'\b(SR|CCR|USP|VBR|SFC|DFC)\b', lambda m: '%' + m.group(1).lower(), t)
+    return REG.sub(lambda m: '%' + m.group(1).lower() + m.group(2), t)
+
+def movem_list(s):                     # "{  A6 A5 A4 D7 D6 D3}" -> "%d3/%d6-%d7/%a4-%a6"
+    regs = re.findall(r'[AD]\d', s)
+    idx = sorted(('d' if r[0] == 'D' else 'a', int(r[1])) for r in regs)
+    nums = {'d': sorted(n for k, n in idx if k == 'd'),
+            'a': sorted(n for k, n in idx if k == 'a')}
+    parts = []
+    for k in ('d', 'a'):
+        ns = nums[k]; i = 0
+        while i < len(ns):
+            j = i
+            while j + 1 < len(ns) and ns[j + 1] == ns[j] + 1: j += 1
+            parts.append("%%%s%d" % (k, ns[i]) if i == j else "%%%s%d-%%%s%d" % (k, ns[i], k, ns[j]))
+            i = j + 1
+    return "/".join(parts)
+
+def conv_operand(op, lo, hi):
+    op = op.strip()
+    m = re.match(r'\{(.*)\}$', op)                      # movem register list
+    if m: return movem_list(op)
+    # absolute (0xADDR).l/.w  -> symbol
+    m = re.match(r'\(0x([0-9a-fA-F]{5,8})\)(\.[wl])$', op)
+    if m:
+        s = sym(int(m.group(1), 16))
+        return s if s else op
+    # displacement/indexed: (d,An[,Xn*scale])
+    m = re.match(r'\((-?0x[0-9a-fA-F]+),(SP|PC|[AD]\d)[wbl]?(?:,([AD]\d)[wbl]?\*0x1)?\)$', op)
+    if m:
+        d, an, xn = m.group(1), m.group(2), m.group(3)
+        base = reg(an)
+        return ("%s(%s,%s.w)" % (d, base, reg(xn))) if xn else "%s(%s)" % (d, base)
+    # predecrement / postincrement / indirect
+    m = re.match(r'(-?)\((SP|PC|[AD]\d)\)(\+?)$', op)
+    if m:
+        return "%s(%s)%s" % (m.group(1), reg(m.group(2)), m.group(3))
+    # immediate #value
+    if op.startswith('#'):
+        return op
+    # bare register / control register (SR, CCR, ...) / number left as-is
+    return reg(op)
+
+QUICK = {'moveq', 'addq', 'subq', 'asl', 'asr', 'lsl', 'lsr', 'rol', 'ror', 'roxl', 'roxr',
+         'bset', 'bclr', 'btst', 'bchg', 'trap', 'stop'}
+BRANCH = re.compile(r'^(b\w+|dbf|db\w+|jmp|jsr|bsr|pea)(\.\w)?$')
+
+def is_imm_ea(op0, raw):
+    """and/cmp/sub with EA=immediate (mode 7 reg 4): original used the non-canonical form."""
+    if not raw or op0[:3] not in ('and', 'cmp', 'sub'): return False
+    w = (raw[0] << 8) | raw[1]
+    fam = {'and': 0xC000, 'cmp': 0xB000, 'sub': 0x9000}[op0[:3]]
+    return (w & 0xF000) == fam and (w & 0x003F) == 0x003C
+
+def emit(addr):
+    rows = []
+    for l in get("disassemble_function?address=0x%x" % addr).splitlines():
+        a, ins = l.split(": ", 1)
+        rows.append([int(a, 16), ins.strip()])
+    lo, hi = rows[0][0], rows[-1][0]
+    end = hi + insn_len(hi)                # exact end of the last instruction
+    ends = [rows[i + 1][0] for i in range(len(rows) - 1)] + [end]
+    raw = bytes_at(lo, end - lo)
+    targets = set()
+    for a, ins in rows:
+        for h in re.findall(r'0x([0-9a-fA-F]{5,8})', ins):
+            v = int(h, 16)
+            if lo <= v <= hi: targets.add(v)
+    out = []
+    for i, (a, ins) in enumerate(rows):
+        note = ""                                  # Ghidra inline ';' comment -> gas '|' comment
+        if " ; " in ins:
+            ins, c = ins.split(" ; ", 1)
+            ins = ins.strip(); note = "\t| " + c
+        parts = ins.split(None, 1)
+        mnem = parts[0]
+        args = parts[1] if len(parts) > 1 else ""
+        ilen = ends[i] - a
+        ibytes = raw[a - lo:a - lo + ilen]
+        lbl = ("L%05x:" % a) if a in targets and a != lo else ""
+        if is_imm_ea(mnem, ibytes):
+            words = ", ".join("0x%02x%02x" % (ibytes[k], ibytes[k + 1]) for k in range(0, len(ibytes), 2))
+            out.append("%-8s .word\t%s\t| %s %s%s" % (lbl, words, mnem, reg(args), note))
+            continue
+        argl = [x for x in re.split(r',(?![^(]*\))', args)] if args else []
+        newargs = []
+        for j, op in enumerate(argl):
+            op = op.strip()
+            if BRANCH.match(mnem) and re.match(r'0x[0-9a-fA-F]+$', op):
+                v = int(op, 16)
+                if lo <= v <= hi: newargs.append("L%05x" % v)
+                else: newargs.append(sym(v) or op)
+            elif re.match(r'-?0x[0-9a-fA-F]+$', op) and (mnem.split('.')[0] in QUICK or (mnem.startswith('link'))):
+                newargs.append("#" + op)                # quick-op immediate needs '#'
+            else:
+                newargs.append(conv_operand(op, lo, hi))
+        out.append("%-8s %s\t%s%s" % (lbl, mnem, ",".join(newargs), note))
+    fn = funcs.get(lo, "sub_%x" % lo)
+    size = ends[-1] - lo
+    hdr = "\n; ---- %s @ 0x%x (%d bytes) ----\n\t.globl\t%s\n%s:" % (fn, lo, size, fn, fn)
+    return hdr + "\n" + "\n".join(out)
+
+if __name__ == "__main__":
+    for n in " ".join(sys.argv[1:]).split():
+        addr = next((a for a, f in funcs.items() if f == n), None)
+        if addr is None:
+            print("; MISSING %s" % n); continue
+        print(emit(addr))
