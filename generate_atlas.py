@@ -16,7 +16,7 @@ Self-contained: needs only the artwork PNGs + name_map.json + Pillow.
 Usage: python3 generate_atlas.py [artwork_dir] [out.png]
 """
 import os, re, sys, glob, json
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageChops
 
 ART = sys.argv[1] if len(sys.argv) > 1 else "artwork"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "artwork/artwork_catalog.png"
@@ -71,6 +71,17 @@ def checker(w, h, cell=8):
                 cd.rectangle([x, y, x + cell - 1, y + cell - 1], fill=CHK_A)
     return c
 
+def autocrop(im):
+    """Trim the uniform padding the extractor leaves around GEM objects (blank rows
+    below the 320x256 screens, the black strip right of word-aligned button icons)."""
+    rgb = im.convert("RGB")
+    bg = rgb.getpixel((rgb.width - 1, rgb.height - 1))          # corner = padding colour
+    bbox = ImageChops.difference(rgb, Image.new("RGB", rgb.size, bg)).getbbox()
+    return im.crop(bbox) if bbox else im
+
+def load_img(path):
+    return autocrop(Image.open(path))                          # GEM images: clip to content
+
 def fit(im, maxw, maxh):
     im = im.convert("RGBA")
     s = min(maxw / im.width, maxh / im.height)
@@ -95,6 +106,9 @@ def screencard(path, box_w=640, box_h=512):
                 bw=box_w, bh=box_h)
 def spritestrip(name, paths, cell=84):
     return dict(kind="sprites", name=name, paths=paths, cell=cell)
+def framecard(name, paths, box=120):
+    # several frames of one object shown side by side in a single (non-splitting) card
+    return dict(kind="frames", name=name, paths=paths, box=box)
 def subhead(t): return dict(kind="subhead", text=t)
 
 def measure(it):
@@ -104,10 +118,16 @@ def measure(it):
         ch = 20 + b + 16 + 10
         return cw, ch
     if it["kind"] == "screen":
-        im = fit(Image.open(it["path"]), it["bw"], it["bh"])
+        im = fit(load_img(it["path"]), it["bw"], it["bh"])
         cw = max(im.width + 20, tw(it["name"], F_NAME) + 20, 160)
         ch = 24 + im.height + 16 + 12
         return cw, ch
+    if it["kind"] == "frames":
+        ims = [fit(load_img(p), it["box"], it["box"]) for p in it["paths"]]
+        iw = sum(i.width for i in ims) + 8 * (len(ims) - 1)
+        ih = max(i.height for i in ims)
+        cw = max(iw + 20, tw(it["name"], F_NAME) + 16, 130)
+        return cw, 20 + ih + 16 + 10
     if it["kind"] == "sprites":
         n = len(it["paths"]); cell = it["cell"]
         per = max(1, (WIDTH - 2 * PAD - 24) // (cell + 8))
@@ -123,7 +143,7 @@ def draw_item(d, it, x, y):
         b = it["box"]
         d.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=CARD, outline=CARD_BD)
         d.text((x + 10, y + 6), it["name"][:26], font=F_NAME, fill=INK)
-        im = fit(Image.open(it["path"]), b, b)
+        im = fit(load_img(it["path"]), b, b)
         cell = on_checker(im, b, b)
         bx, by = x + (w - b) // 2, y + 22
         img.paste(cell, (bx, by))
@@ -132,7 +152,7 @@ def draw_item(d, it, x, y):
             d.text((x + 10, by + b + 2), it["sub"], font=F_ID, fill=IDCLR)
         return
     if it["kind"] == "screen":
-        im = fit(Image.open(it["path"]), it["bw"], it["bh"])
+        im = fit(load_img(it["path"]), it["bw"], it["bh"])
         d.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=CARD, outline=CARD_BD)
         d.text((x + 12, y + 6), it["name"], font=F_NAME, fill=INK)
         bx, by = x + (w - im.width) // 2, y + 24
@@ -140,6 +160,20 @@ def draw_item(d, it, x, y):
         d.rectangle([bx - 1, by - 1, bx + im.width, by + im.height], outline=THUMB_BD)
         if it["sub"]:
             d.text((x + 12, by + im.height + 3), it["sub"], font=F_SUB, fill=DIM)
+        return
+    if it["kind"] == "frames":
+        ims = [fit(load_img(p), it["box"], it["box"]) for p in it["paths"]]
+        ih = max(i.height for i in ims); iw = sum(i.width for i in ims) + 8 * (len(ims) - 1)
+        d.rounded_rectangle([x, y, x + w, y + measure(it)[1]], radius=6, fill=CARD, outline=CARD_BD)
+        d.text((x + 10, y + 6), it["name"][:30], font=F_NAME, fill=INK)
+        cx, by = x + (w - iw) // 2, y + 22
+        for k, im in enumerate(ims):
+            oy = by + (ih - im.height) // 2
+            img.paste(on_checker(im, im.width, im.height), (cx, oy))
+            d.rectangle([cx - 1, oy - 1, cx + im.width, oy + im.height], outline=THUMB_BD)
+            m = re.search(r'_f(\d+)', stem(it["paths"][k])); lbl = "f%s" % (m.group(1) if m else "?")
+            d.text((cx + (im.width - tw(lbl, F_ID)) // 2, by + ih + 2), lbl, font=F_ID, fill=IDCLR)
+            cx += im.width + 8
         return
     if it["kind"] == "sprites":
         cell = it["cell"]; n = len(it["paths"])
@@ -176,7 +210,10 @@ def spr(e):
 SECTIONS = [
     ("Title & scenario screens", screens),
     ("Main window — tool palette & HUD", [imgcard(p) for p in imgs("main_window")]),
-    ("Map overview — legend buttons", [imgcard(p) for p in imgs("map_overview")]),
+    ("Map overview — legend buttons", (lambda mo: (
+        [imgcard(p) for p in mo if "_obj13_" not in p] +          # 9 single legend buttons
+        [framecard("maplegend_scalebar", sorted(p for p in mo if "_obj13_" in p))]  # 2 frames together
+    ))(imgs("map_overview"))),
     ("Graph window — buttons", [imgcard(p) for p in imgs("graph_window")]),
     ("Sprites — rotation / animation frames",
         [spritestrip(e, spr(e)) for e in SPR_ORDER if spr(e)]),
