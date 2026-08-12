@@ -223,8 +223,8 @@ extern short river_move_dy[8];   /* 0x00057fd0 */
 extern short big_river_pattern[81];   /* 0x00057fe0 */
 extern short small_river_pattern[36];   /* 0x00058082 */
 extern long gfloat_ext_market;   /* 0x000580ca */
-extern short g_rand_state;   /* 0x000580d0 */
-extern short g_rand_accum;   /* 0x000580da */
+extern short g_rand_accum;   /* 0x000580ce - Rand/mixrand running-sum accumulator */
+extern short g_rand_state[6];   /* 0x000580d0 - Rand/mixrand 6-word additive state */
 extern short smoke_valid[8];   /* 0x000580dc */
 extern short smoke_cell1_dx[8];   /* 0x000580ec */
 extern short smoke_cell1_dy[8];   /* 0x000580fc */
