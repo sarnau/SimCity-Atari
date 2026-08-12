@@ -308,3 +308,176 @@ Lt_next:
 	dbf	%d0,Lt_col
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
+
+; ---- draw_minimap_power @ 0x3fb12 (258 bytes) ----
+	.globl	draw_minimap_power
+	| draw_minimap_power(void): like draw_minimap_transport, but first tests the tile's power
+	| bits (bit 10 = power line, bit 14, bit 15 = powered) to pick a powered/unpowered colour,
+	| falling back to the same id-range cascade.  Dithered into g_minimap_bitmap via movep.l.
+draw_minimap_power:
+	movem.l	%d3-%d7/%a3-%a6,-(%a7)
+	movea.l	map_col_ptrs,%a0
+	movea.l	#g_minimap_bitmap,%a2
+	movea.l	#0xc8,%a4
+	movea.l	#0x7f7f7f7f,%a5
+	movea.l	#-0x7f7f7f80,%a6
+	move.w	#0x3ff,%d7
+	moveq	#0x63,%d0		| 100 columns
+Lp_col:
+	movea.l	%a0,%a1
+	addq.l	#2,%a0
+	movea.l	%a2,%a3
+	lea	0x40(%a2),%a2
+	move.l	%a5,%d4
+	move.l	%a6,%d5
+	move.l	#0x70001,%d6
+	movep.l	0(%a3),%d3
+	moveq	#0x77,%d1		| 120 rows
+Lp_row:
+	move.w	(%a1),%d2
+	adda.l	%a4,%a1
+	btst	#0xa,%d2			| power line?
+	bne.s	Lp_powered
+	btst	#0xe,%d2
+	bne.s	Lp_b14
+	and.w	%d7,%d2
+	bne.s	Lp_c0
+	move.l	#0xffff00,%d2
+	bra.s	Lp_commit
+Lp_c0:
+	.word	0xb47c, 0x0004		| cmp.w #0x4,%d2   (immediate-EA form)
+	bne.s	Lp_c1
+	move.l	#-0xffff01,%d2
+	bra.s	Lp_commit
+Lp_c1:
+	.word	0xb47c, 0x0015		| cmp.w #0x15,%d2
+	bge.s	Lp_c2
+	move.l	#-0x1000000,%d2
+	bra.s	Lp_commit
+Lp_c2:
+	.word	0xb47c, 0x0028		| cmp.w #0x28,%d2
+	bge.s	Lp_c3
+	move.l	#0xff0000,%d2
+	bra.s	Lp_commit
+Lp_c3:
+	.word	0xb47c, 0x002c		| cmp.w #0x2c,%d2
+	bge.s	Lp_c4
+	move.l	#0xff00ff,%d2
+	bra.s	Lp_commit
+Lp_c4:
+	.word	0xb47c, 0x0040		| cmp.w #0x40,%d2
+	bge.s	Lp_c5
+	move.l	#0xff,%d2
+	bra.s	Lp_commit
+Lp_c5:
+	move.l	#-0x100,%d2
+	bra.s	Lp_commit
+Lp_b14:
+	move.l	#-0xff0001,%d2
+	bra.s	Lp_commit
+Lp_powered:
+	btst	#0xf,%d2			| powered flag
+	bne.s	Lp_pc
+	move.l	#-0x1000000,%d2
+	bra.s	Lp_commit
+Lp_pc:
+	and.w	%d7,%d2
+	.word	0xb47c, 0x0330		| cmp.w #0x330,%d2  (power plant)
+	beq.s	Lp_plant
+	.word	0xb47c, 0x02ee		| cmp.w #0x2ee,%d2  (nuclear)
+	beq.s	Lp_plant
+	moveq	#-1,%d2
+	bra.s	Lp_commit
+Lp_plant:
+	move.l	#-0xff01,%d2
+Lp_commit:
+	and.l	%d4,%d3
+	and.l	%d5,%d2
+	or.l	%d2,%d3
+	ror.l	#1,%d4
+	ror.l	#1,%d5
+	bcc.s	Lp_next
+	movep.l	%d3,0(%a3)
+	lea	(0,%a3,%d6.w),%a3
+	swap	%d6
+	movep.l	0(%a3),%d3
+Lp_next:
+	dbf	%d1,Lp_row
+	dbf	%d0,Lp_col
+	movem.l	(%a7)+,%d3-%d7/%a3-%a6
+	rts
+
+; ---- draw_minimap_base @ 0x3f94c (198 bytes) ----
+	.globl	draw_minimap_base
+	| draw_minimap_base(void): the plain terrain minimap - each tile's id range picks a 4-plane
+	| colour (water/dirt/tree/road/rail/...) dithered into g_minimap_bitmap via movep.l and the
+	| rotating checkerboard.  draw_minimap_transport/_power are this with extra classification.
+draw_minimap_base:
+	movem.l	%d3-%d7/%a3-%a6,-(%a7)
+	movea.l	map_col_ptrs,%a0
+	movea.l	#g_minimap_bitmap,%a2
+	movea.l	#0xc8,%a4
+	movea.l	#0x7f7f7f7f,%a5
+	movea.l	#-0x7f7f7f80,%a6
+	move.w	#0x3ff,%d7
+	moveq	#0x63,%d0		| 100 columns
+Lb_col:
+	movea.l	%a0,%a1
+	addq.l	#2,%a0
+	movea.l	%a2,%a3
+	lea	0x40(%a2),%a2
+	move.l	%a5,%d4
+	move.l	%a6,%d5
+	move.l	#0x70001,%d6
+	movep.l	0(%a3),%d3
+	moveq	#0x77,%d1		| 120 rows
+Lb_row:
+	move.w	(%a1),%d2
+	adda.l	%a4,%a1
+	and.w	%d7,%d2
+	bne.s	Lb_c0
+	move.l	#0xffff00,%d2
+	bra.s	Lb_commit
+Lb_c0:
+	.word	0xb47c, 0x0004		| cmp.w #0x4,%d2   (immediate-EA form)
+	bne.s	Lb_c1
+	move.l	#-0xffff01,%d2
+	bra.s	Lb_commit
+Lb_c1:
+	.word	0xb47c, 0x0015		| cmp.w #0x15,%d2
+	bge.s	Lb_c2
+	move.l	#-0x1000000,%d2
+	bra.s	Lb_commit
+Lb_c2:
+	.word	0xb47c, 0x0028		| cmp.w #0x28,%d2
+	bge.s	Lb_c3
+	move.l	#0xff0000,%d2
+	bra.s	Lb_commit
+Lb_c3:
+	.word	0xb47c, 0x002c		| cmp.w #0x2c,%d2
+	bge.s	Lb_c4
+	move.l	#0xff00ff,%d2
+	bra.s	Lb_commit
+Lb_c4:
+	.word	0xb47c, 0x0040		| cmp.w #0x40,%d2
+	bge.s	Lb_c5
+	move.l	#0xff,%d2
+	bra.s	Lb_commit
+Lb_c5:
+	move.l	#-0x100,%d2
+Lb_commit:
+	and.l	%d4,%d3
+	and.l	%d5,%d2
+	or.l	%d2,%d3
+	ror.l	#1,%d4
+	ror.l	#1,%d5
+	bcc.s	Lb_next
+	movep.l	%d3,0(%a3)
+	lea	(0,%a3,%d6.w),%a3
+	swap	%d6
+	movep.l	0(%a3),%d3
+Lb_next:
+	dbf	%d1,Lb_row
+	dbf	%d0,Lb_col
+	movem.l	(%a7)+,%d3-%d7/%a3-%a6
+	rts
