@@ -1,0 +1,44 @@
+#!/bin/zsh
+# build.sh - build/compile-check the SimCity reconstruction with the Sozobon
+# toolchain under stemu (no TOS ROM, no Hatari).  The ROM-free counterpart of
+# tools/hatari/build.sh.
+#
+#   tools/stemu/build.sh
+#
+# Assembles a throwaway GEMDOS drive (toolchain + 8.3 source tree from
+# recon/gen_atari_build.py), runs MAKE.TTP on it, captures console output.
+set -e
+REPO="${REPO:-$(cd "$(dirname "$0")/../.." && pwd)}"
+SOZO="$REPO/tools/sozobon"
+WORK="${WORK:-$REPO/build/stemu}"
+DRIVE="$WORK/c"
+STEMU="$REPO/tools/stemu/stemu"
+
+# Build the emulator if it is missing or out of date.
+make -s -C "$REPO/tools/stemu" stemu
+
+rm -rf "$WORK"; mkdir -p "$DRIVE/SOZOBON"
+cp -R "$SOZO/BIN" "$DRIVE/SOZOBON/BIN"
+cp    "$SOZO/BATCHMON.TTP" "$DRIVE/SOZOBON/BIN/" 2>/dev/null || true
+cp -R "$SOZO/INCLUDE" "$DRIVE/SOZOBON/INCLUDE"
+mkdir -p "$DRIVE/SOZOBON/LIB"; cp "$SOZO/LIB/"* "$DRIVE/SOZOBON/LIB/"
+cp "$SOZO/GEMFST12/LIB/AESFAST.A" "$SOZO/GEMFST12/LIB/VDIFAST.A" "$DRIVE/SOZOBON/LIB/"
+cp "$SOZO/BIN/MAKE.TTP" "$DRIVE/MAKE.TTP"
+
+# 8.3 source tree + MAKEFILE (flat at drive root so cpp finds headers in cwd)
+python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
+
+CONOUT="$WORK/conout.txt"
+"$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >"$CONOUT" 2>&1 || true
+
+echo "===== conout ($CONOUT) ====="
+cat "$CONOUT"
+count() { find "$DRIVE" -maxdepth 1 -name "$1" | wc -l | tr -d ' ' }
+
+echo "===== summary ====="
+printf "  modules (.C):   %s\n" "$(count '*.C')"
+printf "  compiled (.s):  %s\n" "$(count '*.s')"
+printf "  objects (.o):   %s\n" "$(count '*.o')"
+printf "  errors:         %s\n" "$(grep -ci 'error' "$CONOUT" | tr -d ' ')"
+printf "  warnings:       %s\n" "$(grep -ci 'warning' "$CONOUT" | tr -d ' ')"
+grep -q CHECK_DONE "$CONOUT" && echo "  reached CHECK_DONE: yes" || echo "  reached CHECK_DONE: NO"

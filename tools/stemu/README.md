@@ -1,0 +1,108 @@
+# tools/stemu — run the Sozobon toolchain without a TOS ROM
+
+`stemu` is a minimal user-mode 68000 emulator that runs the Sozobon Atari ST toolchain
+(`tools/sozobon/BIN/*.TTP`) directly on the host. It needs **no TOS ROM and no Hatari**:
+the Atari OS calls the tools make are intercepted and implemented against the host
+filesystem and stdio.
+
+```bash
+make -C tools/stemu
+```
+
+```bash
+tools/stemu/build.sh
+```
+
+The second command is the ROM-free counterpart of `tools/hatari/build.sh` — same source
+tree, same tools, same console output. It compile-checks all 42 reconstruction modules
+in about ten seconds.
+
+## Usage
+
+```
+stemu [-d [X:]DIR] [-m MB] [-p PATH] [-v] [-t] PROGRAM [args...]
+
+  -d [X:]DIR  map a host directory to a GEMDOS drive (default drive C)
+  -m MB       emulated RAM in megabytes (default 8)
+  -p PATH     initial GEMDOS working directory (default \)
+  -v          trace Pexec and program loads
+  -t          trace every GEMDOS/BIOS/XBIOS call
+```
+
+```bash
+tools/stemu/stemu -d mydrive 'C:\HCC.TTP' FOO.C
+```
+
+## Why it can be this small
+
+`docs/sozobon-oscalls.md` records a static analysis of the 13 in-scope
+`.TTP` files. It found the complete OS surface to be **25 entry points** — 21 GEMDOS, 3
+BIOS, 1 XBIOS — plus these properties:
+
+- **Pure user mode.** No `Super`/`Supexec`, no `move to/from SR`, no `rte`, no `usp`.
+- **No AES/VDI.** The dLibs `trap #2` binding is linked into every binary but never called.
+- **No exception vectors, no Line-A, no Line-F**, no low-memory system variables, no
+  `0xFF8xxx` hardware access.
+- Only BIOS console device 2, and `Pexec` mode 0 only.
+
+So there is no vector table, no interrupt logic, and no hardware emulation to write.
+
+The one structural insight that makes the trap layer trivial: the dLibs crt0 dispatchers
+pop their own return address *before* executing the trap, so at trap time `A7` points
+exactly at the function-number word with arguments following. Handling is uniform — read
+`fn` at `[A7]`, args at `[A7+2]`, result to `D0`, resume after the `TRAP`. The crt0's
+inline `Mshrink`/`Pterm` traps have the same shape.
+
+`SZADB.TTP` (the debugger) is out of scope: it is the only binary needing supervisor
+mode, `Setexc`, and screen/palette control.
+
+## Layout
+
+| File | Purpose |
+|---|---|
+| `m68k.c/.h` | User-mode 68000 interpreter. Flat big-endian RAM, 24-bit addressing. |
+| `prg.c` | `0x601A` loader: header, basepage, relocation, TPA layout. |
+| `os.c` | Trap dispatch and the 25 handlers. |
+| `fs.c` | Drive mapping, path translation, handles, DTA, `Fsfirst`/`Fsnext`. |
+| `heap.c` | `Malloc`/`Mfree`/`Mshrink` over the TPA. |
+| `main.c` | CLI. |
+
+`Pexec` re-enters the same interpreter on a child TPA carved from the heap, and `Pterm`
+`longjmp`s back. Memory and file handles are owned by the running process and reclaimed
+on exit, exactly as TOS does — without that, a 42-module MAKE run exhausts both.
+
+Any unimplemented opcode, unimplemented trap function, or out-of-range memory access is
+a **hard failure** that prints PC and register state. A silently-wrong emulator would
+produce subtly-corrupt `.o` files, which is far worse than a crash.
+
+## Tests
+
+```bash
+tools/stemu/test/run.sh
+```
+
+An escalating ladder against the real Sozobon binaries, which are self-validating:
+
+1. `ECHO.TTP` — argument passing, console output.
+2. `SIZE.TTP` — file reads, `Fseek`, DTA (output cross-checked against an independent
+   Python parse of the `.PRG` header).
+3. `hcc` → `jas` → `ld` on `hello.c`, **then running the resulting `.PRG` under stemu** —
+   the emulator builds and then executes its own output.
+4. `NM.TTP` — symbol table of the built object.
+5. `MAKE.TTP` — `Pexec` driving the toolchain.
+6. **Arithmetic differential test** (`test/ARITH.C`) — 240 lines of 32- and 16-bit
+   signed/unsigned divide, modulo, multiply and variable shifts, compiled by both the
+   Sozobon toolchain under stemu and the host compiler. Output must match byte for byte.
+   This covers the CPU areas most likely to be subtly wrong: `DIVU`/`DIVS` (including
+   truncation direction), `MULU`/`MULS`, and the shift group.
+
+## Notes
+
+- Console output arrives as CRLF, because dLibs translates `\n` on the way out. Pipe
+  through `tr -d '\r'` when comparing against host output.
+- GEMDOS handle 2 is AUX on real TOS; stemu maps it to host **stderr** so diagnostics are
+  not silently discarded.
+- Path lookups are case-insensitive (GEMDOS is; the host may not be). Note that `hcc`
+  writes `FOO.s` with a lowercase extension.
+- Sozobon's own `<types.h>`, pulled in by `<stdio.h>`, already typedefs `LONG`, `WORD`
+  and `BYTE` — avoid those names in test sources.
