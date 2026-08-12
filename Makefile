@@ -53,7 +53,7 @@ CSRC = $(addprefix $(SRC)/, $(addsuffix .c, $(CMODULES)))
 COBJ = $(CSRC:.c=.o)
 
 # ---- hand-written assembly modules ------------------------------------------
-ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s
+ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s $(ASMDIR)/render.s
 AOBJ = $(ASRC:.s=.o)
 
 # ---- libraries (from the matched Sozobon Disk Release under tools/sozobon) ----
