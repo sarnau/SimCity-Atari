@@ -196,7 +196,7 @@ void do_road()
 {
     TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
     uint density_level, traffic_level;
-    int newtile;
+    TILE_TYPE newtile;
 
     road_total++;
     /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
@@ -426,7 +426,7 @@ void set_power_bit()
 }
 
 /* Is the current tile powered?  Power plants always are; otherwise test the g_power_map bit. */
-uint check_power()
+short check_power()
 {
     int idx;
 

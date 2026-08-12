@@ -39,7 +39,7 @@ TILE_TYPE tile;
 
 /* Set or clear the TILE_POWERED bit on the current tile from check_power();
    returns the power state (used to count powered zones). */
-uint update_tile_power()
+short update_tile_power()
 {
     uint powered = check_power();
     map_col_ptrs[sim_x][sim_y] = powered ? (g_cur_tile_raw | TILE_POWERED)

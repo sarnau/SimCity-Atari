@@ -186,8 +186,8 @@ extern IMAGE_DRAW_PARAM scenario_select_param;   /* 0x00057c24 */
 extern IMAGE_USERBLK scenario_select_userblk;   /* 0x00057c3c */
 extern OBJECT dlg_scenario_select[9];   /* 0x00057c44 */
 extern char * scenario_file_table[8];   /* 0x00057d1c */
-extern short blit_edge_mask_left[16];   /* 0x00057da4 */
-extern short blit_edge_mask_right[16];   /* 0x00057dc4 */
+extern ushort blit_edge_mask_left[16];   /* 0x00057da4 */
+extern ushort blit_edge_mask_right[16];   /* 0x00057dc4 */
 extern long _stksize;   /* 0x00057de4 */
 extern OBJECT g_newdesk_object;   /* 0x00057de8 */
 extern GRECT g_screen_rect;   /* 0x00057e00 */
@@ -210,8 +210,8 @@ extern short flood_spread_dx[4];   /* 0x00057f0a */
 extern short flood_spread_dy[4];   /* 0x00057f12 */
 extern short perimeter_dx[12];   /* 0x00057f1a */
 extern short perimeter_dy[12];   /* 0x00057f32 */
-extern short drive_dest_tile_lo[3];   /* 0x00057f4a */
-extern short drive_dest_tile_hi[3];   /* 0x00057f50 */
+extern TILE_TYPE drive_dest_tile_lo[3];   /* 0x00057f4a */
+extern TILE_TYPE drive_dest_tile_hi[3];   /* 0x00057f50 */
 extern short g_mapgen_rng[5];   /* 0x00057f56 - map-generation RNG state (mapgen_rand; terrain gen only); [0] = VBL reseed */
 extern short river_smooth_dx[4];   /* 0x00057f60 */
 extern short river_smooth_dy[4];   /* 0x00057f68 */
@@ -232,8 +232,8 @@ extern short smoke_cell2_dx[8];   /* 0x0005810c */
 extern short smoke_cell2_dy[8];   /* 0x0005811c */
 extern short smoke_cell1_anim[8];   /* 0x0005812c */
 extern short smoke_cell2_anim[8];   /* 0x0005813c */
-extern short smoke_cell1_base[8];   /* 0x0005814c */
-extern short smoke_cell2_base[8];   /* 0x0005815c */
+extern TILE_TYPE smoke_cell1_base[8];   /* 0x0005814c */
+extern TILE_TYPE smoke_cell2_base[8];   /* 0x0005815c */
 extern short zone_fill_tile_order[9];   /* 0x0005816c */
 extern short lot_scan_dx[8];   /* 0x00058180 */
 extern short lot_scan_dy[8];   /* 0x00058192 */
@@ -241,7 +241,7 @@ extern short lot_adj_dx4[4];   /* 0x000581a2 */
 extern short lot_adj_dy4[4];   /* 0x000581aa */
 extern short zone3x3_dx[9];   /* 0x000581b2 */
 extern short zone3x3_dy[9];   /* 0x000581c4 */
-extern short road_tile_base_by_traffic[3];   /* 0x000581d6 */
+extern TILE_TYPE road_tile_base_by_traffic[3];   /* 0x000581d6 */
 extern short vbridge_dx[7];   /* 0x000581dc */
 extern short vbridge_dy[7];   /* 0x000581ea */
 extern TILE_TYPE vbridge_match_tile[7];   /* 0x000581f8 */
@@ -253,7 +253,7 @@ extern TILE_TYPE hbridge_new_tile[7];   /* 0x0005823e */
 extern short fire_spread_dx[4];   /* 0x0005824c */
 extern short fire_spread_dy[4];   /* 0x00058254 */
 extern short meltdown_chance_by_level[3];   /* 0x0005825c */
-extern short powerplant_anim_tile[4];   /* 0x00058262 */
+extern TILE_TYPE powerplant_anim_tile[4];   /* 0x00058262 */
 extern short powerplant_anim_dx[4];   /* 0x0005826a */
 extern short powerplant_anim_dy[4];   /* 0x00058272 */
 extern BUDGET_ROW budget_row_road, budget_row_police, budget_row_fire, budget_row_tax;
@@ -1133,11 +1133,11 @@ int res_zone_pop();   /* 0x387f6 */
 BOOL is_residential_tile();   /* 0x38866 */
 BOOL is_commercial_tile();   /* 0x38884 */
 BOOL is_industrial_tile();   /* 0x388a2 */
-uint update_tile_power();   /* 0x388c0 */
+short update_tile_power();   /* 0x388c0 */
 void pop_density_scan();   /* 0x38910 */
 void push_power_stack();   /* 0x38afc */
 void set_power_bit();   /* 0x38b30 */
-uint check_power();   /* 0x38b5c */
+short check_power();   /* 0x38b5c */
 short get_power_bit();   /* 0x38baa */
 void do_road();   /* 0x38be2 */
 short do_bridge();   /* 0x38d30 */
@@ -1314,7 +1314,7 @@ void draw_sprite_map_markers();   /* 0x41e80 */
 void random_init();   /* 0x41fd6 */
 void send_disaster_message();   /* 0x42004 */
 void set_disaster_message();   /* 0x42048 */
-short draw_sprite();   /* 0x42084 - returns 1 if drawn, 0 if off-view */
+BOOL draw_sprite();   /* 0x42084 - YES if drawn, NO if off-view/clipped-out */
 void blit_offscreen();   /* 0x421ba */
 void blit_offscreen_masked();   /* 0x42454 */
 void play_sfx();   /* 0x42582 */

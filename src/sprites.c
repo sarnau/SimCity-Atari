@@ -235,7 +235,7 @@ void do_ship_sprite()
 /* Composite one sprite frame into the map offscreen, clipped to the visible view
    (masked blit when partly off-view, plain blit when fully inside).  Returns 1 if the
    sprite was drawn, 0 if it had no frame or fell entirely outside the view. */
-short draw_sprite(type, frame, x, y)
+BOOL draw_sprite(type, frame, x, y)
 SPRITE_TYPE type;
 short frame;
 short x;
@@ -244,8 +244,8 @@ short y;
     SPRITE_FRAME **frames, *src;
     GRECT spr, orig, view;
 
-    if (frame <= 0) return 0;
-    if (type == SPRITE_TRAIN && frame == 5) return 0;    /* train tunnel frame is not drawn */
+    if (frame <= 0) return NO;
+    if (type == SPRITE_TRAIN && frame == 5) return NO;    /* train tunnel frame is not drawn */
 
     frames = (SPRITE_FRAME **)g_sprite_table[type];
     src = frames[frame];
@@ -260,7 +260,7 @@ short y;
     view.g_h = g_map_view_h << 3;
     orig = spr;
 
-    if (rc_intersect(&view, &spr) == NO) return 0;       /* off-view: nothing to draw */
+    if (rc_intersect(&view, &spr) == NO) return NO;       /* off-view: nothing to draw */
     if (rect_equal(&orig, &spr) == NO) {                 /* partly clipped: masked blit */
         spr.g_x  -= view.g_x;  spr.g_y  -= view.g_y;
         orig.g_x -= view.g_x;  orig.g_y -= view.g_y;
@@ -270,7 +270,7 @@ short y;
         spr.g_y -= view.g_y;
         blit_offscreen(src, (ushort *)&spr);
     }
-    return 1;
+    return YES;
 }
 
 /* ---------------------------------------------------------- geometry / collision helpers */
