@@ -592,6 +592,7 @@ typedef enum {
     FOUNTAIN2 = 842,
     FOUNTAIN3 = 843,
     INDBASE2 = 844,
+    LASTINDBASE2 = 851,
     SMOKEBASE = 852,
     TINYEXP = 860,
     LASTTINYEXP = 867,
