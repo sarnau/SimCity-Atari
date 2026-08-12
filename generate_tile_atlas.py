@@ -357,7 +357,9 @@ SECTIONS = [
                       "coal stack 3 · plant cell (2,1)", "coal stack 4 · plant cell (3,1)"]),
     strip("Football game — stadium overlay (FOOTBALLGAME)", 932, 947, cols=8,
           note="2 cells (L/R) x 8 frames", row_labels=["field · left half", "field · right half"]),
-    strip("Misc anim / blank", 952, 958, cols=4, note="952-955 misc 4-frame · 956-958 blank"),
+    strip("Nuclear reactor swirl (NUCLEARSWIRL)", 952, 955, cols=4,
+          note="plotted each tick at reactor+(0,1); query = 'Nuclear Power Plant'"),
+    strip("Unused / blank", 956, 958, note="956-958 reserved blank tiles"),
  ]),
 ]
 

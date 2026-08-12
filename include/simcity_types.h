@@ -624,7 +624,7 @@ typedef enum {
     VBRDG1 = 949,
     VBRDG2 = 950,
     VBRDG3 = 951,
-    MISC_ANIM = 952,     /* 4-frame animation 952-955; a grey tile with a pulsing centre - unidentified/unused by the sim */
+    NUCLEARSWIRL = 952,  /* reactor-swirl anim 952-955 (4-frame); plotted each tick at (reactor_x, reactor_y+1) by NUKE_ANIM; query classifies 952-955 as "Nuclear Power Plant" */
     UNUSED_TILE = 956,   /* 956-958 blank reserved tiles */
     LASTTILE = 959,
     TILE_TYPEMASK = 1023,
