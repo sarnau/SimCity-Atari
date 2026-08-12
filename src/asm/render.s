@@ -1031,3 +1031,414 @@ Lbm_next:
 	dbf	%d0,Lbm_yloop
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
+
+; ---- blit_bitmap @ 0x31cc2 (1426 bytes) ----
+	.globl	blit_bitmap
+	| blit_bitmap(short **src, short *dst, short *rect): 4-plane masked BitBlt from an offscreen
+	| bitmap to g_screen_base.  Handles a left partial column (blit_edge_mask_left), a right
+	| partial column (blit_edge_mask_right), and the middle full columns.  For an aligned middle
+	| run it dispatches through a 17-entry jump table (Lbb_jtab) to one of 16 unrolled move.l
+	| copy loops (Lbb_w0..w15) sized by width; wide runs use the 16px/24px movep.l paths.
+blit_bitmap:
+	movea.l	4(%a7),%a0
+	movea.l	8(%a7),%a1
+	movea.l	0xc(%a7),%a2
+	movem.l	%d3-%d7/%a3-%a6,-(%a7)
+	moveq	#0,%d0
+	move.l	%d0,%d1
+	move.l	#0x70001,%d6		| 16px-group stride selectors
+	move.l	%d6,%d7
+	movem.w	(%a2),%d0-%d1		| d0 = x, d1 = y
+	asl.w	#5,%d1
+	move.w	%d1,%d2
+	asl.w	#2,%d1
+	add.w	%d2,%d1			| y * 160 (screen bytes per row)
+	movea.l	g_screen_base,%a5
+	adda.l	%d1,%a5
+	move.w	%d0,%d3
+	move.w	%d0,%d1
+	.word	0xc03c, 0x00f0		| and.b #-0x10,%d0   (immediate-EA form)
+	asr.w	#1,%d0
+	.word	0xc23c, 0x0008		| and.b #0x8,%d1
+	beq.s	Lbb_1
+	swap	%d7
+	addq.w	#1,%d0
+Lbb_1:
+	adda.l	%d0,%a5			| a5 = destination word on screen
+	move.w	#0xa0,%d0
+	movea.l	%d0,%a6			| a6 = screen row stride (160)
+	movea.l	(%a0),%a3		| a3 = source bitmap
+	move.w	(%a1)+,%d0
+	move.w	%d0,%d4
+	move.w	%d0,%d1
+	.word	0xc03c, 0x00f0		| and.b #-0x10,%d0
+	asr.w	#1,%d0
+	.word	0xc23c, 0x0008		| and.b #0x8,%d1
+	beq.s	Lbb_2
+	swap	%d6
+	addq.w	#1,%d0
+Lbb_2:
+	adda.l	%d0,%a3
+	move.w	8(%a0),%d0
+	asl.w	#3,%d0
+	movea.l	%d0,%a4			| a4 = source row stride
+	move.w	(%a1)+,%d1
+	beq.s	Lbb_3
+	mulu.w	%d0,%d1
+Lbb_3:
+	adda.l	%d1,%a3
+	move.w	%d3,%d0
+	or.w	%d4,%d0
+	.word	0xc03c, 0x000f		| and.b #0xf,%d0    (any sub-word alignment?)
+	bne.s	Lbb_left
+	move.w	(%a1),%d0
+	.word	0xc03c, 0x000f		| and.b #0xf,%d0
+	beq.w	Lbb_disp		| word-aligned: dispatch through the jump table
+	.word	0xc03c, 0x0007		| and.b #0x7,%d0
+	beq.w	Lbb_big
+	bra.s	Lbb_mid
+Lbb_left:
+	.word	0xc87c, 0x0007		| and.w #0x7,%d4    (left partial column width)
+	beq.s	Lbb_mid
+	move.w	%d4,%d0
+	movea.l	#blit_edge_mask_left,%a2
+	asl.w	#2,%d0
+	move.l	(0,%a2,%d0.w),%d5	| d5 = left edge mask
+	move.w	(%a1),%d0
+	add.w	%d4,%d0
+	.word	0xb07c, 0x0008		| cmp.w #0x8,%d0
+	ble.w	Lbb_rt
+	move.w	2(%a1),%d0
+	subq.w	#1,%d0
+	move.l	%d5,%d1
+	not.l	%d1
+	movea.l	%a3,%a0
+	movea.l	%a5,%a2
+Lbb_left_loop:
+	movep.l	0(%a0),%d2
+	and.l	%d5,%d2
+	movep.l	0(%a2),%d3
+	and.l	%d1,%d3
+	or.l	%d2,%d3
+	movep.l	%d3,0(%a2)
+	adda.l	%a4,%a0
+	adda.l	%a6,%a2
+	dbf	%d0,Lbb_left_loop
+	lea	(0,%a3,%d6.w),%a3
+	swap	%d6
+	lea	(0,%a5,%d7.w),%a5
+	swap	%d7
+	subq.w	#8,%d4
+	add.w	%d4,(%a1)
+	beq.w	Lbb_exit
+Lbb_mid:
+	moveq	#-1,%d5
+	clr.w	%d4
+	move.w	(%a1),%d3
+	move.w	%d3,%d0
+	asr.w	#3,%d0
+	beq.w	Lbb_rt
+	subq.w	#1,%d0
+	.word	0xc67c, 0x0007		| and.w #0x7,%d3
+	beq.s	Lbb_mid2
+	asl.w	#2,%d3
+	movea.l	#blit_edge_mask_right,%a0
+	move.l	(0,%a0,%d3.w),%d5
+	move.w	2(%a1),%d4
+	subq.w	#1,%d4
+Lbb_mid_col:
+	movea.l	%d4,%a2
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	move.l	%d6,%d1
+	move.l	%d7,%d2
+	move.w	%d0,%d3
+Lbb_mid_row:
+	movep.l	0(%a0),%d4
+	lea	(0,%a0,%d1.w),%a0
+	swap	%d1
+	movep.l	%d4,0(%a1)
+	lea	(0,%a1,%d2.w),%a1
+	swap	%d2
+	dbf	%d3,Lbb_mid_row
+	movep.l	0(%a0),%d3
+	and.l	%d5,%d3
+	movep.l	0(%a1),%d4
+	not.l	%d5
+	and.l	%d5,%d4
+	not.l	%d5
+	or.l	%d3,%d4
+	movep.l	%d4,0(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	move.l	%a2,%d4
+	dbf	%d4,Lbb_mid_col
+	bra.w	Lbb_exit
+Lbb_mid2:
+	move.w	2(%a1),%d1
+	subq.w	#1,%d1
+Lbb_mid2_col:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	move.l	%d6,%d2
+	move.l	%d7,%d3
+	move.w	%d0,%d4
+Lbb_mid2_row:
+	movep.l	0(%a0),%d5
+	lea	(0,%a0,%d2.w),%a0
+	swap	%d2
+	movep.l	%d5,0(%a1)
+	lea	(0,%a1,%d3.w),%a1
+	swap	%d3
+	dbf	%d4,Lbb_mid2_row
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_mid2_col
+	bra.w	Lbb_exit
+Lbb_rt:
+	movem.w	(%a1),%d0-%d1
+	add.w	%d4,%d0
+	subq.w	#1,%d0
+	asl.w	#2,%d0
+	movea.l	#blit_edge_mask_right,%a0
+	and.l	(0,%a0,%d0.w),%d5
+	subq.w	#1,%d1
+	move.l	%d5,%d0
+	not.l	%d0
+Lbb_rt_loop:
+	movep.l	0(%a3),%d2
+	and.l	%d5,%d2
+	movep.l	0(%a5),%d3
+	and.l	%d0,%d3
+	or.l	%d2,%d3
+	movep.l	%d3,0(%a5)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_rt_loop
+	bra.s	Lbb_exit
+Lbb_disp:
+	movem.w	(%a1),%d0-%d1
+	.word	0xb07c, 0x0100		| cmp.w #0x100,%d0
+	bgt.s	Lbb_big
+	asr.w	#2,%d0
+	subq.w	#1,%d1
+	movea.l	#Lbb_jtab,%a0
+	movea.l	(0,%a0,%d0.w),%a0
+	jmp	(%a0)
+Lbb_big:
+	movem.w	(%a1),%d0-%d1
+	.word	0xb07c, 0x0018		| cmp.w #0x18,%d0
+	beq.s	Lbb_big24
+	asr.w	#4,%d0
+	subq.w	#1,%d1
+Lbb_big_col:
+	move.w	%d0,%d2
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	bra.s	Lbb_big_dbf
+Lbb_big_loop:
+	move.l	(%a0)+,(%a1)+
+	move.l	(%a0)+,(%a1)+
+Lbb_big_dbf:
+	dbf	%d2,Lbb_big_loop
+	movep.l	0(%a0),%d2
+	movep.l	%d2,0(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_big_col
+	bra.s	Lbb_exit
+Lbb_big24:
+	subq.w	#1,%d1
+Lbb_big24_col:
+	move.w	%d0,%d2
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	move.l	(%a0)+,(%a1)+
+	move.l	(%a0)+,(%a1)+
+	movep.l	0(%a0),%d2
+	movep.l	%d2,0(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_big24_col
+Lbb_exit:
+	movem.l	(%a7)+,%d3-%d7/%a3-%a6
+	rts
+	| ---- 16 unrolled copy loops (widths 0..15), dispatched via Lbb_jtab ----
+Lbb_w0:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	1
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w0
+	bra.s	Lbb_exit
+Lbb_w1:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	3
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w1
+	bra.s	Lbb_exit
+Lbb_w2:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	5
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w2
+	bra.s	Lbb_exit
+Lbb_w3:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	7
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w3
+	bra.s	Lbb_exit
+Lbb_w4:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	9
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w4
+	bra.w	Lbb_exit
+Lbb_w5:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	11
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w5
+	bra.w	Lbb_exit
+Lbb_w6:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	13
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w6
+	bra.w	Lbb_exit
+Lbb_w7:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	15
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w7
+	bra.w	Lbb_exit
+Lbb_w8:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	17
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w8
+	bra.w	Lbb_exit
+Lbb_w9:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	19
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w9
+	bra.w	Lbb_exit
+Lbb_w10:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	21
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w10
+	bra.w	Lbb_exit
+Lbb_w11:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	23
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w11
+	bra.w	Lbb_exit
+Lbb_w12:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	25
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w12
+	bra.w	Lbb_exit
+Lbb_w13:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	27
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w13
+	bra.w	Lbb_exit
+Lbb_w14:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	29
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w14
+	bra.w	Lbb_exit
+Lbb_w15:
+	movea.l	%a3,%a0
+	movea.l	%a5,%a1
+	.rept	31
+	move.l	(%a0)+,(%a1)+
+	.endr
+	move.l	(%a0),(%a1)
+	adda.l	%a4,%a3
+	adda.l	%a6,%a5
+	dbf	%d1,Lbb_w15
+	bra.w	Lbb_exit
+Lbb_jtab:
+	.long	Lbb_w0, Lbb_w0, Lbb_w1, Lbb_w2, Lbb_w3, Lbb_w4, Lbb_w5, Lbb_w6, Lbb_w7, Lbb_w8, Lbb_w9, Lbb_w10, Lbb_w11, Lbb_w12, Lbb_w13, Lbb_w14, Lbb_w15

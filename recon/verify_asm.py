@@ -62,14 +62,22 @@ def verify(path, syms):
         src.append("\t.org 0x%x" % addr)
         src.extend(body)
     with tempfile.TemporaryDirectory() as td:
-        s, o, b = td + "/a.s", td + "/a.o", td + "/a.bin"
+        s, o, e, b = td + "/a.s", td + "/a.o", td + "/a.elf", td + "/a.bin"
         open(s, "w").write("\n".join(src) + "\n")
         r = subprocess.run(["m68k-elf-as", "-m68000", "-o", o, s], capture_output=True, text=True)
         if r.returncode:
             for l in r.stderr.splitlines():
                 if "rror" in l: print("  ASM-ERR", l.strip()[:140])
             return 0, len(funcs)
-        subprocess.run(["m68k-elf-objcopy", "-O", "binary", "--only-section=.text", o, b], check=True)
+        # link with .text at VMA 0 so absolute references to in-section labels (jump tables,
+        # #label immediates) resolve to their real addresses instead of staying 0 relocations
+        r = subprocess.run(["m68k-elf-ld", "-Ttext=0", "-e", "0", "-o", e, o],
+                           capture_output=True, text=True)
+        if r.returncode:
+            for l in r.stderr.splitlines():
+                if "rror" in l.lower(): print("  LD-ERR", l.strip()[:140])
+            return 0, len(funcs)
+        subprocess.run(["m68k-elf-objcopy", "-O", "binary", "--only-section=.text", e, b], check=True)
         image = open(b, "rb").read()
     for name, addr, length, body in funcs:
         got = image[addr:addr + length]
