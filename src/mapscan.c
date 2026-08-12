@@ -24,7 +24,7 @@ void process_map_tile()
         g_powered_zone_count++;
 
     if (cur_tile <= PORTBASE) {
-        if      (cur_tile < CHURCH)  do_road_tile(powered);   /* residential (+ hospitals) */
+        if      (cur_tile < HOSPITAL)  do_road_tile(powered);   /* residential (+ churches) */
         else if (cur_tile < COMBASE) do_service_zone();       /* church / service zones     */
         else if (cur_tile < INDBASE) do_commercial(powered);
         else                         do_industrial(powered);

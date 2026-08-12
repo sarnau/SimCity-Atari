@@ -124,7 +124,7 @@ int y;
         else
             ox = oy = -((size - 1) >> 1);            /* centre the footprint on the tile */
         put_rubble(x + ox, y + oy, size);
-        if (type == HOSPITAL)
+        if (type == CHURCH)
             disaster_request = DISASTER_TORNADO;
     }
     return result;

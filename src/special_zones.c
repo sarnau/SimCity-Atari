@@ -124,14 +124,14 @@ int powered;
    once the city has outgrown its need for one - occasionally let it decay away.  Frameless C. */
 void do_service_zone()
 {
-    if (cur_tile == CHURCH) {
+    if (cur_tile == HOSPITAL) {
         church_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
+        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
         if (g_need_church == -1 && sim_rand(20) == 0)
             drop_service_effect(RESBASE);
-    } else if (cur_tile == HOSPITAL) {
+    } else if (cur_tile == CHURCH) {
         hospital_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
+        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
         if (g_need_hospital == -1 && sim_rand(20) == 0)
             drop_service_effect(RESBASE);
     }
@@ -143,10 +143,10 @@ void do_service_zone()
 void set_road_traffic_tile()
 {
     if (g_need_church > 0) {
-        drop_service_effect(CHURCH - 4);             /* top-left of the 3x3 church */
+        drop_service_effect(HOSPITAL - 4);             /* top-left of the 3x3 hospital */
         g_need_church = 0;
     } else if (g_need_hospital > 0) {
-        drop_service_effect(HOSPITAL - 4);           /* top-left of the 3x3 hospital */
+        drop_service_effect(CHURCH - 4);           /* top-left of the 3x3 church */
         g_need_hospital = 0;
     }
 }
