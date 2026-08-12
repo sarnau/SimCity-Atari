@@ -39,6 +39,14 @@ echo "===== summary ====="
 printf "  modules (.C):   %s\n" "$(count '*.C')"
 printf "  compiled (.s):  %s\n" "$(count '*.s')"
 printf "  objects (.o):   %s\n" "$(count '*.o')"
-printf "  errors:         %s\n" "$(grep -ci 'error' "$CONOUT" | tr -d ' ')"
+errs="$(grep -ci 'error' "$CONOUT" | tr -d ' ')"
+printf "  errors:         %s\n" "$errs"
 printf "  warnings:       %s\n" "$(grep -ci 'warning' "$CONOUT" | tr -d ' ')"
-grep -q CHECK_DONE "$CONOUT" && echo "  reached CHECK_DONE: yes" || echo "  reached CHECK_DONE: NO"
+# Exit non-zero if the compile-check did not cleanly finish, so `make check` (and CI)
+# actually gate on it instead of always seeing success.
+if grep -q CHECK_DONE "$CONOUT" && [ "$errs" -eq 0 ]; then
+    echo "  reached CHECK_DONE: yes"
+else
+    grep -q CHECK_DONE "$CONOUT" && echo "  reached CHECK_DONE: yes" || echo "  reached CHECK_DONE: NO"
+    exit 1
+fi

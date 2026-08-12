@@ -6,9 +6,9 @@
 #
 #   * C modules      - compiled with **Sozobon C** (the compiler the original was
 #                      built with: int = 16-bit, FFP floats).  Sozobon is an m68k
-#                      program, so the compile-check runs it under Hatari; see
-#                      tools/hatari/build.sh (`make check` just points you there,
-#                      as hcc is not a host binary).
+#                      program; `make check` runs it on the host under the ROM-free
+#                      68000 emulator in tools/stemu (no Hatari), and fails if the
+#                      compile-check is not clean.  (tools/hatari/ is the slow fallback.)
 #
 #   * asm modules    - hand-written 68000 assembly, reconstructed BYTE-EXACT against
 #                      the original SIMCITY.PRG.  They are assembled on the host with
@@ -78,10 +78,10 @@ asm: verify-asm
 verify-asm:
 	AS="$(AS)" LD="$(LD)" $(PY) recon/verify_asm.py $(ASRC)
 
-# Compile-check the C modules.  hcc is an m68k program, so this runs under Hatari.
+# Compile-check the C modules.  hcc is an m68k program; tools/stemu runs it on the host
+# via a ROM-free 68000 emulator (no Hatari), and exits non-zero if the build is not clean.
 check:
-	@echo "C compile-check runs Sozobon hcc under Hatari:  tools/hatari/build.sh check"
-	@echo "  (hcc is not a host binary; $(words $(CMODULES)) modules, see tools/hatari/README)"
+	tools/stemu/build.sh
 
 # Intended final link (Sozobon).  NOT wired: Sozobon .o and ELF .o cannot be mixed,
 # and the asm listings are position-dependent - see the header note.
