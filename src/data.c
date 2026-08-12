@@ -1099,7 +1099,7 @@ BOOL g_auto_bulldoze = YES;
 
 BOOL g_sound_enabled = YES;
 
-short tile_anim_next[956] = {
+TILE_TYPE tile_anim_next[956] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
     32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
@@ -1832,10 +1832,12 @@ short unused_conn_flags_table[17] = {
     8
 };
 
-short tile_query_bounds[37] = {
-    0, 2, 21, 40, 44, 48, 52, 53, 64, 208, 224, 240, 405, 414, 423, 527,
-    528, 612, 693, 709, 745, 761, 770, 779, 811, 827, 832, 840, 844, 860, 868, 916,
-    932, 948, 952, 956, 1024
+TILE_TYPE tile_query_bounds[37] = {
+    DIRT, RIVER, TREEBASE, WOODS2, RUBBLE, FLOOD, RADIOACTIVE, RADIOACTIVE+1,
+    HBRIDGE, HPOWER, HRAIL, RESBASE, RZB+140, HOSPITAL+5, COMBASE, CZB+91,
+    CZB+92, INDBASE, PORTBASE, AIRPORTBASE, COALBASE, FIRESTBASE, POLICESTBASE, STADIUMBASE,
+    NUCLEARBASE, LIGHTNINGBOLT, RADAR0, FOUNTAIN, INDBASE2, TINYEXP, LASTTINYEXP+1, COALSMOKE1,
+    FOOTBALLGAME1, VBRDG0, VBRDG0+4, VBRDG0+8, TILE_ZONE
 };
 
 char * tile_query_names[37] = { "0", "Open land", "Water", "Forest", "Park", "Rubble", "Flood", "Radio Active", "Fire", "Road", "Power line", "Rail", "Residential", "Church", "Hospital", "Commercial", "Maxis", "Commercial", "Industrial", "Sea Port", "Airport", "Coal Power Plant", "Fire Station", "Police Department", "Stadium", "Nuclear Power Plant", "Bridge", "Industrial", "Park Fountain", "Industrial", "Small Explosion", "Industrial", "Coal Smoke", "49ers-7 Bears-10", "Bridge", "Nuclear Power Plant", "???" };

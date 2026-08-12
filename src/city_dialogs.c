@@ -42,7 +42,8 @@ uint y;
     OBJECT *tree = get_tree(TREE_ZONE_QUERY);
     GRECT grow;
     OVERLAY_TYPE overlay;
-    int tx, ty, i;
+    int tx, ty;
+    QUERY_TILE_TYPE query_type;
     uint tile;
 
     grow.g_x = x & 0xfff8;
@@ -54,12 +55,12 @@ uint y;
     tile = map_col_ptrs[tx][ty];
 
     /* classify the tile type by its query band */
-    i = 1;
-    while (tile_query_bounds[i] <= (int)(tile & TILE_TYPEMASK))
-        i++;
-    if (i == 9 && (tile & 0xf) == 0xf)                   /* fully-grown zone special case */
-        i = 2;
-    strcpy(obj_get_spec(tree, 1), tile_query_names[i]);
+    query_type = QUERY_OPEN_LAND;
+    while (tile_query_bounds[query_type] <= (int)(tile & TILE_TYPEMASK))
+        query_type++;
+    if (query_type == QUERY_ROAD && (tile & 0xf) == 0xf)   /* bridge over full water reads as water */
+        query_type = QUERY_WATER;
+    strcpy(obj_get_spec(tree, 1), tile_query_names[query_type]);
 
     /* fill the five overlay level strings */
     for (overlay = OVERLAY_POP_DENSITY; overlay < 5; overlay++) {

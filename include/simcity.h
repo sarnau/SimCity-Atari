@@ -264,7 +264,7 @@ extern CITY_SECTION cityfile_table[10];   /* 0x0005835a */
 extern byte protection_seed_table[4397];   /* 0x000583ec */
 extern BOOL g_auto_bulldoze;   /* 0x0005951c */
 extern BOOL g_sound_enabled;   /* 0x0005951e */
-extern short tile_anim_next[956];   /* 0x00059520 */
+extern TILE_TYPE tile_anim_next[956];   /* 0x00059520 */
 extern ushort tool_bulldozer_btn_pixels[128];   /* 0x00059c98 */
 extern IMAGE_DRAW_PARAM tool_bulldozer_btn_param;   /* 0x00059d98 */
 extern IMAGE_USERBLK tool_bulldozer_btn_userblk;   /* 0x00059db0 */
@@ -385,7 +385,7 @@ extern short unused_wire_conn_table[16];   /* 0x0005d0f2 */
 extern short unused_conn_flags_table[17];   /* 0x0005d112 */
 extern MSG_INFO g_msg_table[50];   /* 0x0005d134 */
 extern MSG_TREE_ENTRY g_msg_tree_table[21];   /* 0x0005d262 */
-extern short tile_query_bounds[37];   /* 0x0005d7c0 */
+extern TILE_TYPE tile_query_bounds[37];   /* 0x0005d7c0 */
 extern char * tile_query_names[37];   /* 0x0005d80a */
 extern char * query_value_strings[20];   /* 0x0005d89e */
 extern short zone_query_obj_ids[5];   /* 0x0005d8ee - dialog object per overlay */
@@ -648,7 +648,7 @@ extern void * g_task_old_vbl;   /* 0x00072ee6 */
 extern short g_old_palette[16];   /* 0x00072eea */
 extern OBJECT * g_budget_tree;   /* 0x00072f0a */
 extern long g_total_funding_cost;   /* 0x00072f0e */
-extern short g_map_view_box_shown;   /* 0x00072f12 */
+extern BOOL g_map_view_box_shown;   /* 0x00072f12 */
 extern long g_title_last_funds;   /* 0x00072f14 */
 extern short g_title_last_month;   /* 0x00072f18 */
 extern short g_title_last_year;   /* 0x00072f1a */
@@ -734,7 +734,7 @@ extern short g_ev_kstate;   /* 0x000730fc */
 extern short g_ev_mbutton;   /* 0x000730fe */
 extern short g_ev_mouse_x;   /* 0x00073100 */
 extern short g_ev_mouse_y;   /* 0x00073102 */
-extern short g_is_pal;   /* 0x00073104 */
+extern BOOL g_is_pal;   /* 0x00073104 */
 extern long g_vbl_ticks;   /* 0x00073106 */
 extern void * g_screen_base;   /* 0x0007310a */
 extern short gl_work_out[57];   /* 0x00073436 */
