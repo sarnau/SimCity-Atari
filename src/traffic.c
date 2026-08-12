@@ -40,9 +40,9 @@ uint tile;
 
 /* True if a tile can be damaged by a disaster (a developed, non-zone-centre tile). */
 BOOL is_vulnerable_tile(tile)
-uint tile;
+TILE_TYPE tile;
 {
-    uint t = tile & TILE_TYPEMASK;
+    TILE_TYPE t = tile & TILE_TYPEMASK;
     if (t < RESBASE)        return NO;        /* below the zone range        */
     if (t >= LIGHTNINGBOLT) return NO;        /* above the damageable range  */
     return (tile & TILE_ZONE) ? NO : YES;     /* zone-centre tiles are spared */

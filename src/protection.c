@@ -54,8 +54,8 @@ void copy_protection_check_task()
     while (g_window_table[WIN_BUDGET].is_open != NO)   /* don't interrupt the budget dialog */
         task_yield(30);
 
-    challenge = Rand(0x15f);              /* 0..351 = page*88 + row*12 + col */
-    coin = Rand(0xff);                    /* bit 7 selects number vs city-name answer */
+    challenge = Rand(351);              /* 0..351 = page*88 + row*12 + col */
+    coin = Rand(255);                    /* bit 7 selects number vs city-name answer */
 
     for (tries = 0; tries < 3; tries++) {
         char answer_str[40];

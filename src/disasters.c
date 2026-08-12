@@ -31,7 +31,7 @@ void make_earthquake()
 
     count = Rand(700) + 300;
     for (i = 0; i < count; i++) {
-        int x = Rand(0x77), y = Rand(99);
+        int x = Rand(119), y = Rand(99);
         TILE_TYPE *p = &map_col_ptrs[x][y];
         if (is_vulnerable_tile(*p)) {
             if ((i & 3) == 0)
@@ -51,7 +51,7 @@ int y;
 {
     for (;;) {
         if (g_sprite_frame[7] == 0) {
-            int ex = Rand(0xf) + x - 7;
+            int ex = Rand(15) + x - 7;
             int ey = Rand(10) + y - 5;
             if (ex >= 0 && ex < 0x78 && ey >= 0 && ey < 100) {
                 g_sprite_frame[7] = 1;
@@ -107,7 +107,7 @@ void make_flood()
         int sx, sy;
         uint type;
         if ((tries & 0x1f) == 0x1f) task_yield(0);
-        sx = Rand(0x77);
+        sx = Rand(119);
         sy = Rand(99);
         type = map_col_ptrs[sx][sy] & TILE_TYPEMASK;
         if (type < FIRSTRIVEDGE || type > LASTRIVEDGE) continue;   /* must be a water edge */
@@ -291,7 +291,7 @@ void do_disasters()
         GAME_LEVEL level = g_game_level;
         if (level > GAME_LEVEL_HARD) level = GAME_LEVEL_EASY;
         if (Rand(disaster_chance_table[level]) == 0 || protect_failed_flag == PROTECT_FAILED) {
-            int which = Rand(0x3f) >> 3;             /* 0..7 */
+            int which = Rand(63) >> 3;             /* 0..7 */
             if (which == 0 || which == 1)      make_fire();
             else if (which == 2 || which == 3) make_flood();
             else if (which == 5)               make_tornado();
@@ -316,7 +316,7 @@ void make_fire()
     int tries;
 
     for (tries = 0; tries <= 19; tries++) {
-        short x = Rand(0x77), y = Rand(99);
+        short x = Rand(119), y = Rand(99);
         TILE_TYPE *t = &map_col_ptrs[x][y];
         uint type = *t & TILE_TYPEMASK;
         if (!(*t & TILE_ZONE) && type > HOUSE && type < LASTZONE) {
@@ -334,7 +334,7 @@ void start_fire()
     int tries;
 
     for (tries = 0; tries <= 39; tries++) {
-        short x = Rand(0x77), y = Rand(99);
+        short x = Rand(119), y = Rand(99);
         TILE_TYPE *t = &map_col_ptrs[x][y];
         uint type = *t & TILE_TYPEMASK;
         if (!(*t & TILE_ZONE) && (*t & TILE_BURNABLE) && type > TREEBASE && type < LASTZONE) {

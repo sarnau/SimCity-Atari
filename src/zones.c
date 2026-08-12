@@ -59,7 +59,7 @@ int powered;
                               : res_tile_density(cur_tile);
     res_pop += pop;
 
-    traffic = (Rand(0x23) < pop) ? make_traffic(0) : 1; /* commute (dest = residential) */
+    traffic = (Rand(35) < pop) ? make_traffic(0) : 1; /* commute (dest = residential) */
     if (traffic == -1) {                                /* no road route -> decline */
         build_zone(pop, eval_land_value());
         return;

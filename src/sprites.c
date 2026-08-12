@@ -148,7 +148,7 @@ void spawn_monster()
 
     for (i = 0; i < 300; i++) {
         int x = Rand(100) + 10;
-        int y = Rand(0x5a) + 5;
+        int y = Rand(90) + 5;
         TILE_TYPE tile = map_col_ptrs[x][y];
         if (tile != RIVER && tile != (TILE_BULLDOZABLE | RIVER))   /* must be open water */
             continue;

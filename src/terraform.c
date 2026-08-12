@@ -23,12 +23,12 @@ void make_lakes()
 
     for (i = 0; i < lakes; i++) {
         int bx = sim_rand(99);
-        int by = sim_rand(0x50);
-        int blobs = sim_rand(0xc) + 2;
+        int by = sim_rand(80);
+        int blobs = sim_rand(12) + 2;
         int j;
         for (j = 0; j < blobs; j++) {
-            g_gen_x = sim_rand(0xc) + bx + 4;
-            g_gen_y = sim_rand(0xc) + by + 4;
+            g_gen_x = sim_rand(12) + bx + 4;
+            g_gen_y = sim_rand(12) + by + 4;
             if (sim_rand(4) == 0) plot_big_river();
             else                  plot_small_river();
         }
@@ -188,7 +188,7 @@ void do_small_river()
         plot_small_river();
         if (sim_rand(10) > 5) g_river_dir++;
         if (sim_rand(10) > 5) g_river_dir--;
-        if (sim_rand(0xc) == 0) g_river_dir = g_river_dir2;
+        if (sim_rand(12) == 0) g_river_dir = g_river_dir2;
         move_river_pos(g_river_dir);
     }
 }
@@ -196,8 +196,8 @@ void do_small_river()
 /* Pick a random river source near the map centre and park the pen there. */
 void set_river_start()
 {
-    g_river_start_x = sim_rand(0x28) + 0x28;
-    g_river_start_y = sim_rand(0x21) + 0x21;
+    g_river_start_x = sim_rand(40) + 40;
+    g_river_start_y = sim_rand(33) + 33;
     g_gen_x = g_river_start_x;
     g_gen_y = g_river_start_y;
 }
@@ -266,7 +266,7 @@ void do_trees()
     int n = sim_rand(100) + 0x32, i;
 
     for (i = 0; i < n; i++)
-        tree_splash(sim_rand(0x77), sim_rand(99));
+        tree_splash(sim_rand(119), sim_rand(99));
     smooth_trees();
     smooth_trees();
 }
@@ -280,25 +280,25 @@ void make_island()
 
     memsetw(map_col_ptrs[0], RIVER, 12000);         /* whole map to water */
     p = map_col_ptrs[5] + 5;                         /* carve the dirt interior (5..0x72, 5..0x5e) */
-    for (x = 5; x < 0x73; x++) {
+    for (x = 5; x < 115; x++) {
         short *q = p;
-        for (y = 5; y < 0x5f; y++)
+        for (y = 5; y < 95; y++)
             *q++ = DIRT;
         p += 100;
     }
-    for (x = 0; x < 0x73; x += 2) {                  /* rivers along the top and bottom edges */
+    for (x = 0; x < 115; x += 2) {                  /* rivers along the top and bottom edges */
         g_gen_x = x;
-        g_gen_y = rand_min2(0x12);        plot_big_river();
-        g_gen_y = 0x5a - rand_min2(0x12); plot_big_river();
+        g_gen_y = rand_min2(18);        plot_big_river();
+        g_gen_y = 90 - rand_min2(18); plot_big_river();
         g_gen_y = 0;                      plot_small_river();
-        g_gen_y = 0x5e;                   plot_small_river();
+        g_gen_y = 94;                   plot_small_river();
     }
-    for (y = 0; y < 0x5f; y += 2) {                  /* rivers along the left and right edges */
+    for (y = 0; y < 95; y += 2) {                  /* rivers along the left and right edges */
         g_gen_y = y;
-        g_gen_x = rand_min2(0x12);        plot_big_river();
-        g_gen_x = 0x6e - rand_min2(0x12); plot_big_river();
+        g_gen_x = rand_min2(18);        plot_big_river();
+        g_gen_x = 110 - rand_min2(18); plot_big_river();
         g_gen_x = 0;                      plot_small_river();
-        g_gen_x = 0x72;                   plot_small_river();
+        g_gen_x = 114;                   plot_small_river();
     }
     smooth_river();
     do_trees();
