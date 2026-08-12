@@ -1442,3 +1442,149 @@ Lbb_w15:
 	bra.w	Lbb_exit
 Lbb_jtab:
 	.long	Lbb_w0, Lbb_w0, Lbb_w1, Lbb_w2, Lbb_w3, Lbb_w4, Lbb_w5, Lbb_w6, Lbb_w7, Lbb_w8, Lbb_w9, Lbb_w10, Lbb_w11, Lbb_w12, Lbb_w13, Lbb_w14, Lbb_w15
+
+; ---- draw_line @ 0x403d6 (316 bytes) ----
+	.globl	draw_line
+	| draw_line(short x1, y1, x2, y2, color): Bresenham line into the 4-plane bitmap set by
+	| set_blit_source (g_draw_dst_base/row_shift/row_bytes).  d6/d7 hold the colour's plane
+	| pattern (from line_color_planes[color*8]); d5 is a rotating 1-pixel mask.  Endpoints are
+	| swapped so x2>=x1; an x-major and a y-major loop each combine the mask into the destination.
+	| The two combine sites (Ldl_patch1/Ldl_patch2) are SELF-MODIFYING: set_line_draw_mode copies
+	| an 8-byte template over each - the on-disk bytes below are replace mode (and.l/or.l); xor
+	| mode swaps in nop/nop/eor.l/eor.l.
+draw_line:
+	link.w	%a6,#0
+	movem.l	%d3-%d7,-(%a7)
+	moveq	#0,%d2
+	move.w	8(%a6),%d2		| x1
+	moveq	#0,%d3
+	move.w	0xa(%a6),%d3		| y1
+	moveq	#0,%d0
+	move.w	0xc(%a6),%d0		| x2
+	moveq	#0,%d1
+	move.w	0xe(%a6),%d1		| y2
+	cmp.l	%d2,%d0
+	bgt.s	Ldl_1
+	exg	%d1,%d3			| swap so x2 >= x1
+	exg	%d0,%d2
+Ldl_1:
+	movea.l	g_draw_dst_base,%a0
+	move.w	%d3,%d4
+	move.w	g_draw_row_shift,%d5
+	lsl.w	%d5,%d4			| y << row_shift
+	move.w	%d2,%d5
+	.word	0xca3c, 0x00f0		| and.b #-0x10,%d5   (immediate-EA form)
+	asr.w	#1,%d5
+	add.w	%d4,%d5
+	lea	(0,%a0,%d5.w),%a0	| a0 = start word
+	movea.l	g_draw_row_bytes,%a1
+	move.w	0x10(%a6),%d4		| color
+	asl.w	#3,%d4			| * 8 bytes
+	movea.l	#line_color_planes,%a2
+	movem.l	(0,%a2,%d4.w),%d6-%d7	| d6/d7 = plane pattern
+	move.l	#-0x7fff8000,%d5	| 0x80008000 = 1-pixel mask
+	sub.l	%d2,%d0			| dx
+	sub.l	%d3,%d1			| dy
+	bgt.s	Ldl_2
+	neg.l	%d1			| dy<0: negate + flip the row stride
+	move.l	%a1,%d4
+	neg.l	%d4
+	movea.l	%d4,%a1
+Ldl_2:
+	.word	0xc43c, 0x000f		| and.b #0xf,%d2    (x & 15)
+	ror.l	%d2,%d5			| align the mask/colour to the pixel column
+	and.l	%d5,%d6
+	and.l	%d5,%d7
+	not.l	%d5
+	cmp.l	%d0,%d1
+	bgt.s	Ldl_ymaj
+	movea.l	%d0,%a2			| ---- x-major ----
+	move.l	%d0,%d4
+	asr.l	#1,%d4
+Ldl_xrow:
+	movem.l	(%a0),%d2-%d3
+Ldl_patch1:				| <- patched by set_line_draw_mode
+	and.l	%d5,%d2
+	and.l	%d5,%d3
+	or.l	%d6,%d2
+	or.l	%d7,%d3
+	sub.l	%d1,%d4
+	bmi.s	Ldl_x2
+	ror.w	#1,%d6
+	swap	%d6
+	ror.w	#1,%d6
+	swap	%d6
+	ror.w	#1,%d7
+	swap	%d7
+	ror.w	#1,%d7
+	swap	%d7
+	ror.l	#1,%d5
+	bcc.s	Ldl_x1
+	dbf	%d0,Ldl_patch1
+	movem.l	%d2-%d3,(%a0)
+	bra.s	Ldl_exit
+Ldl_x1:
+	movem.l	%d2-%d3,(%a0)
+	addq.l	#8,%a0
+	dbf	%d0,Ldl_xrow
+	bra.s	Ldl_exit
+Ldl_x2:
+	add.l	%a2,%d4
+	movem.l	%d2-%d3,(%a0)
+	ror.w	#1,%d6
+	swap	%d6
+	ror.w	#1,%d6
+	swap	%d6
+	ror.w	#1,%d7
+	swap	%d7
+	ror.w	#1,%d7
+	swap	%d7
+	ror.l	#1,%d5
+	bcc.s	Ldl_x3
+	adda.l	%a1,%a0
+	dbf	%d0,Ldl_xrow
+	bra.s	Ldl_exit
+Ldl_x3:
+	adda.l	%a1,%a0
+	addq.l	#8,%a0
+	dbf	%d0,Ldl_xrow
+	bra.s	Ldl_exit
+Ldl_ymaj:
+	movea.l	%d1,%a2			| ---- y-major ----
+	move.l	%d1,%d4
+	asr.l	#1,%d4
+Ldl_yrow:
+	movem.l	(%a0),%d2-%d3
+Ldl_patch2:				| <- patched by set_line_draw_mode
+	and.l	%d5,%d2
+	and.l	%d5,%d3
+	or.l	%d6,%d2
+	or.l	%d7,%d3
+	movem.l	%d2-%d3,(%a0)
+	sub.l	%d0,%d4
+	bmi.s	Ldl_y2
+	adda.l	%a1,%a0
+	dbf	%d1,Ldl_yrow
+	bra.s	Ldl_exit
+Ldl_y2:
+	add.l	%a2,%d4
+	adda.l	%a1,%a0
+	ror.w	#1,%d6
+	swap	%d6
+	ror.w	#1,%d6
+	swap	%d6
+	ror.w	#1,%d7
+	swap	%d7
+	ror.w	#1,%d7
+	swap	%d7
+	ror.l	#1,%d5
+	bcc.s	Ldl_y3
+	dbf	%d1,Ldl_yrow
+	bra.s	Ldl_exit
+Ldl_y3:
+	addq.l	#8,%a0
+	dbf	%d1,Ldl_yrow
+Ldl_exit:
+	movem.l	(%a7)+,%d3-%d7
+	unlk	%a6
+	rts
