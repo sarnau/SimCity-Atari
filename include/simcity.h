@@ -698,12 +698,12 @@ extern short g_heli_home_y;   /* 0x00072faa */
 extern short g_heli_count;   /* 0x00072fac */
 extern TRAIN_DIR g_train_dir;   /* 0x00072fae */
 extern short g_monster_count;   /* 0x00072fb0 */
-extern short g_monster_turn_flag;   /* 0x00072fb2 */
+extern BOOL  g_monster_turn_flag;   /* 0x00072fb2 */
 extern short g_monster_dest_x;   /* 0x00072fb4 */
 extern short g_monster_dest_y;   /* 0x00072fb6 */
 extern short g_monster_home_x;   /* 0x00072fb8 */
 extern short g_monster_home_y;   /* 0x00072fba */
-extern short g_monster_home_flag;   /* 0x00072fbc */
+extern BOOL  g_monster_home_flag;   /* 0x00072fbc */
 extern short g_heli_traffic_cooldown;   /* 0x00072fbe */
 extern short g_monster_sound_count;   /* 0x00072fc0 */
 extern short g_ship_sound_count;   /* 0x00072fc2 */
@@ -745,7 +745,7 @@ extern void * protection_image_table[12];   /* 0x00073504 */
 extern char g_main_win_title[40];   /* 0x00073534 */
 extern char g_map_win_title[20];   /* 0x0007355c */
 extern char g_win2_title[20];   /* 0x00073570 */
-extern short g_census_changed;   /* 0x00073584 */
+extern BOOL  g_census_changed;   /* 0x00073584 */
 extern short g_unpowered_zone_count;   /* 0x00073586 */
 extern short g_powered_zone_count_x73588;   /* 0x00073588 */
 extern SIM_CTRL sim_reinit_request;   /* 0x0007358a */
@@ -793,8 +793,8 @@ extern short g_power_map[800];   /* 0x0007465c */
 extern short road_effect;   /* 0x00074c9c */
 extern short fire_effect;   /* 0x00074c9e */
 extern short police_effect;   /* 0x00074ca0 */
-extern short budget_pending;   /* 0x00074ca2 */
-extern short census_busy;   /* 0x00074ca4 */
+extern BOOL  budget_pending;   /* 0x00074ca2 */
+extern BOOL  census_busy;   /* 0x00074ca4 */
 extern long g_tax_fund;   /* 0x00074ca6 */
 extern SCENARIO_ID g_scenario_id;   /* 0x00074caa */
 extern short g_disaster_wait;   /* 0x00074cac */
@@ -823,7 +823,7 @@ extern short g_hist_com_10yr_max;   /* 0x00074fe0 */
 extern short g_hist_ind_10yr_max;   /* 0x00074fe2 */
 extern short g_hist_10yr_max;   /* 0x00074fe4 */
 extern short g_cash_flow;   /* 0x00074fe6 */
-extern short g_census_changed_x74fe8;   /* 0x00074fe8 */
+extern BOOL  g_census_changed_x74fe8;   /* 0x00074fe8 */
 extern short g_need_church;   /* 0x00074fea */
 extern short g_need_hospital;   /* 0x00074fec */
 extern short g_res_hist_max_120yr;   /* 0x00074fee */
@@ -847,7 +847,7 @@ extern short g_quake_key_count;   /* 0x0007502c */
 extern short g_flood_timer;   /* 0x0007502e */
 extern BOOL g_disasters_disabled;   /* 0x00075030 */
 extern PROTECT_STATE protect_failed_flag;   /* 0x00075032 */
-extern short g_earthquake_shake;   /* 0x00075034 */
+extern BOOL  g_earthquake_shake;   /* 0x00075034 */
 extern short g_city_center_x;   /* 0x00075036 */
 extern short g_message_x;   /* 0x00075038 */
 extern short g_city_center_y;   /* 0x0007503a */
