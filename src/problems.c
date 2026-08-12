@@ -27,8 +27,8 @@ void calc_city_score()
     for (i = 0; i < 7; i++)                          /* base from the mean problem level */
         score += g_problem_table[i];
     score /= 3;
-    if (score > 0x100) score = 0x100;
-    score = (0x100 - score) * 4;
+    if (score > 256) score = 256;
+    score = (256 - score) * 4;
     if (score > 1000) score = 1000;
     if (score < 0)    score = 0;
 
@@ -36,8 +36,8 @@ void calc_city_score()
     if (g_com_cap != NO) score = (int)(score * 0.85);
     if (g_ind_cap != NO) score = (int)(score * 0.85);
 
-    if (road_effect < 0x20)                          /* deteriorating roads: linear hit */
-        score -= 0x20 - road_effect;
+    if (road_effect < 32)                            /* deteriorating roads: linear hit */
+        score -= 32 - road_effect;
 
     if (police_effect < 1000)                        /* underfunded service: 0.9 .. 1.0 factor */
         score = (int)(score * (police_effect / 10000.1 + 0.9));

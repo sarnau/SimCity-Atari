@@ -609,7 +609,7 @@ void update_airplane()
     }
     frame = g_sprite_frame[SPRITE_AIRPLANE];
     if (g_sprite_dist < 0x32) {                       /* arrived: pick a fresh destination */
-        g_plane_dest_x = sprite_rand(0x898);
+        g_plane_dest_x = sprite_rand(2200);
         g_plane_dest_y = sprite_rand(2000);
     }
     if (g_disasters_disabled == NO && check_sprite_collision(SPRITE_HELICOPTER, SPRITE_AIRPLANE)) {

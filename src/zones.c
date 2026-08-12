@@ -11,7 +11,7 @@
  *
  * NB: srand() here is the additive RNG returning its next value; the original
  * threads the seed through registers, so the exact stream is a later-pass detail.
- * The +/-350 and +/-0x670c constants are the Micropolis grow/shrink probability
+ * The +/-350 and +/-26380 constants are the Micropolis grow/shrink probability
  * thresholds (a demand score compared against a random value).
  */
 #include "../include/simcity.h"
@@ -70,12 +70,12 @@ int powered;
     score = eval_residential() + g_res_valve;
     if (powered == 0) score = -500;                     /* unpowered zones decay */
 
-    if (score > -350 && srand(traffic) < score - 0x670c) {          /* grow */
+    if (score > -350 && srand(traffic) < score - 26380) {          /* grow */
         if (pop == 0 && sim_rand(3) == 0) { set_road_traffic_tile(); return; }
         grow_residential(pop, eval_land_value());
         return;
     }
-    if (score < 350 && score + 0x670c < srand(traffic))             /* shrink */
+    if (score < 350 && score + 26380 < srand(traffic))             /* shrink */
         build_zone(pop, eval_land_value());
 }
 
@@ -101,11 +101,11 @@ int powered;
     score = eval_commercial(traffic) + g_com_valve;
     if (powered == 0) score = -500;
 
-    if (traffic != 0 && score > -350 && srand(traffic) < score - 0x670c) {  /* grow */
+    if (traffic != 0 && score > -350 && srand(traffic) < score - 26380) {  /* grow */
         plop_com_zone(value, eval_land_value());
         return;
     }
-    if (score < 350 && score + 0x670c < srand(traffic))                     /* shrink */
+    if (score < 350 && score + 26380 < srand(traffic))                     /* shrink */
         do_com_out(value, eval_land_value());
 }
 
@@ -132,11 +132,11 @@ int powered;
     score = g_ind_valve + eval_industrial(traffic);
     if (powered == 0) score = -500;
 
-    if (score > -350 && srand(traffic) < score - 0x670c) {          /* grow */
+    if (score > -350 && srand(traffic) < score - 26380) {          /* grow */
         plop_ind_zone(value, sim_rand(1));
         return;
     }
-    if (score < 350 && score + 0x670c < srand(traffic))             /* shrink */
+    if (score < 350 && score + 26380 < srand(traffic))             /* shrink */
         do_ind_out(value, sim_rand(1));
 }
 
