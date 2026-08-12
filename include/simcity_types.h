@@ -541,6 +541,7 @@ typedef enum {
     LASTHOSPITAL = 422,
     COMBASE = 423,
     COMCLR = 427,
+    COM_BUILD_BASE = 432,   /* 20 building zones x 9 tiles: 5 density x 4 land-value; centre = 436+k*9 */
     CZB = 436,
     MAXIS = 527,
     COMLAST = 609,
