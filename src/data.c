@@ -750,7 +750,7 @@ short vbridge_dy[7] = {
 };
 
 TILE_TYPE vbridge_match_tile[7] = {
-    HBRDG0+1, HBRDG0+3, HBRDG0, RIVER, BRWH, RIVER, HBRDG0+2
+    HBRDG1, HBRDG3, HBRDG0, RIVER, BRWH, RIVER, HBRDG2
 };
 
 TILE_TYPE vbridge_new_tile[7] = {
