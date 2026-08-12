@@ -1,15 +1,15 @@
 | rng.s - The simulation RNG: Rand + mixrand (zones, disasters, sprites, tools) (hand-written 68000 assembly).
 |
 | One asm unit, because the two entries share a code region (and the binary's sim_rand jumps
-| into Rand's tail too).  Rand(range): an additive generator over g_sim_rng[6], then the same
+| into Rand's tail too).  Rand(range): an additive generator over g_sim_rng[7], then the same
 | 15-bit divs scaling into 0..range that sim_rand uses.  mixrand(): the same additive step but
 | WITHOUT clearing the accumulator or scaling - it folds fresh entropy into the caller's d0 and
 | returns it.  sim_rand (0x3197e) is the third entry into this cluster; it is reconstructed as C
 | (terraform.c) and carries its own copy of the shared tail, so it is not here.
 |
-| Both entries index g_sim_rng by its END address (g_sim_rng+12 = one past the 6-word
-| array) and walk downward with predecrement - they operate on g_sim_rng, NOT on the
-| neighbouring smoke_valid[] that merely starts at that same address.
+| Both entries index g_sim_rng by its END address (g_sim_rng+14 = one past the 7-word
+| array; slot [0] is the running-sum accumulator) and walk downward with predecrement - they
+| operate on g_sim_rng, NOT on the neighbouring smoke_valid[] that merely starts at that address.
 | VERIFIED byte-exact by recon/verify_asm.py.
 
 	.text
@@ -18,7 +18,7 @@
 	.globl	Rand
 	.globl	mixrand
 Rand:
-	movea.l	#g_sim_rng+12,%a0	| a0 = &g_sim_rng[6] (one past; the loop walks down)
+	movea.l	#g_sim_rng+14,%a0	| a0 = &g_sim_rng[7] (one past; the loop walks down)
 	moveq	#5,%d1			| 6 taps (dbf 5..0)
 LRand_tail:				| sim_rand branches here in the binary (its C copy stands alone)
 	clr.w	%d0
@@ -50,7 +50,7 @@ LRand_clamp:
 	move.w	%d1,%d0			| clamp to range
 	rts
 mixrand:
-	movea.l	#g_sim_rng+12,%a0
+	movea.l	#g_sim_rng+14,%a0
 	lea	(-0x2,%a0),%a1
 	moveq	#5,%d1
 Lmix_sum:

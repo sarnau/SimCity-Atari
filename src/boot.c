@@ -240,7 +240,7 @@ void main_task()
 /* Seed the RNG from the hardware random generator (twice, with a throwaway draw between). */
 void random_init()
 {
-    g_sim_rng[0] = xbios(Random);
+    g_sim_rng[1] = xbios(Random);
     Rand(10);
-    g_sim_rng[0] = xbios(Random);
+    g_sim_rng[1] = xbios(Random);
 }
