@@ -70,16 +70,16 @@ def verify(path, syms):
         open(s, "w").write("\n".join(src) + "\n")
         r = subprocess.run([AS, "-m68000", "-o", o, s], capture_output=True, text=True)
         if r.returncode:
-            for l in r.stderr.splitlines():
-                if "rror" in l: print("  ASM-ERR", l.strip()[:140])
+            for l in r.stderr.splitlines():                 # print every non-empty diagnostic
+                if l.strip(): print("  ASM-ERR", l.strip()[:140])
             return 0, len(funcs)
         # link with .text at VMA 0 so absolute references to in-section labels (jump tables,
         # #label immediates) resolve to their real addresses instead of staying 0 relocations
         r = subprocess.run([LD, "-Ttext=0", "-e", "0", "-o", e, o],
                            capture_output=True, text=True)
         if r.returncode:
-            for l in r.stderr.splitlines():
-                if "rror" in l.lower(): print("  LD-ERR", l.strip()[:140])
+            for l in r.stderr.splitlines():                 # print every non-empty diagnostic
+                if l.strip(): print("  LD-ERR", l.strip()[:140])
             return 0, len(funcs)
         subprocess.run([OBJCOPY, "-O", "binary", "--only-section=.text", e, b], check=True)
         image = open(b, "rb").read()
