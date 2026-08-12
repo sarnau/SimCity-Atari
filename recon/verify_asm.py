@@ -49,8 +49,10 @@ def verify(path, syms):
         # symbols DEFINED in this routine (its own label + local labels) must not be .set
         defined = {m.group(1) for m in (LABEL.match(l) for l in body) if m}
         prelude = "".join("\t.set %s,0x%x\n" % (n, a)
-                          for n, a in syms.items() if n not in defined) + "\t.text\n"
-        src = prelude + "\n".join(body) + "\n"
+                          for n, a in syms.items() if n not in defined)
+        # assemble at the routine's REAL address so PC-relative refs to external targets
+        # (a shared helper reached by bsr, a neighbouring entry point) encode identically.
+        src = prelude + "\t.text\n\t.org 0x%x\n" % addr + "\n".join(body) + "\n"
         with tempfile.TemporaryDirectory() as td:
             s, o, b = td + "/a.s", td + "/a.o", td + "/a.bin"
             open(s, "w").write(src)
@@ -61,7 +63,7 @@ def verify(path, syms):
                 print("  ASM-ERR %-24s %s" % (name, (msg[0] if msg else r.stderr.strip())[:120])); bad += 1; continue
             subprocess.run(["m68k-elf-objcopy", "-O", "binary", "--only-section=.text", o, b],
                            check=True)
-            got = open(b, "rb").read()
+            got = open(b, "rb").read()[addr:addr + length]     # slice out the routine
             want = orig_bytes(addr, length)
             if got == want:
                 print("  OK      %-24s @0x%05x  %d bytes" % (name, addr, length)); ok += 1

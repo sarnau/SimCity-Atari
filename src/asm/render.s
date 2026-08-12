@@ -58,3 +58,44 @@ L54:
 	dbf	%d2,L3a
 	movem.l	(%a7)+,%d3-%d7/%a3
 	rts
+
+; ---- draw_map_icon8 @ 0x3fd12 (100 bytes) ----
+	.globl	draw_map_icon8
+	.globl	draw_map_icon8_plot
+	| draw_map_icon8(byte *bitmap, short glyph, short x, short y): plot an 8-row 4-plane glyph
+	| from map_icon8_bitmaps[glyph] into `bitmap` at (x,y).  The minimap renderers bsr straight
+	| to draw_map_icon8_plot with glyph/x/y already in d0/d1/d2 and the bitmap in a1.
+draw_map_icon8:
+	movea.l	4(%a7),%a1		| a1 = destination bitmap
+	move.w	8(%a7),%d0		| d0 = glyph index
+	move.w	0xa(%a7),%d1		| d1 = x
+	move.w	0xc(%a7),%d2		| d2 = y
+draw_map_icon8_plot:
+	lsl.w	#5,%d0			| glyph * 32 bytes
+	movea.l	#map_icon8_bitmaps,%a0
+	lea	(0,%a0,%d0.w),%a0	| a0 = &glyph bitmap
+	lsl.w	#6,%d2			| y * 64 (bytes per row)
+	move.w	%d1,%d0
+	.word	0xc07c, 0x0001		| and.w #1,%d0    (immediate-EA form; gas would emit andi)
+	.word	0xc23c, 0x00fe		| and.b #0xfe,%d1
+	lsl.w	#2,%d1			| (x & ~1) * 4
+	add.w	%d1,%d0
+	add.w	%d2,%d0			| d0 = byte offset of (x,y) in the interleaved bitmap
+	lea	(0,%a1,%d0.w),%a2	| a2 = destination pixel
+	move.l	(%a0)+,%d0
+	movep.l	%d0,0(%a2)		| plane-interleaved row 0
+	move.l	(%a0)+,%d0
+	movep.l	%d0,0x40(%a2)		| row 1
+	move.l	(%a0)+,%d0
+	movep.l	%d0,0x80(%a2)		| row 2
+	move.l	(%a0)+,%d0
+	movep.l	%d0,0xc0(%a2)		| row 3
+	move.l	(%a0)+,%d0
+	movep.l	%d0,0x100(%a2)		| row 4
+	move.l	(%a0)+,%d0
+	movep.l	%d0,0x140(%a2)		| row 5
+	move.l	(%a0)+,%d0
+	movep.l	%d0,0x180(%a2)		| row 6
+	move.l	(%a0),%d0
+	movep.l	%d0,0x1c0(%a2)		| row 7
+	rts
