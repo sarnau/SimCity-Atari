@@ -153,3 +153,158 @@ Lcov_skip:
 	dbf	%d4,Lcov_col
 	movem.l	(%a7)+,%d3-%d7/%a3-%a4
 	rts
+
+; ---- draw_minimap_overlay @ 0x3fc14 (142 bytes) ----
+	.globl	draw_minimap_overlay
+	| draw_minimap_overlay(byte *src): dithered translucent overlay straight into the planes of
+	| g_minimap_bitmap.  For each source cell it picks a 4-plane pattern pair from
+	| minimap_overlay_mask_top/_bot (indexed by value>>2 & 0x3c), masks it into the running
+	| plane words d4/d5, rotates the checkerboard masks d6/d7 by 2, and every other column
+	| (carry from the ror) commits d4/d5 via movep.l and steps a3 to the next 16px group.
+draw_minimap_overlay:
+	movea.l	4(%a7),%a0		| a0 = source overlay map
+	movem.l	%d3-%d7/%a3-%a6,-(%a7)
+	movea.l	#g_minimap_bitmap,%a2
+	movea.l	#minimap_overlay_mask_top,%a6
+	movea.l	#0x3f3f3f3f,%a4		| checkerboard seed
+	moveq	#0x31,%d3		| 49 columns (48..0)
+Lov_col:
+	movea.l	%d3,%a5			| stash column counter
+	movea.l	%a0,%a1			| a1 walks the source row
+	addq.l	#1,%a0
+	movea.l	%a2,%a3			| a3 = plane cursor
+	lea	0x80(%a2),%a2		| next column pair of the bitmap
+	move.l	%a4,%d6			| d6 = checkerboard mask
+	move.l	%a4,%d7
+	not.l	%d7			| d7 = complement mask
+	move.l	#0x70001,%d0		| 16px-group stride selector (swapped each step)
+	movep.l	0(%a3),%d4		| load current plane words
+	movep.l	0x40(%a3),%d5
+	moveq	#0x3b,%d1		| 60 rows (59..0)
+Lov_row:
+	clr.w	%d2
+	move.b	(%a1),%d2		| d2 = cell value
+	beq.s	Lov_next		| zero: leave planes as-is
+	lsr.b	#2,%d2
+	.word	0xc43c, 0x003c		| and.b #0x3c,%d2   (immediate-EA form)
+	move.l	0x40(%a6,%d2.w),%d3	| bottom pattern
+	move.l	(0,%a6,%d2.w),%d2	| top pattern
+	and.l	%d6,%d4			| keep checkerboard-selected bits
+	and.l	%d6,%d5
+	and.l	%d7,%d2			| overlay the pattern in the gaps
+	and.l	%d7,%d3
+	or.l	%d2,%d4
+	or.l	%d3,%d5
+Lov_next:
+	ror.l	#2,%d6			| advance the checkerboard
+	ror.l	#2,%d7
+	bcc.s	Lov_adv			| commit only every other column
+	movep.l	%d4,0(%a3)
+	movep.l	%d5,0x40(%a3)
+	lea	(0,%a3,%d0.w),%a3	| step to the next 16px group
+	swap	%d0
+	movep.l	0(%a3),%d4		| reload planes there
+	movep.l	0x40(%a3),%d5
+Lov_adv:
+	lea	0x32(%a1),%a1		| next source row (+50)
+	dbf	%d1,Lov_row
+	move.l	%a5,%d3
+	dbf	%d3,Lov_col
+	movem.l	(%a7)+,%d3-%d7/%a3-%a6
+	rts
+
+; ---- draw_minimap_transport @ 0x3fa12 (256 bytes) ----
+	.globl	draw_minimap_transport
+	| draw_minimap_transport(void): classify every tile of the map by id range into a 4-plane
+	| colour (road/rail/nothing) and dither it into g_minimap_bitmap.  a0 walks the live map via
+	| map_col_ptrs[0]; d3 accumulates one 16px group's planes, committed by movep.l every other
+	| column as the d4/d5 checkerboard masks rotate.
+draw_minimap_transport:
+	movem.l	%d3-%d7/%a3-%a6,-(%a7)
+	movea.l	map_col_ptrs,%a0	| a0 = &map[0][0]
+	movea.l	#g_minimap_bitmap,%a2
+	movea.l	#0xc8,%a4		| +200 bytes = next map column
+	movea.l	#0x7f7f7f7f,%a5		| checkerboard mask
+	movea.l	#-0x7f7f7f80,%a6	| = 0x80808080, its complement
+	move.w	#0x3ff,%d7		| tile-id mask
+	moveq	#0x63,%d0		| 100 columns (99..0)
+Lt_col:
+	movea.l	%a0,%a1			| a1 walks this map column
+	addq.l	#2,%a0
+	movea.l	%a2,%a3			| a3 = plane cursor
+	lea	0x40(%a2),%a2		| next minimap column
+	move.l	%a5,%d4			| checkerboard
+	move.l	%a6,%d5
+	move.l	#0x70001,%d6		| 16px-group stride selector
+	movep.l	0(%a3),%d3		| load current plane word
+	moveq	#0x77,%d1		| 120 rows (119..0)
+Lt_row:
+	move.w	(%a1),%d2		| d2 = tile
+	adda.l	%a4,%a1			| step down the column
+	and.w	%d7,%d2			| tile id
+	bne.s	Lt_c0
+	move.l	#0xffff00,%d2		| id 0
+	bra.w	Lt_commit
+Lt_c0:
+	.word	0xb47c, 0x0004		| cmp.w #0x4,%d2   (immediate-EA form)
+	bne.s	Lt_c1
+	move.l	#-0xffff01,%d2
+	bra.s	Lt_commit
+Lt_c1:
+	.word	0xb47c, 0x0015		| cmp.w #0x15,%d2
+	bge.s	Lt_c2
+	move.l	#-0x1000000,%d2
+	bra.s	Lt_commit
+Lt_c2:
+	.word	0xb47c, 0x0028		| cmp.w #0x28,%d2
+	bge.s	Lt_c3
+	move.l	#0xff0000,%d2
+	bra.s	Lt_commit
+Lt_c3:
+	.word	0xb47c, 0x002c		| cmp.w #0x2c,%d2
+	bge.s	Lt_c4
+	move.l	#0xff00ff,%d2
+	bra.s	Lt_commit
+Lt_c4:
+	.word	0xb47c, 0x0040		| cmp.w #0x40,%d2
+	bge.s	Lt_c5
+	move.l	#0xff,%d2
+	bra.s	Lt_commit
+Lt_c5:
+	.word	0xb47c, 0x00cf		| cmp.w #0xcf,%d2
+	bge.s	Lt_c6
+	move.l	#-0x1000000,%d2
+	bra.s	Lt_commit
+Lt_c6:
+	.word	0xb47c, 0x00dd		| cmp.w #0xdd,%d2
+	bge.s	Lt_c7
+	move.l	#0xffffff,%d2
+	bra.s	Lt_commit
+Lt_c7:
+	.word	0xb47c, 0x00ed		| cmp.w #0xed,%d2
+	bge.s	Lt_c8
+	move.l	#-0xff0100,%d2
+	bra.s	Lt_commit
+Lt_c8:
+	.word	0xb47c, 0x00ef		| cmp.w #0xef,%d2
+	bge.s	Lt_c9
+	move.l	#-0xff0001,%d2
+	bra.s	Lt_commit
+Lt_c9:
+	move.l	#-0x100,%d2
+Lt_commit:
+	and.l	%d4,%d3			| keep checkerboard bits
+	and.l	%d5,%d2			| colour in the gaps
+	or.l	%d2,%d3
+	ror.l	#1,%d4			| advance the checkerboard
+	ror.l	#1,%d5
+	bcc.s	Lt_next			| commit only every other column
+	movep.l	%d3,0(%a3)
+	lea	(0,%a3,%d6.w),%a3	| next 16px group
+	swap	%d6
+	movep.l	0(%a3),%d3
+Lt_next:
+	dbf	%d1,Lt_row
+	dbf	%d0,Lt_col
+	movem.l	(%a7)+,%d3-%d7/%a3-%a6
+	rts
