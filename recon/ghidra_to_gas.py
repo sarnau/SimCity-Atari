@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Convert Ghidra disassembly of hand-asm routines into GNU-as (m68k) Motorola syntax,
-in the '; ---- name @ addr (N bytes) ----' block format that recon/verify_asm.py checks.
+in the '| ---- name @ addr (N bytes) ----' block format that recon/verify_asm.py checks.
 
 Ghidra already prints operands in src,dest order (like Motorola), so this mostly rewrites
 tokens: registers -> %-prefixed lowercase, size suffixes off registers, immediates get '#',
@@ -102,6 +102,42 @@ QUICK = {'moveq', 'addq', 'subq', 'asl', 'asr', 'lsl', 'lsr', 'rol', 'ror', 'rox
          'bset', 'bclr', 'btst', 'bchg', 'trap', 'stop'}
 BRANCH = re.compile(r'^(b\w+|dbf|db\w+|jmp|jsr|bsr|pea)(\.\w)?$')
 
+# Functions that LACK a LINK frame but are still C, not assembly: Sozobon omits the frame for a
+# no-arg/void function, a leaf that reads its args SP-relative, or one whose only locals are
+# register variables (opens with movem).  These belong in .c modules - converting one to asm is
+# almost certainly a mistake, so warn.  (draw_line is the converse: a LINK frame but genuine
+# hand-asm with a self-modifying combine op - so a LINK frame is only a hint, hence a warning.)
+C_NO_LINK = {
+    "in_map_bounds", "res_zone_pop", "eval_land_value", "eval_problems", "vote_problems",
+    "draw_all_sprites", "update_history_10yr", "update_history_120yr", "compute_history_scale",
+    "init_rci_demand", "calc_rci_percent", "calc_rci_bar_fractions", "init_funding_levels",
+    "push_pos", "pull_pos", "find_perimeter_road", "drive_done",
+    "do_rad_tile", "make_meltdown", "do_fire", "do_flood",
+    "smooth_police_map", "smooth_pollution_map", "crime_scan",
+    "do_service_zone", "do_road", "do_rail", "smooth_map", "smooth_coverage_map",
+    "city_evaluation", "calc_city_value", "reset_sim_state",
+    "sim_init_newcity", "sim_init_loadcity",
+    "eval_init", "flush_pending_message", "clear_messages", "restore_message",
+    "refresh_notice_window",
+    "reset_main_window", "update_win_name", "refresh_map_window", "refresh_graph_window",
+    "erase_map_view_box", "erase_editor_cursor_box",
+    "init_power_scan", "init_scenario", "sim_reset_counters", "smooth_map2", "pack_misc_state",
+    "do_sim_init", "main_task", "sim_control", "pop_density_scan",
+    "task_current_task_index", "task_vbl_tick", "task_scheduler", "task_init", "task_shutdown",
+    "do_explosion", "do_tornado_sprite", "do_monster_sprite", "update_helicopter",
+    "update_airplane", "spawn_ship", "make_tornado", "make_air_crash", "dist_to_sprite",
+    "gen_airport_sprites", "draw_sprite_map_markers",
+    "announce_city_growth", "eval_vote", "calc_traffic_average", "calc_com_rate",
+    "smooth_police_effect", "decay_traffic",
+    "generate_terrain", "make_island", "set_river_start", "do_rivers", "do_big_river",
+    "do_small_river", "plot_big_river", "plot_small_river", "do_trees",
+    "map_scan", "do_disasters", "make_fire", "start_fire", "traffic_scan",
+    "push_power_stack", "set_power_bit", "check_power", "get_power_bit", "set_road_traffic_tile",
+    "sim_request_newcity", "sim_request_loadcity", "redraw_all_windows", "init_map_pointers",
+    "random_init", "save_misc_state", "load_misc_state", "confirm_save", "do_pending_budget",
+    "sim_task", "tick_status_messages", "move_objects", "update_win_name2",
+}
+
 IMM_EA_FAM = {'and': 0xC000, 'or': 0x8000, 'add': 0xD000, 'sub': 0x9000, 'cmp': 0xB000}
 def is_imm_ea(op0, raw):
     """and/or/add/sub/cmp with EA=immediate (mode 7 reg 4) and a Dn destination: the original
@@ -164,5 +200,11 @@ if __name__ == "__main__":
     for n in " ".join(sys.argv[1:]).split():
         addr = next((a for a, f in funcs.items() if f == n), None)
         if addr is None:
-            print("; MISSING %s" % n); continue
+            print("| MISSING %s" % n); continue
+        first = get("disassemble_function?address=0x%x" % addr).splitlines()[0]
+        if n in C_NO_LINK:
+            sys.stderr.write("WARN: %s is a known no-LINK C function - reconstruct it as C, not asm.\n" % n)
+        elif first.split(": ", 1)[1].strip().lower().startswith("link"):
+            sys.stderr.write("WARN: %s opens with a LINK frame - likely C, not asm (unless a "
+                             "self-modifying leaf like draw_line).\n" % n)
         print(emit(addr))
