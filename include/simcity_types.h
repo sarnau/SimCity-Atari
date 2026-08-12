@@ -597,6 +597,9 @@ typedef enum {
     LASTSMOKE = 859,
     TINYEXP = 860,
     LASTTINYEXP = 867,
+    SMOKE_IND_BASE = 868,   /* smoke-industry buildings: 868-883 static tiles */
+    SMOKE_IND_ANIM = 884,   /* 8 smokestack cells x 4-frame smoke anim = SMOKEBASE+32..+63 */
+    LASTSMOKE_IND = 915,
     COALSMOKE1 = 916,
     COALSMOKE2 = 920,
     COALSMOKE3 = 924,
