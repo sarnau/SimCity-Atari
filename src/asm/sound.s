@@ -1,12 +1,12 @@
-; sound.s - YM2149 (PSG) sound driver + game SFX triggers (hand-written 68000 assembly).
-;
-; Reconstructed from the Ghidra disassembly into GNU-as Motorola syntax and VERIFIED
-; byte-exact by recon/verify_asm.py.  Line comments use '|'.  Kept as assembly (the original
-; was hand-written; not reconstructable as portable C - direct PSG register I/O, LFSR noise).
+| sound.s - YM2149 (PSG) sound driver + game SFX triggers (hand-written 68000 assembly).
+|
+| Reconstructed from the Ghidra disassembly into GNU-as Motorola syntax and VERIFIED
+| byte-exact by recon/verify_asm.py.  Line comments use '|'.  Kept as assembly (the original
+| was hand-written; not reconstructable as portable C - direct PSG register I/O, LFSR noise).
 
 	.text
 
-; ---- sound_player @ 0x426c0 (434 bytes) ----
+| ---- sound_player @ 0x426c0 (434 bytes) ----
 	.globl	sound_player
 sound_player:
          lea	-0x69c(%pc),%a3
@@ -94,7 +94,7 @@ L42794:  andi.b	#0x3f,0x8bb(%a3)
          move	%d1,%sr
          bra.w	snd_tempo_step+0x2
 
-; ---- sound_sequencer @ 0x42a4a (40 bytes) ----
+| ---- sound_sequencer @ 0x42a4a (40 bytes) ----
 	.globl	sound_sequencer
 sound_sequencer:
          lea	-0xa26(%pc),%a3
@@ -111,7 +111,7 @@ L42a66:  tst.b	0x8d2(%a3)
          bsr.w	sound_voice3_update
 L42a70:  bra.b	snd_tempo_step+0x38c
 
-; ---- sound_load_dispatch @ 0x426ae (14 bytes) ----
+| ---- sound_load_dispatch @ 0x426ae (14 bytes) ----
 	.globl	sound_load_dispatch
 sound_load_dispatch:
          movem.l	%d0-%d7/%a0-%a6,-(%a7)
@@ -119,7 +119,7 @@ sound_load_dispatch:
          movem.l	(%a7)+,%d0-%d7/%a0-%a6
          rts	
 
-; ---- sound_load_voice @ 0x428fa (334 bytes) ----
+| ---- sound_load_voice @ 0x428fa (334 bytes) ----
 	.globl	sound_load_voice
 sound_load_voice:
          lea	-0x8d6(%pc),%a3
@@ -212,7 +212,7 @@ L42a16:  move.b	0x675(%pc),0x106b(%a3)
          move.b	#0x1,0x8d2(%a3)
          rts	
 
-; ---- sound_voice1_update @ 0x42a72 (186 bytes) ----
+| ---- sound_voice1_update @ 0x42a72 (186 bytes) ----
 	.globl	sound_voice1_update
 sound_voice1_update:
          tst.b	0x1028(%a3)
@@ -271,7 +271,7 @@ L42b22:  move.l	%a2,0x103e(%a3)
          move.b	%d0,0x8ca(%a3)
 L42b2a:  rts	
 
-; ---- sound_voice2_update @ 0x42b2c (186 bytes) ----
+| ---- sound_voice2_update @ 0x42b2c (186 bytes) ----
 	.globl	sound_voice2_update
 sound_voice2_update:
          tst.b	0x1042(%a3)
@@ -330,7 +330,7 @@ L42bdc:  move.l	%a2,0x1058(%a3)
          move.b	%d0,0x8cb(%a3)
 L42be4:  rts	
 
-; ---- sound_voice3_update @ 0x42be6 (186 bytes) ----
+| ---- sound_voice3_update @ 0x42be6 (186 bytes) ----
 	.globl	sound_voice3_update
 sound_voice3_update:
          tst.b	0x105c(%a3)
@@ -389,7 +389,7 @@ L42c96:  move.l	%a2,0x1072(%a3)
          move.b	%d0,0x8cc(%a3)
 L42c9e:  rts	
 
-; ---- sound_silence @ 0x42872 (104 bytes) ----
+| ---- sound_silence @ 0x42872 (104 bytes) ----
 	.globl	sound_silence
 sound_silence:
          lea	-0x84e(%pc),%a3
@@ -412,7 +412,7 @@ sound_silence:
          move	%d2,%sr
          rts	
 
-; ---- sound_silence_super @ 0x426a0 (14 bytes) ----
+| ---- sound_silence_super @ 0x426a0 (14 bytes) ----
 	.globl	sound_silence_super
 sound_silence_super:
          movem.l	%d0-%d7/%a0-%a6,-(%a7)
@@ -420,7 +420,7 @@ sound_silence_super:
          movem.l	(%a7)+,%d0-%d7/%a0-%a6
          rts	
 
-; ---- sound_voice_free @ 0x4267a (24 bytes) ----
+| ---- sound_voice_free @ 0x4267a (24 bytes) ----
 	.globl	sound_voice_free
 sound_voice_free:
          move.w	0x4(%a7),%d0
@@ -432,7 +432,7 @@ sound_voice_free:
 L4268e:  moveq	#0x1,%d0
          rts	
 
-; ---- sound_lfsr @ 0x4309c (28 bytes) ----
+| ---- sound_lfsr @ 0x4309c (28 bytes) ----
 	.globl	sound_lfsr
 sound_lfsr:
          move.b	0x1a(%pc),%d0
@@ -444,7 +444,7 @@ sound_lfsr:
          move.b	0x4(%pc),%d0
          rts	
 
-; ---- sound_vbl @ 0x42692 (14 bytes) ----
+| ---- sound_vbl @ 0x42692 (14 bytes) ----
 	.globl	sound_vbl
 sound_vbl:
          movem.l	%d0-%d7/%a0-%a6,-(%a7)
@@ -452,7 +452,7 @@ sound_vbl:
          movem.l	(%a7)+,%d0-%d7/%a0-%a6
          rts	
 
-; ---- play_bulldoze_sound @ 0x425ac (40 bytes) ----
+| ---- play_bulldoze_sound @ 0x425ac (40 bytes) ----
 	.globl	play_bulldoze_sound
 play_bulldoze_sound:
          tst.w	g_sound_enabled
@@ -468,7 +468,7 @@ play_bulldoze_sound:
          addq.l	#0x4,%a7
 L425d2:  rts	
 
-; ---- play_drag_tick_sound @ 0x425d4 (24 bytes) ----
+| ---- play_drag_tick_sound @ 0x425d4 (24 bytes) ----
 	.globl	play_drag_tick_sound
 play_drag_tick_sound:
          tst.w	g_sound_enabled
@@ -478,7 +478,7 @@ play_drag_tick_sound:
          addq.l	#0x4,%a7
 L425ea:  rts	
 
-; ---- play_helicopter_sound @ 0x425ec (40 bytes) ----
+| ---- play_helicopter_sound @ 0x425ec (40 bytes) ----
 	.globl	play_helicopter_sound
 play_helicopter_sound:
          tst.w	g_sound_enabled
@@ -493,7 +493,7 @@ play_helicopter_sound:
          addq.l	#0x4,%a7
 L42612:  rts	
 
-; ---- play_helicopter_sound2 @ 0x42614 (24 bytes) ----
+| ---- play_helicopter_sound2 @ 0x42614 (24 bytes) ----
 	.globl	play_helicopter_sound2
 play_helicopter_sound2:
          tst.w	g_sound_enabled	| SND_HELICOPTER2 (0x2f) also reused as the tool-drag UI tick via play_ui_sound2

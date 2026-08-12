@@ -157,7 +157,7 @@ def emit(addr):
         out.append("%-8s %s\t%s%s" % (lbl, mnem, ",".join(newargs), note))
     fn = funcs.get(lo, "sub_%x" % lo)
     size = ends[-1] - lo
-    hdr = "\n; ---- %s @ 0x%x (%d bytes) ----\n\t.globl\t%s\n%s:" % (fn, lo, size, fn, fn)
+    hdr = "\n| ---- %s @ 0x%x (%d bytes) ----\n\t.globl\t%s\n%s:" % (fn, lo, size, fn, fn)
     return hdr + "\n" + "\n".join(out)
 
 if __name__ == "__main__":

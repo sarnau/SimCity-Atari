@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """Byte-exact verification of the hand-written asm modules against the original binary.
 
-For each function delimited in an .s file by a `; ---- name @ 0xADDR (N bytes) ----` header,
-this assembles just that routine with m68k-elf-as (GNU as, Motorola mode) and compares the
-resulting machine code to the N bytes at ADDR in the Ghidra image.  Every global/function
-symbol the routine references is `.set` to its Ghidra address first, so absolute-addressing
-operands encode to the exact same bytes; PC-relative branches are position-independent, so a
-routine assembled at org 0 matches the original wherever it lives.
+For each routine delimited in an .s file by a `| ---- name @ 0xADDR (N bytes) ----` header,
+this assembles the whole module in one unit with m68k-elf-as (GNU as, Motorola mode) - every
+routine placed at its real load address via `.org`, and each referenced global/function symbol
+`.set` to its Ghidra address - then links (m68k-elf-ld, .text at VMA 0) so absolute references
+to in-section labels resolve, and compares each routine's machine code byte-for-byte to the
+bytes at ADDR in the Ghidra image.  Real addresses make both the absolute-addressing operands
+and the cross-routine short branches encode exactly as in the shipped binary.
 
-Usage:  python3 recon/verify_asm.py src/asm/render.s [more.s ...]
-Requires: m68k-elf-as + m68k-elf-objcopy on PATH, GhidraMCP at http://127.0.0.1:8089.
+Usage:  python3 recon/verify_asm.py src/asm/render.s [more.s ...]   (or `make verify-asm`)
+Tools:  m68k-elf-as / -ld / -objcopy (override via $AS/$LD/$OBJCOPY); GhidraMCP at :8089.
 """
 import re, sys, os, subprocess, tempfile, urllib.request, json
 
+AS = os.environ.get("AS", "m68k-elf-as")            # overridable from the Makefile
+LD = os.environ.get("LD", "m68k-elf-ld")
+OBJCOPY = os.environ.get("OBJCOPY", "m68k-elf-objcopy")
 B = "http://127.0.0.1:8089"
 def get(ep): return urllib.request.urlopen(B + "/" + ep, timeout=60).read().decode()
 
@@ -31,7 +35,7 @@ def orig_bytes(addr, n):
     d = json.loads(get("read_memory?address=0x%x&length=%d" % (addr, n)))
     return bytes.fromhex(d["hex"])
 
-HDR = re.compile(r";\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\((\d+)\s*bytes\)\s*----")
+HDR = re.compile(r"[|;]\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\((\d+)\s*bytes\)\s*----")
 
 def functions(path):
     """yield (name, addr, length, body_lines) for each delimited routine."""
@@ -64,20 +68,20 @@ def verify(path, syms):
     with tempfile.TemporaryDirectory() as td:
         s, o, e, b = td + "/a.s", td + "/a.o", td + "/a.elf", td + "/a.bin"
         open(s, "w").write("\n".join(src) + "\n")
-        r = subprocess.run(["m68k-elf-as", "-m68000", "-o", o, s], capture_output=True, text=True)
+        r = subprocess.run([AS, "-m68000", "-o", o, s], capture_output=True, text=True)
         if r.returncode:
             for l in r.stderr.splitlines():
                 if "rror" in l: print("  ASM-ERR", l.strip()[:140])
             return 0, len(funcs)
         # link with .text at VMA 0 so absolute references to in-section labels (jump tables,
         # #label immediates) resolve to their real addresses instead of staying 0 relocations
-        r = subprocess.run(["m68k-elf-ld", "-Ttext=0", "-e", "0", "-o", e, o],
+        r = subprocess.run([LD, "-Ttext=0", "-e", "0", "-o", e, o],
                            capture_output=True, text=True)
         if r.returncode:
             for l in r.stderr.splitlines():
                 if "rror" in l.lower(): print("  LD-ERR", l.strip()[:140])
             return 0, len(funcs)
-        subprocess.run(["m68k-elf-objcopy", "-O", "binary", "--only-section=.text", e, b], check=True)
+        subprocess.run([OBJCOPY, "-O", "binary", "--only-section=.text", e, b], check=True)
         image = open(b, "rb").read()
     for name, addr, length, body in funcs:
         got = image[addr:addr + length]

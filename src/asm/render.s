@@ -1,20 +1,20 @@
-; render.s - Bit-level raster primitives (hand-written 68000 assembly).
-;
-; These are the parts of the draw pipeline the original wrote directly in 68000 assembly:
-; 4-plane word-interleaved BitBlt and line/tile/minimap rasterisers.  They are NOT
-; reconstructable as clean C (self-modifying combine ops, plane-interleaved movep, computed
-; jump tables), so they are kept as assembly - but, unlike the older Ghidra pseudo-listings,
-; each routine here is transcribed into real Motorola syntax and VERIFIED byte-exact against
-; the original binary by recon/verify_asm.py (assemble with m68k-elf-as, compare the machine
-; code to the bytes at the function's address).  Global/label names carry their meaning; the
-; verifier .set's each to its address so the absolute-addressing bytes still match exactly.
-;
-; Syntax: GNU as (m68k-elf-as) Motorola mode - line comments use '|'.  Sozobon int = 16-bit.
-; The '; ---- name @ addr (N bytes) ----' lines delimit routines for the verifier.
+| render.s - Bit-level raster primitives (hand-written 68000 assembly).
+|
+| These are the parts of the draw pipeline the original wrote directly in 68000 assembly:
+| 4-plane word-interleaved BitBlt and line/tile/minimap rasterisers.  They are NOT
+| reconstructable as clean C (self-modifying combine ops, plane-interleaved movep, computed
+| jump tables), so they are kept as assembly - but, unlike the older Ghidra pseudo-listings,
+| each routine here is transcribed into real Motorola syntax and VERIFIED byte-exact against
+| the original binary by recon/verify_asm.py (assemble with m68k-elf-as, compare the machine
+| code to the bytes at the function's address).  Global/label names carry their meaning; the
+| verifier .set's each to its address so the absolute-addressing bytes still match exactly.
+|
+| Syntax: GNU as (m68k-elf-as) Motorola mode - line comments use '|'.  Sozobon int = 16-bit.
+| The '; ---- name @ addr (N bytes) ----' lines delimit routines for the verifier.
 
 	.text
 
-; ---- animate_tiles @ 0x3b86a (102 bytes) ----
+| ---- animate_tiles @ 0x3b86a (102 bytes) ----
 	.globl	animate_tiles
 	| animate_tiles(short *rect): rect = {x, y, w, h}.  For every tile in the w*h block whose
 	| TILE_ANIMATED bit (bit 11) is set, replace its 10-bit id with tile_anim_next[id] (keeping
@@ -59,7 +59,7 @@ L54:
 	movem.l	(%a7)+,%d3-%d7/%a3
 	rts
 
-; ---- draw_map_icon8 @ 0x3fd12 (100 bytes) ----
+| ---- draw_map_icon8 @ 0x3fd12 (100 bytes) ----
 	.globl	draw_map_icon8
 	.globl	draw_map_icon8_plot
 	| draw_map_icon8(byte *bitmap, short glyph, short x, short y): plot an 8-row 4-plane glyph
@@ -100,7 +100,7 @@ draw_map_icon8_plot:
 	movep.l	%d0,0x1c0(%a2)		| row 7
 	rts
 
-; ---- draw_minimap_coverage @ 0x3fca2 (112 bytes) ----
+| ---- draw_minimap_coverage @ 0x3fca2 (112 bytes) ----
 	.globl	draw_minimap_coverage
 	| draw_minimap_coverage(short *src, short mode): render the 15x13 coverage overlay into
 	| g_minimap_bitmap, one 8x8 glyph per cell.  Each source value is clamped, shifted to a
@@ -154,7 +154,7 @@ Lcov_skip:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a4
 	rts
 
-; ---- draw_minimap_overlay @ 0x3fc14 (142 bytes) ----
+| ---- draw_minimap_overlay @ 0x3fc14 (142 bytes) ----
 	.globl	draw_minimap_overlay
 	| draw_minimap_overlay(byte *src): dithered translucent overlay straight into the planes of
 	| g_minimap_bitmap.  For each source cell it picks a 4-plane pattern pair from
@@ -213,7 +213,7 @@ Lov_adv:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
 
-; ---- draw_minimap_transport @ 0x3fa12 (256 bytes) ----
+| ---- draw_minimap_transport @ 0x3fa12 (256 bytes) ----
 	.globl	draw_minimap_transport
 	| draw_minimap_transport(void): classify every tile of the map by id range into a 4-plane
 	| colour (road/rail/nothing) and dither it into g_minimap_bitmap.  a0 walks the live map via
@@ -309,7 +309,7 @@ Lt_next:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
 
-; ---- draw_minimap_power @ 0x3fb12 (258 bytes) ----
+| ---- draw_minimap_power @ 0x3fb12 (258 bytes) ----
 	.globl	draw_minimap_power
 	| draw_minimap_power(void): like draw_minimap_transport, but first tests the tile's power
 	| bits (bit 10 = power line, bit 14, bit 15 = powered) to pick a powered/unpowered colour,
@@ -407,7 +407,7 @@ Lp_next:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
 
-; ---- draw_minimap_base @ 0x3f94c (198 bytes) ----
+| ---- draw_minimap_base @ 0x3f94c (198 bytes) ----
 	.globl	draw_minimap_base
 	| draw_minimap_base(void): the plain terrain minimap - each tile's id range picks a 4-plane
 	| colour (water/dirt/tree/road/rail/...) dithered into g_minimap_bitmap via movep.l and the
@@ -482,7 +482,7 @@ Lb_next:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
 
-; ---- draw_map_tile @ 0x3b8d0 (226 bytes) ----
+| ---- draw_map_tile @ 0x3b8d0 (226 bytes) ----
 	.globl	draw_map_tile
 	| draw_map_tile(short *rect, short x, short y): blit a rect of 16x16 tiles from g_tile_images
 	| into the g_map_offscreen buffer at pixel (x,y).  a0 = destination scanline base; a1 walks
@@ -570,7 +570,7 @@ Ldmt_anim:
 	move.w	#0x33b,%d0		| force the blink tile
 	bra.s	Ldmt_plot
 
-; ---- blit_offscreen @ 0x421ba (666 bytes) ----
+| ---- blit_offscreen @ 0x421ba (666 bytes) ----
 	.globl	blit_offscreen
 	| blit_offscreen(short *desc, short *xy): masked 4-plane BitBlt of a sprite from `desc`
 	| (width, then per-row plane words + a source pointer) into g_map_offscreen at cell xy={x,y}.
@@ -890,7 +890,7 @@ Lbo_exit:
 	movem.l	(%a7)+,%d3-%d7/%a3
 	rts
 
-; ---- blit_offscreen_masked @ 0x42454 (302 bytes) ----
+| ---- blit_offscreen_masked @ 0x42454 (302 bytes) ----
 	.globl	blit_offscreen_masked
 	| blit_offscreen_masked(short *pos, short *dims, short *clip): like blit_offscreen but clips
 	| the sprite to the map edges.  A negative clip x/y (bit 31 flag in d7) trims the source and
@@ -1032,7 +1032,7 @@ Lbm_next:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
 
-; ---- blit_bitmap @ 0x31cc2 (1426 bytes) ----
+| ---- blit_bitmap @ 0x31cc2 (1426 bytes) ----
 	.globl	blit_bitmap
 	| blit_bitmap(short **src, short *dst, short *rect): 4-plane masked BitBlt from an offscreen
 	| bitmap to g_screen_base.  Handles a left partial column (blit_edge_mask_left), a right
@@ -1443,7 +1443,7 @@ Lbb_w15:
 Lbb_jtab:
 	.long	Lbb_w0, Lbb_w0, Lbb_w1, Lbb_w2, Lbb_w3, Lbb_w4, Lbb_w5, Lbb_w6, Lbb_w7, Lbb_w8, Lbb_w9, Lbb_w10, Lbb_w11, Lbb_w12, Lbb_w13, Lbb_w14, Lbb_w15
 
-; ---- draw_line @ 0x403d6 (316 bytes) ----
+| ---- draw_line @ 0x403d6 (316 bytes) ----
 	.globl	draw_line
 	| draw_line(short x1, y1, x2, y2, color): Bresenham line into the 4-plane bitmap set by
 	| set_blit_source (g_draw_dst_base/row_shift/row_bytes).  d6/d7 hold the colour's plane

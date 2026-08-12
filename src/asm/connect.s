@@ -1,12 +1,12 @@
-; connect.s - Tile-connection subsystem: road/rail/wire laying, bulldoze, zone fix-ups, and
-; the funds guards (hand-written 68000 assembly).
-;
-; Reconstructed from the Ghidra disassembly into GNU-as Motorola syntax and VERIFIED byte-exact
-; by recon/verify_asm.py.  Line comments use '|'.  Kept as assembly (hand-written original).
+| connect.s - Tile-connection subsystem: road/rail/wire laying, bulldoze, zone fix-ups, and
+| the funds guards (hand-written 68000 assembly).
+|
+| Reconstructed from the Ghidra disassembly into GNU-as Motorola syntax and VERIFIED byte-exact
+| by recon/verify_asm.py.  Line comments use '|'.  Kept as assembly (hand-written original).
 
 	.text
 
-; ---- connect_tile @ 0x3deba (134 bytes) ----
+| ---- connect_tile @ 0x3deba (134 bytes) ----
 	.globl	connect_tile
 connect_tile:
          move.w	0x4(%a7),%d2
@@ -51,7 +51,7 @@ L3df2e:  subq.w	#0x1,%d0
          bsr.w	fix_zone
          bra.w	funds_commit
 
-; ---- conn_tile @ 0x3df74 (74 bytes) ----
+| ---- conn_tile @ 0x3df74 (74 bytes) ----
 	.globl	conn_tile
 conn_tile:
          moveq	#0x1,%d6
@@ -81,7 +81,7 @@ L3dfb4:  move.w	#0x2,(%a0)
 L3dfba:  moveq	#0x2e,%d4
          rts	
 
-; ---- lay_doze @ 0x3df40 (52 bytes) ----
+| ---- lay_doze @ 0x3df40 (52 bytes) ----
 	.globl	lay_doze
 lay_doze:
          tst.w	g_auto_bulldoze
@@ -103,7 +103,7 @@ L3df64:  moveq	#0x1,%d6
          clr.w	(%a0)
 L3df72:  rts	
 
-; ---- do_roads @ 0x3dfbe (264 bytes) ----
+| ---- do_roads @ 0x3dfbe (264 bytes) ----
 	.globl	do_roads
 do_roads:
          moveq	#0x2d,%d4
@@ -187,7 +187,7 @@ L3e0b6:  .word	0xb07c, 0x00e3	| cmp.w #0xe3,%d0
          bra.w	funds_deduct
 L3e0c4:  rts	
 
-; ---- lay_rail @ 0x3e0c6 (264 bytes) ----
+| ---- lay_rail @ 0x3e0c6 (264 bytes) ----
 	.globl	lay_rail
 lay_rail:
          moveq	#0x2d,%d4
@@ -271,7 +271,7 @@ L3e1be:  .word	0xb07c, 0x0043	| cmp.w #0x43,%d0
          bra.w	funds_deduct
 L3e1cc:  rts	
 
-; ---- lay_wire @ 0x3e1ce (264 bytes) ----
+| ---- lay_wire @ 0x3e1ce (264 bytes) ----
 	.globl	lay_wire
 lay_wire:
          moveq	#0x2d,%d4
@@ -355,7 +355,7 @@ L3e2c6:  .word	0xb07c, 0x00e3	| cmp.w #0xe3,%d0
          bra.w	funds_deduct
 L3e2d4:  rts	
 
-; ---- neutralize_road @ 0x3e5ba (26 bytes) ----
+| ---- neutralize_road @ 0x3e5ba (26 bytes) ----
 	.globl	neutralize_road
 neutralize_road:
          .word	0xc07c, 0x03ff	| and.w #0x3ff,%d0
@@ -367,7 +367,7 @@ neutralize_road:
          .word	0xd07c, 0x0040	| add.w #0x40,%d0
 L3e5d2:  rts	
 
-; ---- fix_zone @ 0x3e2d6 (62 bytes) ----
+| ---- fix_zone @ 0x3e2d6 (62 bytes) ----
 	.globl	fix_zone
 fix_zone:
          movea.l	%a0,%a2
@@ -396,7 +396,7 @@ L3e304:  subq.w	#0x1,%d3
 L3e310:  addq.w	#0x1,%d2
          rts	
 
-; ---- fix_single_tile @ 0x3e314 (678 bytes) ----
+| ---- fix_single_tile @ 0x3e314 (678 bytes) ----
 	.globl	fix_single_tile
 fix_single_tile:
          move.w	(%a0),%d0
@@ -619,7 +619,7 @@ L3e5ac:  lsl.w	#0x1,%d1
          move.w	%d0,(%a0)
          rts	
 
-; ---- funds_check_afford @ 0x3dea8 (12 bytes) ----
+| ---- funds_check_afford @ 0x3dea8 (12 bytes) ----
 	.globl	funds_check_afford
 funds_check_afford:
          cmp.l	%d6,%d5
@@ -628,14 +628,14 @@ funds_check_afford:
          ori	#0x1,%ccr
 L3deb2:  rts	
 
-; ---- funds_deduct @ 0x3deb4 (6 bytes) ----
+| ---- funds_deduct @ 0x3deb4 (6 bytes) ----
 	.globl	funds_deduct
 funds_deduct:
          sub.l	%d6,%d5
          clr.w	%d4
          rts	
 
-; ---- funds_commit @ 0x3e5d4 (14 bytes) ----
+| ---- funds_commit @ 0x3e5d4 (14 bytes) ----
 	.globl	funds_commit
 funds_commit:
          move.w	%d4,%d0
