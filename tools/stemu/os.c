@@ -46,10 +46,50 @@ static uint32_t argl(Machine *m, uint32_t *p)
 
 /* ---- console ------------------------------------------------------ */
 
+/* The tools drive the Atari console as a VT52 terminal.  In practice the only
+ * sequence the toolchain emits is ESC 'v' (wrap on), once per hcc run, but the
+ * whole VT52 set is recognised so nothing ever leaks through as stray letters.
+ * Parameterised sequences: ESC 'Y' takes two bytes, ESC 'b'/'c' take one.
+ * -E turns the filter off and passes the byte stream through untouched. */
+static void con_putc(Machine *m, FILE *fp, int c)
+{
+    if (m->raw_console) {
+        putc(c, fp);
+        return;
+    }
+    switch (m->vt52) {
+    case 0:
+        if (c == 0x1B) {
+            m->vt52 = 1;
+            return;
+        }
+        putc(c, fp);
+        return;
+    case 1: /* just saw ESC */
+        if (c == 'Y')
+            m->vt52 = 3; /* row and column bytes follow */
+        else if (c == 'b' || c == 'c')
+            m->vt52 = 2; /* one colour byte follows */
+        else
+            m->vt52 = 0; /* single-character sequence */
+        return;
+    case 3: /* first of two parameter bytes */
+        m->vt52 = 2;
+        return;
+    default: /* last parameter byte */
+        m->vt52 = 0;
+        return;
+    }
+}
+
+static int is_console(FILE *fp)
+{
+    return fp == stdout || fp == stderr;
+}
+
 static void con_out(Machine *m, int c)
 {
-    (void)m;
-    putchar(c);
+    con_putc(m, stdout, c);
 }
 
 static int con_in(Machine *m)
@@ -264,9 +304,15 @@ static int32_t gemdos_call(Machine *m, uint16_t fn, uint32_t a)
             return 0;
         if (p + len > m->ramsize)
             return ERANGE_;
-        put = fwrite(m->ram + p, 1, len, fp);
-        if (fp == stdout || fp == stderr)
+        if (is_console(fp)) {
+            uint32_t i;
+            for (i = 0; i < len; i++)
+                con_putc(m, fp, m->ram[p + i]);
             fflush(fp);
+            put = len; /* filtered bytes still count as written */
+        } else {
+            put = fwrite(m->ram + p, 1, len, fp);
+        }
         return (int32_t)put;
     }
 

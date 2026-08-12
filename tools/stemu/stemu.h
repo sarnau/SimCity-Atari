@@ -76,6 +76,8 @@ typedef struct Machine {
     Proc *cur;
     int verbose;
     int trace;
+    int raw_console; /* -E: emit VT52 escapes instead of filtering them */
+    int vt52;        /* VT52 filter state (see con_putc) */
 } Machine;
 
 /* heap.c */

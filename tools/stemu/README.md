@@ -20,13 +20,14 @@ in about ten seconds.
 ## Usage
 
 ```
-stemu [-d [X:]DIR] [-m MB] [-p PATH] [-v] [-t] PROGRAM [args...]
+stemu [-d [X:]DIR] [-m MB] [-p PATH] [-v] [-t] [-E] PROGRAM [args...]
 
   -d [X:]DIR  map a host directory to a GEMDOS drive (default drive C)
   -m MB       emulated RAM in megabytes (default 8)
   -p PATH     initial GEMDOS working directory (default \)
   -v          trace Pexec and program loads
   -t          trace every GEMDOS/BIOS/XBIOS call
+  -E          emit raw console bytes (do not filter VT52 escapes)
 ```
 
 ```bash
@@ -100,6 +101,12 @@ An escalating ladder against the real Sozobon binaries, which are self-validatin
 
 - Console output arrives as CRLF, because dLibs translates `\n` on the way out. Pipe
   through `tr -d '\r'` when comparing against host output.
+- The tools drive the console as a VT52 terminal, so stemu filters VT52 escape sequences
+  out of console output by default. In practice the toolchain emits only `ESC v`
+  (wrap on), once per `hcc` run, which would otherwise show up as a stray `v` at the
+  start of the line. The whole VT52 set is recognised, including the parameterised
+  `ESC Y row col` and `ESC b`/`ESC c`. Use `-E` to pass the byte stream through
+  untouched.
 - GEMDOS handle 2 is AUX on real TOS; stemu maps it to host **stderr** so diagnostics are
   not silently discarded.
 - Path lookups are case-insensitive (GEMDOS is; the host may not be). Note that `hcc`

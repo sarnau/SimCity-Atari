@@ -9,13 +9,14 @@
 static void usage(void)
 {
     fputs(
-        "usage: stemu [-d [X:]DIR] [-m MB] [-p PATH] [-v] PROGRAM [args...]\n"
+        "usage: stemu [-d [X:]DIR] [-m MB] [-p PATH] [-v] [-t] [-E] PROGRAM [args...]\n"
         "\n"
         "  -d [X:]DIR  map a host directory to a GEMDOS drive (default drive C)\n"
         "  -m MB       emulated RAM in megabytes (default 8)\n"
         "  -p PATH     initial GEMDOS working directory (default \\)\n"
         "  -v          trace Pexec and program loads on stderr\n"
         "  -t          trace every GEMDOS/BIOS/XBIOS call on stderr\n"
+        "  -E          emit raw console bytes (do not filter VT52 escapes)\n"
         "\n"
         "PROGRAM is a GEMDOS path (C:\\MAKE.TTP) or a host path.\n",
         stderr);
@@ -60,6 +61,8 @@ int main(int argc, char **argv)
             m->verbose = 1;
         } else if (strcmp(o, "-t") == 0) {
             m->trace = 1;
+        } else if (strcmp(o, "-E") == 0) {
+            m->raw_console = 1;
         } else {
             usage();
         }
