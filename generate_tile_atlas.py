@@ -349,7 +349,10 @@ SECTIONS = [
  ("Animation cycles  —  one cell per row, columns = frames", [
     strip("Airport radar dish (RADAR)", 832, 839, cols=8, note="8-frame spin"),
     strip("Park fountain (FOUNTAIN)", 840, 843, cols=4),
-    strip("Coal-plant smoke (COALSMOKE 1-4)", 916, 931, cols=4, note="4 stacks x 4 frames"),
+    strip("Coal-plant smoke (COALSMOKE 1-4)", 916, 931, cols=4,
+          note="4 stacks x 4 frames",  # powerplant_anim_dx/dy: 4 cells on the plant's right half
+          row_labels=["coal stack 1 · plant cell (2,0)", "coal stack 2 · plant cell (3,0)",
+                      "coal stack 3 · plant cell (2,1)", "coal stack 4 · plant cell (3,1)"]),
     strip("Football game — stadium overlay (FOOTBALLGAME)", 932, 947, cols=8,
           note="2 cells (L/R) x 8 frames", row_labels=["field · left half", "field · right half"]),
     strip("Misc anim / blank", 952, 958, cols=4, note="952-955 misc 4-frame · 956-958 blank"),
