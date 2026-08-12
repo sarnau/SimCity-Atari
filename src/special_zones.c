@@ -14,9 +14,6 @@
  */
 #include "../include/simcity.h"
 
-/* 2nd football-field animation cell (FOOTBALLGAME1 + 8); the swirl is now NUCLEARSWIRL in the enum. */
-#define FOOTBALLGAME2  0x3ac    /* = 940 = FOOTBALLGAME9 enum-wise; the field's right animated cell */
-
 /* Full tile-words (flags | type) the zones write into the map. */
 #define RADAR_STATIC (TILE_CONDUCT | TILE_BURNABLE | RADAR)                            /* 0x62c7 */
 #define RADAR_ANIM   (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE | TILE_ANIM | RADAR0)/* 0xeb40 */
