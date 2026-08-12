@@ -61,6 +61,16 @@ def composite_img(base, w, h, scale):
             im.paste(tile_raw(base + dy * w + dx), (dx * 8, dy * 8))
     return im.resize((w * 8 * scale, h * 8 * scale), Image.NEAREST)
 
+def glyph_img(words, scale):
+    """Render an 8x8 map_icon8 glyph (8 words, each 0xP0P1P2P3) to an image via the palette."""
+    im = Image.new("RGB", (8, 8))
+    for y, wd in enumerate(words):
+        p0, p1, p2, p3 = (wd >> 24) & 0xff, (wd >> 16) & 0xff, (wd >> 8) & 0xff, wd & 0xff
+        for x in range(8):
+            b = 7 - x
+            im.putpixel((x, y), PAL[(p0 >> b & 1) | (p1 >> b & 1) << 1 | (p2 >> b & 1) << 2 | (p3 >> b & 1) << 3])
+    return im.resize((8 * scale, 8 * scale), Image.NEAREST)
+
 def scene_img(cells, scale):
     """Assemble an explicit 2D grid of tile ids (None = leave water-blue) into one image."""
     h = len(cells); w = max(len(r) for r in cells)
@@ -130,6 +140,23 @@ def mmcolor(name, palidx, tiles, sub):
     # a minimap swatch (game_palette[palidx]) beside the real tiles it stands in for
     return dict(kind="mm", name=name, palidx=palidx, tiles=tiles, sub=sub)
 
+def marker(name, letter, words):
+    # one draw_sprite_map_markers glyph (map_icon8_bitmaps[28..34])
+    return dict(kind="marker", name=name, letter=letter, words=words)
+
+def load_map_markers():
+    # parse the 7 sprite-marker glyphs (indices 28-34) straight from src/data.c
+    import re
+    try:
+        txt = open("src/data.c").read()
+    except OSError:
+        return []
+    m = re.search(r'map_icon8_bitmaps\[35\]\[8\]\s*=\s*\{(.*?)\n\};', txt, re.S)
+    g = [[int(x, 16) for x in re.findall(r'0x[0-9A-Fa-f]+', r)] for r in re.findall(r'\{([^{}]*)\}', m.group(1))]
+    spec = [(28, "Ship", "S"), (29, "Train", "R"), (30, "Explosion", "E"), (31, "Monster", "M"),
+            (32, "Tornado", "T"), (33, "Helicopter", "H"), (34, "Airplane", "A")]
+    return [marker(nm, lt, g[i]) for i, nm, lt in spec]
+
 SC = {3: 7, 4: 6, 6: 4}          # per-footprint upscale so buildings end ~equal size
 STRIP_SCALE = 4                  # 32px tiles in strips
 SCENE_SCALE = 7
@@ -154,6 +181,11 @@ def measure(it):
         row = c + 10 + len(it["tiles"]) * (c + 4)     # swatch + arrow gap + tiles
         cw = max(row + 20, tw(it["name"], F_NAME) + 20, tw(it["sub"], F_ID) + 20, 150)
         ch = 24 + c + 16 + 12
+        return cw, ch
+    if it["kind"] == "marker":
+        iw = 8 * 7
+        cw = max(iw + 20, tw(it["name"], F_SUB) + 16, 84)
+        ch = 20 + iw + 14 + 10
         return cw, ch
     if it["kind"] == "scene":
         h = len(it["cells"]); w = max(len(r) for r in it["cells"])
@@ -216,6 +248,15 @@ def draw_item(d, it, x, y):
             tx += c + 4
         if it["sub"]:
             d.text((x + 10, by + c + 3), it["sub"], font=F_ID, fill=IDCLR)
+        return
+    if it["kind"] == "marker":
+        iw = 8 * 7
+        d.rounded_rectangle([x, y, x + w, y + h], radius=5, fill=CARD, outline=CARD_BD)
+        d.text((x + 8, y + 5), it["name"], font=F_SUB, fill=INK)
+        bx = x + (w - iw) // 2; by = y + 20
+        img.paste(glyph_img(it["words"], 7), (bx, by))
+        d.rectangle([bx - 1, by - 1, bx + iw, by + iw], outline=TILE_BD)
+        d.text((x + 8, by + iw + 2), "'%s'" % it["letter"], font=F_ID, fill=IDCLR)
         return
     if it["kind"] == "scene":
         h = len(it["cells"]); ww = max(len(r) for r in it["cells"])
@@ -397,7 +438,8 @@ SECTIONS = [
     mmcolor("Grass (park variants)", 10, [42], "id 40-43 · palette 10 (0x272)"),
     mmcolor("Rubble / flood / fire", 8, [44, 50, 56], "id 44-63 · palette 8 (0x222) — disasters lose colour"),
     mmcolor("Built-up (all one grey)", 7, [66, 265, 436, 625], "id >=64 · palette 7 (0x555) — road/R/C/I not distinguished"),
- ]),
+    subhead("Sprite map markers (draw_sprite_map_markers) — white letter glyphs, one per active sprite"),
+ ] + load_map_markers()),
 ]
 
 # ---- flag-bit legend --------------------------------------------------------------
