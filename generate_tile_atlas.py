@@ -61,6 +61,16 @@ def composite_img(base, w, h, scale):
             im.paste(tile_raw(base + dy * w + dx), (dx * 8, dy * 8))
     return im.resize((w * 8 * scale, h * 8 * scale), Image.NEAREST)
 
+def scene_img(cells, scale):
+    """Assemble an explicit 2D grid of tile ids (None = leave water-blue) into one image."""
+    h = len(cells); w = max(len(r) for r in cells)
+    im = Image.new("RGB", (w * 8, h * 8), PAL[6])     # river-blue backdrop
+    for r, row in enumerate(cells):
+        for c, t in enumerate(row):
+            if t is not None:
+                im.paste(tile_raw(t), (c * 8, r * 8))
+    return im.resize((w * 8 * scale, h * 8 * scale), Image.NEAREST)
+
 # ---- theme ------------------------------------------------------------------------
 BG       = (24, 26, 32)
 BAND     = (36, 40, 51)
@@ -102,16 +112,23 @@ def comp(name, base, w, h, sub=None, star=False):
 def tilecard(name, tid, sub=None):
     return dict(kind="tile", name=name, tid=tid, sub=sub)
 
-def strip(label, start, end, note=None, cols=None):
+def scene(name, cells, sub=None):
+    # explicit tile grid, e.g. a multi-piece open drawbridge reconstructed from the map
+    return dict(kind="scene", name=name, cells=cells, sub=sub)
+
+def strip(label, start, end, note=None, cols=None, row_labels=None):
     # cols = frames-per-cycle: lay out exactly `cols` tiles per row so each animation
     # cell is one row and the columns line up frame-by-frame (with an f0.. header).
-    return dict(kind="strip", label=label, start=start, end=end, note=note, cols=cols)
+    # row_labels = optional text drawn to the right of each row (identifies the cell).
+    return dict(kind="strip", label=label, start=start, end=end, note=note,
+                cols=cols, row_labels=row_labels)
 
 def subhead(text):
     return dict(kind="subhead", text=text)
 
 SC = {3: 7, 4: 6, 6: 4}          # per-footprint upscale so buildings end ~equal size
 STRIP_SCALE = 4                  # 32px tiles in strips
+SCENE_SCALE = 7
 
 def comp_scale(w, h): return SC.get(max(w, h), 5)
 
@@ -126,6 +143,13 @@ def measure(it):
         iw = 8 * 7
         cw = max(iw + 20, tw(it["name"], F_SUB) + 16, 84)
         ch = 20 + iw + (14 if it["sub"] else 2) + 10
+        return cw, ch
+    if it["kind"] == "scene":
+        h = len(it["cells"]); w = max(len(r) for r in it["cells"])
+        iw, ih = w * 8 * SCENE_SCALE, h * 8 * SCENE_SCALE
+        cw = max(iw + 20, tw(it["name"], F_NAME) + 20,
+                 (tw(it["sub"], F_SUB) + 20) if it["sub"] else 0, 116)
+        ch = 24 + ih + (16 if it["sub"] else 4) + 12
         return cw, ch
     if it["kind"] == "strip":
         n = it["end"] - it["start"] + 1
@@ -167,6 +191,17 @@ def draw_item(d, it, x, y):
         if it["sub"]:
             d.text((x + 8, by + iw + 2), it["sub"], font=F_ID, fill=IDCLR)
         return
+    if it["kind"] == "scene":
+        h = len(it["cells"]); ww = max(len(r) for r in it["cells"])
+        iw, ih = ww * 8 * SCENE_SCALE, h * 8 * SCENE_SCALE
+        d.rounded_rectangle([x, y, x + w, y + measure(it)[1]], radius=6, fill=CARD, outline=CARD_BD)
+        d.text((x + 10, y + 6), it["name"], font=F_NAME, fill=INK)
+        bx = x + (w - iw) // 2; by = y + 24
+        img.paste(scene_img(it["cells"], SCENE_SCALE), (bx, by))
+        d.rectangle([bx - 1, by - 1, bx + iw, by + ih], outline=TILE_BD)
+        if it["sub"]:
+            d.text((x + 10, by + ih + 3), it["sub"], font=F_SUB, fill=DIM)
+        return
     if it["kind"] == "strip":
         d.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=CARD, outline=CARD_BD)
         d.text((x + 12, y + 6), it["label"], font=F_SH, fill=INK)
@@ -191,6 +226,12 @@ def draw_item(d, it, x, y):
             d.rectangle([px - 1, py - 1, px + ts, py + ts], outline=TILE_BD)
             ids = str(tid)
             d.text((px + (ts - tw(ids, F_ID)) // 2, py + ts + 2), ids, font=F_ID, fill=IDCLR)
+        rl = it.get("row_labels")
+        if rl and cols:                       # per-row cell label, to the right of the frames
+            lx = gx + per * cellw + 10
+            for r, txt in enumerate(rl):
+                py = gy + r * (ts + 16)
+                d.text((lx, py + (ts - 11) // 2), txt, font=F_SUB, fill=DIM)
         return
     if it["kind"] == "subhead":
         d.text((x + 2, y + 8), it["text"], font=F_SH, fill=ACCENT)
@@ -224,6 +265,23 @@ def ind_zones():
 def houses():
     return [tilecard("", t, sub=str(t)) for t in range(249, 261)]
 
+# Open-drawbridge scenes, reconstructed from the do_bridge offset tables in src/data.c:
+#   BRWH (horizontal road bridge) opens via vbridge_* -> leaves HBRDG0-3 (828-831)
+#   BRWV (vertical   road bridge) opens via hbridge_* -> leaves VBRDG0-3 (948-951)
+# Layout = the (dx,dy) offsets + match tiles; None cells fall back to river-blue.
+_R = 2                                        # RIVER (water fill between the leaves)
+HBRIDGE_SCENE = [                             # 5 wide x 2 tall, road runs east-west
+    [829,  _R, _R, _R, 831],                  # raised left/right leaf tops (HBRDG1, HBRDG3)
+    [828,  _R, 79, _R, 830],                  # leaf bottoms (HBRDG0, HBRDG2) + BRWH channel
+]
+VBRIDGE_SCENE = [                             # 2 wide x 5 tall, road runs north-south
+    [948, 949],                               # top leaf    (VBRDG0, VBRDG1)
+    [_R,  _R],
+    [95,  _R],                                # BRWV channel
+    [_R,  _R],
+    [950, 951],                               # bottom leaf (VBRDG2, VBRDG3)
+]
+
 # ---- the document -----------------------------------------------------------------
 SECTIONS = [
  ("Terrain & Nature", [
@@ -236,12 +294,16 @@ SECTIONS = [
     strip("Radioactive", 52, 55, cols=4), strip("Fire", 56, 63, cols=8),
     strip("Small explosion (TINYEXP)", 860, 867, cols=8),
     strip("Smoke puffs (SMOKEBASE)", 852, 859, cols=4, note="2 cells x 4 frames"),
+    tilecard("Power-out bolt", 827, sub="827 LIGHTNINGBOLT"),
  ]),
  ("Transport Networks", [
     strip("Roads, bridges, traffic & wired roads", 64, 206,
           "64-65 bridge · 66-79 road · 80-143 light traffic · 144-206 heavy traffic"),
     strip("Power lines", 208, 223, "H/V, corners, crossings, rail-over-power"),
     strip("Rail & rail-power", 224, 238),
+    subhead("Drawbridges — open state (leaves raised for a passing ship; not animation frames)"),
+    scene("Horizontal drawbridge", HBRIDGE_SCENE, sub="road E-W · leaves HBRDG0-3 828-831 · channel BRWH 79"),
+    scene("Vertical drawbridge", VBRIDGE_SCENE, sub="road N-S · leaves VBRDG0-3 948-951 · channel BRWV 95"),
  ]),
  ("Residential zone", [
     subhead("Empty zone & single houses"),
@@ -263,7 +325,12 @@ SECTIONS = [
     strip("INDBASE2 static", 844, 851),
     strip("Smoke-industry buildings (SMOKE_IND_BASE)", 868, 883),
     strip("Animated smokestack cells (SMOKE_IND_ANIM = SMOKEBASE+32..+63)", 884, 915,
-          cols=4, note="8 stack cells x 4-frame smoke (one cell per row)"),
+          cols=4, note="8 stack cells x 4-frame smoke (one cell per row)",
+          row_labels=[  # from smoke_cell{1,2}_{anim,base}[8]: only ind zones v2,3,6,7 smoke
+              "ind zone 643 · stack 1 @641", "ind zone 643 · stack 2 @644",
+              "ind zone 652 · stack 1 @649", "ind zone 652 · stack 2 @650",
+              "ind zone 679 · stack 1 @676", "ind zone 679 · stack 2 @677",
+              "ind zone 688 · stack 1 @686", "ind zone 688 · stack 2 @689"]),
  ]),
  ("Civic services  —  3x3 buildings", [
     comp("Fire Station", 761, 3, 3, sub="761-769 (centre 765)"),
@@ -280,8 +347,6 @@ SECTIONS = [
     comp("Airport", 709, 6, 6, sub="709-744 (centre 716)"),
  ]),
  ("Animation cycles  —  one cell per row, columns = frames", [
-    strip("Horizontal drawbridge (HBRDG)", 828, 831, cols=4),
-    strip("Vertical drawbridge (VBRDG)", 948, 951, cols=4),
     strip("Airport radar dish (RADAR)", 832, 839, cols=8, note="8-frame spin"),
     strip("Park fountain (FOUNTAIN)", 840, 843, cols=4),
     strip("Coal-plant smoke (COALSMOKE 1-4)", 916, 931, cols=4, note="4 stacks x 4 frames"),
