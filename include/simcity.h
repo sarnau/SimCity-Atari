@@ -224,7 +224,7 @@ extern short big_river_pattern[81];   /* 0x00057fe0 */
 extern short small_river_pattern[36];   /* 0x00058082 */
 extern long gfloat_ext_market;   /* 0x000580ca */
 extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (Rand/mixrand; zones/disasters/sprites) */
-extern short smoke_valid[8];   /* 0x000580dc */
+extern BOOL  smoke_valid[8];   /* 0x000580dc */
 extern short smoke_cell1_dx[8];   /* 0x000580ec */
 extern short smoke_cell1_dy[8];   /* 0x000580fc */
 extern short smoke_cell2_dx[8];   /* 0x0005810c */

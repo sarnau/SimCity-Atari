@@ -696,7 +696,7 @@ short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (Rand/mixrand); [0
     1018, 4521, 202, -419, 3, -25688, 468
 };
 
-short smoke_valid[8] = {
+BOOL smoke_valid[8] = {
     1, 0, 1, 1, 0, 0, 1, 1
 };
 
