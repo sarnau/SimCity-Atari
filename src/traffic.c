@@ -103,7 +103,7 @@ short dir;
 short try_go(push)
 uint push;
 {
-    uint start = Rand(3), i;
+    uint start = sim_rand(3), i;
     for (i = start; i < start + 4; i++) {
         uint dir = i & 3;
         if (dir == (uint)g_last_drive_dir) continue;   /* don't reverse */

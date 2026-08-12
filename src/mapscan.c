@@ -201,10 +201,10 @@ void do_road()
     road_total++;
     /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
        the road deteriorates */
-    if (road_effect < 30 && (mixrand() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
-        road_effect < (mixrand() & 0x3f)) {
+    if (road_effect < 30 && (sim_rand_mix() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (sim_rand_mix() & 0x3f)) {
         if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
-            *t = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);   /* crumble to rubble */
+            *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
         else
             *t = RIVER;                                   /* a bridge span washes out to water */
         return;
@@ -240,12 +240,12 @@ void do_rail()
     rail_total++;
     if (g_sprite_frame[SPRITE_TRAIN] == 0)
         generate_train(sim_x, sim_y);
-    if (road_effect < 30 && (mixrand() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
-        road_effect < (mixrand() & 0x1f)) {
+    if (road_effect < 30 && (sim_rand_mix() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (sim_rand_mix() & 0x1f)) {
         if (cur_tile < LHRAIL)
             map_col_ptrs[sim_x][sim_y] = RIVER;                       /* washes out to water */
         else
-            map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);
+            map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
     }
 }
 
@@ -392,7 +392,7 @@ void map_scan()
                     else                        do_rad_tile();
                 } else {
                     fire_count++;
-                    if ((mixrand() & 3) == 0) do_fire();
+                    if ((sim_rand_mix() & 3) == 0) do_fire();
                 }
             } else if (cur_tile >= HPOWER) {              /* power lines / rail / zones / anim */
                 if (raw & TILE_ZONE) {
@@ -400,7 +400,7 @@ void map_scan()
                 } else if (cur_tile >= HRAIL && cur_tile < RESBASE) {
                     do_rail();
                 } else if (cur_tile >= TINYEXP && cur_tile <= LASTTINYEXP) {
-                    *p = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);   /* explosion debris -> rubble */
+                    *p = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* explosion debris -> rubble */
                 }
             } else {                                      /* roads (HBRIDGE..HPOWER-1) */
                 do_road();

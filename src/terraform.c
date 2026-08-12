@@ -18,18 +18,18 @@
 /* Scatter up to 9 lakes; each is a cluster of 2..13 river blobs around a random spot. */
 void make_lakes()
 {
-    int lakes = sim_rand(10);
+    int lakes = mapgen_rand(10);
     int i;
 
     for (i = 0; i < lakes; i++) {
-        int bx = sim_rand(99);
-        int by = sim_rand(80);
-        int blobs = sim_rand(12) + 2;
+        int bx = mapgen_rand(99);
+        int by = mapgen_rand(80);
+        int blobs = mapgen_rand(12) + 2;
         int j;
         for (j = 0; j < blobs; j++) {
-            g_gen_x = sim_rand(12) + bx + 4;
-            g_gen_y = sim_rand(12) + by + 4;
-            if (sim_rand(4) == 0) plot_big_river();
+            g_gen_x = mapgen_rand(12) + bx + 4;
+            g_gen_y = mapgen_rand(12) + by + 4;
+            if (mapgen_rand(4) == 0) plot_big_river();
             else                  plot_small_river();
         }
     }
@@ -57,7 +57,7 @@ void smooth_river()
                     mask |= 1;                           /* neighbour is land */
             }
             edge = river_edge_table[mask & 0xf];
-            if (edge != RIVER && sim_rand(1) != 0)       /* dither the shoreline variant */
+            if (edge != RIVER && mapgen_rand(1) != 0)       /* dither the shoreline variant */
                 edge++;
             *tile = edge;
         }
@@ -130,13 +130,13 @@ void tree_splash(x, y)
 short x;
 short y;
 {
-    int steps = sim_rand(150) + 50;
+    int steps = mapgen_rand(150) + 50;
     int i;
 
     g_gen_x = x;
     g_gen_y = y;
     for (i = 0; i < steps; i++) {
-        move_river_pos(sim_rand(7));                 /* step the pen a random direction */
+        move_river_pos(mapgen_rand(7));                 /* step the pen a random direction */
         if (in_map_bounds(g_gen_x, g_gen_y) == NO)
             return;
         if (map_col_ptrs[g_gen_x][g_gen_y] == DIRT)
@@ -174,9 +174,9 @@ void do_big_river()
 {
     while (in_map_bounds(g_gen_x + 4, g_gen_y + 4) != NO) {
         plot_big_river();
-        if (sim_rand(10) > 4) g_river_dir++;
-        if (sim_rand(10) > 4) g_river_dir--;
-        if (sim_rand(10) == 0) g_river_dir = g_river_dir2;
+        if (mapgen_rand(10) > 4) g_river_dir++;
+        if (mapgen_rand(10) > 4) g_river_dir--;
+        if (mapgen_rand(10) == 0) g_river_dir = g_river_dir2;
         move_river_pos(g_river_dir);
     }
 }
@@ -186,9 +186,9 @@ void do_small_river()
 {
     while (in_map_bounds(g_gen_x + 3, g_gen_y + 3) != NO) {
         plot_small_river();
-        if (sim_rand(10) > 5) g_river_dir++;
-        if (sim_rand(10) > 5) g_river_dir--;
-        if (sim_rand(12) == 0) g_river_dir = g_river_dir2;
+        if (mapgen_rand(10) > 5) g_river_dir++;
+        if (mapgen_rand(10) > 5) g_river_dir--;
+        if (mapgen_rand(12) == 0) g_river_dir = g_river_dir2;
         move_river_pos(g_river_dir);
     }
 }
@@ -196,24 +196,24 @@ void do_small_river()
 /* Pick a random river source near the map centre and park the pen there. */
 void set_river_start()
 {
-    g_river_start_x = sim_rand(40) + 40;
-    g_river_start_y = sim_rand(33) + 33;
+    g_river_start_x = mapgen_rand(40) + 40;
+    g_river_start_y = mapgen_rand(33) + 33;
     g_gen_x = g_river_start_x;
     g_gen_y = g_river_start_y;
 }
 
-/* The map-generation RNG sim_rand(range) - a four-tap additive (lagged-Fibonacci) generator over
+/* The map-generation RNG mapgen_rand(range) - a four-tap additive (lagged-Fibonacci) generator over
    g_mapgen_rng[5], driving terrain generation only (rivers/lakes/trees) - is hand-written 68000
-   assembly: it shares the additive+scale tail (rand_core) with the sprite RNG (Rand2) and the
-   simulation RNG (Rand/mixrand).  See src/asm/rng.s. */
+   assembly: it shares the additive+scale tail (rand_core) with the sprite RNG (sprite_rand) and the
+   simulation RNG (sim_rand/sim_rand_mix).  See src/asm/rng.s. */
 
-/* Two rolls of sim_rand(range) returning the smaller - biases the result toward the low
+/* Two rolls of mapgen_rand(range) returning the smaller - biases the result toward the low
    end of [0, range), keeping the random river-branch offsets modest. */
 short rand_min2(range)
 short range;
 {
-    short a = sim_rand(range);
-    short b = sim_rand(range);
+    short a = mapgen_rand(range);
+    short b = mapgen_rand(range);
     return (a < b) ? a : b;
 }
 
@@ -221,7 +221,7 @@ short range;
    small tributary. */
 void do_rivers()
 {
-    g_river_dir = sim_rand(3);
+    g_river_dir = mapgen_rand(3);
     g_river_dir2 = g_river_dir;
     do_big_river();
 
@@ -233,17 +233,17 @@ void do_rivers()
 
     g_gen_x = g_river_start_x;
     g_gen_y = g_river_start_y;
-    g_river_dir2 = sim_rand(3);
+    g_river_dir2 = mapgen_rand(3);
     do_small_river();
 }
 
 /* Scatter rand(100)+50 clumps of woods across the map, then smooth the tree edges twice. */
 void do_trees()
 {
-    int n = sim_rand(100) + 0x32, i;
+    int n = mapgen_rand(100) + 0x32, i;
 
     for (i = 0; i < n; i++)
-        tree_splash(sim_rand(119), sim_rand(99));
+        tree_splash(mapgen_rand(119), mapgen_rand(99));
     smooth_trees();
     smooth_trees();
 }
@@ -286,7 +286,7 @@ void make_island()
 void generate_terrain()
 {
     g_mapgen_rng[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
-    if (sim_rand(10) == 0) {
+    if (mapgen_rand(10) == 0) {
         make_island();
     } else {
         memsetw(map_col_ptrs[0], DIRT, 12000);       /* clear the whole map */

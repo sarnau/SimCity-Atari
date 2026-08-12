@@ -59,7 +59,7 @@ int powered;
                               : res_tile_density(cur_tile);
     res_pop += pop;
 
-    traffic = (Rand(35) < pop) ? make_traffic(0) : 1; /* commute (dest = residential) */
+    traffic = (sim_rand(35) < pop) ? make_traffic(0) : 1; /* commute (dest = residential) */
     if (traffic == -1) {                                /* no road route -> decline */
         build_zone(pop, eval_land_value());
         return;
@@ -71,7 +71,7 @@ int powered;
     if (powered == 0) score = -500;                     /* unpowered zones decay */
 
     if (score > -350 && srand(traffic) < score - 0x670c) {          /* grow */
-        if (pop == 0 && Rand(3) == 0) { set_road_traffic_tile(); return; }
+        if (pop == 0 && sim_rand(3) == 0) { set_road_traffic_tile(); return; }
         grow_residential(pop, eval_land_value());
         return;
     }
@@ -91,7 +91,7 @@ int powered;
     com_zone_count++;
     com_pop += value;
 
-    traffic = (Rand(5) < value) ? make_traffic(1) : 1;  /* dest = commercial */
+    traffic = (sim_rand(5) < value) ? make_traffic(1) : 1;  /* dest = commercial */
     if (traffic == -1) {
         do_com_out(value, eval_land_value());
         return;
@@ -122,9 +122,9 @@ int powered;
     value = ind_pop_level(cur_tile);
     ind_pop += value;
 
-    traffic = (Rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
+    traffic = (sim_rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
     if (traffic == -1) {
-        do_ind_out(value, Rand(1));
+        do_ind_out(value, sim_rand(1));
         return;
     }
     if ((srand(traffic) & 7) != 0) return;
@@ -133,11 +133,11 @@ int powered;
     if (powered == 0) score = -500;
 
     if (score > -350 && srand(traffic) < score - 0x670c) {          /* grow */
-        plop_ind_zone(value, Rand(1));
+        plop_ind_zone(value, sim_rand(1));
         return;
     }
     if (score < 350 && score + 0x670c < srand(traffic))             /* shrink */
-        do_ind_out(value, Rand(1));
+        do_ind_out(value, sim_rand(1));
 }
 
 /* Count the developed residential house tiles in the 3x3 around the current zone centre

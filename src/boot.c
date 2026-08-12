@@ -248,6 +248,6 @@ void main_task()
 void random_init()
 {
     g_sim_rng[1] = Random();
-    Rand(10);
+    sim_rand(10);
     g_sim_rng[1] = Random();
 }

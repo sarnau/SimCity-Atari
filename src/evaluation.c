@@ -174,7 +174,7 @@ void eval_vote()
     short score = city_score;
 
     for (i = 0; i < 100; i++) {
-        if (Rand(1000) < score) yes++;
+        if (sim_rand(1000) < score) yes++;
         else                    no++;
     }
     votes_yes = yes;

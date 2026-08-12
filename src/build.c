@@ -73,7 +73,7 @@ int size;
             TILE_TYPE *t = &map_col_ptrs[x + dx][y + dy];
             uint type = *t & TILE_TYPEMASK;
             if (type != RADIOACTIVE && type != DIRT && type != FIRE)
-                *t = (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP) + Rand(2);
+                *t = (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP) + sim_rand(2);
         }
 }
 
@@ -272,7 +272,7 @@ GRECT *rect;
             short r;
             if (type == FOUNTAIN || (type > WOODS2 && type < WOODS5))
                 goto done;                            /* already parkland */
-            r = Rand(4);
+            r = sim_rand(4);
             noanim = 0;
             base = (r == 4) ? ((TILE_BURNABLE | TILE_BULLDOZABLE | TILE_ANIM) | FOUNTAIN)
                             : ((TILE_BURNABLE | TILE_BULLDOZABLE) | WOODS2) + r;

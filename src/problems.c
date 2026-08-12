@@ -200,7 +200,7 @@ void vote_problems()
 
     memsetw(g_problem_votes, 0, 10);
     for (round = 0; votes < 100 && round < 600; round++) {
-        if (Rand(300) < g_problem_table[idx]) {
+        if (sim_rand(300) < g_problem_table[idx]) {
             g_problem_votes[idx]++;
             votes++;
         }

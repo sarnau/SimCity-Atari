@@ -69,6 +69,11 @@ for src, dst in HDRS.items():
     t = open(os.path.join("include", src)).read()
     open(os.path.join(OUT, dst.upper()), "w").write(rewrite_includes(t))
 
+# Sozobon system header used by the sources (osbind.h mnemonics: Physbase(), Fopen(), ...);
+# staged flat so the quoted #include "osbind.h" resolves in the cwd like every other header.
+import shutil
+shutil.copy("tools/sozobon/INCLUDE/OSBIND.H", os.path.join(OUT, "OSBIND.H"))
+
 # sources -> <SHORT>.C
 namemap = {}
 for m in CMODULES:

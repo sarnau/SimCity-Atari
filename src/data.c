@@ -642,7 +642,7 @@ short drive_dest_tile_hi[3] = {
 };
 
 short g_mapgen_rng[5] = {
-    1018, 4521, 202, 419, 3     /* sim_rand's 4-tap additive state; [0] = terrain reseed slot */
+    1018, 4521, 202, 419, 3     /* mapgen_rand's 4-tap additive state; [0] = terrain reseed slot */
 };
 
 short river_smooth_dx[4] = {
@@ -694,7 +694,7 @@ short small_river_pattern[36] = {
 
 long gfloat_ext_market = -2147483581;
 
-short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (Rand/mixrand); [0] = sum slot */
+short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (sim_rand/sim_rand_mix); [0] = sum slot */
     1018, 4521, 202, -419, 3, -25688, 468
 };
 
@@ -2312,10 +2312,10 @@ ushort line_color_planes[16][4] = {
     { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF },
 };
 
-/* Sprite RNG state (Rand2): 7 words indexed downward from rand_tabl+14, slot [0] the running sum.
+/* Sprite RNG state (sprite_rand): 7 words indexed downward from g_sprite_rng+14, slot [0] the running sum.
    Slot [6] doubles as the sprite frame counter - move_objects pokes g_sprite_cycle into it each
    frame, folding entropy into the walk.  Same seed table as g_sim_rng. */
-short rand_tabl[7] = {
+short g_sprite_rng[7] = {
     1018, 4521, 202, -419, 3, -25688, 468
 };
 

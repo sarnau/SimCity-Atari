@@ -29,15 +29,15 @@ void make_earthquake()
     g_message_x = g_city_center_x;
     g_message_y = g_city_center_y;
 
-    count = Rand(700) + 300;
+    count = sim_rand(700) + 300;
     for (i = 0; i < count; i++) {
-        int x = Rand(119), y = Rand(99);
+        int x = sim_rand(119), y = sim_rand(99);
         TILE_TYPE *p = &map_col_ptrs[x][y];
         if (is_vulnerable_tile(*p)) {
             if ((i & 3) == 0)
-                *p = FIRE_TILE(Rand(7));                 /* 1-in-4: catch fire */
+                *p = FIRE_TILE(sim_rand(7));                 /* 1-in-4: catch fire */
             else
-                *p = RUBBLE_TILE(Rand(3));               /* else: collapse */
+                *p = RUBBLE_TILE(sim_rand(3));               /* else: collapse */
         }
     }
     send_message(MSG_EARTHQUAKE);
@@ -51,8 +51,8 @@ int y;
 {
     for (;;) {
         if (g_sprite_frame[7] == 0) {
-            int ex = Rand(15) + x - 7;
-            int ey = Rand(10) + y - 5;
+            int ex = sim_rand(15) + x - 7;
+            int ey = sim_rand(10) + y - 5;
             if (ex >= 0 && ex < 0x78 && ey >= 0 && ey < 100) {
                 g_sprite_frame[7] = 1;
                 g_sprite_x[7] = ex * 0x10;
@@ -78,13 +78,13 @@ short y;
     g_sprite_y[7] = y << 3;
     for (dx = 0; dx < 4; dx++)                           /* 4x4 fire core */
         for (dy = 0; dy < 4; dy++)
-            map_col_ptrs[x - 1 + dx][y - 1 + dy] = FIRE_TILE(Rand(3));
+            map_col_ptrs[x - 1 + dx][y - 1 + dy] = FIRE_TILE(sim_rand(3));
 
     for (i = 0; i < 200; i++) {                          /* scatter fallout */
         int tx, ty;
         if ((i & 0x1f) == 0x1f) task_yield(0);
-        tx = Rand(40) + x - 20;
-        ty = Rand(30) + y - 15;
+        tx = sim_rand(40) + x - 20;
+        ty = sim_rand(30) + y - 15;
         if (tx >= 0 && tx < 0x77 && ty >= 0 && ty < 99) {
             TILE_TYPE *t = &map_col_ptrs[tx][ty];
             if (!(*t & TILE_ZONE) && ((*t & TILE_BURNABLE) || *t == DIRT))
@@ -107,8 +107,8 @@ void make_flood()
         int sx, sy;
         uint type;
         if ((tries & 0x1f) == 0x1f) task_yield(0);
-        sx = Rand(119);
-        sy = Rand(99);
+        sx = sim_rand(119);
+        sy = sim_rand(99);
         type = map_col_ptrs[sx][sy] & TILE_TYPEMASK;
         if (type < FIRSTRIVEDGE || type > LASTRIVEDGE) continue;   /* must be a water edge */
         for (i = 0; i < 4; i++) {
@@ -138,7 +138,7 @@ void do_scenario_disaster()
             if (g_disaster_wait == 1) make_earthquake();
             break;
         case SCENARIO_HAMBURG: {                         /* firestorm: 4 explosions */
-            int x = Rand(100) + 10, y = Rand(90) + 5, n;
+            int x = sim_rand(100) + 10, y = sim_rand(90) + 5, n;
             for (n = 0; n < 4; n++)
                 if ((sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) == SIM_NONE)
                     make_explosion(x, y);
@@ -168,7 +168,7 @@ void do_scenario_disaster()
 /* A radioactive tile has a 1-in-4000 chance each tick to decay back to bare dirt. */
 void do_rad_tile()
 {
-    if (Rand(4000) == 0)
+    if (sim_rand(4000) == 0)
         map_col_ptrs[sim_x][sim_y] = DIRT;
 }
 
@@ -197,7 +197,7 @@ void do_fire()
     short rate;
 
     for (i = 0; i < 4; i++) {
-        if (Rand(8) != 0)
+        if (sim_rand(8) != 0)
             continue;                                /* 1-in-8 per neighbour */
         {
             int x = fire_spread_dx[i] + sim_x;
@@ -217,7 +217,7 @@ void do_fire()
                     g_sprite_frame[SPRITE_EXPLOSION] = 1;
                 }
             }
-            *t = (FIRE | TILE_ANIM) + Rand(3);       /* ignite the neighbour */
+            *t = (FIRE | TILE_ANIM) + sim_rand(3);       /* ignite the neighbour */
         }
     }
 
@@ -228,8 +228,8 @@ void do_fire()
         if (cover > 20)  rate = 2;
         if (cover > 100) rate = 1;                   /* well-covered: burns out fast */
     }
-    if (Rand(rate) == 0)
-        map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + Rand(3);
+    if (sim_rand(rate) == 0)
+        map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
 }
 
 /* Flood tile behaviour: once the flood timer expires a flood tile has a 1-in-8 chance to dry
@@ -240,7 +240,7 @@ void do_flood()
     int i;
 
     if (g_flood_timer == 0) {
-        if ((mixrand() & 7) == 0)
+        if ((sim_rand_mix() & 7) == 0)
             map_col_ptrs[sim_x][sim_y] = DIRT;
         return;
     }
@@ -250,7 +250,7 @@ void do_flood()
         TILE_TYPE *t;
         uint type;
 
-        if ((mixrand() & 7) != 0)
+        if ((sim_rand_mix() & 7) != 0)
             continue;
         x = flood_spread_dx[i] + sim_x;
         y = flood_spread_dy[i] + sim_y;
@@ -261,7 +261,7 @@ void do_flood()
         if ((*t & TILE_BURNABLE) || *t == DIRT || (type > WOODS4 && type < FLOOD)) {
             if (*t & TILE_ZONE)
                 fire_zone(x, y, *t);
-            *t = (FLOOD | TILE_ANIM) + Rand(3);
+            *t = (FLOOD | TILE_ANIM) + sim_rand(3);
         }
     }
 }
@@ -290,8 +290,8 @@ void do_disasters()
     if (disaster_request == 0) {                     /* no explicit request: roll the dice */
         GAME_LEVEL level = g_game_level;
         if (level > GAME_LEVEL_HARD) level = GAME_LEVEL_EASY;
-        if (Rand(disaster_chance_table[level]) == 0 || protect_failed_flag == PROTECT_FAILED) {
-            int which = Rand(63) >> 3;             /* 0..7 */
+        if (sim_rand(disaster_chance_table[level]) == 0 || protect_failed_flag == PROTECT_FAILED) {
+            int which = sim_rand(63) >> 3;             /* 0..7 */
             if (which == 0 || which == 1)      make_fire();
             else if (which == 2 || which == 3) make_flood();
             else if (which == 5)               make_tornado();
@@ -316,11 +316,11 @@ void make_fire()
     int tries;
 
     for (tries = 0; tries <= 19; tries++) {
-        short x = Rand(119), y = Rand(99);
+        short x = sim_rand(119), y = sim_rand(99);
         TILE_TYPE *t = &map_col_ptrs[x][y];
         uint type = *t & TILE_TYPEMASK;
         if (!(*t & TILE_ZONE) && type > HOUSE && type < LASTZONE) {
-            *t = (FIRE | TILE_ANIM) + Rand(7);
+            *t = (FIRE | TILE_ANIM) + sim_rand(7);
             play_sfx(SND_FIRE);
             send_message_at(MSG_FIRE, x, y);
             return;
@@ -334,11 +334,11 @@ void start_fire()
     int tries;
 
     for (tries = 0; tries <= 39; tries++) {
-        short x = Rand(119), y = Rand(99);
+        short x = sim_rand(119), y = sim_rand(99);
         TILE_TYPE *t = &map_col_ptrs[x][y];
         uint type = *t & TILE_TYPEMASK;
         if (!(*t & TILE_ZONE) && (*t & TILE_BURNABLE) && type > TREEBASE && type < LASTZONE) {
-            *t = (FIRE | TILE_ANIM) + Rand(7);
+            *t = (FIRE | TILE_ANIM) + sim_rand(7);
             play_sfx(SND_FIRE);
             send_message_at(MSG_FIRE, x, y);
             return;

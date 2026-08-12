@@ -2,7 +2,7 @@
 #ifndef SIMCITY_H
 #define SIMCITY_H
 #include "simcity_types.h"
-#include <osbind.h>     /* GEMDOS/BIOS/XBIOS mnemonics: Physbase(), Setpallete(), Random(), Keytbl(), ... */
+#include "osbind.h"     /* GEMDOS/BIOS/XBIOS mnemonics: Physbase(), Setpallete(), Random(), Keytbl(), ... */
 
 /* ---- 924 globals ---- */
 extern long initial_ssp;   /* 0x00000000 */
@@ -212,7 +212,7 @@ extern short perimeter_dx[12];   /* 0x00057f1a */
 extern short perimeter_dy[12];   /* 0x00057f32 */
 extern short drive_dest_tile_lo[3];   /* 0x00057f4a */
 extern short drive_dest_tile_hi[3];   /* 0x00057f50 */
-extern short g_mapgen_rng[5];   /* 0x00057f56 - map-generation RNG state (sim_rand; terrain gen only); [0] = VBL reseed */
+extern short g_mapgen_rng[5];   /* 0x00057f56 - map-generation RNG state (mapgen_rand; terrain gen only); [0] = VBL reseed */
 extern short river_smooth_dx[4];   /* 0x00057f60 */
 extern short river_smooth_dy[4];   /* 0x00057f68 */
 extern TILE_TYPE river_edge_table[16];   /* 0x00057f70 */
@@ -224,7 +224,7 @@ extern short river_move_dy[8];   /* 0x00057fd0 */
 extern short big_river_pattern[81];   /* 0x00057fe0 */
 extern short small_river_pattern[36];   /* 0x00058082 */
 extern long gfloat_ext_market;   /* 0x000580ca */
-extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (Rand/mixrand; zones/disasters/sprites) */
+extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/sim_rand_mix; zones/disasters/sprites) */
 extern BOOL  smoke_valid[8];   /* 0x000580dc */
 extern short smoke_cell1_dx[8];   /* 0x000580ec */
 extern short smoke_cell1_dy[8];   /* 0x000580fc */
@@ -462,7 +462,7 @@ extern short g_graph_title_obj;   /* 0x0005fb3e */
 extern GRAPH_LABEL g_graph_labels[8];   /* 0x0005fb40 */
 extern COLOR COLOR_ARRAY[6];   /* 0x0005fb88 */
 extern ushort line_color_planes[16][4];   /* 0x0005fbe8 - per-colour 4-plane pen masks */
-extern short rand_tabl[7];   /* 0x0005fc68 - sprite RNG state (Rand2); [6] is the frame counter */
+extern short g_sprite_rng[7];   /* 0x0005fc68 - sprite RNG state (sprite_rand); [6] is the frame counter */
 extern short ship_dir_dx[9];   /* 0x0005fc76 */
 extern short ship_dir_dy[9];   /* 0x0005fc88 */
 extern short ship_move_dx[9];   /* 0x0005fc9a */
@@ -982,10 +982,10 @@ short handle_dialog_key();   /* 0x31546 */
 BOOL wait_event();   /* 0x315fa */
 BOOL handle_form_object();   /* 0x316b8 */
 short run_window_dialog();   /* 0x31764 */
-short Rand2();   /* 0x31974 */
-short sim_rand();   /* 0x3197e */
-short Rand();   /* 0x31988 */
-short mixrand();   /* 0x319cc - the core additive RNG (was mislabeled srand) */
+short sprite_rand();   /* 0x31974 */
+short mapgen_rand();   /* 0x3197e */
+short sim_rand();   /* 0x31988 */
+short sim_rand_mix();   /* 0x319cc - g_sim_rng additive step, folds entropy into d0 (no scale) */
 BOOL rc_intersect();   /* 0x319e6 */
 BOOL rect_equal();   /* 0x31a44 */
 BOOL in_map_bounds();   /* 0x31a58 */

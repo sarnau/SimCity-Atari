@@ -109,7 +109,7 @@ int powered;
 
     } else if (cur_tile == NUCLEAR) {
         /* random meltdown chance scaled by difficulty */
-        if (Rand(meltdown_chance_by_level[g_game_level]) == 0 && g_disasters_disabled == NO) {
+        if (sim_rand(meltdown_chance_by_level[g_game_level]) == 0 && g_disasters_disabled == NO) {
             do_meltdown(sim_x, sim_y);
         } else {
             nuclear_plant_count++;
@@ -127,12 +127,12 @@ void do_service_zone()
     if (cur_tile == CHURCH) {
         church_count++;
         if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
-        if (g_need_church == -1 && Rand(20) == 0)
+        if (g_need_church == -1 && sim_rand(20) == 0)
             drop_service_effect(RESBASE);
     } else if (cur_tile == HOSPITAL) {
         hospital_count++;
         if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
-        if (g_need_hospital == -1 && Rand(20) == 0)
+        if (g_need_hospital == -1 && sim_rand(20) == 0)
             drop_service_effect(RESBASE);
     }
 }

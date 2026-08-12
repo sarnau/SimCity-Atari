@@ -50,12 +50,12 @@ void copy_protection_check_task()
     short challenge, coin;
     int tries;
 
-    task_yield(Rand(4000) + 1500);
+    task_yield(sim_rand(4000) + 1500);
     while (g_window_table[WIN_BUDGET].is_open != NO)   /* don't interrupt the budget dialog */
         task_yield(30);
 
-    challenge = Rand(351);              /* 0..351 = page*88 + row*12 + col */
-    coin = Rand(255);                    /* bit 7 selects number vs city-name answer */
+    challenge = sim_rand(351);              /* 0..351 = page*88 + row*12 + col */
+    coin = sim_rand(255);                    /* bit 7 selects number vs city-name answer */
 
     for (tries = 0; tries < 3; tries++) {
         char answer_str[40];

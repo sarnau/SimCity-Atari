@@ -136,7 +136,7 @@ int grade;
             for (dy = sim_y - 1; dy <= sim_y + 1; dy++)
                 if ((map_col_ptrs[dx][dy] & TILE_TYPEMASK) != FREEZ)
                     map_col_ptrs[dx][dy] =
-                        ((ZONE_FLAGS | HOUSE) + grade + Rand(2)) | get_power_bit(dx, dy);
+                        ((ZONE_FLAGS | HOUSE) + grade + sim_rand(2)) | get_power_bit(dx, dy);
     }
 
     if (value < 0x10) {                                        /* remove a single house tile */
@@ -224,13 +224,13 @@ int value;
         short s = eval_lot_tile(lot_scan_dx[i - 1] + sim_x, lot_scan_dy[i - 1] + sim_y);
         if (s != 0) {
             if (best_score < s) { best_score = s; best_pos = i; }
-            if (s == best_score && Rand(7) == 0) best_pos = i;   /* random tiebreak */
+            if (s == best_score && sim_rand(7) == 0) best_pos = i;   /* random tiebreak */
         }
     }
     if (best_pos != 0) {
         int px = lot_scan_dx[best_pos - 1] + sim_x;
         int py = lot_scan_dy[best_pos - 1] + sim_y;
         map_col_ptrs[px][py] =
-            ((ZONE_FLAGS | HOUSE) + value * 3 + Rand(2)) | get_power_bit(px, py);
+            ((ZONE_FLAGS | HOUSE) + value * 3 + sim_rand(2)) | get_power_bit(px, py);
     }
 }
