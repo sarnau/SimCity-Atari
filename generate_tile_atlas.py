@@ -102,8 +102,10 @@ def comp(name, base, w, h, sub=None, star=False):
 def tilecard(name, tid, sub=None):
     return dict(kind="tile", name=name, tid=tid, sub=sub)
 
-def strip(label, start, end, note=None):
-    return dict(kind="strip", label=label, start=start, end=end, note=note)
+def strip(label, start, end, note=None, cols=None):
+    # cols = frames-per-cycle: lay out exactly `cols` tiles per row so each animation
+    # cell is one row and the columns line up frame-by-frame (with an f0.. header).
+    return dict(kind="strip", label=label, start=start, end=end, note=note, cols=cols)
 
 def subhead(text):
     return dict(kind="subhead", text=text)
@@ -127,12 +129,14 @@ def measure(it):
         return cw, ch
     if it["kind"] == "strip":
         n = it["end"] - it["start"] + 1
-        cell = 8 * STRIP_SCALE + 6           # tile + id row + gap
-        cellw = 8 * STRIP_SCALE + 6
-        inner = WIDTH - 2 * PAD - 20
-        per = max(1, inner // cellw)
+        cellw = 8 * STRIP_SCALE + 6           # tile + gap
+        if it.get("cols"):
+            per = it["cols"]
+        else:
+            per = max(1, (WIDTH - 2 * PAD - 20) // cellw)
         rows = (n + per - 1) // per
-        h = 26 + rows * (8 * STRIP_SCALE + 16) + 10
+        fh = 15 if it.get("cols") else 0      # frame-index header
+        h = 26 + fh + rows * (8 * STRIP_SCALE + 16) + 10
         return WIDTH - 2 * PAD, h
     if it["kind"] == "subhead":
         return WIDTH - 2 * PAD, 26
@@ -171,9 +175,14 @@ def draw_item(d, it, x, y):
             d.text((x + 12 + lw + 12, y + 7), it["note"], font=F_SUB, fill=DIM)
         ts = 8 * STRIP_SCALE
         cellw = ts + 6
-        inner = w - 24
-        per = max(1, inner // cellw)
+        cols = it.get("cols")
+        per = cols if cols else max(1, (w - 24) // cellw)
         gx, gy = x + 12, y + 26
+        if cols:                              # frame-index header: f0 f1 f2 ...
+            for c in range(per):
+                lbl = "f%d" % c
+                d.text((gx + c * cellw + (ts - tw(lbl, F_ID)) // 2, gy), lbl, font=F_ID, fill=ACCENT)
+            gy += 15
         for i, tid in enumerate(range(it["start"], it["end"] + 1)):
             r, c = divmod(i, per)
             px = gx + c * cellw
@@ -223,10 +232,10 @@ SECTIONS = [
     strip("Park & grass", 37, 43, "37 park · 40-43 grass/fountain variants"),
  ]),
  ("Disasters & Transient", [
-    strip("Rubble", 44, 47), strip("Flood", 48, 51),
-    strip("Radioactive", 52, 55), strip("Fire", 56, 63),
-    strip("Small explosion (TINYEXP)", 860, 867),
-    strip("Smoke puffs", 852, 859),
+    strip("Rubble", 44, 47, cols=4), strip("Flood", 48, 51, cols=4),
+    strip("Radioactive", 52, 55, cols=4), strip("Fire", 56, 63, cols=8),
+    strip("Small explosion (TINYEXP)", 860, 867, cols=8),
+    strip("Smoke puffs (SMOKEBASE)", 852, 859, cols=4, note="2 cells x 4 frames"),
  ]),
  ("Transport Networks", [
     strip("Roads, bridges, traffic & wired roads", 64, 206,
@@ -253,7 +262,8 @@ SECTIONS = [
     subhead("Smoke-industry buildings & animated smokestacks"),
     strip("INDBASE2 static", 844, 851),
     strip("Smoke-industry buildings (SMOKE_IND_BASE)", 868, 883),
-    strip("Animated smokestack cells (SMOKE_IND_ANIM = SMOKEBASE+32..+63)", 884, 915),
+    strip("Animated smokestack cells (SMOKE_IND_ANIM = SMOKEBASE+32..+63)", 884, 915,
+          cols=4, note="8 stack cells x 4-frame smoke (one cell per row)"),
  ]),
  ("Civic services  —  3x3 buildings", [
     comp("Fire Station", 761, 3, 3, sub="761-769 (centre 765)"),
@@ -269,14 +279,14 @@ SECTIONS = [
     comp("Stadium — game on", 795, 4, 4, sub="795-810 (FULLSTADIUM 800)"),
     comp("Airport", 709, 6, 6, sub="709-744 (centre 716)"),
  ]),
- ("Animation cycles", [
-    strip("Horizontal drawbridge (HBRDG)", 828, 831),
-    strip("Vertical drawbridge (VBRDG)", 948, 951),
-    strip("Airport radar dish (RADAR)", 832, 839),
-    strip("Park fountain (FOUNTAIN)", 840, 843),
-    strip("Coal-plant smoke (COALSMOKE 1-4)", 916, 931),
-    strip("Football game — stadium overlay (FOOTBALLGAME)", 932, 947),
-    strip("Misc / unused", 952, 958, "827 LIGHTNINGBOLT (power-out) · 952-955 misc anim · 956-958 blank"),
+ ("Animation cycles  —  one cell per row, columns = frames", [
+    strip("Horizontal drawbridge (HBRDG)", 828, 831, cols=4),
+    strip("Vertical drawbridge (VBRDG)", 948, 951, cols=4),
+    strip("Airport radar dish (RADAR)", 832, 839, cols=8, note="8-frame spin"),
+    strip("Park fountain (FOUNTAIN)", 840, 843, cols=4),
+    strip("Coal-plant smoke (COALSMOKE 1-4)", 916, 931, cols=4, note="4 stacks x 4 frames"),
+    strip("Football game — stadium overlay (FOOTBALLGAME)", 932, 947, cols=4, note="4 cells x 4 frames"),
+    strip("Misc anim / blank", 952, 958, cols=4, note="952-955 misc 4-frame · 956-958 blank"),
  ]),
 ]
 
