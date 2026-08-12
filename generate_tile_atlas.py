@@ -126,9 +126,14 @@ def strip(label, start, end, note=None, cols=None, row_labels=None):
 def subhead(text):
     return dict(kind="subhead", text=text)
 
+def mmcolor(name, palidx, tiles, sub):
+    # a minimap swatch (game_palette[palidx]) beside the real tiles it stands in for
+    return dict(kind="mm", name=name, palidx=palidx, tiles=tiles, sub=sub)
+
 SC = {3: 7, 4: 6, 6: 4}          # per-footprint upscale so buildings end ~equal size
 STRIP_SCALE = 4                  # 32px tiles in strips
 SCENE_SCALE = 7
+MM_SCALE = 6                     # 48px swatch + tiles in the minimap-colour legend
 
 def comp_scale(w, h): return SC.get(max(w, h), 5)
 
@@ -143,6 +148,12 @@ def measure(it):
         iw = 8 * 7
         cw = max(iw + 20, tw(it["name"], F_SUB) + 16, 84)
         ch = 20 + iw + (14 if it["sub"] else 2) + 10
+        return cw, ch
+    if it["kind"] == "mm":
+        c = 8 * MM_SCALE
+        row = c + 10 + len(it["tiles"]) * (c + 4)     # swatch + arrow gap + tiles
+        cw = max(row + 20, tw(it["name"], F_NAME) + 20, tw(it["sub"], F_ID) + 20, 150)
+        ch = 24 + c + 16 + 12
         return cw, ch
     if it["kind"] == "scene":
         h = len(it["cells"]); w = max(len(r) for r in it["cells"])
@@ -190,6 +201,21 @@ def draw_item(d, it, x, y):
         d.rectangle([bx - 1, by - 1, bx + iw, by + iw], outline=TILE_BD)
         if it["sub"]:
             d.text((x + 8, by + iw + 2), it["sub"], font=F_ID, fill=IDCLR)
+        return
+    if it["kind"] == "mm":
+        c = 8 * MM_SCALE
+        d.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=CARD, outline=CARD_BD)
+        d.text((x + 10, y + 6), it["name"], font=F_NAME, fill=INK)
+        by = y + 24
+        d.rectangle([x + 10, by, x + 10 + c - 1, by + c - 1], fill=PAL[it["palidx"]], outline=TILE_BD)
+        d.text((x + 10 + c + 2, by + c // 2 - 6), "→", font=F_NAME, fill=DIM)   # arrow
+        tx = x + 10 + c + 12
+        for t in it["tiles"]:
+            img.paste(tile_img(t, MM_SCALE), (tx, by))
+            d.rectangle([tx - 1, by - 1, tx + c, by + c], outline=TILE_BD)
+            tx += c + 4
+        if it["sub"]:
+            d.text((x + 10, by + c + 3), it["sub"], font=F_ID, fill=IDCLR)
         return
     if it["kind"] == "scene":
         h = len(it["cells"]); ww = max(len(r) for r in it["cells"])
@@ -361,6 +387,16 @@ SECTIONS = [
     strip("Nuclear reactor swirl (NUCLEARSWIRL)", 952, 955, cols=4,
           note="plotted each tick at reactor+(0,1); query = 'Nuclear Power Plant'"),
     strip("Unused / blank", 956, 958, note="956-958 reserved blank tiles"),
+ ]),
+ ("Minimap tile colors  —  map overview (draw_minimap_base)", [
+    subhead("Each tile id-range dithers to one game_palette colour; all built tiles collapse to grey"),
+    mmcolor("Open land", 6, [0], "id 0 · palette 6 (0x431)"),
+    mmcolor("Deep water / channel", 9, [4], "id 4 · palette 9 (0x227)"),
+    mmcolor("River & shore", 1, [2, 10], "id 1-20 · palette 1 (0x005)"),
+    mmcolor("Forest & park", 2, [28, 37], "id 21-39 · palette 2 (0x050)"),
+    mmcolor("Grass (park variants)", 10, [42], "id 40-43 · palette 10 (0x272)"),
+    mmcolor("Rubble / flood / fire", 8, [44, 50, 56], "id 44-63 · palette 8 (0x222) — disasters lose colour"),
+    mmcolor("Built-up (all one grey)", 7, [66, 265, 436, 625], "id >=64 · palette 7 (0x555) — road/R/C/I not distinguished"),
  ]),
 ]
 
