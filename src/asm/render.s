@@ -481,3 +481,91 @@ Lb_next:
 	dbf	%d0,Lb_col
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
+
+; ---- draw_map_tile @ 0x3b8d0 (226 bytes) ----
+	.globl	draw_map_tile
+	| draw_map_tile(short *rect, short x, short y): blit a rect of 16x16 tiles from g_tile_images
+	| into the g_map_offscreen buffer at pixel (x,y).  a0 = destination scanline base; a1 walks
+	| the live map via map_col_ptrs[col][row].  Each tile's 8 rows are written 4-plane-interleaved
+	| with movep.l (0x80 apart, +0x400 per tile row).  Animated tiles (bit 10) draw their current
+	| id; a powered special (bit 15, id forced to 0x33b) blinks with g_cursor_box_blink.
+draw_map_tile:
+	movea.l	4(%a7),%a2		| a2 -> rect {col,row,w,h}
+	move.w	8(%a7),%d0		| d0 = x pixel
+	moveq	#0,%d1
+	move.w	0xa(%a7),%d1		| d1 = y pixel
+	movem.l	%d3-%d7/%a3-%a6,-(%a7)
+	movea.l	#g_map_offscreen,%a0
+	asl.w	#3,%d1
+	asl.w	#7,%d1			| y * 1024 (bytes per tile row)
+	adda.l	%d1,%a0
+	move.l	#0x70001,%d5		| 16px-group stride selector
+	move.w	%d0,%d1
+	.word	0xc23c, 0x00fe		| and.b #0xfe,%d1   (immediate-EA form)
+	lsl.w	#2,%d1			| (x & ~1) * 4
+	.word	0xc07c, 0x0001		| and.w #1,%d0
+	beq.s	Ldmt_even
+	addq.w	#1,%d1
+	swap	%d5
+Ldmt_even:
+	adda.l	%d1,%a0			| a0 = first destination pixel
+	movea.l	#map_col_ptrs,%a1
+	move.w	(%a2)+,%d0		| col
+	lsl.w	#2,%d0
+	movea.l	(0,%a1,%d0.w),%a1	| a1 = map column
+	move.w	(%a2)+,%d0		| row
+	add.w	%d0,%d0
+	lea	(0,%a1,%d0.w),%a1	| a1 = &map[col][row]
+	move.w	(%a2)+,%d1		| w
+	subq.w	#1,%d1
+	move.w	(%a2),%d2		| h
+	subq.w	#1,%d2
+	move.w	#0x3ff,%d3		| tile-id mask
+	moveq	#0xa,%d4		| bit 10 = animated
+	move.w	g_cursor_box_blink,%d6
+	movea.l	#g_tile_images,%a2
+	movea.l	#0x400,%a3		| +0x400 = next tile row in the offscreen
+Ldmt_yloop:
+	move.w	%d2,%d7			| d7 = column counter
+	movea.l	%a0,%a4			| a4 = dest cursor
+	movea.l	%a1,%a5			| a5 = map cursor
+Ldmt_xloop:
+	move.w	(%a5)+,%d0		| d0 = tile
+	btst	%d4,%d0			| animated?
+	bne.s	Ldmt_anim
+Ldmt_plot:
+	and.w	%d3,%d0			| tile id
+	lsl.w	#5,%d0			| * 32 bytes
+	lea	(0,%a2,%d0.w),%a6	| a6 = &tile image
+	move.l	(%a6)+,%d0
+	movep.l	%d0,0(%a4)		| plane-interleaved row 0
+	move.l	(%a6)+,%d0
+	movep.l	%d0,0x80(%a4)
+	move.l	(%a6)+,%d0
+	movep.l	%d0,0x100(%a4)
+	move.l	(%a6)+,%d0
+	movep.l	%d0,0x180(%a4)
+	move.l	(%a6)+,%d0
+	movep.l	%d0,0x200(%a4)
+	move.l	(%a6)+,%d0
+	movep.l	%d0,0x280(%a4)
+	move.l	(%a6)+,%d0
+	movep.l	%d0,0x300(%a4)
+	move.l	(%a6),%d0
+	movep.l	%d0,0x380(%a4)
+	adda.l	%a3,%a4			| next tile across
+	dbf	%d7,Ldmt_xloop
+	lea	0xc8(%a1),%a1		| next map row (+200)
+	lea	(0,%a0,%d5.w),%a0	| next offscreen 16px group
+	swap	%d5
+	dbf	%d1,Ldmt_yloop
+	clr.w	g_view_box_drawn
+	movem.l	(%a7)+,%d3-%d7/%a3-%a6
+	rts
+Ldmt_anim:
+	btst	#0xf,%d0			| powered special?
+	bne.s	Ldmt_plot
+	tst.w	%d6			| blink on?
+	beq.s	Ldmt_plot
+	move.w	#0x33b,%d0		| force the blink tile
+	bra.s	Ldmt_plot
