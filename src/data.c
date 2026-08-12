@@ -639,7 +639,7 @@ short drive_dest_tile_hi[3] = {
     816, 698, 423
 };
 
-short g_rng_state[5] = {
+short g_mapgen_rng[5] = {
     1018, 4521, 202, 419, 3     /* sim_rand's 4-tap additive state; [0] = terrain reseed slot */
 };
 
@@ -692,10 +692,10 @@ short small_river_pattern[36] = {
 
 long gfloat_ext_market = -2147483581;
 
-short g_rand_accum = 1018;     /* 0x580ce - Rand/mixrand's running-sum accumulator (one word
+short g_sim_rng_accum = 1018;     /* 0x580ce - Rand/mixrand's running-sum accumulator (one word
                                   below the state; fed back as the 6th tap each call) */
 
-short g_rand_state[6] = {      /* 0x580d0 - Rand/mixrand's 6-word additive state */
+short g_sim_rng[6] = {      /* 0x580d0 - Rand/mixrand's 6-word additive state */
     4521, 202, -419, 3, -25688, 468
 };
 

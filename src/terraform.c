@@ -202,8 +202,10 @@ void set_river_start()
     g_gen_y = g_river_start_y;
 }
 
-/* The global simulation RNG: a four-tap additive (lagged-Fibonacci) generator over the five
-   words of g_rng_state.  Each call sums the four live taps (word arithmetic, so mod 2^16),
+/* The map-generation RNG (sim_rand): a four-tap additive (lagged-Fibonacci) generator over the
+   five words of g_mapgen_rng - it drives terrain generation only (rivers/lakes/trees), and is
+   distinct from the simulation RNG g_sim_rng that Rand/mixrand use.  Each call sums the four
+   live taps (word arithmetic, so mod 2^16),
    shifts the state up one slot, and drops the sum into slot 0 (also the seed slot poked by
    generate_terrain); the low 15 bits of that sum are then scaled to an integer in the closed
    range 0..range.  The original returns the divide's remainder in the high word of D0 too,
@@ -216,10 +218,10 @@ short range;
     short  divisor, result;
 
     for (i = 3; i >= 0; i--) {                     /* sum taps 0..3, shifting each up a slot */
-        sum += g_rng_state[i];
-        g_rng_state[i + 1] = g_rng_state[i];
+        sum += g_mapgen_rng[i];
+        g_mapgen_rng[i + 1] = g_mapgen_rng[i];
     }
-    g_rng_state[0] = sum;
+    g_mapgen_rng[0] = sum;
 
     divisor = 0x7fff / (range + 1);
     result  = (short)(sum & 0x7fff) / divisor;
@@ -306,7 +308,7 @@ void make_island()
    system, lakes, and trees.  Seeds the terrain RNG from the VBL tick counter. */
 void generate_terrain()
 {
-    g_rng_state[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
+    g_mapgen_rng[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
     if (sim_rand(10) == 0) {
         make_island();
     } else {

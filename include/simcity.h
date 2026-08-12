@@ -211,7 +211,7 @@ extern short perimeter_dx[12];   /* 0x00057f1a */
 extern short perimeter_dy[12];   /* 0x00057f32 */
 extern short drive_dest_tile_lo[3];   /* 0x00057f4a */
 extern short drive_dest_tile_hi[3];   /* 0x00057f50 */
-extern short g_rng_state[5];   /* 0x00057f56 - sim_rand additive-RNG state; [0] = terrain reseed */
+extern short g_mapgen_rng[5];   /* 0x00057f56 - map-generation RNG state (sim_rand; terrain gen only); [0] = VBL reseed */
 extern short river_smooth_dx[4];   /* 0x00057f60 */
 extern short river_smooth_dy[4];   /* 0x00057f68 */
 extern TILE_TYPE river_edge_table[16];   /* 0x00057f70 */
@@ -223,8 +223,8 @@ extern short river_move_dy[8];   /* 0x00057fd0 */
 extern short big_river_pattern[81];   /* 0x00057fe0 */
 extern short small_river_pattern[36];   /* 0x00058082 */
 extern long gfloat_ext_market;   /* 0x000580ca */
-extern short g_rand_accum;   /* 0x000580ce - Rand/mixrand running-sum accumulator */
-extern short g_rand_state[6];   /* 0x000580d0 - Rand/mixrand 6-word additive state */
+extern short g_sim_rng_accum;   /* 0x000580ce - simulation RNG accumulator (Rand/mixrand) */
+extern short g_sim_rng[6];   /* 0x000580d0 - simulation RNG state (Rand/mixrand; zones/disasters/sprites) */
 extern short smoke_valid[8];   /* 0x000580dc */
 extern short smoke_cell1_dx[8];   /* 0x000580ec */
 extern short smoke_cell1_dy[8];   /* 0x000580fc */
