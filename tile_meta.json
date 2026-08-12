@@ -141,6 +141,8 @@
 "949": "VBRDG1",
 "950": "VBRDG2",
 "951": "VBRDG3",
+"952": "MISC_ANIM",
+"956": "UNUSED_TILE",
 "959": "LASTTILE"
 },
 "bounds": [
