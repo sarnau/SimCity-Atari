@@ -68,7 +68,7 @@ ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s $(ASMDIR)/render.s
 PRG = SIMCITY.PRG
 
 # ---- rules -------------------------------------------------------------------
-.PHONY: all check verify-asm asm functions architecture datamodel docs clean
+.PHONY: all check verify-asm asm functions architecture datamodel docs link clean
 
 # Default: run the asm byte-exact verification (the one build step that runs on the host).
 asm: verify-asm
@@ -92,6 +92,12 @@ architecture:
 datamodel:
 	$(PY) recon/gen_datamodel.py
 docs: functions architecture datamodel
+
+# EXPERIMENTAL: compile+assemble the C/data modules to Sozobon .o and attempt a link into
+# a runnable SIMCITY.PRG (dLibs crt0 + libraries) under stemu.  Work in progress - see
+# docs/RUNNABLE-BUILD.md for the current status (data.c split + hand-asm objects still needed).
+link:
+	tools/stemu/link.sh
 
 # Intended final link (Sozobon).  NOT wired: Sozobon .o and ELF .o cannot be mixed,
 # and the asm listings are position-dependent - see the header note.
