@@ -92,7 +92,7 @@ extern byte g_fsel_scratch[74];   /* 0x0004328a */
 extern ushort title_screen_pixels[20480];   /* 0x00043b84 */
 extern ushort selec_pixel_sce[20480];   /* 0x0004dc24 */
 extern ushort blit_edge_mask_left[16];   /* 0x00057da4 */
-extern ushort blit_edge_mask_right[16];   /* 0x00057dc4 */
+extern ushort edge_mask_right_blit[16];   /* 0x00057dc4 */
 extern GRECT g_rect_screen;   /* 0x00057e00 */
 extern SIM_SPEED g_sim_speed;   /* 0x00057e64 */
 extern long gfloat_ext_market;   /* 0x000580ca */
@@ -348,7 +348,7 @@ extern short g_flood_timer;   /* 0x0007502e */
 extern BOOL g_disabled_disasters;   /* 0x00075030 */
 extern PROTECT_STATE failed_flag_protect;   /* 0x00075032 */
 extern BOOL  g_earthquake_shake;   /* 0x00075034 */
-extern short g_center_x_city;   /* 0x00075036 */
+extern short g_x_city_center;   /* 0x00075036 */
 extern short g_x_message;   /* 0x00075038 */
 extern short g_cit2_y;   /* 0x0007503a */
 extern short g_y_message;   /* 0x0007503c */
@@ -583,14 +583,14 @@ int calc_unemployment();   /* 0x366d2 */
 int get_fire_rate();   /* 0x3675e */
 void calc_2_score();   /* 0x36788 */
 void eval_vote();   /* 0x36b20 */
-void police_effect_smooth();   /* 0x36b62 */
+void effect_smooth_police();   /* 0x36b62 */
 void growth_rate_scan();   /* 0x36b92 */
 int get_t2_population();   /* 0x36cea */
 void landvalue_scan_pollution();   /* 0x36d44 */
 short tile_pollution_get();   /* 0x37006 */
 int dist_to_center();   /* 0x3706e */
 void crime_scan();   /* 0x370dc */
-void pollution_map_smooth();   /* 0x371e4 */
+void map_smooth_pollution();   /* 0x371e4 */
 void smooth_map();   /* 0x372c8 */
 void map2_smooth();   /* 0x373a8 */
 void coverage_map_smooth();   /* 0x37488 */
@@ -630,7 +630,7 @@ BOOL is_commercial_tile();   /* 0x38884 */
 BOOL is_industrial_tile();   /* 0x388a2 */
 short updat6_power();   /* 0x388c0 */
 void density_scan_pop();   /* 0x38910 */
-void power_stack_push();   /* 0x38afc */
+void stack_push_power();   /* 0x38afc */
 void set_power_bit();   /* 0x38b30 */
 short check_power();   /* 0x38b5c */
 short get_power_bit();   /* 0x38baa */
@@ -673,7 +673,7 @@ void init_rci_demand();   /* 0x39ee4 */
 void calc_demand_fraction();   /* 0x39f0c */
 void calc_rci_percent();   /* 0x39f5a */
 void rci_bar_fractions_calc();   /* 0x39faa */
-void budget_row_update();   /* 0x39fe2 */
+void row_update_budget();   /* 0x39fe2 */
 void draw_budget_balance();   /* 0x3a084 */
 void setup_budget_dialog();   /* 0x3a11c */
 void calc_budget_funding();   /* 0x3a27a */
@@ -933,7 +933,7 @@ float fp_mul();   /* 0x43a86 */
 #endif
 extern BOOL g_cursor_box_blink;   /* referenced from hand-asm - must stay global */
 extern byte * g_draw_dst_base;   /* referenced from hand-asm - must stay global */
-extern long g_draw_row_bytes;   /* referenced from hand-asm - must stay global */
-extern short g_draw_row_shift;   /* referenced from hand-asm - must stay global */
+extern long g_row_bytes_draw;   /* referenced from hand-asm - must stay global */
+extern short g_row_shift_draw;   /* referenced from hand-asm - must stay global */
 extern short g_mapgen_rng[5];   /* referenced from hand-asm - must stay global */
 extern short g_sprite_rng[7];   /* referenced from hand-asm - must stay global */

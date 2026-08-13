@@ -26,7 +26,7 @@ void make_earthquake()
 
     g_earthquake_shake = 1;
     send_message(MSG_EARTHQUAKE);
-    g_x_message = g_center_x_city;
+    g_x_message = g_x_city_center;
     g_y_message = g_cit2_y;
 
     count = sim_rand(700) + 300;

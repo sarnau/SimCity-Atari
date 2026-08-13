@@ -177,7 +177,7 @@ void do_sim_init()
     g_census_changed = 1;
     crime_scan();
     growth_rate_scan();
-    police_effect_smooth();
+    effect_smooth_police();
     for (i = 0; i < 11; i++)
         g_new_map_flags[i] = 1;
     total_pop_census = 1;
@@ -287,7 +287,7 @@ void sim_task()
         if (sim_reinit_request != SIM_NONE) continue;
         if (frame % growth_scan_period[speed] == 0) { growth_rate_scan(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
-        if (frame % police_scan_period[speed] == 0) { police_effect_smooth(); task_yield(0); }
+        if (frame % police_scan_period[speed] == 0) { effect_smooth_police(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
 
         do_disasters();

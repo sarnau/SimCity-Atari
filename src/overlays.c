@@ -33,7 +33,7 @@ void polic_map_smo()
 
 /* Box-smooth the 30x25 terrain/pollution scratch map: each cell becomes (self + neighbour
    average/4) / 2, reading terrain_mem_ptrs and writing g_terrain_ptrs. */
-void pollution_map_smooth()
+void map_smooth_pollution()
 {
     byte *src = terrain_mem_ptrs[0];
     byte *dst = g_terrain_ptrs[0];
@@ -164,7 +164,7 @@ void calc_com_rate()
     for (x = 0; x < 15; x++) {
         if ((x & 7) == 7) task_yield(0);
         for (y = 0; y < 13; y++) {
-            int dist = g_center_x_city - x;
+            int dist = g_x_city_center - x;
             int rate;
 
             if (dist < 0) dist = -dist;
@@ -179,7 +179,7 @@ void calc_com_rate()
 
 /* Spread the fire coverage (coverage_map_smooth x3) into the fire-map view for the minimap.
    (Named "police" but operates on the fire map - historical.) */
-void police_effect_smooth()
+void effect_smooth_police()
 {
     coverage_map_smooth();
     coverage_map_smooth();

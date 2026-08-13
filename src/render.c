@@ -90,8 +90,8 @@ long row_bytes;
 {
 
     g_draw_dst_base  = src;
-    g_draw_row_shift = row_shift;
-    g_draw_row_bytes = row_bytes;
+    g_row_shift_draw = row_shift;
+    g_row_bytes_draw = row_bytes;
 }
 
 /* Wipe the 128x80 four-plane graph bitmap to its empty background.  Each 8-byte group is

@@ -74,13 +74,13 @@ void growth_rate_scan()
     calc_com_rate();
 
     if (count == 0) {                                         /* no development: map centre */
-        g_center_x_city = 60;
+        g_x_city_center = 60;
         g_cit2_y = 50;
     } else {
-        g_center_x_city = (short)(sum_x / count);            /* mean zone position */
+        g_x_city_center = (short)(sum_x / count);            /* mean zone position */
         g_cit2_y = (short)(sum_y / count);
     }
-    g_center_x = g_center_x_city >> 1;
+    g_center_x = g_x_city_center >> 1;
     g_y_center = g_cit2_y >> 1;
     g_new_map_flags[3] = 1;                                   /* pop-density minimap dirty */
 }
@@ -162,7 +162,7 @@ void landvalue_scan_pollution()
         g_pol3_average = poll_count ? (short)(poll_sum / poll_count) : 0;
     }
 
-    pollution_map_smooth();                                  /* smooth terrain scratch -> g_terrain */
+    map_smooth_pollution();                                  /* smooth terrain scratch -> g_terrain */
     g_new_map_flags[5] = 1;                                  /* pollution + land-value minimaps dirty */
     g_new_map_flags[7] = 1;
 }
@@ -417,7 +417,7 @@ void map_scan()
 }
 
 /* Push the current scan position onto the power-flood stack (bounded). */
-void power_stack_push()
+void stack_push_power()
 {
     if (stack_num_power < 2998) {
         stack_num_power++;

@@ -77,7 +77,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     } else if (cur_tile == POWERPLANT) {
         coal_plant_count++;
         if ((sim_clock & 0xf) == 0) draw_zone_area(POWERPLANT, 4);
-        power_stack_push();                              /* seed the power flood */
+        stack_push_power();                              /* seed the power flood */
         special_anim_tiles_draw(sim_x, sim_y);
 
     } else if (cur_tile == FIRESTATION) {
@@ -114,7 +114,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
         } else {
             nuclear_plant_count++;
             if ((sim_clock & 7) == 0) draw_zone_area(NUCLEAR, 4);
-            power_stack_push();
+            stack_push_power();
             map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
         }
     }

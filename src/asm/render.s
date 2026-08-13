@@ -1036,7 +1036,7 @@ Lbm_next:
 	.globl	blit_bitmap
 	| blit_bitmap(short **src, short *dst, short *rect): 4-plane masked BitBlt from an offscreen
 	| bitmap to g_screen_base.  Handles a left partial column (blit_edge_mask_left), a right
-	| partial column (blit_edge_mask_right), and the middle full columns.  For an aligned middle
+	| partial column (edge_mask_right_blit), and the middle full columns.  For an aligned middle
 	| run it dispatches through a 17-entry jump table (Lbb_jtab) to one of 16 unrolled move.l
 	| copy loops (Lbb_w0..w15) sized by width; wide runs use the 16px/24px movep.l paths.
 blit_bitmap:
@@ -1142,7 +1142,7 @@ Lbb_mid:
 	.word	0xc67c, 0x0007		| and.w #0x7,%d3
 	beq.s	Lbb_mid2
 	asl.w	#2,%d3
-	movea.l	#blit_edge_mask_right,%a0
+	movea.l	#edge_mask_right_blit,%a0
 	move.l	(0,%a0,%d3.w),%d5
 	move.w	2(%a1),%d4
 	subq.w	#1,%d4
@@ -1200,7 +1200,7 @@ Lbb_rt:
 	add.w	%d4,%d0
 	subq.w	#1,%d0
 	asl.w	#2,%d0
-	movea.l	#blit_edge_mask_right,%a0
+	movea.l	#edge_mask_right_blit,%a0
 	and.l	(0,%a0,%d0.w),%d5
 	subq.w	#1,%d1
 	move.l	%d5,%d0
@@ -1470,14 +1470,14 @@ draw_line:
 Ldl_1:
 	movea.l	g_draw_dst_base,%a0
 	move.w	%d3,%d4
-	move.w	g_draw_row_shift,%d5
+	move.w	g_row_shift_draw,%d5
 	lsl.w	%d5,%d4			| y << row_shift
 	move.w	%d2,%d5
 	.word	0xca3c, 0x00f0		| and.b #-0x10,%d5   (immediate-EA form)
 	asr.w	#1,%d5
 	add.w	%d4,%d5
 	lea	(0,%a0,%d5.w),%a0	| a0 = start word
-	movea.l	g_draw_row_bytes,%a1
+	movea.l	g_row_bytes_draw,%a1
 	move.w	0x10(%a6),%d4		| color
 	asl.w	#3,%d4			| * 8 bytes
 	movea.l	#line_color_planes,%a2

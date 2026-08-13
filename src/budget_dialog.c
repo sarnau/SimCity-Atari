@@ -11,7 +11,7 @@
 #include "../include/simcity.h"
 
 /* Fill one department row: the $ allocation (skipped for the tax row) and the % field. */
-void budget_row_update(row, redraw)
+void row_update_budget(row, redraw)
 int row;
 BOOL redraw;
 {
@@ -86,7 +86,7 @@ short arrow;
                     draw_budget_balance(YES);
                 }
             }
-            budget_row_update(row, YES);
+            row_update_budget(row, YES);
         }
         ev = evnt_multi(MU_TIMER | MU_M1 | MU_BUTTON, 1, 1, 0,
                         1, rect.g_x, rect.g_y, rect.g_w, rect.g_h,   /* M1: leaving the arrow */
@@ -118,7 +118,7 @@ void *arg;
     format_dollars(get_spec_obj(g_budget_tree, 0x2a), row_fire_budget.cost,   10, 1);     /* fire cost      */
     draw_budget_balance(0);
     for (row = 0; row < 4; row++)
-        budget_row_update(row, 0);
+        row_update_budget(row, 0);
 
     run_window_dialog(g_budget_tree, 0x3c, arg, 7);         /* 60s auto-close timeout */
     (void)mode;
