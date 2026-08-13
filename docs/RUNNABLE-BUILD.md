@@ -221,14 +221,35 @@ as `make verify-asm`.)
      negative coord slipped through and indexed `map_col_ptrs[negative]` → wild pointer. Fixed by making
      the params `unsigned int` (restores `lsr`+`bcc`, verified against the original's disassembly).
 
-   **Milestone:** the reconstruction now **runs its simulation without crashing**: it boots, initialises
-   GEM, the cooperative scheduler switches into and runs the game tasks (`main_task`, `sim_task`, the
-   sprite/sound drivers), the VBL tick + YM2149 sound driver fire every frame, and `main_task` settles
-   into its `evnt_multi` input wait — no fault-class exception anywhere in program space (from earlier
-   dying in `create_window`, then idle-spinning an empty scheduler). Remaining: it does not yet render a
-   SimCity screen (the GEM desktop shows through — the title/edit UI isn't drawing, or the flow is parked
-   at an input-gated step such as the title screen / copy-protection). That render/flow gap is the next
-   thread; every step stays observable, reproducible, and mappable (`recon/mapcrash.py`).
+   - *Only `refresh_window2_task` ever ran; `main_task`/`sim_task` starved* (GEM desktop showed
+     through — no title screen). The scheduler + every call into it were validated **identical to
+     Ghidra** (decompile-level compare of all 13 scheduler functions + `main`'s create sequence, plus
+     a disassembly check of the compiled scan loop), so the logic was faithful — the corruption was
+     **data↔data 8-char symbol merges**, the class the mangler deliberately skipped as "latent":
+       - `_task_st`: `task_stack_top`+`task_stack_limit` merged into ONE cell — `task_init`'s second
+         write clobbers the first, so all task stacks were carved down from `_break`, **on top of the
+         live heap** (runtime dump showed `task_stack_top=0x6df86` = just past BSS = the break).
+       - `_g_curre`: `g_current_task` (the scheduler's current-TCB pointer!) merged with
+         `g_current_notice`/`g_current_tool`.
+       - `_g_windo`: `g_window_table` (the WINDOW[4] table) merged with `g_window0_tree`/`g_windows`.
+       - `_g_task_` (`g_task_quit`), `_g_main_` (`g_main_task_id`↔`g_main_win_title`), `_g_sim_r`
+         (`g_sim_rng`↔`g_sim_reset_flag`), and ~90 more groups.
+     The runtime resume trace read `[slot 0, slot 3, slot 0]` then nothing: refresh entered, made its
+     one `task_yield(0)` (re-parking into freed slot 0), was resumed once more, then wedged in
+     AES/window code on its heap-overlapping stack — never yielding again. Fixed by extending
+     `mangle_syms.py` to de-collide data groups too. Sozobon LD's symbol table caps the link at
+     ~265 mangled names (empirically: 261 links, 267 overflows), so `DATA_GROUP_BUDGET = 15` groups
+     are de-collided, hand-curated in `_CRITICAL_GROUPS` for the boot→title path (task stacks,
+     current-task ptr, window table, quit flag, task ids, sim RNG, titles/trees, dialog state, blit
+     base, cursor box, city/census, clip, event mouse). ~96 data groups remain merged — latent bugs
+     to revisit if symptoms match (or if LD's table can be enlarged).
+
+   **Milestone:** the reconstruction now **boots to the title screen**: GEM init, all four game tasks
+   *run* (`g_main_task_id=1`, `g_sim_task_id=2` verified at runtime), the VBL tick + sound driver fire
+   every frame, `main_task` reaches `run_title_screen()` — the title palette is set, the fullscreen
+   window is up, and it waits in `form_do` for a mouse click (headless `shot` mode has no input, so it
+   correctly waits forever). No fault-class exception anywhere. Next: drive mouse input through the
+   title screen (New City) and see the map view draw.
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.

@@ -45,23 +45,65 @@ def _collect():
                 callable_.add(m.group(1).lstrip('_'))
     return callable_, callable_ | data
 
+# How many data<->data collision GROUPS to de-collide, in priority order (None = all).
+# Sozobon LD has a fixed symbol-table capacity: de-colliding everything overflows it, so this
+# budget is tuned to the largest value that still links (see docs/RUNNABLE-BUILD.md).
+DATA_GROUP_BUDGET = 15
+
+# Data groups whose merge is KNOWN to corrupt live state get de-collided first, by explicit
+# key (the budget is tiny, so the order is hand-curated for the boot->title-screen path):
+#   _task_st  task_stack_top+limit merged -> task stacks carved from _break, ON TOP OF THE HEAP
+#   _g_curre  g_current_task (the scheduler's current-TCB pointer!) merged with notice/tool
+#   _g_task_  g_task_quit merged with g_task_old_vbl/conterm (scheduler exit flag)
+#   _g_main_  g_main_task_id merged with g_main_win_title
+#   _g_sim_r  g_sim_rng (asm-updated RNG state) merged with g_sim_reset_flag
+#   _g_windo  g_window_table (the WINDOW[4] table refresh walks!) merged with window0_tree
+#   the rest: window titles/trees, title dialog state, blit base, cursor box, city/census, clip
+_CRITICAL_GROUPS = ('_task_st', '_g_curre', '_g_task_', '_g_main_', '_g_sim_r', '_g_windo',
+                    '_g_win2_', '_graph_w', '_g_dialo', '_g_draw_', '_g_curso', '_g_city_',
+                    '_g_censu', '_g_clip_', '_g_ev_mo')
+_PRIORITY_PREFIXES = ('_task_', '_g_', '_gl_', '_wind', '_win_', '_sim_', '_snd', '_sound',
+                      '_blit', '_plane', '_map_', '_dlg', '_tree', '_menu')
+
 def build_map():
     """{full name -> unique <=8-char mangled name}.  Deterministic.
 
-    Sozobon LD also has a fixed symbol-table capacity, so de-colliding *every* symbol overflows it.
-    We only disambiguate collision groups that contain a CALLABLE symbol - those misdirect calls
-    (the fatal `sound_stop` recursion class).  Pure data<->data collisions stay merged (a latent
-    wrong-address bug, but not a crash) to stay under the table limit."""
+    Two classes of 8-char collision, both real bugs:
+      callable groups - a merged function symbol MISDIRECTS CALLS (the sound_stop recursion);
+      data groups     - merged globals SHARE STORAGE (task_stack_top/limit merged = task stacks
+                        carved from the heap; g_main_task_id merged with g_main_win_title; ...).
+    All callable groups are de-collided; data groups are de-collided in priority order up to
+    DATA_GROUP_BUDGET (LD's symbol table caps how many extra distinct names the link can hold).
+    Callers must use the default configuration so gen_atari_build.py (C) and link.sh (asm)
+    produce the SAME map."""
     from collections import defaultdict
     callable_, allsym = _collect()
     groups = defaultdict(list)
     for n in allsym:
         groups[('_' + n)[:8]].append(n)        # linker key: '_'+name truncated to 8 chars
     mp, n = {}, 0
+    data_groups = []
     for key in sorted(groups):
         names = sorted(groups[key])
-        if len(names) < 2 or not any(x in callable_ for x in names):
-            continue                            # unique already, or a benign data<->data collision
+        if len(names) < 2:
+            continue                            # unique already
+        if any(x in callable_ for x in names):
+            for nm in names[1:]:                # keep names[0]; rename the rest
+                mp[nm] = "Q%03x" % n; n += 1
+        else:
+            data_groups.append((key, names))
+    # data<->data groups: known-critical prefixes first, then the rest, up to the budget
+    def prio(item):
+        key, _ = item
+        if key in _CRITICAL_GROUPS:
+            return (0, _CRITICAL_GROUPS.index(key), key)
+        for i, p in enumerate(_PRIORITY_PREFIXES):
+            if key.startswith(p):
+                return (1, i, key)
+        return (2, 0, key)
+    data_groups.sort(key=prio)
+    budget = len(data_groups) if DATA_GROUP_BUDGET is None else DATA_GROUP_BUDGET
+    for key, names in data_groups[:budget]:
         for nm in names[1:]:                    # keep names[0]; rename the rest
             mp[nm] = "Q%03x" % n; n += 1
     return mp
