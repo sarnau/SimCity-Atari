@@ -121,16 +121,37 @@ hex→decimal; CRLF). `render.s` (all 12 tile/minimap/blit/line primitives, 8.5 
 position-dependent references. `connect.s` (the tile-connection/zone-fix logic, 4 KB `.o`) had one
 small wrinkle: three `bcs <func>-2` branches to a neighbour's bare `rts` tail — redirected to a shared
 `asm_ret_shim` (`rts`), robust against JAS branch auto-sizing where a `symbol+offset` would not be.
-The remaining `sound.s` is still a `--stub-rest` link-stub (`clr.w d0 / rts`); a **real** port faces
-two obstacles beyond syntax:
+The remaining **`sound.s`** is still a `--stub-rest` link-stub (`clr.w d0 / rts`), and a detailed
+investigation established that it is a genuinely different class of problem from the other five —
+it cannot be translated-and-linked, it needs a **byte-layout-exact reconstruction** of the whole
+`0x42026..0x42ca0` region (3194 bytes):
 
-- **position-dependent references** — PC-relative loads with fixed displacements
-  (`lea -0x69c(pc),a3` for the sound driver's data base), valid only at the original load addresses.
-  Each must become a **symbolic** reference the linker relocates (needs PC-tracking + the Ghidra
-  symbol at the target; synthetic symbols where a target lands mid-array).
-- **unsourced embedded data** — e.g. the sound driver's state table at `0x42026` (reached by
-  `lea -0x69c(pc),a3`) sits ~1.4 KB *before* its code and is captured in **no** source file yet; a
-  correct port must extract it and place it so the module's internal PC-relative refs stay valid.
+- **The driver addresses its own interleaved state by fixed offsets from `a3`.** `sound_player` does
+  `lea -0x69c(pc),a3` → `a3` = `0x42026`, then reads/writes state as `off(a3)` — and that state is
+  scattered *between* the code (`snd_tempo` @0x426bc, the psg shadows @0x428da, …) plus a ~1.4 KB
+  blob at 0x42026, all in **no** source file. Because the offsets are baked into the instructions,
+  every byte of the region must sit at its exact original offset, so a3-relative *and* the 96
+  PC-relative refs (`move.b N(pc),off(a3)`) still land correctly. There is no symbolic escape: `off(a3)`
+  is inherent to the encoding. So the requirement is byte-exact layout, not just relocatable syntax.
+- **JAS defeats byte-exactness.** JAS *does* accept PC-relative addressing (`487(pc)`, `_lbl(pc)`) and
+  symbol+offset branches, but it **re-encodes to its own sizes**: an internal `jsr _local` becomes a
+  4-byte PC-relative call where the original used a 6-byte absolute `jsr 0xADDR.l`, and branches get
+  auto-sized. A prototype that emitted the region as translated-code + `dc.b` data got only 7 of 17
+  functions onto their exact offsets even after forcing `jsr` absolute (`dc.w 0x4eb9`/`dc.l sym`);
+  the rest drifted ±2/±4 from other re-encodings. Fighting the optimizer instruction-by-instruction
+  is a losing game.
+- **The region is not cleanly code-vs-data.** The bytes *before* the code (0x42026-0x425ac) are not
+  pure data — they include real instructions (e.g. `jsr 0x319e6` / `jsr 0x31a44` at 0x4213a/0x4214e),
+  so a `dc.b` blob can't be split by eye; byte-scanning for reference sites gives data false positives.
+
+**The viable path** (a future focused effort): a **verbatim-`dc.b` whole-region blob** — guaranteed
+byte-exact because `dc.b` is never optimized — with entry-point labels, and reference patches driven
+by the **real Ghidra disassembly** (not byte-scanning): rewrite each internal `jsr`/`jmp` and each
+external absolute ref (only `g_sound_enabled` @0x5951e, plus the fixed hardware regs which need no
+patch) as `dc.w opcode` + `dc.l symbol`. Internal branches and PC-relative reads stay verbatim (they
+encode relative displacements, preserved). The unsourced `play_sound` helper (0x4264e, a Super()
+wrapper round `sound_load_dispatch`) is part of the blob. sound is non-essential (the game boots
+silently without it), which is why it is the last item.
 
 ## Remaining steps to a running binary
 
