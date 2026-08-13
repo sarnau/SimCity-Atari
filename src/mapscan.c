@@ -16,7 +16,7 @@
 /* Dispatch one zone-centre tile to its handler, after updating the power counters. */
 void process_map_tile()
 {
-    short powered;
+    short powered;              /* truthy power bit from check_power(), not 0/1 - test != 0 only */
 
     g_total_zone_count++;
     powered = update_tile_power();
@@ -425,7 +425,13 @@ void set_power_bit()
     g_power_map[sim_y * 8 + (sim_x >> 4)] |= 1 << (sim_x & 0xf);
 }
 
-/* Is the current tile powered?  Power plants always are; otherwise test the g_power_map bit. */
+/* Is the current tile powered?  Power plants always are; otherwise test the g_power_map bit.
+   WARNING: the result is a TRUTHY value, not a canonical 0/1.  For a normal tile it is the raw
+   masked power bit `g_power_map[i] & (1 << (sim_x & 0xf))` - a single set bit up to 0x8000 (it is
+   1 only for the power-plant special case).  It flows verbatim through update_tile_power() into
+   the `powered` parameter of do_road_tile/do_commercial/do_industrial/do_special_zone.  Test it
+   zero/non-zero only; NEVER compare it `== YES`/`== 1` (that would fail on most powered tiles).
+   This is why `powered` is typed `int`/`short`, not BOOL. */
 short check_power()
 {
     int idx;

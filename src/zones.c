@@ -49,7 +49,7 @@ TILE_TYPE tile;
 /* Residential zone (DoResidential; the misnamed do_road_tile - roads are handled by
    do_road in map_scan).  Adds population, sends residents commuting, grows/shrinks. */
 void do_road_tile(powered)
-int powered;
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
     int pop, score;
     short traffic;
@@ -82,7 +82,7 @@ int powered;
 /* Commercial zone (DoCommercial).  Adds population, generates shopper traffic,
    grows/shrinks on the commercial demand valve. */
 void do_commercial(powered)
-int powered;
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
     short value = com_pop_level(cur_tile);
     short traffic;
@@ -112,7 +112,7 @@ int powered;
 /* Industrial zone (DoIndustrial).  Animates the smokestacks, adds population, generates
    freight traffic, grows/shrinks on the industrial demand valve. */
 void do_industrial(powered)
-int powered;
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
     short value, traffic;
     int score;

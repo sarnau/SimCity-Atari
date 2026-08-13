@@ -50,7 +50,7 @@ TILE_TYPE tile;
 /* Per-tick handler for the tile at the centre of a special zone (cur_tile is its type,
    powered says whether it has power). */
 void do_special_zone(powered)
-int powered;
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
     short effect;
 
