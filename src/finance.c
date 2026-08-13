@@ -84,8 +84,6 @@ void calc_budget_funding(show_dialog, msg)
 int show_dialog;
 void *msg;
 {
-    static BUDGET_ROW row_tax_budget    = { 12,  5, 0, 20, 0 };
-
     short auto_ok = g_aut2_budget;
     long  cash;
 
