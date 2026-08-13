@@ -161,14 +161,24 @@ as `make verify-asm`.)
 5. ~~Port the hand-asm for real to replace the inert link-stubs.~~ **Done** (Blocker #4) — all 6
    modules real (`render`/`connect` translated, `sound` as a byte-exact `dc.b` region); **no stubs
    remain**, `make link` writes a complete 275 KB `SIMCITY.PRG`.
-6. **Run + debug under Hatari + TOS** — the remaining phase, now underway. `tools/hatari/run.sh`
-   runs the linked PRG on a real (emulated) ST with GEM (`recon`/`orig`, `play`/`shot`); the `orig`
-   control boots to the SimCity title, proving the harness. `shot` mode captures a screenshot and a
-   filtered crash summary. First run of the reconstruction boots, autostarts, makes GEMDOS/AES/VDI
-   calls, then hits an **address error at `PC=0x24526`** (`move.w 0x15(a0),d0` — a word read at an odd
-   offset → a struct-alignment / bad-pointer bug). Runtime debugging from here needs a symbol map for
-   the linked binary + the load base, then fixing the reconstruction's C/struct bugs one crash at a
-   time (stemu can't help — no AES/VDI).
+6. **Run + debug under Hatari + TOS** — the remaining phase, now underway (the *runtime-debugging
+   loop*). `tools/hatari/run.sh` runs the linked PRG on a real (emulated) ST with GEM; the `orig`
+   control boots to the SimCity title, proving the harness. `shot` mode prints a filtered crash
+   summary, and **`recon/mapcrash.py`** maps a crash PC back to `module.c:function+offset` (RAM PC −
+   load base → TEXT offset → LD map → object → `NM` → function; the GEMDOS load base 0x12596 is stable
+   for this Hatari/TOS config). The loop = run → read crash PC → `mapcrash` → fix the C → relink → repeat.
+
+   **Bugs found/fixed so far:**
+   - *Address error at `create_window`* → `get_tree()` returned `1`: the reconstruction expects the
+     original's address-returning `rsrc_gaddr`, but the linked **GEMFAST** binding is the standard
+     3-arg `rsrc_gaddr(type,index,&addr)` that returns a *status*. Fixed with an `rsrc_addr` shim in
+     `objtree.c` (adapts the 3 RSC helpers to GEMFAST). This is a class of bug: where the original's
+     AES/VDI binding convention differs from GEMFAST's, the runnable build needs a shim.
+   - *Next:* an **illegal instruction at `PC=0x6f7ee`** — past BSS end, i.e. a wild jump through a bad
+     pointer, with a corrupted-looking stack. Needs single-stepping to find where PC/stack corrupts.
+
+   This is open-ended (the C is faithful-but-unverified Ghidra decomp), but each crash is now
+   observable, reproducible, and mappable to a source function.
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.

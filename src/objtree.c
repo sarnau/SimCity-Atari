@@ -132,25 +132,41 @@ short (*callback)();
 
 /* ---- RSC resource + VDI clip helpers ---- */
 
+/* The original's AES binding for rsrc_gaddr RETURNED the resource address; the GEMFAST binding
+ * we link in the runnable build is the standard 3-arg AES form `rsrc_gaddr(type, index, &addr)`
+ * that returns a status and delivers the address through the pointer arg (see GEMFAST's own
+ * MEMFIND.C: `rsrc_gaddr(R_TREE, MAINTREE, &maintree)`).  Called the original 2-arg way it would
+ * hand back the status (1) instead of the address - which sent create_window() a bogus tree=1 and
+ * address-error'd it under Hatari.  This shim adapts GEMFAST to the address-returning convention
+ * the rest of the reconstruction expects. */
+static void *rsrc_addr(type, index)
+short type;
+short index;
+{
+    void *addr;
+    rsrc_gaddr(type, index, &addr);
+    return addr;
+}
+
 /* The OBJECT tree for RSC tree index `tree`. */
 OBJECT *get_tree(tree)
 RSC_TREE tree;
 {
-    return rsrc_gaddr(R_TREE, tree);
+    return (OBJECT *)rsrc_addr(R_TREE, tree);
 }
 
-/* The free string `id` from the RSC (rsrc_gaddr returns a pointer to the string pointer). */
+/* The free string `id` from the RSC (the address is a pointer to the string pointer). */
 char *get_rsc_string(id)
 RSC_STRING id;
 {
-    return *(char **)rsrc_gaddr(R_FRSTR, id);
+    return *(char **)rsrc_addr(R_FRSTR, id);
 }
 
-/* The free image `id` from the RSC (rsrc_gaddr returns a pointer to the image pointer). */
+/* The free image `id` from the RSC (the address is a pointer to the image pointer). */
 void *get_rsc_image(id)
 RSC_IMAGE id;
 {
-    return *(void **)rsrc_gaddr(R_FRIMG, id);
+    return *(void **)rsrc_addr(R_FRIMG, id);
 }
 
 /* Convert an x/y/w/h GRECT to VDI corner coordinates: x1,y1 stay put while the w and h slots
