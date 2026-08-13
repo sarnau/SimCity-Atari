@@ -77,14 +77,6 @@ long  fp_ftoi(f) float f; { return fpftol(f); }
  * vid_sync_mode 0xFF820A) are absolute-address MACROS in simcity.h, so their C accesses compile
  * to direct absolute loads/stores at the real addresses - no symbol to define here. */
 
-/* ---- 3. BRING-UP APPROXIMATIONS (link + boot only; not yet faithful) ------------------ */
-
-/* (srand removed: the reconstruction's `srand(x)` calls in zones.c / bridge.c were a placeholder
- * for sim_rand_mix() - the real simulation-RNG step, byte-exact in src/asm/rng.s - so they now
- * call it directly.  The Ghidra originals (DoResidential/DoCommercial/DoIndustrial/DoBridge)
- * confirm: every one of those rolls is sim_rand_mix(), which takes no argument.) */
-
-/* lzss_decompress_init @0x40662 / lzss_decompress @0x406a2: the city-file LZSS codec.
- * BRINGUP: stubs so the binary links; city load/save is inert until these are reconstructed. */
-void lzss_decompress_init(src, mode) char *src; short mode; { }
-long lzss_decompress(dst, len) char *dst; short len; { return 0L; }
+/* (Reconstructed elsewhere, no longer bring-up stubs:
+ *   - srand(x) -> sim_rand_mix() directly in zones.c / bridge.c (byte-exact rng.s).
+ *   - the lzss_* city-file codec is now a faithful reconstruction in cityfile.c.) */

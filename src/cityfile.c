@@ -14,6 +14,112 @@
  */
 #include "../include/simcity.h"
 
+/* ---- LZSS decompressor (Haruhiko Okumura variant: 4 KB ring, threshold 2, F=18) -----------
+   Reconstruction of lzss_decompress_init @0x40662 and lzss_decompress @0x406a2 - the codec under
+   the buffered scenario reader (buffile_read).  A compressed .PSN scenario decodes to the flat
+   27248-byte city image (validated against DETROIT/BOSTON/TOKYO/HAMBURG.PSN).
+
+   RESUMABLE coroutine: lzss_decompress emits up to `nbytes` output bytes and PAUSES - saving its
+   whole state in the g_lzss_* globals, g_lzss_state being the resume point 0..5 - whenever the
+   source runs dry (g_lzss_avail goes negative), so buffile_read can refill g_lzss_src/g_lzss_avail
+   from the file and call again to continue the same stream.  The 4 KB ring buffer scratch-reuses
+   g_minimap_bitmap (6400 bytes, base 0x87138), exactly as the original.
+
+   Two notes on faithfulness:
+   - g_lzss_match_len holds the match READ position (the original's register D2), not a length -
+     that is only the Ghidra label.
+   - the remaining match count lived in register D5 across calls in the original (it relied on the
+     C caller preserving D5); portable C cannot, so it is held in the file-scope lzss_match_left.
+     That is the one storage difference from the original; the decoded output is identical. */
+
+#define LZSS_RING  ((byte *)g_minimap_bitmap)   /* 4 KB ring buffer @0x87138 (minimap scratch) */
+
+static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
+
+void lzss_decompress_init(src, nbytes)
+void *src;
+short nbytes;
+{
+    short i;
+
+    for (i = 0; i < 0xfee; i++)                  /* fill N - F = 4096 - 18 = 4078 bytes with ' ' */
+        LZSS_RING[i] = 0x20;
+    g_lzss_ring_pos  = 0xfee;
+    g_lzss_flags     = 0;
+    g_lzss_state     = 0;
+    g_lzss_src       = (byte *)src;
+    g_lzss_avail     = nbytes;
+}
+
+long lzss_decompress(dst, nbytes)
+byte *dst;
+int nbytes;
+{
+    long  count = 0;
+    uint  flags = (unsigned short)g_lzss_flags;  /* bit-buffer; the 0xFF00 high byte is the counter */
+    short r     = g_lzss_ring_pos;               /* ring write position */
+    short pos   = g_lzss_match_len;              /* match read position (see note above) */
+    short c     = g_lzss_match_char;             /* current byte */
+    short left  = lzss_match_left;               /* remaining match count */
+    byte *src   = g_lzss_src;
+
+    switch (g_lzss_state) {                       /* resume where the previous call paused */
+    case 1: goto need_flag;
+    case 2: goto do_literal;
+    case 3: goto match_lo;
+    case 4: goto match_hi;
+    case 5: goto match_next;
+    }
+
+  next_bit:                                       /* consume one literal/back-reference flag bit */
+    flags = flags >> 1;
+    if ((flags & 0x100) == 0) {                   /* 8 bits used up: fetch a fresh flag byte */
+      need_flag:
+        if (--g_lzss_avail < 0) { g_lzss_state = 1; goto pause; }
+        flags = (*src++ & 0xff) | 0xff00;
+    }
+    if ((flags & 1) == 0) goto match_lo;          /* 1 = literal, 0 = back-reference */
+
+  do_literal:
+    if (--g_lzss_avail < 0) { g_lzss_state = 2; goto pause; }
+    c = *src++;
+    *dst++ = (byte)c;
+    LZSS_RING[r] = (byte)c;
+    r = (r + 1) & 0xfff;
+    count++;
+    if (--nbytes == 0) { g_lzss_state = 0; goto pause; }
+    goto next_bit;
+
+  match_lo:
+    if (--g_lzss_avail < 0) { g_lzss_state = 3; goto pause; }
+    pos = *src++ & 0xff;                          /* low 8 bits of the 12-bit position */
+  match_hi:
+    if (--g_lzss_avail < 0) { g_lzss_state = 4; goto pause; }
+    c = *src++ & 0xff;                            /* high nibble -> position, low nibble -> length */
+    pos = pos | ((c & 0xf0) << 4);
+    left = (c & 0x0f) + 2;                        /* copy left + 1 bytes total */
+  match_copy:                                     /* emit one byte from the ring back-reference */
+    c = LZSS_RING[pos];
+    pos = (pos + 1) & 0xfff;
+    *dst++ = (byte)c;
+    LZSS_RING[r] = (byte)c;
+    r = (r + 1) & 0xfff;
+    count++;
+    if (--nbytes == 0) { g_lzss_state = 5; goto pause; }
+  match_next:                                     /* the original's `dbf D5` point (state-5 resume) */
+    if (left-- != 0) goto match_copy;
+    goto next_bit;
+
+  pause:
+    g_lzss_flags      = (short)flags;
+    g_lzss_ring_pos   = r;
+    g_lzss_match_len  = pos;
+    g_lzss_match_char = c;
+    lzss_match_left   = left;
+    g_lzss_src        = src;
+    return count;
+}
+
 /* Load a city (or, when scene != SCENARIO_NONE, a bundled scenario). Returns 1 on success. */
 /* Open `path` as a buffered, LZSS-decompressing input file (used for the bundled scenario
    files).  Returns 1 on success - the GEMDOS handle is kept in g_buffile_handle - else 0. */
