@@ -57,7 +57,7 @@ CMODULES = \
 	map_window mapscan menu messages notice objtree overlays problems protection \
 	rci render scheduler sim_init sound special_zones sprites terraform \
 	tiles traffic window window_events zone_build zones \
-	data data2 data3 data4 \
+	data title_screen scenario_select \
 	data_bss data_art             # extracted DATA/BSS segment (data.c split by recon/split_data.py)
 
 CSRC = $(addprefix $(SRC)/, $(addsuffix .c, $(CMODULES)))

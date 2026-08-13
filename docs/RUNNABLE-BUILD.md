@@ -50,11 +50,13 @@ Other Sozobon rules found by compiling (they explain constructs across `src/` an
 ## Blocker #1 — `data.c` too big for LD — **SOLVED** ✅
 
 `data.c` (546 KB of initializers — two 320×256 screen bitmaps + the number/pointer tables)
-assembled to a 273 KB object that LD rejects. `recon/split_data.py` splits it, **byte-for-byte
-unchanged**, into 4 parts — `data.c` + `data2.c` (the tables) and `data3.c` + `data4.c` (the two
-pixel arrays, ~82 KB `.o` each) — keeping every part under the size limit *and* the total at 45
-modules (under the count limit). Every global keeps its single definition; cross-file references
-resolve through the `simcity.h` externs. Re-run it (idempotent) after regenerating `data.c`.
+assembled to a 273 KB object that LD rejects. `recon/split_data.py` carves it, **byte-for-byte
+unchanged**, into 3 parts — `data.c` (all the number/pointer tables, ~110 KB `.o`) plus one file
+per oversized screen bitmap, each named after its array: `title_screen.c` and
+`scenario_select.c` (~82 KB `.o` each) — keeping every part under the size limit *and* the total
+at 44 modules (under the count limit). Every global keeps its single definition; cross-file
+references resolve through the `simcity.h` externs. Re-run it (idempotent) after regenerating
+`data.c`; it re-merges its own carved files first, so the split always reflects the latest `data.c`.
 
 ## Blocker #2 — the hand-asm — in progress 🔧
 

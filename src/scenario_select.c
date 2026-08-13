@@ -1,4 +1,6 @@
-/* data4.c: part 4 of the split DATA-segment globals (see recon/split_data.py). */
+/* split-data part (recon/split_data.py)
+   The scenario_select bitmap, carved out of data.c: a single large array whose object
+   would push data.c over Sozobon LD's per-object size limit. */
 #include "../include/simcity.h"
 
 

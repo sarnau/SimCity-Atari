@@ -4,8 +4,9 @@ definitions so the reconstruction links.
 
 NOTE: this writes a single monolithic src/data.c.  The Sozobon LD used by the
 runnable-build track (tools/stemu/link.sh) can't link an object that big, so
-after regenerating you MUST run `python3 recon/split_data.py`, which splits
-src/data.c into data.c + data2..4.c (idempotent; it re-merges first).
+after regenerating you MUST run `python3 recon/split_data.py`, which carves the
+oversized screen bitmaps out of src/data.c into their own files (title_screen.c,
+scenario_select.c), leaving the tables in data.c (idempotent; it re-merges first).
 
  - BSS globals (0x6D926..0x8A038)  -> uninitialized definitions (linker zero-fills)
  - DATA globals (0x43B26..0x6D926) -> initialized definitions with values read from
