@@ -78,6 +78,16 @@ make verify-asm   # assemble each hand-asm routine and diff it byte-for-byte aga
 `make check && make verify-asm` is the one-shot gate (currently green: 0 errors / 0 warnings, 47/47 asm
 routines byte-exact). See **[docs/VERIFICATION.md](docs/VERIFICATION.md)** for details and prerequisites.
 
+### Toward a linked binary
+
+An experimental track (`make link`, `tools/stemu/link.sh`) drives the reconstruction through the original
+Sozobon toolchain + dLibs/GEMFAST/FFP libraries to attempt a linked `SIMCITY.PRG`. The C-and-data half now
+links cleanly (all 45 objects, after splitting the oversized `data.c` with `recon/split_data.py`), resolving
+every library. But a *running* — let alone *byte-identical* — binary is **not reachable** without much more
+work: the hand-asm carries ~105 position-dependent references tied to the original addresses, and the C is a
+faithful readable reconstruction, **not a byte-matching decompilation** (measured ~7% byte-match by
+`recon/measure_c_match.py`). The honest status and analysis are in **[docs/RUNNABLE-BUILD.md](docs/RUNNABLE-BUILD.md)**.
+
 ## Status
 
 Work in progress. The runtime/library layers and the core simulation and rendering pipelines are named and
