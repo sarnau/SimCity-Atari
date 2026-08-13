@@ -112,20 +112,22 @@ Hatari + a licensed TOS ROM, then runtime debugging.
 
 ## Blocker #4 — a *correct* hand-asm port (deferred behind link-stubs)
 
-**Four of the six modules are now ported for real** — `rng.s`, `mouse.s`, `geom.s`, and **`render.s`**
-translate and assemble to linkable `.o` via the proven `translate → JAS → linkable .o` pipeline
-(`recon/gnuas_to_jas.py` rules: strip `%`; `_`-prefix known globals; `(disp,reg)` → `disp(reg)`; drop
-the `.s` branch suffix and the `.w` on `link` — both crash JAS; expand `.rept N`/`.endr` — JAS has no
-such directive; `.word 0x… | <instr>` → the real instruction; hex→decimal; CRLF). `render.s` was the
-big one (all 12 tile/minimap/blit/line primitives, 8.5 KB `.o`); it has **no** position-dependent
-references, so the two JAS-crash fixes above (`.rept`, `link.w`) were all it needed. The remaining
-`connect.s` and `sound.s` are still `--stub-rest` link-stubs (`clr.w d0 / rts`); a **real** port of
-those two faces two obstacles beyond syntax:
+**Five of the six modules are now ported for real** — `rng.s`, `mouse.s`, `geom.s`, `render.s`, and
+**`connect.s`** translate and assemble to linkable `.o` via the proven `translate → JAS → linkable .o`
+pipeline (`recon/gnuas_to_jas.py` rules: strip `%`; `_`-prefix known globals; `(disp,reg)` →
+`disp(reg)`; drop the `.s` branch suffix and the `.w` on `link` — both crash JAS; expand
+`.rept N`/`.endr` — JAS has no such directive; `.word 0x… | <instr>` → the real instruction;
+hex→decimal; CRLF). `render.s` (all 12 tile/minimap/blit/line primitives, 8.5 KB `.o`) had **no**
+position-dependent references. `connect.s` (the tile-connection/zone-fix logic, 4 KB `.o`) had one
+small wrinkle: three `bcs <func>-2` branches to a neighbour's bare `rts` tail — redirected to a shared
+`asm_ret_shim` (`rts`), robust against JAS branch auto-sizing where a `symbol+offset` would not be.
+The remaining `sound.s` is still a `--stub-rest` link-stub (`clr.w d0 / rts`); a **real** port faces
+two obstacles beyond syntax:
 
 - **position-dependent references** — PC-relative loads with fixed displacements
-  (`lea -0x69c(pc),a3`), absolute `jsr 0xADDR.l`, `symbol+offset` branches — valid only at the
-  original load addresses. Each must become a **symbolic** reference the linker relocates (needs
-  PC-tracking + the Ghidra symbol at the target; synthetic symbols where a target lands mid-array).
+  (`lea -0x69c(pc),a3` for the sound driver's data base), valid only at the original load addresses.
+  Each must become a **symbolic** reference the linker relocates (needs PC-tracking + the Ghidra
+  symbol at the target; synthetic symbols where a target lands mid-array).
 - **unsourced embedded data** — e.g. the sound driver's state table at `0x42026` (reached by
   `lea -0x69c(pc),a3`) sits ~1.4 KB *before* its code and is captured in **no** source file yet; a
   correct port must extract it and place it so the module's internal PC-relative refs stay valid.
@@ -139,8 +141,8 @@ those two faces two obstacles beyond syntax:
 4. ~~Alias the lowmem/hardware globals; reconstruct `srand` and the `lzss_*` codec.~~ **Done** —
    lowmem macros in `simcity.h`, `srand` → `sim_rand_mix()` (byte-exact `rng.s`), LZSS in
    `cityfile.c` (validated against the `.PSN` scenarios). No bring-up glue remains.
-5. Port the hand-asm for real to replace the inert link-stubs (Blocker #4). `render.s` **done**
-   (+ `rng`/`mouse`/`geom`); `connect.s` and `sound.s` remain.
+5. Port the hand-asm for real to replace the inert link-stubs (Blocker #4). `render.s` + `connect.s`
+   **done** (+ `rng`/`mouse`/`geom` = 5/6); only `sound.s` remains.
 6. Run the PRG under Hatari + a licensed TOS ROM (stemu has no AES/VDI, so it builds but never runs
    the game) and debug from there.
 

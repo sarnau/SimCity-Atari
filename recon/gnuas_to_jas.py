@@ -67,6 +67,16 @@ def abs_call(t):                              # jsr/jmp 0xADDR.l -> jsr/jmp _sym
         return "%s\t_%s" % (op, nm) if nm else m.group(0)
     return re.sub(r'\b(jsr|jmp|lea|pea|move\.\w)\s+0x0*([0-9a-fA-F]+)\.l', repl, t)
 
+# A conditional/unconditional branch (never bsr, which is a call) to an ABSOLUTE address is the
+# hand-asm's "branch to a neighbouring function's return tail" idiom (e.g. connect.s does
+# `bcs <func>-2`, landing on a bare `rts`).  Those targets have no label of their own; a
+# symbol+offset would be fragile under JAS branch auto-sizing, so redirect them to the shared
+# bare-`rts` shim below - an rts is an rts, and no code runs between the branch and the return.
+# (Verified: every such target in the ported modules is a `4e75` rts; only connect.s has any.)
+BRC = r'b(ra|hi|ls|cc|cs|ne|eq|vc|vs|pl|mi|ge|lt|gt|le|hs|lo)'
+def abs_branch(t):
+    return re.sub(r'\b(%s)(?:\.[bwsl])?\s+0x[0-9a-fA-F]+' % BRC, r'\1\tasm_ret_shim', t)
+
 INSTR = re.compile(r'^\s*[a-z][a-z0-9]*(\.[bwl])?\s', re.I)
 
 def translate_line(l, prefix):
@@ -91,6 +101,7 @@ def translate_line(l, prefix):
     code = re.sub(r'\.dc\.([bwl])\b', r'dc.\1', code)
     # instruction-level fixups
     code = abs_call(code)
+    code = abs_branch(code)                                 # b<cc> 0xADDR (return-tail) -> shared rts shim
     code = branch_size(code)                                # drop branch size suffix (.b/.w/.s/.l)
     code = re.sub(r'\blink\.w\b', 'link', code)             # LINK is word-only; JAS rejects the .w suffix
     code = regs(code)
@@ -151,6 +162,8 @@ SHIMS = [
     "; ---- shims for absolute-address code shares ----",
     "rc_intersect_ret0:",                     # geom rect_equal's shared 'return 0' tail (0x31a40)
     "\tclr.w\td0",
+    "\trts",
+    "asm_ret_shim:",                          # bare return tail (connect.s `bcs <func>-2` targets)
     "\trts",
 ]
 
