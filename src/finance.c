@@ -81,7 +81,7 @@ ulong collect_tax()
    each percentage to exactly consume the cash that is left.  Then either open the budget
    dialog or (auto-budget) commit the spend against the treasury. */
 void calc_budget_funding(show_dialog, msg)
-static int show_dialog;
+int show_dialog;
 void *msg;
 {
     short auto_ok = g_auto_budget;

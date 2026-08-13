@@ -37,7 +37,7 @@ GRECT *out;
 void win_set(win, field, vals)
 WINDOW_ID win;
 WIND_FIELD field;
-static GRECT *vals;
+GRECT *vals;
 {
     wind_set(g_window_table[win].handle, field, vals->g_x, vals->g_y, vals->g_w, vals->g_h);
 }
@@ -45,7 +45,7 @@ static GRECT *vals;
 /* wind_calc wrapper: convert between border and work rectangles, rects passed as GRECTs. */
 short win_calc(type, kind, in, out)
 WIND_CALC type;
-static WIND_ATTR kind;
+WIND_ATTR kind;
 GRECT *in;
 GRECT *out;
 {
@@ -67,7 +67,7 @@ int create_window(win, kind, tree, spec)
 WINDOW_ID win;
 WIND_ATTR kind;
 OBJECT *tree;
-static void *spec;
+void *spec;
 {
     WINDOW *w = &g_window_table[win];
     GRECT full, work;

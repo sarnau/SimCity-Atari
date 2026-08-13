@@ -132,7 +132,7 @@ uint key;
    dragging (its descriptor's +2 byte), keep applying it along the mouse's path, with
    Shift constraining the drag to a straight horizontal/vertical line. */
 void dialog_interact(btn_mask)
-static short btn_mask;
+short btn_mask;
 {
     short lock_x = 0, lock_y = 0;                         /* held axis while constraining */
     short snap_x = g_ev_mouse_x & 0xfff8;                 /* mouse snapped to the tile grid */

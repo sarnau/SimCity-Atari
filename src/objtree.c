@@ -13,7 +13,7 @@
 void obj_set_state(tree, obj, statebits)
 OBJECT *tree;
 short obj;
-static ushort statebits;
+ushort statebits;
 {
     tree[obj].ob_state |= statebits;
 }
@@ -69,7 +69,7 @@ GRECT *rect;
 /* Redraw object `depth` (and its children), clipped to the tree root's rectangle. */
 void obj_draw1(tree, depth)
 OBJECT *tree;
-static short depth;
+short depth;
 {
     GRECT r;
 
@@ -108,7 +108,7 @@ short obj;
    subtree.  Used to draw or reset a whole dialog tree. */
 void obj_draw_tree(tree, startob, depth, callback)
 OBJECT *tree;
-static short startob;
+short startob;
 short depth;
 short (*callback)();
 {
@@ -173,7 +173,7 @@ RSC_IMAGE id;
    are overwritten with the inclusive x2,y2 (x+w-1, y+h-1).  Used to feed vs_clip / v_pline. */
 void xywh_to_corners(xywh, corners)
 GRECT *xywh;
-static GRECT *corners;
+GRECT *corners;
 {
     corners->g_x = xywh->g_x;
     corners->g_y = xywh->g_y;
@@ -183,8 +183,8 @@ static GRECT *corners;
 
 /* Set the VDI clip rectangle from an x/y/w/h GRECT (converted to corner coords first). */
 void set_clip(clip_flag, rect_xywh)
-static short clip_flag;
-static GRECT *rect_xywh;
+short clip_flag;
+GRECT *rect_xywh;
 {
     GRECT corners;
 
@@ -240,8 +240,8 @@ short obj;
 /* GEM rc_intersect: clip rectangle `r2` in place to its overlap with `r1`; YES if they
    overlap (r2 = the intersection), NO if disjoint. */
 BOOL rc_intersect(r1, r2)
-static GRECT *r1;
-static GRECT *r2;
+GRECT *r1;
+GRECT *r2;
 {
     short l, r, t, b;
 

@@ -196,9 +196,9 @@ int redraw;
 /* Draw the double-line border of a graph pane at data[]={x,y,w,h}: an outer rectangle outline
    plus a 1px-inset inner one, clipped to `clip_rect` and to each of the window's update rects. */
 void draw_graph(graph_win, data, clip_rect)
-static short graph_win;
+short graph_win;
 short *data;
-static GRECT *clip_rect;
+GRECT *clip_rect;
 {
     short x = data[0], y = data[1], w = data[2], h = data[3];
     short pts[20];                                    /* two 5-point polylines, back to back */

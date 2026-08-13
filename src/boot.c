@@ -12,7 +12,7 @@
 
 /* Shared "couldn't create a window" failure (mouse back to arrow + alert). */
 static APP_INIT_STATE win_fail(st)
-static APP_INIT_STATE st;
+APP_INIT_STATE st;
 {
     graf_mouse(ARROW, NULL);
     form_alert(1, get_rsc_string(RSTR_NO_WINDOWS));
@@ -158,7 +158,7 @@ APP_INIT_STATE state;
 /* New-city flow: pick difficulty + name, reset the sim, generate fresh terrain (behind
    the "terraforming" progress dialog), and start the clock. */
 void start_new_city(is_startup)
-static BOOL is_startup;
+BOOL is_startup;
 {
     OBJECT *tree;
 

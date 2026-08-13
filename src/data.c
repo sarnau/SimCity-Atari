@@ -22,7 +22,7 @@ ushort blit_edge_mask_right[16] = {
     0x8080, 0x8080, 0xC0C0, 0xC0C0, 0xE0E0, 0xE0E0, 0xF0F0, 0xF0F0, 0xF8F8, 0xF8F8, 0xFCFC, 0xFCFC, 0xFEFE, 0xFEFE, 0xFFFF, 0xFFFF
 };
 
-static long _stksize = 3000;
+long _stksize = 3000;   /* dLibs runtime contract: crt0 (DSTART.O) reads __STKSIZ - keep external */
 
 
 

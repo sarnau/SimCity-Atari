@@ -45,7 +45,7 @@ int y2;
 /* Turn one notch from dir toward target along the shorter rotation (wraps 1..8). */
 SPRITE_DIR8 turn_toward_dir(dir, target_dir)
 SPRITE_DIR8 dir;
-static SPRITE_DIR8 target_dir;
+SPRITE_DIR8 target_dir;
 {
     if (dir != target_dir) {
         if (dir < target_dir)
@@ -1257,7 +1257,7 @@ SPRITE_TYPE sprite;
 BOOL ship_can_turn(tile, dir, new_dir)
 TILE_TYPE tile;
 SPRITE_DIR8 dir;
-static SPRITE_DIR8 new_dir;
+SPRITE_DIR8 new_dir;
 {
     SPRITE_DIR8 reverse = dir + DIR8_SE;             /* +4 = the opposite of an 8-way heading */
     if (reverse > DIR8_NW) reverse = dir - DIR8_SE;

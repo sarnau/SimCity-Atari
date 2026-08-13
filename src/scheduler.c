@@ -19,9 +19,9 @@
    first resume, and either block it on a wait-queue, leave it suspended, or schedule it
    after start_delay VBL ticks.  Returns the new task id. */
 short task_create(stack_size, queue_mode, start_delay, entry)
-static short stack_size;
-static TASK_QUEUE_MODE queue_mode;
-static short start_delay;
+short stack_size;
+TASK_QUEUE_MODE queue_mode;
+short start_delay;
 void *entry;
 {
     TASK *task = task_next_ptr;
@@ -141,9 +141,9 @@ void *task_get_stack_ptr()
    key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
    of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
 void *task_vbl_install(old_handler, new_handler, do_save_state)
-static void *old_handler;
-static void *new_handler;
-static short do_save_state;
+void *old_handler;
+void *new_handler;
+short do_save_state;
 {
     static byte g_task_old_conterm;
     static short g_old_kbrate;

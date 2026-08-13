@@ -12,7 +12,7 @@
    2 = interact (form_do), 4 = close (shrink).  Returns the exited object. */
 short run_centered_dialog(tree, start_obj, rect, flags)
 OBJECT *tree;
-static short start_obj;
+short start_obj;
 GRECT *rect;
 ushort flags;
 {
@@ -109,7 +109,7 @@ int *obj;
    in the speed dialog.  Returns 1 (with the object in *out_obj) if the key was consumed. */
 short handle_dialog_key(tree, out_obj)
 OBJECT *tree;
-static short *out_obj;
+short *out_obj;
 {
     static short g_default_dialog_obj;
 
@@ -139,8 +139,8 @@ static short *out_obj;
    power-plant/notice/copy-protection dialogs. */
 short run_window_dialog(tree, timeout_sec, arg3, phase)
 OBJECT *tree;
-static short timeout_sec;
-static void *arg3;
+short timeout_sec;
+void *arg3;
 ushort phase;
 {
     WINDOW *w = &g_window_table[WIN_BUDGET];
