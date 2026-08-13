@@ -26,6 +26,27 @@ Two Sozobon `LD` limits had to be worked around (both discovered empirically):
 - **Module count** — ≥47 object modules fail regardless of size (46 link, 47 don't).
 - Plus `-b` (low-memory mode) and an `-f` response file (TOS caps the command line at 127 bytes).
 
+## The Sozobon C dialect (K&R)
+
+Sozobon `hcc` is a **K&R** compiler — this shapes the whole reconstruction, and is why the C
+compiles cleanly under it. It **rejects** every ANSI prototype with typed parameters
+(`int f(short x);`) and all `(void)` parameter lists; it **accepts** empty prototypes (`int f();`),
+K&R definitions (`int g(x) short x; { … }`), `typedef enum { … }`, and `unsigned long long`. So the
+sources are K&R throughout — empty `()` prototypes plus `RET name(a, b) TYPE a; TYPE b; { … }`
+definitions. `recon/kr_convert.py` did the original conversion; the generators emit K&R, and
+`recon/gen_atari_build.py` down-converts any remaining ANSI `(void)` params to `()` for the build.
+
+Other Sozobon rules found by compiling (they explain constructs across `src/` and the generators):
+
+- **`int` is 16-bit** (== `short`) — see the `int`-vs-`short` convention in `CLAUDE.md`.
+- `NULL` must be defined (in the prelude); the float `f` suffix (`1.0f`) is rejected; **declarations
+  must precede statements** within a block; `gemdos()`/`bios()` return `long` (callers rely on it).
+- **`&array` and `&function` are "not lvalue"** (K&R decays them), so the data tables reference
+  arrays/functions **bare**, never `&name`; a `char *` pointing at a printable string is inlined as
+  a string literal.
+- Sozobon's own `<types.h>` (pulled in via `<stdio.h>`) already `typedef`s `LONG`/`WORD`/`BYTE`; a
+  colliding typedef surfaces as a confusing "bad 2nd decl" at a `types.h` line number.
+
 ## Blocker #1 — `data.c` too big for LD — **SOLVED** ✅
 
 `data.c` (546 KB of initializers — two 320×256 screen bitmaps + the number/pointer tables)
