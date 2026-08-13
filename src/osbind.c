@@ -73,15 +73,9 @@ extern long  fpftol();   /* FFP   -> long */
 float fp_itof(x) short x; { return fpltof((long)x); }
 long  fp_ftoi(f) float f; { return fpftol(f); }
 
-/* ---- 2d. Atari lowmem / ST-hardware globals (simcity.h declares them extern at a fixed
- *      address).  BRINGUP: defined here as ordinary RAM so the link resolves.  For a faithful
- *      run they must ALIAS their real addresses (nvbls 0x454, _vblqueue 0x456, conterm 0x484,
- *      vid_sync_mode 0xFF820A) - JAS rejects the absolute-equate form, so that aliasing is a
- *      follow-up (a start-up copy-in, or an ld that supports absolute symbols). */
-short nvbls;
-void *_vblqueue;
-byte conterm;
-byte vid_sync_mode;
+/* Note: the Atari lowmem / ST-hardware globals (nvbls 0x454, _vblqueue 0x456, conterm 0x484,
+ * vid_sync_mode 0xFF820A) are absolute-address MACROS in simcity.h, so their C accesses compile
+ * to direct absolute loads/stores at the real addresses - no symbol to define here. */
 
 /* ---- 3. BRING-UP APPROXIMATIONS (link + boot only; not yet faithful) ------------------ */
 

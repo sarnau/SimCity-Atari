@@ -86,7 +86,7 @@ if [ "$PRGSZ" -gt 100000 ]; then
     echo "  link: COMPLETE - full-size GEMDOS executable ($PRGSZ bytes; shipped original ~258 KB)."
     echo "  PRG:  $DRIVE/SIMCITY.PRG"
     echo "  NOTE: bring-up binary - connect/render/sound asm are inert link-stubs and the"
-    echo "        srand/lzss/lowmem glue is approximate; links + is load-shaped, not yet faithful."
+    echo "        srand/lzss glue is approximate; links + is load-shaped, not yet faithful."
 elif [ "$UNDEF" -gt 0 ]; then
     echo "  link: LD runs and resolves all C+data+asm; $UNDEF undefined glue symbols remain:"
     grep '^Undef ' "$CONOUT" | sort -u | sed 's/^/        /'

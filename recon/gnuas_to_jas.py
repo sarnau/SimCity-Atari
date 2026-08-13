@@ -138,9 +138,10 @@ SHIMS = [
 ]
 
 # Line-A init (referenced by mouse.s): the 0xA000 opcode returns the line-A variable base.
-# Must be asm - it is a raw Line-A instruction, not expressible in C.  (The lowmem / ST
-# hardware globals - nvbls, _vblqueue, conterm, vid_sync_mode - are defined in src/osbind.c
-# instead of as JAS equates, which crash the assembler.)
+# Must be asm - it is a raw Line-A instruction, not expressible in C.  (The Atari lowmem / ST
+# hardware globals - nvbls, _vblqueue, conterm, vid_sync_mode - are absolute-address MACROS in
+# simcity.h, not symbols here: JAS accepts `sym .equ value`, but Sozobon LD then truncates the
+# output when an object exports absolute equ symbols, so the C-side macro is the way.)
 GLUE = [
     "; ---- Line-A init (referenced by mouse.s) ----",
     ".globl _linea_init",

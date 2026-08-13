@@ -5,10 +5,14 @@
 #include "osbind.h"     /* GEMDOS/BIOS/XBIOS mnemonics: Physbase(), Setpallete(), Random(), Keytbl(), ... */
 
 /* ---- 924 globals ---- */
-extern short nvbls;   /* 0x00000454 */
-extern void * _vblqueue;   /* 0x00000456 */
-extern byte conterm;   /* 0x00000484 */
-extern byte vid_sync_mode;   /* 0x00FF820A - ST Shifter sync mode (bit 1 = 50Hz PAL) */
+/* Atari lowmem / ST-hardware cells accessed by absolute address (as in the original).  Macros,
+   not extern vars, so each use compiles to a direct absolute load/store - no symbol to define,
+   and it sidesteps Sozobon LD (which truncates the output when an object exports absolute equ
+   symbols).  See docs/RUNNABLE-BUILD.md and recon/gen_data.py. */
+#define nvbls          (*(short *)0x454L)    /* 0x00000454  count of _vblqueue slots */
+#define _vblqueue      (*(void **)0x456L)    /* 0x00000456  VBL handler table pointer */
+#define conterm        (*(byte *)0x484L)     /* 0x00000484  console attribute bits */
+#define vid_sync_mode  (*(byte *)0xFF820AL)  /* 0x00FF820A - ST Shifter sync mode (bit 1 = 50Hz PAL) */
 extern byte snd_tempo_step;   /* 0x000426bc */
 extern byte snd_tempo_accum;   /* 0x000426bd */
 extern byte psg_toneA_shadow;   /* 0x000428da */

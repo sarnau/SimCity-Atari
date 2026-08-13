@@ -83,7 +83,17 @@ gh = ["/* simcity.h - globals + function prototypes (auto-generated from Ghidra)
 for g in sorted(D["globals"], key=lambda x: x["addr"]):
     t = g["type"]
     if t in ("undefined", "") or t.startswith("undefined "): t = "byte"
-    gh.append("extern %s;   /* %s */" % (decl(t, g["name"]), g["addr"]))
+    a = int(g["addr"], 16)
+    # Atari lowmem system cells (addr < TEXT base 0x30000) and ST hardware registers
+    # (IO, addr >= 0xFF0000) must be reached by ABSOLUTE address, as the original did.
+    # Emit them as macros - a direct absolute load/store, no symbol - not extern vars:
+    # there is nothing to link against, and Sozobon LD truncates the output if an object
+    # exports absolute equ symbols.  (Scalars/pointers only; an array/struct there would
+    # need a different form, but the reconstruction has none.)
+    if (a < 0x30000 or a >= 0xFF0000) and "[" not in decl(t, g["name"]):
+        gh.append("#define %s (*(%s *)0x%xL)   /* %s */" % (g["name"], t, a, g["addr"]))
+    else:
+        gh.append("extern %s;   /* %s */" % (decl(t, g["name"]), g["addr"]))
 gh.append("\n/* ---- %d function prototypes ---- */" % len(D["functions"]))
 n_sig = 0
 for f in sorted(D["functions"], key=lambda x: x["addr"]):
