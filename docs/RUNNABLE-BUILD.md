@@ -174,8 +174,23 @@ as `make verify-asm`.)
      3-arg `rsrc_gaddr(type,index,&addr)` that returns a *status*. Fixed with an `rsrc_addr` shim in
      `objtree.c` (adapts the 3 RSC helpers to GEMFAST). This is a class of bug: where the original's
      AES/VDI binding convention differs from GEMFAST's, the runnable build needs a shim.
-   - *Next:* an **illegal instruction at `PC=0x6f7ee`** — past BSS end, i.e. a wild jump through a bad
-     pointer, with a corrupted-looking stack. Needs single-stepping to find where PC/stack corrupts.
+   - *Illegal instruction at `PC=0x6f7ee`* (a wild jump into heap, sledding through a linked-list
+     pattern) → traced via Hatari CPU history + a memory-write watchpoint to **infinite recursion**
+     in `sound_stop()`: it calls `sound_silence_super()`, but that compiles to a `jsr` to *itself*.
+     **Root cause — the decisive one: Sozobon's object format truncates symbols to 8 chars including
+     the leading `_`.** So `_sound_silence_super` and `_sound_stop` both become `_sound_s`, and the
+     linker (silently, as one of ~468 `Double def` warnings) collapses them — the call misfires to
+     `sound_stop`. This is *systemic*: the whole `sound_*` family collides (`_sound_s`, `_sound_l`,
+     `_sound_v`), as do `_tool_*`, `_draw_ma*`, `_graph_*`, `_obj_*`, … Any two reconstruction symbols
+     sharing a 7-significant-char prefix silently resolve to one address. The earlier "harmless 468
+     Double def" note was **wrong** — they misdirect calls, and are the next hard wall.
+
+   **Fix for the collisions (next):** a build-time **symbol-mangling pass** that renames every
+   reconstruction-defined symbol (our functions + globals + asm exports, *not* the dLibs/GEMFAST/FFP
+   archive symbols we only call) to a unique ≤8-char name, applied consistently across the staged
+   C sources, `ASMJAS.S`, and `SNDREG.S`. This fixes all ~468 collisions at once, versus renaming
+   hundreds of functions by hand. It must key off C-source definitions (the full names survive only
+   there — `hcc` truncates in the `.s`) and leave archive-symbol references untouched.
 
    This is open-ended (the C is faithful-but-unverified Ghidra decomp), but each crash is now
    observable, reproducible, and mappable to a source function.
