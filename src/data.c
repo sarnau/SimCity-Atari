@@ -99,7 +99,6 @@ BUDGET_ROW row_road_budget   = { 43, 24, 0,  0, 0 };
 BUDGET_ROW row_police_budget = { 44, 29, 0,  0, 0 };
 
 /* @0x58296 */
-BUDGET_ROW row_tax_budget    = { 12,  5, 0, 20, 0 };
 
 /* @0x582a4 */
 BUDGET_ROW * row_ptrs_budget[4] = { &row_road_budget, &row_police_budget, &row_fire_budget, &row_tax_budget };
@@ -538,17 +537,8 @@ long tool_cost_table[2][16] = {
     0, 1, 10, 5, 20, 10, 100, 100, 100, 500, 500, 3000, 5000, 5000, 10000, 3000
 };
 
-static short unused_road_conn_table[16] = {
-    66, 67, 66, 68, 67, 67, 69, 73, 66, 71, 66, 72, 70, 75, 74, 76
-};
 
-static short unused_rail_conn_table[16] = {
-    226, 227, 226, 228, 227, 227, 229, 233, 226, 231, 226, 232, 230, 235, 234, 236
-};
 
-static short unused_wire_conn_table[16] = {
-    210, 211, 210, 212, 211, 211, 213, 217, 210, 215, 210, 216, 214, 219, 218, 220
-};
 
 
 
@@ -1164,3 +1154,12 @@ short g_mapgen_rng[5] = {
 short g_sprite_rng[7] = {
     1018, 4521, 202, -419, 3, -25688, 468
 };
+
+/* Kept although no C function names them:
+     _stksize            dLibs runtime contract - crt0 (DSTART.O) reads __STKSIZ.
+     overl_mask_bot_min  render.s reaches it by OFFSET from overl_mask_top_min (see the
+                         comment at render.s:161), so it must stay adjacent - the same
+                         adjacency dependency as the g_mvrect map-view rect.
+     graph_pixels_rci, scale_*_pixels_maplegend, plane_dy_tab
+                         image/table data reached through neighbouring descriptors rather
+                         than by name; deleting them would silently change what is drawn. */
