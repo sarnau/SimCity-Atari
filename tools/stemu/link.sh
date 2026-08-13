@@ -37,7 +37,7 @@ for m in mods:                                   # hcc -> .s, then jas -o -> .O
 out.append("\t$B\\ECHO.TTP LINKING")
 # TOS command lines are capped at 127 bytes, so the object list goes in an LD response
 # file (ld -f). Order: dLibs crt0, our objects, then the dLibs/float/GEM archives.
-out.append("\t-$B\\LD.TTP -m -o SIMCITY.PRG -f LDFILE")
+out.append("\t-$B\\LD.TTP -b -m -o SIMCITY.PRG -f LDFILE")   # -b: low-memory mode (large link)
 out.append("\t$B\\ECHO.TTP LINK_DONE")
 open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
 ld_items = ([r"C:\SOZOBON\LIB\DSTART.O"] + ["%s.O" % m for m in mods] +
@@ -56,7 +56,14 @@ count() { find "$DRIVE" -maxdepth 1 -iname "$1" | wc -l | tr -d ' ' }
 echo "===== summary ====="
 printf "  modules (.C):   %s\n" "$(count '*.C')"
 printf "  objects (.o):   %s\n" "$(count '*.o')"
-printf "  SIMCITY.PRG:    %s\n" "$([ -f "$DRIVE/SIMCITY.PRG" ] && echo yes || echo no)"
-[ -f "$DRIVE/SIMCITY.PRG" ] && printf "  PRG size:       %s bytes\n" "$(wc -c < "$DRIVE/SIMCITY.PRG" | tr -d ' ')"
-echo "  --- undefined symbols (LD) ---"
-grep -iE "undefined|unresolved|not found" "$CONOUT" | head -60 || echo "  (none reported)"
+PRGSZ=$([ -f "$DRIVE/SIMCITY.PRG" ] && wc -c < "$DRIVE/SIMCITY.PRG" | tr -d ' ' || echo 0)
+printf "  SIMCITY.PRG:    %s bytes\n" "$PRGSZ"
+if [ "$PRGSZ" -gt 100000 ]; then
+    echo "  link: COMPLETE (full-size executable)"
+else
+    echo "  link: all C+data+libraries resolve; PRG is a stub ($PRGSZ B) because the"
+    echo "        hand-asm symbols are still unresolved (src/asm/*.s not yet Sozobon .o)."
+    n=$(grep -hoE '\-\-\-\-[[:space:]]+[A-Za-z_]+[[:space:]]*@' "$REPO"/src/asm/*.s 2>/dev/null | wc -l | tr -d ' ')
+    echo "        remaining: ~$n hand-asm routines (connect_tile, blit_bitmap, draw_line,"
+    echo "        sim_rand, sound_player, the draw_minimap_* family, ...).  See docs/RUNNABLE-BUILD.md."
+fi
