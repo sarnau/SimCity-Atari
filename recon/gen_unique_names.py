@@ -70,8 +70,10 @@ def candidates(name):
     out.append(pre + '_'.join(core[1:] + [core[0][:3]]))
     # 3. drop the family word entirely
     out.append(pre + '_'.join(core[1:]))
-    # 4. squeeze the distinguishing words together
-    out.append(pre + ''.join(c[:4] for c in core[1:]) + '_' + core[0][:3])
+    # 4. distinguisher first, family word initial appended
+    out.append(pre + '_'.join(core[1:]) + '_' + core[0][0])
+    # 5. squeeze the distinguishing words together, family word kept readable
+    out.append(pre + '_'.join(c[:5] for c in core[1:]) + '_' + core[0][:3])
     return [o for o in out if o and o != name]
 
 

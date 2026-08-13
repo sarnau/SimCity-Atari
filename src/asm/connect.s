@@ -55,7 +55,7 @@ L3df2e:  subq.w	#0x1,%d0
 	.globl	conn_tile
 conn_tile:
          moveq	#0x1,%d6
-         bsr.w	funds_check_afford
+         bsr.w	check_afford_funds
          bcs.b	L3dfb2
          move.w	(%a0),%d0
          btst.l	#0xc,%d0
@@ -97,7 +97,7 @@ lay_doze:
          tst.w	%d0
          beq.b	L3df72
 L3df64:  moveq	#0x1,%d6
-         bsr.w	funds_check_afford
+         bsr.w	check_afford_funds
          bcs.b	L3df72
          bsr.w	funds_deduct
          clr.w	(%a0)
@@ -108,7 +108,7 @@ L3df72:  rts
 do_roads:
          moveq	#0x2d,%d4
          moveq	#0xa,%d6
-         bsr.w	funds_check_afford
+         bsr.w	check_afford_funds
          bcs.b	0x0003dfbc
          move.w	(%a0),%d0
          .word	0xc07c, 0x03ff	| and.w #0x3ff,%d0
@@ -192,7 +192,7 @@ L3e0c4:  rts
 lay_rail:
          moveq	#0x2d,%d4
          moveq	#0x14,%d6
-         bsr.w	funds_check_afford
+         bsr.w	check_afford_funds
          bcs.b	0x0003e0c4
          move.w	(%a0),%d0
          bsr.w	neutralize_road
@@ -276,7 +276,7 @@ L3e1cc:  rts
 lay_wire:
          moveq	#0x2d,%d4
          moveq	#0x5,%d6
-         bsr.w	funds_check_afford
+         bsr.w	check_afford_funds
          bcs.b	0x0003e1cc
          move.w	(%a0),%d0
          bsr.w	neutralize_road
@@ -619,9 +619,9 @@ L3e5ac:  lsl.w	#0x1,%d1
          move.w	%d0,(%a0)
          rts	
 
-| ---- funds_check_afford @ 0x3dea8 (12 bytes) ----
-	.globl	funds_check_afford
-funds_check_afford:
+| ---- check_afford_funds @ 0x3dea8 (12 bytes) ----
+	.globl	check_afford_funds
+check_afford_funds:
          cmp.l	%d6,%d5
          bcc.b	L3deb2
          moveq	#0x21,%d4

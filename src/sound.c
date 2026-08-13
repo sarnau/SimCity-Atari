@@ -3,7 +3,7 @@
  *
  * Hand-cleaned from the Ghidra decompile (all three are C - they open with LINK).  The
  * thin C entry points onto the David Whittaker YM2149 driver, whose engine (sound_player,
- * sound_sequencer, sound_load_voice, sound_voice[123]_update, sound_silence, sound_lfsr,
+ * sequencer_sound, load_voice_sound, sound_voice[123]_update, sound_silence, sound_lfsr,
  * ...) is hand-written 68000 assembly and lives in asm/sound.s.
  *
  * play_sound / sound_stop bracket the driver with an inline GEMDOS trap #1 (Super(0) ...
@@ -16,7 +16,7 @@
 void play_sfx(effect)
 SOUND_FX effect;
 {
-    if (g_sound_enabled != NO && sound_voice_free(0) != 0)
+    if (g_sound_enabled != NO && voice_free_sound(0) != 0)
         play_sound(effect, 0);
 }
 

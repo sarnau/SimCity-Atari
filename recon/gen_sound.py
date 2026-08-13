@@ -9,7 +9,7 @@ auto-sizing) destroys.  The robust answer: emit the region as verbatim `dc.b` (n
 byte-exact by construction) and patch only the handful of absolute references that must relocate.
 
 The disassembly (not byte-scanning, which is fooled by data) gives exactly these executed-code refs:
-  * internal `jsr play_sound` (0x4264e) / `jsr sound_voice_free` (0x4267a) - both in the region, so
+  * internal `jsr play_sound` (0x4264e) / `jsr voice_free_sound` (0x4267a) - both in the region, so
     they become `dc.l` to labels planted in the blob;
   * external `tst.w g_sound_enabled` (0x5951e) - `dc.l _g_sound_enabled`, relocated at link;
   * the ST hardware registers (psg 0xFF88xx, vid_sync 0xFF820A, mfp 0xFFFA01) - absolute but FIXED
@@ -29,10 +29,10 @@ BASE, END = 0x42026, 0x430bc
 
 # entry points that need a global label (C / other modules call them; the jsr patches target two)
 ENTRIES = {0x425ac:'play_bulldoze_sound',0x425d4:'play_drag_tick_sound',0x425ec:'play_helicopter_sound',
- 0x42614:'play_helicopter_sound2',0x4264e:'play_sound',0x4267a:'sound_voice_free',0x42692:'sound_vbl',
- 0x426a0:'sound_silence_super',0x426ae:'sound_load_dispatch',0x426c0:'sound_player',0x42872:'sound_silence',
- 0x428fa:'sound_load_voice',0x42a4a:'sound_sequencer',0x42a72:'sound_voice1_update',
- 0x42b2c:'sound_voice2_update',0x42be6:'sound_voice3_update',0x4309c:'sound_lfsr'}
+ 0x42614:'play_helicopter_sound2',0x4264e:'play_sound',0x4267a:'voice_free_sound',0x42692:'sound_vbl',
+ 0x426a0:'sound_silence_super',0x426ae:'load_dispatch_sound',0x426c0:'sound_player',0x42872:'sound_silence',
+ 0x428fa:'load_voice_sound',0x42a4a:'sequencer_sound',0x42a72:'voice1_update_sound',
+ 0x42b2c:'voice2_update_sound',0x42be6:'voice3_update_sound',0x4309c:'sound_lfsr'}
 
 # absolute-reference patch sites: instr_addr -> symbol.  The operand (4-byte address) sits at
 # instr_addr+2 after a one-word opcode; keep the opcode verbatim, relocate the address to `symbol`.

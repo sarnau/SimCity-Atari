@@ -21,7 +21,7 @@ L426dc:  btst.b	#0x1,vid_sync_mode
 L426ec:  move.b	-0x32(%pc),%d0
          add.b	%d0,0x697(%a3)
          bcs.b	snd_tempo_step+0x2
-         bsr.w	sound_sequencer
+         bsr.w	sequencer_sound
          tst.b	0x8d0(%a3)
          beq.b	L4272c
          move.b	0x1e7(%pc),0x8b4(%a3)
@@ -94,34 +94,34 @@ L42794:  andi.b	#0x3f,0x8bb(%a3)
          move	%d1,%sr
          bra.w	snd_tempo_step+0x2
 
-| ---- sound_sequencer @ 0x42a4a (40 bytes) ----
-	.globl	sound_sequencer
-sound_sequencer:
+| ---- sequencer_sound @ 0x42a4a (40 bytes) ----
+	.globl	sequencer_sound
+sequencer_sound:
          lea	-0xa26(%pc),%a3
          bsr.w	sound_lfsr
          tst.b	0x8d0(%a3)
          bmi.b	snd_tempo_step+0x38c
          beq.b	L42a5c
-         bsr.b	sound_voice1_update
+         bsr.b	voice1_update_sound
 L42a5c:  tst.b	0x8d1(%a3)
          beq.b	L42a66
-         bsr.w	sound_voice2_update
+         bsr.w	voice2_update_sound
 L42a66:  tst.b	0x8d2(%a3)
          beq.b	L42a70
-         bsr.w	sound_voice3_update
+         bsr.w	voice3_update_sound
 L42a70:  bra.b	snd_tempo_step+0x38c
 
-| ---- sound_load_dispatch @ 0x426ae (14 bytes) ----
-	.globl	sound_load_dispatch
-sound_load_dispatch:
+| ---- load_dispatch_sound @ 0x426ae (14 bytes) ----
+	.globl	load_dispatch_sound
+load_dispatch_sound:
          movem.l	%d0-%d7/%a0-%a6,-(%a7)
-         bsr.w	sound_load_voice
+         bsr.w	load_voice_sound
          movem.l	(%a7)+,%d0-%d7/%a0-%a6
          rts	
 
-| ---- sound_load_voice @ 0x428fa (334 bytes) ----
-	.globl	sound_load_voice
-sound_load_voice:
+| ---- load_voice_sound @ 0x428fa (334 bytes) ----
+	.globl	load_voice_sound
+load_voice_sound:
          lea	-0x8d6(%pc),%a3
          .word	0xb23c, 0x0000	| cmp.b #0x0,%d1
          bne.b	L4296e
@@ -212,9 +212,9 @@ L42a16:  move.b	0x675(%pc),0x106b(%a3)
          move.b	#0x1,0x8d2(%a3)
          rts	
 
-| ---- sound_voice1_update @ 0x42a72 (186 bytes) ----
-	.globl	sound_voice1_update
-sound_voice1_update:
+| ---- voice1_update_sound @ 0x42a72 (186 bytes) ----
+	.globl	voice1_update_sound
+voice1_update_sound:
          tst.b	0x1028(%a3)
          bne.b	L42a88
          tst.b	0x1034(%a3)
@@ -271,9 +271,9 @@ L42b22:  move.l	%a2,0x103e(%a3)
          move.b	%d0,0x8ca(%a3)
 L42b2a:  rts	
 
-| ---- sound_voice2_update @ 0x42b2c (186 bytes) ----
-	.globl	sound_voice2_update
-sound_voice2_update:
+| ---- voice2_update_sound @ 0x42b2c (186 bytes) ----
+	.globl	voice2_update_sound
+voice2_update_sound:
          tst.b	0x1042(%a3)
          bne.b	L42b42
          tst.b	0x104e(%a3)
@@ -330,9 +330,9 @@ L42bdc:  move.l	%a2,0x1058(%a3)
          move.b	%d0,0x8cb(%a3)
 L42be4:  rts	
 
-| ---- sound_voice3_update @ 0x42be6 (186 bytes) ----
-	.globl	sound_voice3_update
-sound_voice3_update:
+| ---- voice3_update_sound @ 0x42be6 (186 bytes) ----
+	.globl	voice3_update_sound
+voice3_update_sound:
          tst.b	0x105c(%a3)
          bne.b	L42bfc
          tst.b	0x1068(%a3)
@@ -420,9 +420,9 @@ sound_silence_super:
          movem.l	(%a7)+,%d0-%d7/%a0-%a6
          rts	
 
-| ---- sound_voice_free @ 0x4267a (24 bytes) ----
-	.globl	sound_voice_free
-sound_voice_free:
+| ---- voice_free_sound @ 0x4267a (24 bytes) ----
+	.globl	voice_free_sound
+voice_free_sound:
          move.w	0x4(%a7),%d0
          movea.l	#0x428f6,%a0
          tst.b	0x0(%a0,%d0.w)
