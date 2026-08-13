@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""gnuas_to_jas.py - translate the byte-exact GNU-as hand-asm (src/asm/*.s) into Sozobon
+`jas` syntax so it can be assembled to linkable .o for the runnable build (tools/stemu/link.sh).
+
+This is for the *runnable* track, NOT the byte-exact one: `jas` output need only be
+functionally equivalent (verify_asm.py still checks the originals).  Rules, all discovered
+empirically against the JAS that ships in tools/sozobon:
+  * registers lose the `%` (%d0 -> d0, %sp -> sp)
+  * every known global symbol (function / global var from ghidra_export.json) gets a leading
+    `_` (Sozobon C ABI); file-local labels (Lxxx, and the routine-internal ones) do not
+  * `(disp,reg[,idx])` -> `disp(reg[,idx])`
+  * branch size suffix `.s` is dropped (it crashes JAS; jas auto-sizes)
+  * `.word 0xXXXX[, 0xYYYY]  | <real instr>` hand-encodings become the real instruction from
+    the comment (jas encodes immediate-EA itself); a `.word` whose comment is NOT an instruction
+    (e.g. a Line-A opcode) stays as data (`dc.w`)
+  * absolute-address `jsr/jmp 0xADDR.l` -> `jsr/jmp _symbol` via the Ghidra address map
+  * `.long a,b,..` -> `dc.l a,b,..`;  `.globl`/`.text` unchanged
+  * hex immediates -> decimal (jas hex form differs); output uses CRLF
+
+All the asm is concatenated into ONE unit (labels are module-prefixed to stay unique) so the
+link stays under Sozobon LD's ~46-object limit.
+
+Usage:  python3 recon/gnuas_to_jas.py > build/asm_jas.s   (or a path arg)
+"""
+import os, re, sys, json, glob
+
+HERE = os.path.dirname(__file__)
+ROOT = os.path.normpath(os.path.join(HERE, ".."))
+EXPORT = os.path.join(HERE, "ghidra_export.json")
+
+def load_syms():
+    d = json.load(open(EXPORT))
+    name2addr, addr2name = {}, {}
+    for f in d["functions"]:
+        a = int(f["addr"], 16); name2addr[f["name"]] = a; addr2name[a] = f["name"]
+    for g in d["globals"]:
+        a = int(g["addr"], 16); name2addr.setdefault(g["name"], a); addr2name.setdefault(a, g["name"])
+    return name2addr, addr2name
+
+GLOBALS, ADDR2NAME = load_syms()
+
+def dec(m):                                   # 0xNN / -0xNN immediate -> decimal
+    s = m.group(0)
+    return str(int(s, 16))
+
+def regs(t):                                  # strip % from registers
+    return re.sub(r'%([ad][0-7]|sp|pc|fp)', r'\1', t)
+
+def dispmode(t):                              # (disp,reg[,idx]) -> disp(reg[,idx])
+    return re.sub(r'\(\s*(-?\w+)\s*,\s*(a[0-7]|sp|pc)((?:\s*,\s*[ad][0-7]\.[wl])?)\s*\)',
+                  r'\1(\2\3)', t)
+
+def underscore(t):                            # prefix known global symbols with _
+    def repl(m):
+        w = m.group(0)
+        return "_" + w if w in GLOBALS else w
+    return re.sub(r'(?<![\w.])[A-Za-z_]\w*', repl, t)
+
+def abs_call(t):                              # jsr/jmp 0xADDR.l -> jsr/jmp _symbol
+    def repl(m):
+        op, addr = m.group(1), int(m.group(2), 16)
+        nm = ADDR2NAME.get(addr)
+        return "%s\t_%s" % (op, nm) if nm else m.group(0)
+    return re.sub(r'\b(jsr|jmp|lea|pea|move\.\w)\s+0x0*([0-9a-fA-F]+)\.l', repl, t)
+
+INSTR = re.compile(r'^\s*[a-z][a-z0-9]*(\.[bwl])?\s', re.I)
+
+def translate_line(l, prefix):
+    # split off the '|' comment (but keep it if it's a .word real-instruction)
+    code, _, comment = l.partition('|')
+    code = code.rstrip()
+    if not code.strip():
+        return None                            # comment-only / blank -> drop
+    # .word hand-encoding: use the real instruction from the comment when present
+    m = re.match(r'^(\s*)((?:\w+:\s*)?)\.word\s+0x[0-9a-fA-F, x]+$', code + ' ')
+    if code.lstrip().startswith('.word') or re.search(r':\s*\.word', code):
+        instr = comment.strip()
+        instr = re.sub(r'\s+\([^)]*\)\s*$', '', instr)   # drop a trailing "(note)" after the instr
+        if INSTR.match(instr):                 # comment is a real instruction -> emit it
+            indent = re.match(r'^\s*', code).group(0)
+            lbl = re.match(r'^\s*(\w+:)', code)
+            code = indent + ((lbl.group(1) + '\t') if lbl else '') + instr
+        else:                                  # data word (Line-A etc.) -> dc.w
+            code = re.sub(r'\.word', 'dc.w', code)
+    # directive fixups
+    code = re.sub(r'\.long\b', 'dc.l', code)
+    code = re.sub(r'\.dc\.([bwl])\b', r'dc.\1', code)
+    # instruction-level fixups
+    code = abs_call(code)
+    code = re.sub(r'\b(b[a-z]{2,3})\.s\b', r'\1', code)      # drop short-branch suffix
+    code = regs(code)
+    code = dispmode(code)
+    code = re.sub(r'-?0x[0-9a-fA-F]+', dec, code)            # hex -> decimal
+    code = underscore(code)
+    # module-prefix file-local labels (Lxxx) so concatenated units don't collide
+    code = re.sub(r'(?<![\w.])(L\w+)', prefix + r'\1', code)
+    return code
+
+def translate_file(path):
+    prefix = "M%s_" % re.sub(r'\W', '', os.path.basename(path).split('.')[0])[:3]
+    out = []
+    for l in open(path):
+        if l.lstrip().startswith('|'):         # whole-line comment
+            continue
+        t = translate_line(l.rstrip('\n'), prefix)
+        if t is not None:
+            out.append(t)
+    return out
+
+# Shared "tails" the byte-exact asm reached by absolute address into a neighbouring C function
+# (not expressible as a relocatable symbol).  For the runnable build we provide equivalent
+# local definitions in the combined unit.  STATUS: rng.s + mouse.s translate & assemble; geom
+# via this shim; connect.s/render.s/sound.s still need per-module work (JAS crashes without a
+# diagnostic on any unhandled construct, so each is a bisect-debug cycle).
+SHIMS = [
+    "; ---- shims for absolute-address code shares ----",
+    "rc_intersect_ret0:",                     # geom rect_equal's shared 'return 0' tail (0x31a40)
+    "\tclr.w\td0",
+    "\trts",
+]
+
+def main():
+    files = sorted(glob.glob(os.path.join(ROOT, "src", "asm", "*.s")))
+    lines = ["\t.text"]
+    for p in files:
+        lines.append("; ==== %s ====" % os.path.basename(p))
+        lines += translate_file(p)
+    lines += SHIMS
+    text = "\r\n".join(lines) + "\r\n"
+    out = sys.argv[1] if len(sys.argv) > 1 else None
+    if out:
+        open(out, "w", newline="").write(text)
+        sys.stderr.write("wrote %s (%d lines from %d files)\n" % (out, len(lines), len(files)))
+    else:
+        sys.stdout.write(text)
+
+if __name__ == "__main__":
+    main()

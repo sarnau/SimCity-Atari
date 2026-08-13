@@ -35,15 +35,27 @@ pixel arrays, ~82 KB `.o` each) — keeping every part under the size limit *and
 modules (under the count limit). Every global keeps its single definition; cross-file references
 resolve through the `simcity.h` externs. Re-run it (idempotent) after regenerating `data.c`.
 
-## Blocker #2 — the hand-asm — remaining ⛔
+## Blocker #2 — the hand-asm — in progress 🔧
 
-`src/asm/*.s` are GNU-`as` (Motorola) syntax, not Sozobon/Alcyon `.o`, so the ~43 asm routines
-(and asm-defined globals) are **undefined at link time** — `connect_tile`, `blit_bitmap`,
-`draw_line`, `sim_rand`, `sound_player`, the `draw_minimap_*` family, etc. This is the only thing
-between the current stub and a full-size executable.
-*Fix options:* (a) transcribe the `.s` to Sozobon `jas` syntax and assemble with `JAS`, or
-(b) generate Alcyon-format `.o` directly from the already-byte-exact machine code + relocations.
-(a) reuses `JAS`; (b) reuses the verified bytes.
+`src/asm/*.s` are GNU-`as` (Motorola) syntax; the ~43 asm routines are undefined at link time.
+The approach is (a): translate the `.s` to Sozobon `jas` syntax and assemble with `JAS`.
+`recon/gnuas_to_jas.py` does this — the pipeline is **proven** (translate → `JAS` → linkable `.o`
+with the right symbols). The translation rules, all found empirically because JAS **crashes with
+no diagnostic** on anything it dislikes (so each fix is a bisect):
+
+- registers lose `%`; known globals get a leading `_` (Sozobon C ABI); `(disp,reg)` → `disp(reg)`
+- the branch size suffix `.s` is dropped (it crashes JAS); hex immediates → decimal; output CRLF
+- `.word 0x… | <instr>` hand-encodings become the real instruction from the comment (minus any
+  trailing `(note)`); a `.word` whose comment isn't an instruction (Line-A) stays `dc.w`
+- absolute-address `jsr 0xADDR.l` → `jsr _symbol` via the Ghidra map; `.long` → `dc.l`
+- everything is concatenated into ONE object (labels module-prefixed) to stay under LD's ~46-object
+  count limit; absolute-address code shares (e.g. geom's `rc_intersect_ret0`) get local shims
+
+**Status:** `rng.s` and `mouse.s` translate and assemble cleanly (`.o` with correct symbols);
+`geom.s` needs its shim. `connect.s` (151 `.word` hacks), `render.s` (54 `.word` + absolute
+`jsr`s + a `.long` jump table), and `sound.s` (5 `.word`) still crash JAS on some construct and
+need per-module debugging. Once all six assemble into one `.o`, add it to the link (→ 46 objects)
+and LD writes the full executable instead of the 350-byte stub; then run it under Hatari/TOS.
 
 ## Remaining steps to a running binary
 
