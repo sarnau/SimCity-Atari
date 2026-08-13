@@ -29,7 +29,7 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # ASM_STUB_REST=1 (default) fills the un-ported modules with inert link stubs so the whole
 # thing links into a full-size, load-shaped PRG (bring-up scaffold, not a working port).
 # Set ASM_STUB_REST=0 to leave them unresolved (the earlier stub-PRG behaviour).
-ASM_ONLY="${ASM_ONLY-rng,mouse,geom}"
+ASM_ONLY="${ASM_ONLY-rng,mouse,geom,render}"
 STUBFLAG=""; [ "${ASM_STUB_REST-1}" = "1" ] && STUBFLAG="--stub-rest"
 if [ -n "$ASM_ONLY" ]; then
     python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY" $STUBFLAG
@@ -85,8 +85,8 @@ UNDEF=$(grep -c '^Undef ' "$CONOUT" || true)   # grep -c exits 1 on zero matches
 if [ "$PRGSZ" -gt 100000 ]; then
     echo "  link: COMPLETE - full-size GEMDOS executable ($PRGSZ bytes; shipped original ~258 KB)."
     echo "  PRG:  $DRIVE/SIMCITY.PRG"
-    echo "  NOTE: bring-up binary - the connect/render/sound hand-asm are still inert link-stubs"
-    echo "        (all C + data, the rng/mouse/geom asm, and the lzss codec are reconstructed)."
+    echo "  NOTE: bring-up binary - the connect/sound hand-asm are still inert link-stubs"
+    echo "        (all C + data, the rng/mouse/geom/render asm, and the lzss codec are real)."
 elif [ "$UNDEF" -gt 0 ]; then
     echo "  link: LD runs and resolves all C+data+asm; $UNDEF undefined glue symbols remain:"
     grep '^Undef ' "$CONOUT" | sort -u | sed 's/^/        /'

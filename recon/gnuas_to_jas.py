@@ -92,6 +92,7 @@ def translate_line(l, prefix):
     # instruction-level fixups
     code = abs_call(code)
     code = branch_size(code)                                # drop branch size suffix (.b/.w/.s/.l)
+    code = re.sub(r'\blink\.w\b', 'link', code)             # LINK is word-only; JAS rejects the .w suffix
     code = regs(code)
     code = dispmode(code)
     code = re.sub(r'-?0x[0-9a-fA-F]+', dec, code)            # hex -> decimal
@@ -100,13 +101,29 @@ def translate_line(l, prefix):
     code = re.sub(r'(?<![\w.])(L\w+)', prefix + r'\1', code)
     return code
 
+def expand_rept(lines):
+    """expand GNU-as `.rept N` / `.endr` blocks (JAS/Alcyon has no such directive) by
+    repeating the body N times, exactly as gas would before assembling."""
+    out, i = [], 0
+    while i < len(lines):
+        m = re.match(r'\s*\.rept\s+(\d+)', lines[i])
+        if m:
+            n, body, i = int(m.group(1)), [], i + 1
+            while i < len(lines) and not re.match(r'\s*\.endr\b', lines[i]):
+                body.append(lines[i]); i += 1
+            i += 1                              # skip the .endr
+            out += body * n
+        else:
+            out.append(lines[i]); i += 1
+    return out
+
 def translate_file(path):
     prefix = "M%s_" % re.sub(r'\W', '', os.path.basename(path).split('.')[0])[:3]
     out = []
-    for l in open(path):
+    for l in expand_rept([x.rstrip('\n') for x in open(path)]):
         if l.lstrip().startswith('|'):         # whole-line comment
             continue
-        t = translate_line(l.rstrip('\n'), prefix)
+        t = translate_line(l, prefix)
         if t is not None:
             out.append(t)
     return out
