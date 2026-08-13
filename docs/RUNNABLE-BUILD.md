@@ -71,24 +71,34 @@ had already emitted. Teaching stemu's `Fread/Fwrite/Fclose/Fseek` about handles 
 + asm objects, and prints a real undefined-symbol list.** (The header it wrote even under the bug
 was already correct — proof the resolve pass had always worked.)
 
-## Blocker #3 — the 25 undefined "glue" symbols — the current frontier 🔧
+## Blocker #3 — the 25 undefined "glue" symbols — **SOLVED** ✅ → a full-size PRG links
 
-With LD running, the link resolves everything except **25 symbols** the reconstruction *declares*
-in `simcity.h` and *calls*, but never *defines* — the thin OS/libc glue layer under the game. They
-group cleanly (`make link` prints the live list):
+With LD running, the link resolved everything except **25 symbols** the reconstruction *declares*
+in `simcity.h` and *calls* but never *defines* — the thin OS/libc glue layer under the game.
+`src/osbind.c` (a new module) now defines them, and the link writes a **complete 264 KB GEMDOS
+`SIMCITY.PRG`** (magic `0x601a`, real relocation table; text 87 KB / data 172 KB / bss 108 KB,
+bracketing the shipped 81/171.5/116 KB). The 25 grouped as:
 
-- **OS trap wrappers** (should route through the dLibs `gemdos`/`bios`/`xbios` dispatchers):
-  `Physbase Keytbl Setpalette Setcolor Kbrate Random Super Fopen Fread Fwrite Fclose`
-- **Atari lowmem system variables** (fixed addresses in `LOWMEM`): `_vblqueue` (0x456), `nvbls`
-  (0x454), `conterm` (0x484), `vid_sync`
-- **tiny libc**: `abs`, `srand`, `memsetw` (word fill)
-- **FFP conversions**: `fp_itof`, `fp_ftoi` — present in `LIBM.A` but under different export names,
-  so they need aliasing/wrapping
-- **unreconstructed functions**: `lzss_decompress` (city-file decompressor), `dos_open`,
-  `dos_create`, `get_cwd`, `linea_init` (Line-A init, referenced by `mouse.s`)
+- **OS-trap wrappers** — `osbind.h` gives these only as call-site *macros* (`#define Physbase()
+  xbios(2)`), so code that takes their *address* emits an undefined `_Physbase`. `osbind.c` `#undef`s
+  the macro and gives a real body via the dLibs `gemdos`/`xbios` dispatchers. **Correct.**
+- **tiny libc + GEMDOS + FFP** — `abs`, `memsetw`, `dos_open`/`dos_create`/`get_cwd`, and
+  `fp_itof`/`fp_ftoi` wrapping `LIBM.A`'s `fpltof`/`fpftol`. **Correct.**
+- **`linea_init`** — a raw `dc.w 0xA000` Line-A opcode, emitted in the JAS asm unit (it can't be C).
+- **Atari lowmem / hardware globals** (`nvbls` 0x454, `_vblqueue` 0x456, `conterm` 0x484,
+  `vid_sync_mode` 0xFF820A) — **BRING-UP**: defined as ordinary RAM in `osbind.c` so the link
+  resolves. JAS rejects the absolute-equate form (`_nvbls = 0x454` → "bad effective address"), so
+  aliasing them to their real addresses is a follow-up (start-up copy-in, or an ld with absolute
+  symbols).
+- **`srand` (a game RNG) and the `lzss_*` city-file codec** — **BRING-UP** placeholders flagged in
+  `osbind.c`; real bodies still need reconstructing from Ghidra, so that RNG and city load/save are
+  not yet faithful.
 
-Closing these — one small `src/` glue module for the wrappers/vars/libc, real bodies for the few
-unreconstructed functions, and a `LIBM.A` alias for the FFP pair — makes LD write a full-size PRG.
+**What this milestone is and isn't.** It *is* proof the reconstruction is structurally complete and
+self-consistent: every C + data symbol resolves and a valid, correctly-sized executable links. It is
+*not* a faithful running game — the `connect/render/sound` asm is inert link-stubs (Blocker #4) and
+the bring-up glue above is approximate. stemu has no AES/VDI, so it builds but can't run the PRG;
+running needs Hatari + a licensed TOS ROM, then runtime debugging.
 
 ## Blocker #4 — a *correct* hand-asm port (deferred behind link-stubs)
 
@@ -113,10 +123,13 @@ syntax:
 
 1. ~~Split `data.c` → link all C/data objects.~~ **Done.**
 2. ~~Get `LD` to run under stemu.~~ **Done** (Blocker #2).
-3. Define the 25 glue symbols (Blocker #3) → LD writes a full-size PRG.
-4. Run that PRG under Hatari/TOS (stemu has no AES/VDI, so it can build but never run the game);
-   debug with the stubbed asm subsystems inert, then port `connect/render/sound` for real
-   (Blocker #4).
+3. ~~Define the 25 glue symbols → LD writes a full-size PRG.~~ **Done** (Blocker #3) — `make link`
+   now produces a complete 264 KB `SIMCITY.PRG`.
+4. Make the bring-up glue faithful: alias the lowmem/hardware globals to their real addresses, and
+   reconstruct `srand` + the `lzss_*` city-file codec from Ghidra.
+5. Port `connect/render/sound` for real to replace the inert link-stubs (Blocker #4).
+6. Run the PRG under Hatari + a licensed TOS ROM (stemu has no AES/VDI, so it builds but never runs
+   the game) and debug from there.
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.

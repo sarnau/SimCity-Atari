@@ -81,9 +81,12 @@ printf "  SIMCITY.PRG:    %s bytes\n" "$PRGSZ"
 # to completion under stemu (the console-device-handle fix); a non-empty list is the real,
 # concrete gap to close - the OS/libc/glue layer that the reconstruction declares but never
 # defines.  See docs/RUNNABLE-BUILD.md.
-UNDEF=$(grep -c '^Undef ' "$CONOUT" 2>/dev/null || echo 0)
+UNDEF=$(grep -c '^Undef ' "$CONOUT" || true)   # grep -c exits 1 on zero matches; don't let set -e trip
 if [ "$PRGSZ" -gt 100000 ]; then
-    echo "  link: COMPLETE (full-size executable)"
+    echo "  link: COMPLETE - full-size GEMDOS executable ($PRGSZ bytes; shipped original ~258 KB)."
+    echo "  PRG:  $DRIVE/SIMCITY.PRG"
+    echo "  NOTE: bring-up binary - connect/render/sound asm are inert link-stubs and the"
+    echo "        srand/lzss/lowmem glue is approximate; links + is load-shaped, not yet faithful."
 elif [ "$UNDEF" -gt 0 ]; then
     echo "  link: LD runs and resolves all C+data+asm; $UNDEF undefined glue symbols remain:"
     grep '^Undef ' "$CONOUT" | sort -u | sed 's/^/        /'

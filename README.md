@@ -81,11 +81,13 @@ routines byte-exact). See **[docs/VERIFICATION.md](docs/VERIFICATION.md)** for d
 ### Toward a linked binary
 
 An experimental track (`make link`, `tools/stemu/link.sh`) drives the reconstruction through the original
-Sozobon toolchain + dLibs/GEMFAST/FFP libraries to attempt a linked `SIMCITY.PRG`. The C-and-data half now
-links cleanly (all 45 objects, after splitting the oversized `data.c` with `recon/split_data.py`), resolving
-every library. But a *running* — let alone *byte-identical* — binary is **not reachable** without much more
-work: the hand-asm carries ~105 position-dependent references tied to the original addresses, and the C is a
-faithful readable reconstruction, **not a byte-matching decompilation** (measured ~7% byte-match by
+Sozobon toolchain + dLibs/GEMFAST/FFP libraries to link a `SIMCITY.PRG`. It now produces a **complete,
+valid 264 KB GEMDOS executable** (magic `0x601a`, real relocation table; segment sizes bracket the shipped
+original) — every C + data + glue symbol resolves. This is a **bring-up binary, not yet a faithful game**:
+the `connect/render/sound` hand-asm is filled with inert link-stubs, and a little OS/RNG/city-file glue is
+approximate. A *faithful running* — let alone *byte-identical* — binary needs the real asm port (~99
+position-dependent references tied to the original addresses, plus some unsourced embedded data) and the C
+is a faithful readable reconstruction, **not a byte-matching decompilation** (~7% byte-match by
 `recon/measure_c_match.py`). The honest status and analysis are in **[docs/RUNNABLE-BUILD.md](docs/RUNNABLE-BUILD.md)**.
 
 ## Status

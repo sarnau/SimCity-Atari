@@ -19,7 +19,7 @@ CMODULES = """boot bridge budget_dialog build city_dialogs cityfile dialog disas
 edit_window eval evaluation finance format graphs history map_view
 map_window mapscan menu messages notice objtree overlays problems protection
 rci render scheduler sim_init sound special_zones sprites terraform
-tiles traffic window window_events zone_build zones
+tiles traffic window window_events zone_build zones osbind
 data title_screen scenario_select data_bss data_art""".split()
 
 # header 8.3 renames (source name -> GEMDOS name)

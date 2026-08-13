@@ -137,6 +137,18 @@ SHIMS = [
     "\trts",
 ]
 
+# Line-A init (referenced by mouse.s): the 0xA000 opcode returns the line-A variable base.
+# Must be asm - it is a raw Line-A instruction, not expressible in C.  (The lowmem / ST
+# hardware globals - nvbls, _vblqueue, conterm, vid_sync_mode - are defined in src/osbind.c
+# instead of as JAS equates, which crash the assembler.)
+GLUE = [
+    "; ---- Line-A init (referenced by mouse.s) ----",
+    ".globl _linea_init",
+    "_linea_init:",
+    "\tdc.w\t40960",         # 0xA000  Line-A init opcode: returns the line-A variable base
+    "\trts",
+]
+
 def main():
     # args: [outpath] [--only mod1,..] [--stub-rest]
     #   --only       restricts real translation to those module basenames
@@ -164,6 +176,7 @@ def main():
             if p not in files:
                 lines += stub_lines(p)
     lines += SHIMS
+    lines += GLUE
     text = "\r\n".join(lines) + "\r\n"
     if out:
         open(out, "w", newline="").write(text)
