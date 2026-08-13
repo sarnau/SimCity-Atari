@@ -39,6 +39,19 @@ void run_zone_query_dialog(x, y)
 uint x;
 uint y;
 {
+    static TILE_TYPE tile_query_bounds[37] = {
+    DIRT, RIVER, TREEBASE, PARK2, RUBBLE, FLOOD, RADIOACTIVE, RADIOACTIVE+1,
+    HBRIDGE, HPOWER, HRAIL, RESBASE, RZB+140, CHURCH+5, COMBASE, CZB+91,
+    CZB+92, INDBASE, PORTBASE, AIRPORTBASE, COALBASE, FIRESTBASE, POLICESTBASE, STADIUMBASE,
+    NUCLEARBASE, LIGHTNINGBOLT, RADAR0, FOUNTAIN, INDBASE2, TINYEXP, LASTTINYEXP+1, COALSMOKE1,
+    FOOTBALLGAME1, VBRDG0, VBRDG0+4, VBRDG0+8, TILE_ZONE
+};
+    static char * tile_query_names[37] = { "0", "Open land", "Water", "Forest", "Park", "Rubble", "Flood", "Radio Active", "Fire", "Road", "Power line", "Rail", "Residential", "Church", "Hospital", "Commercial", "Maxis", "Commercial", "Industrial", "Sea Port", "Airport", "Coal Power Plant", "Fire Station", "Police Department", "Stadium", "Nuclear Power Plant", "Bridge", "Industrial", "Park Fountain", "Industrial", "Small Explosion", "Industrial", "Coal Smoke", "49ers-7 Bears-10", "Bridge", "Nuclear Power Plant", "???" };
+    static char * query_value_strings[20] = { "Sparse", "Low", "Medium", "High", "Low", "Medium", "High", "High!", "Little", "Some", "Much", "Severe", "Little", "Some", "Much", "Severe", "Loss", "None", "Some", "Rapid" };
+    static short zone_query_obj_ids[5] = {
+    7, 8, 9, 10, 11
+};
+
     OBJECT *tree = get_tree(TREE_ZONE_QUERY);
     GRECT grow;
     OVERLAY_TYPE overlay;
@@ -89,6 +102,13 @@ uint y;
 void run_evaluation_dialog(rect)
 GRECT *rect;
 {
+    static char * g_city_class_names[6] = { "VILLAGE", "TOWN", "CITY", "CAPITAL", "METROPOLIS", "MEGALOPOLIS" };
+    static char * g_level_names[3] = { "Easy", "Medium", "Hard" };
+    static char * g_problem_names[7] = { "CRIME", "POLLUTION", "HOUSING COSTS", "TAXES", "TRAFFIC", "UNEMPLOYMENT", "FIRES" };
+    static short eval_problem_obj_idx[4] = {
+    29, 30, 31, 32
+};
+
     OBJECT *tree = get_tree(TREE_EVALUATION);
     int i;
 

@@ -97,6 +97,7 @@ void zoom_window()
    Update intervals run a touch faster on 60Hz NTSC than on 50Hz PAL. */
 void refresh_window2_task()
 {
+
     long   t_move = 0, t_edit = 0, t_maps = 0, t_blink = 0;
     ushort iv_edit, iv_maps, iv_move, iv_blink;
 

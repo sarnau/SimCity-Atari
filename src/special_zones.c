@@ -52,6 +52,10 @@ TILE_TYPE tile;
 void do_special_zone(powered)
 int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
+    static short meltdown_chance_by_level[3] = {
+    30000, 15000, 9000
+};
+
     short effect;
 
     if (cur_tile == PORT) {

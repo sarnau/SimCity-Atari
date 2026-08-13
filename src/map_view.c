@@ -68,6 +68,11 @@ int dir;
 void update_map_sliders(redraw)
 BOOL redraw;
 {
+    static short g_last_hslide;
+    static short g_last_vslide;
+    static short g_last_hslsize;
+    static short g_last_vslsize;
+
     short handle = g_window_table[0].handle;
     int v;
 

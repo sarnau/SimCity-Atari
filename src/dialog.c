@@ -16,6 +16,12 @@ short start_obj;
 GRECT *rect;
 ushort flags;
 {
+    static short g_dialog_x;
+    static short g_dialog_y;
+    static short g_dialog_w;
+    static short g_dialog_h;
+    static short g_dialog_do_result;
+
     g_dialog_do_result = 0;
 
     if (flags & 1) {
@@ -105,6 +111,8 @@ short handle_dialog_key(tree, out_obj)
 OBJECT *tree;
 short *out_obj;
 {
+    static short g_default_dialog_obj;
+
     uint key = g_ev_key & 0xff;
 
     if (key == 0xd) {                                    /* Enter -> the DEFAULT object */

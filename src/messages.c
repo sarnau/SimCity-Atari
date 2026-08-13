@@ -28,6 +28,8 @@ MSG msg;
 void send_message_once(msg)
 MSG msg;
 {
+    static MSG g_last_message;
+
     if (msg != g_last_message) {
         g_message = msg;
         g_last_message = msg;
@@ -92,6 +94,30 @@ ushort interval;
 void show_notice(msg_code)
 MSG msg_code;
 {
+    static MSG_TREE_ENTRY g_msg_tree_table[21] = {
+    { 16, -12 },
+    { 17, -11 },
+    { 18, -43 },
+    { 19, -100 },
+    { 20, -200 },
+    { 21, -21 },
+    { 22, -10 },
+    { 23, -39 },
+    { 24, -38 },
+    { 25, -37 },
+    { 26, -36 },
+    { 27, -35 },
+    { 10, -6 },
+    { 12, -8 },
+    { 9, -5 },
+    { 7, -3 },
+    { 6, -2 },
+    { 5, -1 },
+    { 11, -7 },
+    { 8, -4 },
+    { 0, 0 }
+};
+
     MSG_TREE_ENTRY *rsc;
 
     for (rsc = g_msg_tree_table; rsc->code != MSG_NONE; rsc++)
@@ -107,6 +133,11 @@ MSG msg_code;
 
 void send_messages()
 {
+    static short g_notice_queue[20];
+    static long g_ticker_timer;
+    static long g_notice_redraw_timer;
+    static long g_disaster_notice_timer;
+
     WINDOW_ID top = get_top_window();
     int   prio = 0;
     MSG   msg;
@@ -250,6 +281,8 @@ void refresh_notice_window()
 /* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
 void tick_status_messages()
 {
+    static short g_title_last_tick;
+
     send_messages();
     if (sim_clock >> 2 != g_title_last_tick) {
         g_title_last_tick = sim_clock >> 2;

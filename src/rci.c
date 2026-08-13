@@ -28,6 +28,12 @@ int limit;
 
 void sim_frame()
 {
+    static short tax_demand_table[21] = {
+    200, 150, 120, 100, 80, 50, 30, 0, -10, -40, -100, -150, -200, -250, -300, -350,
+    -400, -450, -500, -550, -600
+};
+    static short g_prev_total_pop;
+
     float norm_res, com, ind;
     float employment, proj_res, labor_base, int_market, level_factor, proj_ind;
     float res_ratio, com_ratio, ind_ratio;

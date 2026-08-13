@@ -267,6 +267,10 @@ WINDOW_ID redraw;
 void update_main_win_title(win)
 WINDOW_ID win;
 {
+    static short g_title_last_month;
+    static short g_title_last_year;
+    static char * g_month_names[12] = { "  Jan ", "  Feb ", "  Mar ", "  Apr ", "  May ", "  Jun ", "  Jul ", "  Aug ", "  Sep ", "  Oct ", "  Nov ", "  Dec " };
+
     int  year  = sim_clock / 48 + 1900;
     int  month = (sim_clock % 48) >> 2;              /* 0..11 */
     char funds[20];

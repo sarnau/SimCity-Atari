@@ -211,6 +211,21 @@ WINDOW_ID win;
    legend table, remembers its index, and pushes the name to the window).  Frameless C. */
 void update_map_win_title()
 {
+    static MAP_VIEW_MODE g_last_map_view_mode;
+    static MAP_LEGEND g_map_legends[11] = {
+    { "City Form",          MAP_VIEW_CITY_FORM },
+    { "Power Grid",         MAP_VIEW_POWER },
+    { "Transportation",     MAP_VIEW_TRANSPORT },
+    { "Population Density", MAP_VIEW_POP_DENSITY },
+    { "Traffic Density",    MAP_VIEW_TRAFFIC },
+    { "Pollution Map",      MAP_VIEW_POLLUTION },
+    { "Crime Map",          MAP_VIEW_CRIME },
+    { "Land Value",         MAP_VIEW_LAND_VALUE },
+    { "Police Protection",  MAP_VIEW_POLICE },
+    { "Fire Protection",    MAP_VIEW_FIRE },
+    { "Population Growth",  MAP_VIEW_POP_GROWTH }
+};
+
     int i;
 
     if (g_last_map_view_mode == g_map_view_mode)

@@ -107,6 +107,8 @@ MENU_ITEM item;
 BOOL menu_title_normal(key)
 uint key;
 {
+    static MONEY_CHEAT_STATE g_money_cheat_state = MONEY_CHEAT_NONE;
+
     uint ch = key & 0xff;
 
     if (ch != 0) {

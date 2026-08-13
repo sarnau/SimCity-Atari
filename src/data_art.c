@@ -7,30 +7,10 @@
 IMAGE_DRAW_PARAM title_screen_mfdb = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
 IMAGE_DRAW_PARAM title_screen_param = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
 IMAGE_USERBLK title_screen_userblk = { (void*)ud_draw_image, &title_screen_param };
-OBJECT dlg_title_screen[4] = {
-    { -1, 1, 3, 24, 0, 0, (void*)&title_screen_userblk, 0, 0, 320, 200 },
-    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },
-    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 64, 123, 87, 11 },
-    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 156, 123, 87, 11 }
-};
 IMAGE_DRAW_PARAM scenario_select_param = { { (void*)scenario_select_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
 IMAGE_USERBLK scenario_select_userblk = { (void*)ud_draw_image, &scenario_select_param };
-OBJECT dlg_scenario_select[9] = {
-    { -1, 1, 8, 24, 0, 0, (void*)&scenario_select_userblk, 0, 0, 320, 200 },
-    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 3, 36, 74, 77 },
-    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 83, 36, 74, 77 },
-    { 4, -1, -1, 25, 5, 0, (void*)0x1100, 163, 36, 74, 77 },
-    { 5, -1, -1, 25, 5, 0, (void*)0x1100, 243, 36, 74, 77 },
-    { 6, -1, -1, 25, 5, 0, (void*)0x1100, 3, 120, 74, 77 },
-    { 7, -1, -1, 25, 5, 0, (void*)0x1100, 83, 120, 74, 77 },
-    { 8, -1, -1, 25, 5, 0, (void*)0x1100, 163, 120, 74, 77 },
-    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 243, 120, 74, 77 }
-};
-OBJECT g_newdesk_object = { -1, -1, -1, 20, 0, 0, (void*)0xf8, 0, 0, 320, 200 };
 GRECT g_screen_rect = { 0, 0, 320, 200 };
 SIM_SPEED g_sim_speed = SIM_SPEED_AVERAGE;
-float road_cost_levels[3] = { 0.7, 0.9, 1.2 };
-float tax_income_levels[3] = { 1.4, 1.2, 0.8 };
 CITY_HEADER cityfile_header = { 13, { 67, 73, 84, 89, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 67, 73, 84, 89, 77, 67, 82, 80 }, { 1, 0, 0, 0, 0, 0, 0, 0, 136, 0, 0, 0, 105, 240, 0, 0, 0, 0, 159, 229, 228, 0, 159, 242, 105, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
 CITY_SECTION cityfile_table[10] = {
     { (void*)&cityfile_header, 128 },
@@ -143,7 +123,6 @@ OBJECT main_window_tree[22] = {
     { 0, -1, -1, 24, 37, 0, (void*)&mainwin_corner_userblk, 48, 0, 8, 10 }
 };
 TOOL_TYPE g_current_tool = TOOL_RESIDENTIAL;
-COLOR rci_graph_color[3] = { 1, 2, 14 };
 MSG_INFO g_msg_table[50] = {
     { 1, "More residential zones needed." },
     { 2, "More commercial zones needed." },
@@ -196,29 +175,6 @@ MSG_INFO g_msg_table[50] = {
     { 8, "" },
     { 8, 0 }
 };
-MSG_TREE_ENTRY g_msg_tree_table[21] = {
-    { 16, -12 },
-    { 17, -11 },
-    { 18, -43 },
-    { 19, -100 },
-    { 20, -200 },
-    { 21, -21 },
-    { 22, -10 },
-    { 23, -39 },
-    { 24, -38 },
-    { 25, -37 },
-    { 26, -36 },
-    { 27, -35 },
-    { 10, -6 },
-    { 12, -8 },
-    { 9, -5 },
-    { 7, -3 },
-    { 6, -2 },
-    { 5, -1 },
-    { 11, -7 },
-    { 8, -4 },
-    { 0, 0 }
-};
 IMAGE_DRAW_PARAM mapleg_city_form_param = { { (void*)mapleg_city_form_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
 IMAGE_USERBLK mapleg_city_form_userblk = { (void*)ud_draw_image, &mapleg_city_form_param };
 IMAGE_DRAW_PARAM mapleg_power_param = { { (void*)mapleg_power_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
@@ -259,19 +215,6 @@ OBJECT map_overview_tree[14] = {
     { 12, -1, -1, 24, 160, 0, (void*)&maplegend_scalebar_userblk, 8, 15, 20, 70 }
 };
 MAP_VIEW_MODE g_map_view_mode = MAP_VIEW_CITY_FORM;
-MAP_LEGEND g_map_legends[11] = {
-    { "City Form",          MAP_VIEW_CITY_FORM },
-    { "Power Grid",         MAP_VIEW_POWER },
-    { "Transportation",     MAP_VIEW_TRANSPORT },
-    { "Population Density", MAP_VIEW_POP_DENSITY },
-    { "Traffic Density",    MAP_VIEW_TRAFFIC },
-    { "Pollution Map",      MAP_VIEW_POLLUTION },
-    { "Crime Map",          MAP_VIEW_CRIME },
-    { "Land Value",         MAP_VIEW_LAND_VALUE },
-    { "Police Protection",  MAP_VIEW_POLICE },
-    { "Fire Protection",    MAP_VIEW_FIRE },
-    { "Population Growth",  MAP_VIEW_POP_GROWTH }
-};
 IMAGE_DRAW_PARAM graph_population_param = { { (void*)graph_population_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
 IMAGE_USERBLK graph_population_userblk = { (void*)ud_draw_image, &graph_population_param };
 IMAGE_DRAW_PARAM graph_crime_param = { { (void*)graph_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 12, 0 };
@@ -304,17 +247,6 @@ OBJECT graph_window_tree[12] = {
     { 8, -1, -1, 24, 21, 0, (void*)&graph_last120yr_userblk, 24, 8, 24, 16 },
     { 0, -1, -1, 24, 32, 0, (void*)&graph_plot_userblk, 48, 0, 128, 80 }
 };
-GRAPH_LABEL g_graph_labels[8] = {
-    { "Population",     2 },
-    { "Crime",         3 },
-    { "Commerce",      4 },
-    { "Cash Flow",     5 },
-    { "Industry",      6 },
-    { "Pollution",     7 },
-    { "Last 10 years", 9 },
-    { "Last 120 years", 10 }
-};
-SPRITE_DIR8 sprite_dir_to_frame[13] = { 0, 3, 2, 1, 3, 4, 5, 7, 6, 5, 7, 8, 1 };
 SPRITE_FRAME sprite_airplane_f1 = { 24, 24, sprite_airplane_f1_pixels };
 SPRITE_FRAME sprite_airplane_f2 = { 24, 24, sprite_airplane_f2_pixels };
 SPRITE_FRAME sprite_airplane_f3 = { 24, 24, sprite_airplane_f3_pixels };

@@ -34,7 +34,6 @@
 
 #define LZSS_RING  ((byte *)g_minimap_bitmap)   /* 4 KB ring buffer @0x87138 (minimap scratch) */
 
-static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
 
 void lzss_decompress_init(src, nbytes)
 void *src;
@@ -55,6 +54,10 @@ long lzss_decompress(dst, nbytes)
 byte *dst;
 int nbytes;
 {
+    static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
+    static short g_lzss_match_char;
+    static short g_lzss_match_len;
+
     long  count = 0;
     uint  flags = (unsigned short)g_lzss_flags;  /* bit-buffer; the 0xFF00 high byte is the counter */
     short r     = g_lzss_ring_pos;               /* ring write position */
@@ -164,6 +167,8 @@ int load_city(src_name, scene)
 char *src_name;
 SCENARIO_ID scene;
 {
+    static byte city_file_buffer[27120];
+
     char filename[82];
     short fh;
     long nread;
@@ -392,6 +397,21 @@ char *title;
 /* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
 SCENARIO_ID select_scenario()
 {
+    static OBJECT dlg_scenario_select[9] = {
+    { -1, 1, 8, 24, 0, 0, (void*)&scenario_select_userblk, 0, 0, 320, 200 },
+    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 3, 36, 74, 77 },
+    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 83, 36, 74, 77 },
+    { 4, -1, -1, 25, 5, 0, (void*)0x1100, 163, 36, 74, 77 },
+    { 5, -1, -1, 25, 5, 0, (void*)0x1100, 243, 36, 74, 77 },
+    { 6, -1, -1, 25, 5, 0, (void*)0x1100, 3, 120, 74, 77 },
+    { 7, -1, -1, 25, 5, 0, (void*)0x1100, 83, 120, 74, 77 },
+    { 8, -1, -1, 25, 5, 0, (void*)0x1100, 163, 120, 74, 77 },
+    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 243, 120, 74, 77 }
+};
+    static short scenario_select_palette[16] = {
+    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x520, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
+};
+
     SCENARIO_ID sel;
 
     Setpallete(scenario_select_palette);
@@ -412,6 +432,8 @@ SCENARIO_ID select_scenario()
 /* Pick a scenario, load its bundled city file, and play its intro notice. */
 SCENARIO_ID load_scenario()
 {
+    static char * scenario_file_table[8] = { "dullsvil.psn", "sanfran.psn", "hamburg.psn", "bern.psn", "tokyo.psn", "detroit.psn", "boston.psn", "rio.psn" };
+
     SCENARIO_ID scene = select_scenario();
 
     if (load_city(scenario_file_table[scene - SCENARIO_DULLSVILLE], scene) == 0)

@@ -21,6 +21,8 @@ int y1;
 int x2;
 int y2;
 {
+    static SPRITE_DIR8 sprite_dir_to_frame[13] = { 0, 3, 2, 1, 3, 4, 5, 7, 6, 5, 7, 8, 1 };
+
     int dx = x2 - x1, dy = y2 - y1;
     int absX, absY, dir;
 
@@ -74,6 +76,22 @@ int y;
    and despawns if it was already stopped. */
 uint do_train_sprite()
 {
+    static short train_probe_dx[4] = {
+    0, 16, 0, -16
+};
+    static short train_probe_dy[4] = {
+    -16, 0, 16, 0
+};
+    static short train_move_dx[5] = {
+    0, 4, 0, -4, 0
+};
+    static short train_move_dy[5] = {
+    -4, 0, 4, 0, 0
+};
+    static short train_frame_tab[5] = {
+    1, 2, 1, 2, 5
+};
+
     uint result = g_sprite_cycle & 3;
     TRAIN_DIR start, d;
 
@@ -176,6 +194,22 @@ void spawn_monster()
    drift.  Leaving the water crashes it. */
 void do_ship_sprite()
 {
+    static short ship_dir_dx[9] = {
+    0, 0, 1, 1, 1, 0, -1, -1, -1
+};
+    static short ship_dir_dy[9] = {
+    0, -1, -1, 0, 1, 1, 1, 0, -1
+};
+    static short ship_move_dx[9] = {
+    0, 0, 2, 2, 2, 0, -2, -2, -2
+};
+    static short ship_move_dy[9] = {
+    0, -2, -2, 0, 2, 2, 2, 0, -2
+};
+    static TILE_TYPE ship_valid_tiles[8] = {
+    RIVER, CHANNEL, HPOWER, VPOWER, HRAIL, VRAIL, BRWH, BRWV
+};
+
     TILE_TYPE tile;
     int i;
 
@@ -241,6 +275,8 @@ short frame;
 short x;
 short y;
 {
+    static void * g_sprite_table[9] = { (void *)8, (void*)sprite_train_frames, (void*)sprite_helicopter_frames, (void*)sprite_airplane_frames, (void*)sprite_ship_frames, (void*)sprite_monster_frames, (void*)sprite_tornado_frames, (void*)sprite_explosion_frames, 0 };
+
     SPRITE_FRAME **frames, *src;
     GRECT spr, orig, view;
 
@@ -464,6 +500,13 @@ void do_explosion()
    drift randomly, stomp a tile, and despawn off-map or when its time is up. */
 void do_tornado_sprite()
 {
+    static short tornado_dx[9] = {
+    2, 3, 2, 0, -2, -3, 0, 0, 0
+};
+    static short tornado_dy[9] = {
+    -2, 0, 2, 3, 2, 0, 0, 0, 0
+};
+
     short r;
 
     if (g_sprite_frame[SPRITE_TORNADO] < 3) g_sprite_frame[SPRITE_TORNADO]++;
@@ -491,6 +534,26 @@ void do_tornado_sprite()
    its timer expires. */
 void do_monster_sprite()
 {
+    static BOOL g_monster_turn_flag;
+    static short monster_dx[5] = {
+    2, 2, -2, -2, 0
+};
+    static short monster_dy[5] = {
+    -2, 2, 2, -2, 0
+};
+    static short monster_turn_dir_a[4] = {
+    0, 1, 2, 3
+};
+    static short monster_turn_dir_b[4] = {
+    1, 2, 3, 0
+};
+    static short monster_attract_frame_a[4] = {
+    2, 5, 8, 11
+};
+    static short monster_attract_frame_b[4] = {
+    11, 2, 5, 8
+};
+
     int  group;
     uint sub;
     SPRITE_DIR8 dir;
@@ -559,6 +622,13 @@ void do_monster_sprite()
    every 4th cycle, and head home / despawn when its fuel runs out near its base. */
 void update_helicopter()
 {
+    static short heli_dx[9] = {
+    0, 0, 3, 5, 3, 0, -3, -5, -3
+};
+    static short heli_dy[9] = {
+    0, -5, -3, 0, 3, 5, 3, 0, -3
+};
+
     SPRITE_DIR8 target;
 
     if (g_heli_traffic_cooldown != 0) g_heli_traffic_cooldown--;
@@ -595,6 +665,13 @@ void update_helicopter()
    random destination when it arrives, crash into the helicopter, and despawn off-map. */
 void update_airplane()
 {
+    static short sprite_anim_tab_5fd78[3] = {
+    0, 0, 6
+};
+    static short plane_dx_tab[12] = {
+    0, -8, -6, 0, 6, 8, 6, 0, -6, 0, 0, 0
+};
+
     short frame = g_sprite_frame[SPRITE_AIRPLANE];
 
     if (g_sprite_cycle % 5 == 0) {
@@ -713,6 +790,7 @@ void draw_sprite_map_markers()
    background refresh task.  Frameless C - no LINK frame. */
 void move_objects()
 {
+
     if (g_sim_speed == SIM_SPEED_PAUSE)
         return;
     g_sprite_cycle = g_sprite_rng[6] = g_sprite_cycle + 1;   /* also seeds the sprite RNG (sprite_rand) */

@@ -114,6 +114,10 @@ void build_zone(value, grade)
 int value;
 int grade;
 {
+    static short zone_fill_tile_order[9] = {
+    0, 3, 6, 1, 4, 7, 2, 5, 8
+};
+
     int dx, dy, i;
 
     if (value == 0)
@@ -159,6 +163,34 @@ int grade;
 void draw_ind_smoke(powered)
 int powered;
 {
+    static BOOL smoke_valid[8] = {
+    1, 0, 1, 1, 0, 0, 1, 1
+};
+    static short smoke_cell1_dx[8] = {
+    -1, 0, 1, 0, 0, 0, 0, 1
+};
+    static short smoke_cell1_dy[8] = {
+    -1, 0, -1, -1, 0, 0, -1, -1
+};
+    static short smoke_cell2_dx[8] = {
+    -1, 0, 1, 1, 0, 0, 1, 1
+};
+    static short smoke_cell2_dy[8] = {
+    -1, 0, 0, -1, 0, 0, -1, 0
+};
+    static short smoke_cell1_anim[8] = {
+    0, 0, 32, 40, 0, 0, 48, 56
+};
+    static short smoke_cell2_anim[8] = {
+    0, 0, 36, 44, 0, 0, 52, 60
+};
+    static TILE_TYPE smoke_cell1_base[8] = {
+    621, DIRT, 641, 649, DIRT, DIRT, 676, 686
+};
+    static TILE_TYPE smoke_cell2_base[8] = {
+    621, DIRT, 644, 650, DIRT, DIRT, 677, 689
+};
+
     uint v;
     int c1x, c1y, c2x, c2y;
 
@@ -193,6 +225,13 @@ short eval_lot_tile(x, y)
 int x;
 int y;
 {
+    static short lot_adj_dx4[4] = {
+    0, 1, 0, -1
+};
+    static short lot_adj_dy4[4] = {
+    -1, 0, 1, 0
+};
+
     uint type = map_col_ptrs[x][y] & TILE_TYPEMASK;
     int score, i;
 
@@ -215,6 +254,13 @@ int y;
 void eval_lot(value)
 int value;
 {
+    static short lot_scan_dx[8] = {
+    -1, 0, 1, -1, 1, -1, 0, 1
+};
+    static short lot_scan_dy[8] = {
+    -1, -1, -1, 0, 0, 1, 1, 1
+};
+
     int best_score = 0, best_pos = 0, i;
 
     for (i = 1; i < 9; i++) {

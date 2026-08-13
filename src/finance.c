@@ -20,6 +20,9 @@
    is pending; deferred a cycle while the budget dialog is up). */
 ulong collect_tax()
 {
+    static float road_cost_levels[3] = { 0.7, 0.9, 1.2 };
+    static float tax_income_levels[3] = { 1.4, 1.2, 0.8 };
+
     short avg_tax;
     long  income;
 

@@ -136,6 +136,13 @@ int y;
 short drop_service_effect(base_tile)
 int base_tile;
 {
+    static short zone3x3_dx[9] = {
+    -1, 0, 1, -1, 0, 1, -1, 0, 1
+};
+    static short zone3x3_dy[9] = {
+    -1, -1, -1, 0, 0, 0, 1, 1, 1
+};
+
     int i;
 
     for (i = 0; i < 9; i++) {                        /* abort over any disaster tile */
@@ -195,6 +202,8 @@ short ask_power_plant_type(tool, ask_type)
 TOOL_TYPE tool;
 BOOL ask_type;
 {
+    static IMAGE_USERBLK * g_tool_preview_ptrs[17] = { &tool_bulldozer_userblk, &tool_bulldozer_userblk, &tool_road_userblk, &tool_power_userblk, &tool_rail_userblk, &tool_park_userblk, &tool_residential_userblk, &tool_commercial_userblk, &tool_industrial_userblk, &tool_police_userblk, &tool_fire_userblk, &tool_stadium_userblk, &tool_nuclear_userblk, &tool_seaport_userblk, &tool_airport_userblk, &tool_coal_userblk, &tool_query_userblk };
+
     for (;;) {
         if (tool_cost_table[0][tool] <= g_total_funds) {
             g_current_tool = tool;

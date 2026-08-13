@@ -49,7 +49,7 @@ def _collect():
 # siblings are 100 objects / 200 skip / 60 files).  Every symbol we de-collide adds one entry,
 # so the budget is counted in SYMBOLS, not groups - a 6-symbol group costs 5, a pair costs 1.
 # 267 total mangles links; 268 overflows (measured).  Keep a small safety margin.
-TOTAL_MANGLE_BUDGET = 250
+TOTAL_MANGLE_BUDGET = 300
 
 # Data groups whose merge is KNOWN to corrupt live state get de-collided first, by explicit
 # key (the budget is tiny, so the order is hand-curated for the boot->title-screen path):

@@ -23,6 +23,12 @@ APP_INIT_STATE st;
    Returns GEM_INIT_OK, or the state marking how far it got (app_shutdown unwinds it). */
 APP_INIT_STATE gem_init()
 {
+    static OBJECT g_newdesk_object = { -1, -1, -1, 20, 0, 0, (void*)0xf8, 0, 0, 320, 200 };
+    static short rsc_image_id_table[12] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+};
+    static short gl_work_out[57];
+
     short work_in[11], dummy;
     int i;
 
@@ -190,6 +196,16 @@ BOOL is_startup;
    picked (New City = 1 / Load City = 2 / Scenario = 3), with GEM's double-click bit masked. */
 short run_title_screen()
 {
+    static OBJECT dlg_title_screen[4] = {
+    { -1, 1, 3, 24, 0, 0, (void*)&title_screen_userblk, 0, 0, 320, 200 },
+    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },
+    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 64, 123, 87, 11 },
+    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 156, 123, 87, 11 }
+};
+    static short title_screen_palette[16] = {
+    0x000, 0x777, 0x222, 0x333, 0x444, 0x666, 0x136, 0x246, 0x010, 0x232, 0x421, 0x431, 0x443, 0x650, 0x700, 0x407
+};
+
     uint sel;
 
     Setpallete(title_screen_palette);

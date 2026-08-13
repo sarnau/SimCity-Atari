@@ -188,6 +188,13 @@ void pull_pos()
    move the cursor onto it and return 1.  Returns 0 if the zone has no adjacent road. */
 short find_perimeter_road()
 {
+    static short perimeter_dx[12] = {
+    -1, 0, 1, 2, 2, 2, 1, 0, -1, -2, -2, -2
+};
+    static short perimeter_dy[12] = {
+    -2, -2, -2, -1, 0, 1, 2, 2, 2, 1, 0, -1
+};
+
     short cx = sim_x, cy = sim_y;
     int i;
 
@@ -210,6 +217,13 @@ short find_perimeter_road()
    the [lo,hi] tile range for g_traffic_dest_type. */
 short drive_done()
 {
+    static TILE_TYPE drive_dest_tile_lo[3] = {
+    COMBASE, HOUSE, HOUSE
+};
+    static TILE_TYPE drive_dest_tile_hi[3] = {
+    NUCLEAR, PORT, COMBASE
+};
+
     int dir;
 
     for (dir = 0; dir <= 3; dir++) {

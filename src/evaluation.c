@@ -100,6 +100,8 @@ SCENARIO_ID scenario;
    then mark the evaluation valid.  Frameless C - no LINK frame. */
 void city_evaluation()
 {
+    static BOOL g_eval_valid_b;
+
     g_eval_valid = NO;
     if (total_pop_census == 0) {
         eval_init();
@@ -145,6 +147,9 @@ void eval_init()
    time it crosses 2k / 10k / 50k / 100k / 500k.  Frameless C - no LINK frame. */
 void announce_city_growth()
 {
+    static long g_last_city_pop;
+    static MSG g_last_milestone;
+
     long pop = g_last_city_pop;
 
     if ((sim_clock & 3) == 0) {

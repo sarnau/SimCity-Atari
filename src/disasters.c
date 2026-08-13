@@ -100,6 +100,13 @@ short y;
    adjacent bare/developed tile - which starts g_flood_timer for do_flood to spread. */
 void make_flood()
 {
+    static short flood_seed_dx[4] = {
+    0, 1, 0, -1
+};
+    static short flood_seed_dy[4] = {
+    -1, 0, 1, 0
+};
+
     int tries, i;
 
     play_sfx(SND_FLOOD);
@@ -193,6 +200,13 @@ void make_meltdown()
    The fire itself burns out to rubble at a rate that rises with local fire coverage. */
 void do_fire()
 {
+    static short fire_spread_dx[4] = {
+    -1, 0, 1, 0
+};
+    static short fire_spread_dy[4] = {
+    0, -1, 0, 1
+};
+
     int i, cover;
     short rate;
 
@@ -237,6 +251,13 @@ void do_fire()
    woods-rubble tiles, washing out any zone building it reaches. */
 void do_flood()
 {
+    static short flood_spread_dx[4] = {
+    0, 1, 0, -1
+};
+    static short flood_spread_dy[4] = {
+    -1, 0, 1, 0
+};
+
     int i;
 
     if (g_flood_timer == 0) {
@@ -271,6 +292,10 @@ void do_flood()
    disasters are enabled) roll a random disaster scaled by difficulty. */
 void do_disasters()
 {
+    static short disaster_chance_table[3] = {
+    480, 240, 60
+};
+
     DISASTER_REQ req;
 
     if (g_quake_key_count > 3) {

@@ -40,6 +40,16 @@ void make_lakes()
    river_edge_table, and dither non-solid edges for a natural shoreline. */
 void smooth_river()
 {
+    static short river_smooth_dx[4] = {
+    -1, 0, 1, 0
+};
+    static short river_smooth_dy[4] = {
+    0, 1, 0, -1
+};
+    static TILE_TYPE river_edge_table[16] = {
+    TILE_BULLDOZABLE | 13, TILE_BULLDOZABLE | 13, TILE_BULLDOZABLE | 17, TILE_BULLDOZABLE | 15, TILE_BULLDOZABLE | 5, RIVER, TILE_BULLDOZABLE | 19, TILE_BULLDOZABLE | 17, TILE_BULLDOZABLE | 9, TILE_BULLDOZABLE | 11, RIVER, TILE_BULLDOZABLE | 13, TILE_BULLDOZABLE | 7, TILE_BULLDOZABLE | 9, TILE_BULLDOZABLE | 5, RIVER
+};
+
     TILE_TYPE *tile = map_col_ptrs[0];
     int x, y, i;
 
@@ -67,6 +77,16 @@ void smooth_river()
    tile from its burnable neighbours; isolated tiles become bare dirt. */
 void smooth_trees()
 {
+    static short tree_smooth_dx[4] = {
+    -1, 0, 1, 0
+};
+    static short tree_smooth_dy[4] = {
+    0, 1, 0, -1
+};
+    static short tree_edge_table[16] = {
+    0, 0, 0, 34, 0, 0, 36, 35, 0, 32, 0, 33, 30, 31, 29, 37
+};
+
     TILE_TYPE *tile = map_col_ptrs[0];
     int x, y, i;
 
@@ -98,6 +118,13 @@ void smooth_trees()
 void move_river_pos(dir)
 uint dir;
 {
+    static short river_move_dx[8] = {
+    0, 1, 1, 1, 0, -1, -1, -1
+};
+    static short river_move_dy[8] = {
+    -1, -1, 0, 1, 1, 1, 0, -1
+};
+
     g_gen_x += river_move_dx[dir & 7];
     g_gen_y += river_move_dy[dir & 7];
 }
@@ -149,6 +176,15 @@ short y;
 /* Stamp the 9x9 big-river brush from big_river_pattern[] at the current pen (g_gen_x,g_gen_y). */
 void plot_big_river()
 {
+    static short big_river_pattern[81] = {
+    0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 3, 2, 2, 2, 3,
+    0, 0, 0, 3, 2, 2, 2, 2, 2, 3, 0, 3, 2, 2, 2, 2,
+    2, 2, 2, 3, 3, 2, 2, 2, 4, 2, 2, 2, 3, 3, 2, 2,
+    2, 2, 2, 2, 2, 3, 0, 3, 2, 2, 2, 2, 2, 3, 0, 0,
+    0, 3, 2, 2, 2, 3, 0, 0, 0, 0, 0, 3, 3, 3, 0, 0,
+    0
+};
+
     short *pat = big_river_pattern;
     int dx, dy;
 
@@ -160,6 +196,12 @@ void plot_big_river()
 /* Stamp the 6x6 small-river brush from small_river_pattern[] at the current pen. */
 void plot_small_river()
 {
+    static short small_river_pattern[36] = {
+    0, 0, 3, 3, 0, 0, 0, 3, 2, 2, 3, 0, 3, 2, 2, 2,
+    2, 3, 3, 2, 2, 2, 2, 3, 0, 3, 2, 2, 3, 0, 0, 0,
+    3, 3, 0, 0
+};
+
     short *pat = small_river_pattern;
     int dx, dy;
 
@@ -285,6 +327,7 @@ void make_island()
    system, lakes, and trees.  Seeds the terrain RNG from the VBL tick counter. */
 void generate_terrain()
 {
+
     g_mapgen_rng[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
     if (mapgen_rand(10) == 0) {
         make_island();

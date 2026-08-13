@@ -48,6 +48,8 @@ OBJECT *tree;
 short obj;
 short arrow;
 {
+    static long * budget_fund_dest_ptrs[3] = { &g_road_fund_spent, &g_police_fund_spent, &g_fire_fund_spent };
+
     short       delta = (arrow & 1) ? 1 : -1;    /* odd arrow = up (+1), even = down (-1) */
     short       row   = (arrow - 1) >> 1;        /* 0=road 1=police 2=fire 3=tax          */
     BUDGET_ROW *r     = budget_row_ptrs[row];

@@ -72,6 +72,8 @@ void calc_city_score()
    held back for want of a special building. */
 void detect_city_problems()
 {
+    static short g_total_zone_count_x7593a;
+
     uint tick;
 
     if (g_scenario_id != SCENARIO_NONE && g_scenario_active != SCENARIO_NONE &&
@@ -162,6 +164,8 @@ void detect_city_problems()
    traffic, unemployment, fire), vote on them, and record the four worst in g_problem_order. */
 void eval_problems()
 {
+    static short g_problem_taken[7];
+
     int i, j, best, best_idx = 0;
 
     memsetw(g_problem_table, 0, 10);

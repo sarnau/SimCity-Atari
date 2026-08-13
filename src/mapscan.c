@@ -194,6 +194,10 @@ void decay_rate_of_growth()
    handle bridges, and repaint the road for its congestion level.  Frameless C - no LINK. */
 void do_road()
 {
+    static TILE_TYPE road_tile_base_by_traffic[3] = {
+    HBRIDGE, LTRFBASE, HTRFBASE
+};
+
     TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
     uint density_level, traffic_level;
     TILE_TYPE newtile;
@@ -252,6 +256,9 @@ void do_rail()
 /* Zero all the per-scan counters and clear the fire/police coverage maps before a census. */
 void sim_reset_counters()
 {
+    static short g_unpowered_zone_count;
+    static short g_powered_zone_count_x73588;
+
     g_powered_zone_count_x73588 = 0;
     g_unpowered_zone_count = 0;
     fire_count = 0;
@@ -461,6 +468,15 @@ int y;
    Frameless C - no LINK frame. */
 void init_map_pointers()
 {
+    static byte g_traffic_density[3000];
+    static byte g_pollution[3000];
+    static byte g_land_value[3000];
+    static byte g_crime[3000];
+    static byte g_terrain_mem[750];
+    static byte g_map_tem[3000];
+    static byte g_map_tem2[3000];
+    static byte g_terrain_mem2[750];
+
     int i, offs;
 
     for (i = 0, offs = 0; i < 120; i++, offs += 100)     /* main map, 100 rows per column */

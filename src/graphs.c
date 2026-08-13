@@ -61,6 +61,15 @@ void graphs_window_loop()
 void draw_rci_graph(redraw)
 WINDOW_ID redraw;
 {
+    static COLOR rci_graph_color[3] = { 1, 2, 14 };
+    static short * rci_graph_valve_ptrs[3] = { &g_com_valve, &g_res_valve, &g_ind_valve };
+    static short rci_graph_bar_x[3] = {
+    11, 23, 35
+};
+    static short rci_graph_scale[3] = {
+    1500, 2000, 1500
+};
+
     int i, row;
 
     if (g_rci_valves_changed == 0)
@@ -103,6 +112,8 @@ WINDOW_ID redraw;
 void draw_history_graph(redraw)
 int redraw;
 {
+    static short * hist_series_ptrs[6] = { hist_res, hist_crime, hist_com, hist_money, hist_ind, hist_pollution };
+
     int year, time_ctr, max, arr_off;
     int major, minor, year_step, label_step, label_year;
     int series, x, prev_x = 0, prev_y = 0;
@@ -229,6 +240,18 @@ void refresh_graph_window()
    the selected object), deduped via g_graph_title_obj.  Frameless C - no LINK frame. */
 void update_graph_win_title()
 {
+    static GRAPH_LABEL g_graph_labels[8] = {
+    { "Population",     2 },
+    { "Crime",         3 },
+    { "Commerce",      4 },
+    { "Cash Flow",     5 },
+    { "Industry",      6 },
+    { "Pollution",     7 },
+    { "Last 10 years", 9 },
+    { "Last 120 years", 10 }
+};
+    static short g_graph_title_obj = -1;
+
     int i;
 
     if (g_graph_title_obj == g_graph_active_obj)

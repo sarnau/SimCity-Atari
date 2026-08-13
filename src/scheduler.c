@@ -145,6 +145,10 @@ void *old_handler;
 void *new_handler;
 short do_save_state;
 {
+    static byte g_task_old_conterm;
+    static short g_old_kbrate;
+    static short g_old_palette[16];
+
     long   ssp;
     uint   n, i;
     ulong *q;
@@ -238,6 +242,8 @@ void task_scheduler()
    scheduler task itself. */
 void task_init()
 {
+    static void * task_stack_limit;
+
     g_task_old_vbl = task_vbl_install(task_vbl_tick, NULL, 1);
     task_stack_top = (long)task_get_stack_ptr();
     task_stack_limit = _break;                        /* heap break = bottom of task stacks */

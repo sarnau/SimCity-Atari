@@ -12,6 +12,8 @@
 /* Reset all runtime simulation state and clear every overlay map (new game / load). */
 void reset_sim_state()
 {
+    static short g_sim_reset_flag;
+
     g_sim_rng[1] = Random();                         /* reseed from the hardware RNG */
     compute_history_scale();
     road_effect = 0x20;
@@ -142,6 +144,13 @@ void init_power_scan()
 /* Arm the active scenario's disaster + score timers from the selected scenario id. */
 void init_scenario()
 {
+    static short scenario_disaster_wait[9] = {
+    0, 2, 10, 5, 20, 3, 5, 5, 96
+};
+    static short scenario_score_wait[9] = {
+    0, 1440, 240, 240, 480, 240, 480, 240, 480
+};
+
     if (g_scenario_id > 8)
         g_scenario_id = SCENARIO_NONE;
     if (g_scenario_id == SCENARIO_NONE) {
@@ -199,6 +208,22 @@ void sim_control()
    `continue` checks are the original's "abort this frame and restart" on a reinit request. */
 void sim_task()
 {
+    static short pop_density_scan_period[4] = {
+    1, 1, 1, 5
+};
+    static short pollution_scan_period[4] = {
+    1, 1, 3, 17
+};
+    static short crime_scan_period[4] = {
+    1, 1, 4, 18
+};
+    static short growth_scan_period[4] = {
+    1, 1, 5, 19
+};
+    static short police_scan_period[4] = {
+    1, 1, 6, 20
+};
+
     uint frame;
     long ticks_slow, ticks_avg;
 

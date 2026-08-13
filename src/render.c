@@ -88,6 +88,7 @@ byte *src;
 short row_shift;
 long row_bytes;
 {
+
     g_draw_dst_base  = src;
     g_draw_row_shift = row_shift;
     g_draw_row_bytes = row_bytes;
@@ -168,6 +169,11 @@ COLOR color;
 void draw_map_view_box(rect)
 GRECT *rect;
 {
+    static short unused_conn_flags_table[17] = {
+    8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,
+    8
+};
+
     erase_map_view_box();
     g_view_box_rect.g_x = rect->g_x & 0xfff8;
     g_view_box_rect.g_y = rect->g_y & 0xfff8;
@@ -251,6 +257,16 @@ void draw_special_anim_tiles(x, y)
 int x;
 int y;
 {
+    static TILE_TYPE powerplant_anim_tile[4] = {
+    COALSMOKE1, COALSMOKE2, COALSMOKE3, COALSMOKE4
+};
+    static short powerplant_anim_dx[4] = {
+    1, 2, 1, 2
+};
+    static short powerplant_anim_dy[4] = {
+    -1, -1, 0, 0
+};
+
     int i;
     for (i = 0; i < 4; i++)
         map_col_ptrs[powerplant_anim_dx[i] + x][powerplant_anim_dy[i] + y] =

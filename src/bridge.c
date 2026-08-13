@@ -16,6 +16,33 @@
 
 short do_bridge()
 {
+    static short vbridge_dx[7] = {
+    -2, 2, -2, -1, 0, 1, 2
+};
+    static short vbridge_dy[7] = {
+    -1, -1, 0, 0, 0, 0, 0
+};
+    static TILE_TYPE vbridge_match_tile[7] = {
+    HBRDG1, HBRDG3, HBRDG0, RIVER, BRWH, RIVER, HBRDG2
+};
+    static TILE_TYPE vbridge_new_tile[7] = {
+    RIVER, RIVER, TILE_BULLDOZABLE | HBRIDGE, TILE_BULLDOZABLE | HBRIDGE,
+    TILE_BULLDOZABLE | HBRIDGE, TILE_BULLDOZABLE | HBRIDGE, TILE_BULLDOZABLE | HBRIDGE
+};
+    static short hbridge_dx[7] = {
+    0, 1, 0, 0, 0, 0, 1
+};
+    static short hbridge_dy[7] = {
+    -2, -2, -1, 0, 1, 2, 2
+};
+    static TILE_TYPE hbridge_match_tile[7] = {
+    VBRDG0, VBRDG1, RIVER, BRWV, RIVER, VBRDG2, VBRDG3
+};
+    static TILE_TYPE hbridge_new_tile[7] = {
+    TILE_BULLDOZABLE | VBRIDGE, RIVER, TILE_BULLDOZABLE | VBRIDGE, TILE_BULLDOZABLE | VBRIDGE,
+    TILE_BULLDOZABLE | VBRIDGE, TILE_BULLDOZABLE | VBRIDGE, RIVER
+};
+
     int x = sim_x, y = sim_y;
     int i;
 
