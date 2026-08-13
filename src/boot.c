@@ -196,6 +196,10 @@ BOOL is_startup;
    picked (New City = 1 / Load City = 2 / Scenario = 3), with GEM's double-click bit masked. */
 short run_title_screen()
 {
+    static IMAGE_DRAW_PARAM title_screen_param = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK title_screen_userblk = { (void*)ud_draw_image, &title_screen_param };
+
     static OBJECT dlg_title_screen[4] = {
     { -1, 1, 3, 24, 0, 0, (void*)&title_screen_userblk, 0, 0, 320, 200 },
     { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },

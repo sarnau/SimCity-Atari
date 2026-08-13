@@ -397,6 +397,10 @@ char *title;
 /* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
 SCENARIO_ID select_scenario()
 {
+    static IMAGE_DRAW_PARAM scenario_select_param = { { (void*)scenario_select_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK scenario_select_userblk = { (void*)ud_draw_image, &scenario_select_param };
+
     static OBJECT dlg_scenario_select[9] = {
     { -1, 1, 8, 24, 0, 0, (void*)&scenario_select_userblk, 0, 0, 320, 200 },
     { 2, -1, -1, 25, 5, 0, (void*)0x1100, 3, 36, 74, 77 },
