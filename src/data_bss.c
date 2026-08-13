@@ -293,10 +293,14 @@ TASK * task_next_ptr;
 short task_count;
 long g_total_funds;
 char city_name[22];
-short g_map_cursor;
-short g_map_view_y;
-short g_map_view_w;
-short g_map_view_h;
+/* The map-view rect: FOUR CONSECUTIVE shorts {col, row, w, h} at 0x824cc-0x824d2.  The code
+   reads all four through the address of the first - draw_map_tile(&g_map_cursor, ...) takes it
+   as a {col,row,w,h} rect, and edit_window.c casts (GRECT *)&g_map_cursor - so they MUST stay
+   adjacent, in this order.  Four separate `short` declarations do not guarantee that under the
+   Sozobon build (and their names collide at 7 chars, which merged them onto ONE cell and made
+   draw_map_tile loop on garbage w/h - the New City hang).  One array guarantees the layout and
+   costs one linker symbol instead of four.  The individual names are macros in simcity.h. */
+short g_mvrect[4];
 BOOL g_opt_auto_goto;
 BOOL g_opt_bg_window_update;
 ushort g_map_offscreen[9728];

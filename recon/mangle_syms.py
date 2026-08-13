@@ -45,10 +45,11 @@ def _collect():
                 callable_.add(m.group(1).lstrip('_'))
     return callable_, callable_ | data
 
-# How many data<->data collision GROUPS to de-collide, in priority order (None = all).
-# Sozobon LD has a fixed symbol-table capacity: de-colliding everything overflows it, so this
-# budget is tuned to the largest value that still links (see docs/RUNNABLE-BUILD.md).
-DATA_GROUP_BUDGET = 15
+# Sozobon LD's symbol table is a hard 1000-entry array (`cmpi.w #1000,<count>` in LD.TTP; its
+# siblings are 100 objects / 200 skip / 60 files).  Every symbol we de-collide adds one entry,
+# so the budget is counted in SYMBOLS, not groups - a 6-symbol group costs 5, a pair costs 1.
+# 267 total mangles links; 268 overflows (measured).  Keep a small safety margin.
+TOTAL_MANGLE_BUDGET = 250
 
 # Data groups whose merge is KNOWN to corrupt live state get de-collided first, by explicit
 # key (the budget is tiny, so the order is hand-curated for the boot->title-screen path):
@@ -59,7 +60,12 @@ DATA_GROUP_BUDGET = 15
 #   _g_sim_r  g_sim_rng (asm-updated RNG state) merged with g_sim_reset_flag
 #   _g_windo  g_window_table (the WINDOW[4] table refresh walks!) merged with window0_tree
 #   the rest: window titles/trees, title dialog state, blit base, cursor box, city/census, clip
+#   _g_river  river walk: dir + dir2 + start_x + start_y in ONE cell -> generate_terrain never
+#             terminates (the New City hang); _river_m/_river_s merge the dx/dy delta TABLES
+#   _title_s  title_screen_palette + _pixels (20KB artwork) + _userblk + _mfdb/_param all one
+#             address -> Setpallete() gets garbage and the title art cannot draw (black screen)
 _CRITICAL_GROUPS = ('_task_st', '_g_curre', '_g_task_', '_g_main_', '_g_sim_r', '_g_windo',
+                    '_g_river', '_river_m', '_river_s', '_g_map_t', '_title_s',
                     '_g_win2_', '_graph_w', '_g_dialo', '_g_draw_', '_g_curso', '_g_city_',
                     '_g_censu', '_g_clip_', '_g_ev_mo')
 _PRIORITY_PREFIXES = ('_task_', '_g_', '_gl_', '_wind', '_win_', '_sim_', '_snd', '_sound',
@@ -102,8 +108,12 @@ def build_map():
                 return (1, i, key)
         return (2, 0, key)
     data_groups.sort(key=prio)
-    budget = len(data_groups) if DATA_GROUP_BUDGET is None else DATA_GROUP_BUDGET
-    for key, names in data_groups[:budget]:
+    # spend the remaining symbol budget in priority order; a group costs len(names)-1 entries.
+    # Skip (don't stop at) a group too big for what's left, so cheap high-value pairs still fit.
+    for key, names in data_groups:
+        cost = len(names) - 1
+        if len(mp) + cost > TOTAL_MANGLE_BUDGET:
+            continue
         for nm in names[1:]:                    # keep names[0]; rename the rest
             mp[nm] = "Q%03x" % n; n += 1
     return mp

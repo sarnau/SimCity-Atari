@@ -818,10 +818,15 @@ extern TASK * task_next_ptr;   /* 0x000824ac */
 extern short task_count;   /* 0x000824b0 */
 extern long g_total_funds;   /* 0x000824b2 */
 extern char city_name[22];   /* 0x000824b6 */
-extern short g_map_cursor;   /* 0x000824cc */
-extern short g_map_view_y;   /* 0x000824ce */
-extern short g_map_view_w;   /* 0x000824d0 */
-extern short g_map_view_h;   /* 0x000824d2 */
+/* The map-view rect {col,row,w,h} - one array because the code reads all four through
+   &g_map_cursor (draw_map_tile takes it as a rect; edit_window.c casts it to GRECT*), so they
+   must be adjacent and in this order.  See the note in data_bss.c.  The array name is kept
+   collision-free at 7 significant chars so the linker can never merge it. */
+extern short g_mvrect[4];    /* 0x000824cc */
+#define g_map_cursor  g_mvrect[0]   /* 0x000824cc - view origin column */
+#define g_map_view_y  g_mvrect[1]   /* 0x000824ce - view origin row    */
+#define g_map_view_w  g_mvrect[2]   /* 0x000824d0 - view width  (tiles) */
+#define g_map_view_h  g_mvrect[3]   /* 0x000824d2 - view height (tiles) */
 extern BOOL g_opt_auto_goto;   /* 0x000824d4 */
 extern BOOL g_opt_bg_window_update;   /* 0x000824d6 */
 extern ushort g_map_offscreen[9728];   /* 0x000824d8 */
