@@ -101,6 +101,8 @@ BUDGET_ROW row_police_budget = { 44, 29, 0,  0, 0 };
 /* @0x58296 */
 
 /* @0x582a4 */
+/* row_ptrs_budget below takes this one's address, so it cannot move into a function. */
+BUDGET_ROW row_tax_budget    = { 12,  5, 0, 20, 0 };
 BUDGET_ROW * row_ptrs_budget[4] = { &row_road_budget, &row_police_budget, &row_fire_budget, &row_tax_budget };
 
 

@@ -98,6 +98,7 @@ extern SIM_SPEED g_sim_speed;   /* 0x00057e64 */
 extern long gfloat_ext_market;   /* 0x000580ca */
 extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/mix_rand_sim; zones/disasters/sprites) */
 extern BUDGET_ROW row_road_budget, row_police_budget, row_fire_budget, row_tax_budget;
+extern BUDGET_ROW row_tax_budget;
 extern BUDGET_ROW * row_ptrs_budget[4];   /* -> road, police, fire, tax */
 extern CITY_HEADER header_cityfile;   /* 0x000582da */
 extern CITY_SECTION table_cityfile[10];   /* 0x0005835a */
