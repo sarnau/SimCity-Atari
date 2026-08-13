@@ -26,16 +26,14 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # translate the hand-asm into one Sozobon-jas unit (ASMJAS.S) and stage it in the drive.
 # ASM_ONLY selects which modules to include (the ones that assemble cleanly under JAS);
 # empty ASM_ONLY = all six.  See docs/RUNNABLE-BUILD.md Blocker #2.
-# ASM_STUB_REST=1 (default) fills the un-ported modules with inert link stubs so the whole
-# thing links into a full-size, load-shaped PRG (bring-up scaffold, not a working port).
-# Set ASM_STUB_REST=0 to leave them unresolved (the earlier stub-PRG behaviour).
+# rng/mouse/geom/render/connect translate to jas (ASMJAS.S); sound.s can't be translated
+# (byte-exact-layout driver) so it is reconstructed as a verbatim dc.b region by gen_sound.py
+# (SNDREG.S).  All six modules are now real, so nothing needs the --stub-rest link-stubs.
+# The sound region is APPENDED into ASMJAS.S (one combined asm object) rather than linked as a
+# separate .o - Sozobon LD caps the object table at 46 and a 47th overflows it.
 ASM_ONLY="${ASM_ONLY-rng,mouse,geom,render,connect}"
-STUBFLAG=""; [ "${ASM_STUB_REST-1}" = "1" ] && STUBFLAG="--stub-rest"
-if [ -n "$ASM_ONLY" ]; then
-    python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY" $STUBFLAG
-else
-    python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S"
-fi
+python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY"
+python3 "$REPO/recon/gen_sound.py"    >> "$DRIVE/ASMJAS.S"
 
 # overwrite MAKEFILE with a compile-to-.o + link recipe
 python3 - "$DRIVE" <<'PY'
@@ -49,7 +47,7 @@ for m in mods:                                   # hcc -> .s, then jas -o -> .O
     out.append("\t-$B\\HCC.TTP %s.C" % m)
     out.append("\t-$B\\JAS.TTP -o %s.O %s.s" % (m, m))
 has_asm = os.path.exists(os.path.join(drive, "ASMJAS.S"))
-if has_asm:                                      # assemble the translated hand-asm unit
+if has_asm:                                      # assemble the hand-asm unit (translated + sound region)
     out.append("\t$B\\ECHO.TTP ASMJAS")
     out.append("\t-$B\\JAS.TTP -o ASMJAS.O ASMJAS.S")
 out.append("\t$B\\ECHO.TTP LINKING")
@@ -85,8 +83,8 @@ UNDEF=$(grep -c '^Undef ' "$CONOUT" || true)   # grep -c exits 1 on zero matches
 if [ "$PRGSZ" -gt 100000 ]; then
     echo "  link: COMPLETE - full-size GEMDOS executable ($PRGSZ bytes; shipped original ~258 KB)."
     echo "  PRG:  $DRIVE/SIMCITY.PRG"
-    echo "  NOTE: bring-up binary - only the sound.s hand-asm is still an inert link-stub"
-    echo "        (all C + data, 5/6 asm modules, and the lzss codec are real)."
+    echo "  NOTE: all C + data, the lzss codec, and ALL 6 hand-asm modules are real - no stubs."
+    echo "        (Running it still needs Hatari + a TOS ROM; stemu has no AES/VDI.)"
 elif [ "$UNDEF" -gt 0 ]; then
     echo "  link: LD runs and resolves all C+data+asm; $UNDEF undefined glue symbols remain:"
     grep '^Undef ' "$CONOUT" | sort -u | sed 's/^/        /'

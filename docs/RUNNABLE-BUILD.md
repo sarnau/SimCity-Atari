@@ -110,48 +110,44 @@ It is *not yet* a faithful running game — the `connect/render/sound` hand-asm 
 link-stubs (Blocker #4). stemu has no AES/VDI, so it builds but can't run the PRG; running needs
 Hatari + a licensed TOS ROM, then runtime debugging.
 
-## Blocker #4 — a *correct* hand-asm port (deferred behind link-stubs)
+## Blocker #4 — a *correct* hand-asm port — **SOLVED** ✅ (all 6 modules real)
 
-**Five of the six modules are now ported for real** — `rng.s`, `mouse.s`, `geom.s`, `render.s`, and
-**`connect.s`** translate and assemble to linkable `.o` via the proven `translate → JAS → linkable .o`
-pipeline (`recon/gnuas_to_jas.py` rules: strip `%`; `_`-prefix known globals; `(disp,reg)` →
-`disp(reg)`; drop the `.s` branch suffix and the `.w` on `link` — both crash JAS; expand
-`.rept N`/`.endr` — JAS has no such directive; `.word 0x… | <instr>` → the real instruction;
-hex→decimal; CRLF). `render.s` (all 12 tile/minimap/blit/line primitives, 8.5 KB `.o`) had **no**
-position-dependent references. `connect.s` (the tile-connection/zone-fix logic, 4 KB `.o`) had one
-small wrinkle: three `bcs <func>-2` branches to a neighbour's bare `rts` tail — redirected to a shared
-`asm_ret_shim` (`rts`), robust against JAS branch auto-sizing where a `symbol+offset` would not be.
-The remaining **`sound.s`** is still a `--stub-rest` link-stub (`clr.w d0 / rts`), and a detailed
-investigation established that it is a genuinely different class of problem from the other five —
-it cannot be translated-and-linked, it needs a **byte-layout-exact reconstruction** of the whole
-`0x42026..0x42ca0` region (3194 bytes):
+**All six hand-asm modules now link as real code — no stubs.** Five (`rng.s`, `mouse.s`, `geom.s`,
+`render.s`, `connect.s`) translate to linkable `.o` via `recon/gnuas_to_jas.py` (rules: strip `%`;
+`_`-prefix known globals; `(disp,reg)` → `disp(reg)`; drop the `.s` branch suffix and the `.w` on
+`link` — both crash JAS; expand `.rept N`/`.endr`; `.word 0x… | <instr>` → the real instruction;
+absolute `jsr 0xADDR.l` and `bcs <func>-2` return-tail branches → symbols / a shared `asm_ret_shim`;
+hex→decimal; CRLF). `render.s` had **no** position-dependent refs; `connect.s` had three return-tail
+branches.
 
-- **The driver addresses its own interleaved state by fixed offsets from `a3`.** `sound_player` does
-  `lea -0x69c(pc),a3` → `a3` = `0x42026`, then reads/writes state as `off(a3)` — and that state is
-  scattered *between* the code (`snd_tempo` @0x426bc, the psg shadows @0x428da, …) plus a ~1.4 KB
-  blob at 0x42026, all in **no** source file. Because the offsets are baked into the instructions,
-  every byte of the region must sit at its exact original offset, so a3-relative *and* the 96
-  PC-relative refs (`move.b N(pc),off(a3)`) still land correctly. There is no symbolic escape: `off(a3)`
-  is inherent to the encoding. So the requirement is byte-exact layout, not just relocatable syntax.
-- **JAS defeats byte-exactness.** JAS *does* accept PC-relative addressing (`487(pc)`, `_lbl(pc)`) and
-  symbol+offset branches, but it **re-encodes to its own sizes**: an internal `jsr _local` becomes a
-  4-byte PC-relative call where the original used a 6-byte absolute `jsr 0xADDR.l`, and branches get
-  auto-sized. A prototype that emitted the region as translated-code + `dc.b` data got only 7 of 17
-  functions onto their exact offsets even after forcing `jsr` absolute (`dc.w 0x4eb9`/`dc.l sym`);
-  the rest drifted ±2/±4 from other re-encodings. Fighting the optimizer instruction-by-instruction
-  is a losing game.
-- **The region is not cleanly code-vs-data.** The bytes *before* the code (0x42026-0x425ac) are not
-  pure data — they include real instructions (e.g. `jsr 0x319e6` / `jsr 0x31a44` at 0x4213a/0x4214e),
-  so a `dc.b` blob can't be split by eye; byte-scanning for reference sites gives data false positives.
+**`sound.s` needed a different technique** and gets it in `recon/gen_sound.py`. The driver sets
+`a3` = 0x42026 (via `lea -0x69c(pc),a3`) and addresses its state by **fixed offsets from `a3`** —
+state interleaved with the code (`snd_tempo` @0x426bc, the psg shadows @0x428da, …). `off(a3)` is
+inherent to the encoding, so there is no symbolic escape: the whole `0x42026..0x430bc` region must
+keep its **exact byte layout**, which JAS's instruction re-encoding (internal `jsr`→PC-relative,
+branch auto-sizing) destroys — a translate-and-link prototype got only 7 of 17 functions onto their
+exact offsets. The fix sidesteps the assembler entirely: emit the region as **verbatim `dc.b`** (never
+optimized, so byte-exact by construction) with entry-point labels, and patch *only* the references
+that must relocate — found from the **real disassembly**, not byte-scanning (which is fooled by data):
 
-**The viable path** (a future focused effort): a **verbatim-`dc.b` whole-region blob** — guaranteed
-byte-exact because `dc.b` is never optimized — with entry-point labels, and reference patches driven
-by the **real Ghidra disassembly** (not byte-scanning): rewrite each internal `jsr`/`jmp` and each
-external absolute ref (only `g_sound_enabled` @0x5951e, plus the fixed hardware regs which need no
-patch) as `dc.w opcode` + `dc.l symbol`. Internal branches and PC-relative reads stay verbatim (they
-encode relative displacements, preserved). The unsourced `play_sound` helper (0x4264e, a Super()
-wrapper round `sound_load_dispatch`) is part of the blob. sound is non-essential (the game boots
-silently without it), which is why it is the last item.
+- 6 internal `jsr play_sound`/`jsr sound_voice_free` and 4 external `tst.w g_sound_enabled` → keep the
+  opcode word, replace the 4-byte address with `dc.l symbol` (labels planted in the blob, or the
+  external `_g_sound_enabled`). Exactly **10** patch sites, all in the `play_*` functions.
+- The 4 ST hardware regs (psg 0xFF88xx, vid_sync 0xFF820A, mfp 0xFFFA01) are absolute but **fixed** in
+  every build → left verbatim. Every branch, `bsr`, and PC-/a3-relative access is position-independent
+  within the blob → left verbatim.
+- `a3` = 0x42026 lands 0x696 below `snd_tempo`, in unrelated code the driver never dereferences (min
+  a3 offset is 0x696), kept only as verbatim layout padding so the `lea` still computes the right base.
+  The unsourced `play_sound` helper (0x4264e, a `Super()` wrapper round `sound_load_dispatch`) is in the
+  blob.
+
+**Verified byte-exact:** the reconstructed region is 4246 bytes and differs from the original in
+exactly 30 bytes — all inside the 10 relocated addresses, zero unexpected — so every a3/PC-relative
+reference lands identically to the original. All 17 entry labels sit at their exact byte offsets. The
+region is appended into the `ASMJAS` object (a 47th separate `.o` overflows Sozobon LD's 46-object
+table). `make link` now writes a **complete 275 KB `SIMCITY.PRG` with no stubs anywhere**.
+(`recon/gen_sound.py` reads the region bytes from GhidraMCP, so `make link` needs it running — same
+as `make verify-asm`.)
 
 ## Remaining steps to a running binary
 
@@ -162,10 +158,11 @@ silently without it), which is why it is the last item.
 4. ~~Alias the lowmem/hardware globals; reconstruct `srand` and the `lzss_*` codec.~~ **Done** —
    lowmem macros in `simcity.h`, `srand` → `sim_rand_mix()` (byte-exact `rng.s`), LZSS in
    `cityfile.c` (validated against the `.PSN` scenarios). No bring-up glue remains.
-5. Port the hand-asm for real to replace the inert link-stubs (Blocker #4). `render.s` + `connect.s`
-   **done** (+ `rng`/`mouse`/`geom` = 5/6); only `sound.s` remains.
+5. ~~Port the hand-asm for real to replace the inert link-stubs.~~ **Done** (Blocker #4) — all 6
+   modules real (`render`/`connect` translated, `sound` as a byte-exact `dc.b` region); **no stubs
+   remain**, `make link` writes a complete 275 KB `SIMCITY.PRG`.
 6. Run the PRG under Hatari + a licensed TOS ROM (stemu has no AES/VDI, so it builds but never runs
-   the game) and debug from there.
+   the game) and debug from there — the last remaining step.
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.
