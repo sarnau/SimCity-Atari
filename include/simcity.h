@@ -96,7 +96,7 @@ extern ushort edge_mask_right_blit[16];   /* 0x00057dc4 */
 extern GRECT g_rect_screen;   /* 0x00057e00 */
 extern SIM_SPEED g_sim_speed;   /* 0x00057e64 */
 extern long gfloat_ext_market;   /* 0x000580ca */
-extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/sim_rand_mix; zones/disasters/sprites) */
+extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/mix_rand_sim; zones/disasters/sprites) */
 extern BUDGET_ROW row_road_budget, row_police_budget, row_fire_budget, row_tax_budget;
 extern BUDGET_ROW * row_ptrs_budget[4];   /* -> road, police, fire, tax */
 extern CITY_HEADER header_cityfile;   /* 0x000582da */
@@ -150,7 +150,7 @@ extern ushort graph_crime_pixels[128];   /* 0x0005f21a */
 extern ushort commerce_pixels_graph[128];   /* 0x0005f33a */
 extern ushort cashflow_pixels_graph[128];   /* 0x0005f45a */
 extern ushort graph_industry_pixels[128];   /* 0x0005f57a */
-extern ushort graph_pollution_pixels[128];   /* 0x0005f69a */
+extern ushort pixels_pollution_graph[128];   /* 0x0005f69a */
 extern ushort graph_last10yr_pixels[128];   /* 0x0005f7ba */
 extern ushort last120yr_pixels_graph[128];   /* 0x0005f8da */
 extern OBJECT window_tree_graph[12];   /* 0x0005fa1a */
@@ -365,7 +365,7 @@ extern byte * pollution_ptrs[60];   /* 0x00075160 */
 extern byte * land_value_ptrs[60];   /* 0x00075250 */
 extern byte * crime_ptrs[60];   /* 0x00075340 */
 extern byte * g_terrain_ptrs[30];   /* 0x00075430 */
-extern short g_map_view_police[15][13];   /* 0x000754a8 */
+extern short g_polmap_view[15][13];   /* 0x000754a8 */
 extern short g_fir2_view[15][13];   /* 0x0007562e */
 extern short g_com_rate_map[15][13];   /* 0x000757b4 */
 extern short average_traffic;   /* 0x0007593c */
@@ -412,7 +412,7 @@ extern char g_mes2_text[50];   /* 0x000870dc */
 extern GRECT g_win0_clip_rect;   /* 0x0008710e */
 extern GRECT g_vie2_rect;   /* 0x00087116 */
 extern GRECT g_win1_clip_rect;   /* 0x0008711e */
-extern GRECT g_clip_rect_win2;   /* 0x00087126 */
+extern GRECT g_clipwin2_rect;   /* 0x00087126 */
 extern BOOL g_box_drawn_cursor;   /* 0x0008712e */
 extern GRECT g_box_rect_cursor;   /* 0x00087130 */
 extern MINIMAP_ROW g_minimap_bitmap[100];   /* 0x00087138 */
@@ -480,7 +480,7 @@ short run_window_dialog();   /* 0x31764 */
 short sprite_rand();   /* 0x31974 */
 short mapgen_rand();   /* 0x3197e */
 short sim_rand();   /* 0x31988 */
-short sim_rand_mix();   /* 0x319cc - g_sim_rng additive step, folds entropy into d0 (no scale) */
+short mix_rand_sim();   /* 0x319cc - g_sim_rng additive step, folds entropy into d0 (no scale) */
 BOOL rc_intersect();   /* 0x319e6 */
 BOOL rect_equal();   /* 0x31a44 */
 BOOL in_map_bounds();   /* 0x31a58 */
@@ -739,7 +739,7 @@ void fix_single_tile();   /* 0x3e314 */
 uint neutralize_road();   /* 0x3e5ba */
 /* connect_tile spend. */
 short funds_commit();   /* 0x3e5d4 */
-void draw_map_view_box();   /* 0x3e5e2 */
+void box_map_view_draw();   /* 0x3e5e2 */
 void erase_map_view_box();   /* 0x3e664 */
 void draw_editor_cursor_box();   /* 0x3e68e - pt = {x,y} in tiles */
 void erase_editor_cursor_box();   /* 0x3e70e */
@@ -763,12 +763,12 @@ short setup_map_legends();   /* 0x3f40e */
 void handl2_click();   /* 0x3f706 */
 void maps_window_loop();   /* 0x3f7a6 */
 void draw_minimap_base();   /* 0x3f94c */
-void draw_minimap_transport();   /* 0x3fa12 */
-void draw_minimap_power();   /* 0x3fb12 */
-void draw_minimap_overlay();   /* 0x3fc14 */
-void draw_minimap_coverage();   /* 0x3fca2 */
-void draw_map_icon8();   /* 0x3fd12 */
-void graph_window_refresh();   /* 0x3fd76 */
+void transp_minimap_draw();   /* 0x3fa12 */
+void power_minimap_draw();   /* 0x3fb12 */
+void ovl_minimap_draw();   /* 0x3fc14 */
+void cover_minimap_draw();   /* 0x3fca2 */
+void icon8_map_draw();   /* 0x3fd12 */
+void graphwin_refresh();   /* 0x3fd76 */
 void updat2_title();   /* 0x3fd82 */
 void updat3_window();   /* 0x3fdfe */
 void draw_history_graph();   /* 0x3fe34 */
@@ -819,20 +819,20 @@ void send_disaster_message();   /* 0x42004 */
 void set_disaster_message();   /* 0x42048 */
 BOOL draw_sprite();   /* 0x42084 - YES if drawn, NO if off-view/clipped-out */
 void blit_offscreen();   /* 0x421ba */
-void blit_offscreen_masked();   /* 0x42454 */
+void masked_offscreen_blit();   /* 0x42454 */
 void play_sfx();   /* 0x42582 */
 void play_bulldoze_sound();   /* 0x425ac */
 void play_drag_tick_sound();   /* 0x425d4 */
 void play_helicopter_sound();   /* 0x425ec */
-void play_helicopter_sound2();   /* 0x42614 */
+void sound2_helicopter_play();   /* 0x42614 */
 void sound_stop();   /* 0x4262c */
 void play_sound();   /* 0x4264e */
 short voice_free_sound();   /* 0x4267a */
 void sound_vbl();   /* 0x42692 */
-void sound_silence_super();   /* 0x426a0 */
+void super_silence_sound();   /* 0x426a0 */
 void load_dispatch_sound();   /* 0x426ae */
 byte sound_player();   /* 0x426c0 */
-void sound_silence();   /* 0x42872 */
+void snd_silence();   /* 0x42872 */
 void load_voice_sound();   /* 0x428fa */
 void sequencer_sound();   /* 0x42a4a */
 void voice1_update_sound();   /* 0x42a72 */

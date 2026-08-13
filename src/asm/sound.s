@@ -389,9 +389,9 @@ L42c96:  move.l	%a2,0x1072(%a3)
          move.b	%d0,0x8cc(%a3)
 L42c9e:  rts	
 
-| ---- sound_silence @ 0x42872 (104 bytes) ----
-	.globl	sound_silence
-sound_silence:
+| ---- snd_silence @ 0x42872 (104 bytes) ----
+	.globl	snd_silence
+snd_silence:
          lea	-0x84e(%pc),%a3
          clr.w	0x8bc(%a3)
          clr.b	0x8be(%a3)
@@ -412,11 +412,11 @@ sound_silence:
          move	%d2,%sr
          rts	
 
-| ---- sound_silence_super @ 0x426a0 (14 bytes) ----
-	.globl	sound_silence_super
-sound_silence_super:
+| ---- super_silence_sound @ 0x426a0 (14 bytes) ----
+	.globl	super_silence_sound
+super_silence_sound:
          movem.l	%d0-%d7/%a0-%a6,-(%a7)
-         bsr.w	sound_silence
+         bsr.w	snd_silence
          movem.l	(%a7)+,%d0-%d7/%a0-%a6
          rts	
 
@@ -493,9 +493,9 @@ play_helicopter_sound:
          addq.l	#0x4,%a7
 L42612:  rts	
 
-| ---- play_helicopter_sound2 @ 0x42614 (24 bytes) ----
-	.globl	play_helicopter_sound2
-play_helicopter_sound2:
+| ---- sound2_helicopter_play @ 0x42614 (24 bytes) ----
+	.globl	sound2_helicopter_play
+sound2_helicopter_play:
          tst.w	g_sound_enabled	| SND_HELICOPTER2 (0x2f) also reused as the tool-drag UI tick via play_ui_sound2
          beq.b	L4262a
          move.l	#0x2f0002,-(%a7)

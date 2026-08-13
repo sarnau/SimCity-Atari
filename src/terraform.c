@@ -247,7 +247,7 @@ void set_river_start()
 /* The map-generation RNG mapgen_rand(range) - a four-tap additive (lagged-Fibonacci) generator over
    g_mapgen_rng[5], driving terrain generation only (rivers/lakes/trees) - is hand-written 68000
    assembly: it shares the additive+scale tail (rand_core) with the sprite RNG (sprite_rand) and the
-   simulation RNG (sim_rand/sim_rand_mix).  See src/asm/rng.s. */
+   simulation RNG (sim_rand/mix_rand_sim).  See src/asm/rng.s. */
 
 /* Two rolls of mapgen_rand(range) returning the smaller - biases the result toward the low
    end of [0, range), keeping the random river-branch offsets modest. */

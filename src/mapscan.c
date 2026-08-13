@@ -205,8 +205,8 @@ void road_do()
     road_total++;
     /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
        the road deteriorates */
-    if (road_effect < 30 && (sim_rand_mix() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
-        road_effect < (sim_rand_mix() & 0x3f)) {
+    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mix_rand_sim() & 0x3f)) {
         if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
             *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
         else
@@ -244,8 +244,8 @@ void do_rail()
     rail_total++;
     if (g_frame_sprite[SPRITE_TRAIN] == 0)
         generate_train(sim_x, sim_y);
-    if (road_effect < 30 && (sim_rand_mix() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
-        road_effect < (sim_rand_mix() & 0x1f)) {
+    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mix_rand_sim() & 0x1f)) {
         if (cur_tile < LHRAIL)
             map_col_ptrs[sim_x][sim_y] = RIVER;                       /* washes out to water */
         else
@@ -399,7 +399,7 @@ void map_scan()
                     else                        do_rad_tile();
                 } else {
                     fire_count++;
-                    if ((sim_rand_mix() & 3) == 0) do_fire();
+                    if ((mix_rand_sim() & 3) == 0) do_fire();
                 }
             } else if (cur_tile >= HPOWER) {              /* power lines / rail / zones / anim */
                 if (raw & TILE_ZONE) {

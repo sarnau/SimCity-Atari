@@ -263,7 +263,7 @@ void do_flood()
     int i;
 
     if (g_flood_timer == 0) {
-        if ((sim_rand_mix() & 7) == 0)
+        if ((mix_rand_sim() & 7) == 0)
             map_col_ptrs[sim_x][sim_y] = DIRT;
         return;
     }
@@ -273,7 +273,7 @@ void do_flood()
         TILE_TYPE *t;
         uint type;
 
-        if ((sim_rand_mix() & 7) != 0)
+        if ((mix_rand_sim() & 7) != 0)
             continue;
         x = flood_spread_dx[i] + sim_x;
         y = flood_spread_dy[i] + sim_y;

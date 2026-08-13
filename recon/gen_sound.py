@@ -29,8 +29,8 @@ BASE, END = 0x42026, 0x430bc
 
 # entry points that need a global label (C / other modules call them; the jsr patches target two)
 ENTRIES = {0x425ac:'play_bulldoze_sound',0x425d4:'play_drag_tick_sound',0x425ec:'play_helicopter_sound',
- 0x42614:'play_helicopter_sound2',0x4264e:'play_sound',0x4267a:'voice_free_sound',0x42692:'sound_vbl',
- 0x426a0:'sound_silence_super',0x426ae:'load_dispatch_sound',0x426c0:'sound_player',0x42872:'sound_silence',
+ 0x42614:'sound2_helicopter_play',0x4264e:'play_sound',0x4267a:'voice_free_sound',0x42692:'sound_vbl',
+ 0x426a0:'super_silence_sound',0x426ae:'load_dispatch_sound',0x426c0:'sound_player',0x42872:'snd_silence',
  0x428fa:'load_voice_sound',0x42a4a:'sequencer_sound',0x42a72:'voice1_update_sound',
  0x42b2c:'voice2_update_sound',0x42be6:'voice3_update_sound',0x4309c:'sound_lfsr'}
 

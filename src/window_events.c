@@ -53,7 +53,7 @@ GRECT *rect;
     } else {
         ask_power_plant_type(TOOL_BULLDOZER, NO);           /* temporarily switch tool */
         wind_update(BEG_MCTRL);
-        draw_map_view_box(rect);
+        box_map_view_draw(rect);
         dialog_interact(2);
         wind_update(END_MCTRL);
         ask_power_plant_type(tool, NO);                     /* restore it */
@@ -131,7 +131,7 @@ void window2_task_refresh()
                 draw_all_sprites();
                 redraw_window(g_window_table[0].handle, &g_win0_clip_rect);
                 if (top == WIN_EDIT && g_map2_shown != 0)
-                    draw_map_view_box(&g_vie2_rect);
+                    box_map_view_draw(&g_vie2_rect);
             }
         }
 
@@ -145,7 +145,7 @@ void window2_task_refresh()
              (g_window_table[2].is_open != NO && g_opt_bg_window_update != NO)) &&
             g_changed_x74fe8_census != 0) {
             updat3_window(0);
-            redraw_window(g_window_table[2].handle, &g_clip_rect_win2);
+            redraw_window(g_window_table[2].handle, &g_clipwin2_rect);
             g_changed_x74fe8_census = 0;
         }
 

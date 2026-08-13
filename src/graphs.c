@@ -26,7 +26,7 @@ void graphs_window_loop()
 {
     AES_MSG msg;
 
-    obj_calc_offset(window_tree_graph, 0xb, &g_clip_rect_win2);
+    obj_calc_offset(window_tree_graph, 0xb, &g_clipwin2_rect);
 
     while (get_top_window() == WIN_GRAPHS && g_return_to_title == NO) {
         EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
@@ -38,7 +38,7 @@ void graphs_window_loop()
         if (ev & MU_MESAG) {
             win_message_handle(&msg);
             if (msg.msg_type == WM_MOVED)                       /* moving shifts the clip rect */
-                obj_calc_offset(window_tree_graph, 0xb, &g_clip_rect_win2);
+                obj_calc_offset(window_tree_graph, 0xb, &g_clipwin2_rect);
         }
         if (ev & MU_KEYBD)
             menu_title_normal(g_ev_key);
@@ -161,7 +161,7 @@ int redraw;
                         int_rjust_format(buf, label_year, 5);
                         for (p = buf; *p != '\0'; p++, cx++)
                             if ((uint)cx < 0x10)
-                                draw_map_icon8(g_graph_bitmap, *p - MAP_ICON_EXPLOSION, cx, row);
+                                icon8_map_draw(g_graph_bitmap, *p - MAP_ICON_EXPLOSION, cx, row);
                         draw_line(x, 0, x, 66, COLOR_BLUE);
                     } else {
                         draw_line(x, 0, x, 63, COLOR_BLUE);
@@ -230,7 +230,7 @@ GRECT *clip_rect;
 }
 
 /* Refresh the graphs window: retitle it (10yr/120yr) and redraw the trend plot.  Frameless C. */
-void graph_window_refresh()
+void graphwin_refresh()
 {
     updat2_title();
     draw_history_graph(0);

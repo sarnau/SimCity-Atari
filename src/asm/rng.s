@@ -1,16 +1,16 @@
-| rng.s - The additive (lagged-Fibonacci) RNGs: sprite_rand, mapgen_rand, sim_rand, sim_rand_mix (hand-written 68000 assembly).
+| rng.s - The additive (lagged-Fibonacci) RNGs: sprite_rand, mapgen_rand, sim_rand, mix_rand_sim (hand-written 68000 assembly).
 |
 | One asm unit, because three of the four entries share a single scaling tail (rand_core @ 0x31990):
 |   sprite_rand(range)    0x31974 - the SPRITE   RNG over g_sprite_rng[7]     (6 taps); branches to rand_core.
 |   mapgen_rand(range) 0x3197e - the TERRAIN  RNG over g_mapgen_rng[5]  (4 taps); branches to rand_core.
 |   sim_rand(range)     0x31988 - the SIM      RNG over g_sim_rng[7]     (6 taps); falls into rand_core.
-|   sim_rand_mix()       0x319cc - folds fresh entropy into the caller's d0 over g_sim_rng (no clear/scale).
+|   mix_rand_sim()       0x319cc - folds fresh entropy into the caller's d0 over g_sim_rng (no clear/scale).
 |
 | Each entry points a0 at the END of its table (base + size, e.g. g_sim_rng+14 = one past the 7-word
 | array) and the loop walks DOWNWARD with predecrement: the state words live BELOW that address, and
 | slot [0] (the lowest word) receives the running sum.  rand_core sums d1+1 taps into d0, shifts the
 | whole state down one word, stores the sum at the head, then scales the low 15 bits of the sum into
-| the closed range 0..range (range at 4(sp)).  sim_rand_mix is the same additive step WITHOUT the clear or
+| the closed range 0..range (range at 4(sp)).  mix_rand_sim is the same additive step WITHOUT the clear or
 | scale - it adds the taps to the incoming d0 and returns it.
 | VERIFIED byte-exact by recon/verify_asm.py.
 
@@ -66,9 +66,9 @@ Lrand_clamp:
 	move.w	%d1,%d0			| clamp to range
 	rts
 
-| ---- sim_rand_mix @ 0x319cc (26 bytes) ----
-	.globl	sim_rand_mix
-sim_rand_mix:
+| ---- mix_rand_sim @ 0x319cc (26 bytes) ----
+	.globl	mix_rand_sim
+mix_rand_sim:
 	movea.l	#g_sim_rng+14,%a0
 	lea	(-0x2,%a0),%a1
 	moveq	#5,%d1

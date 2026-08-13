@@ -80,7 +80,7 @@ short y;
     return c;
 }
 
-/* Aim the raster helpers (draw_line, draw_map_icon8, ...) at a destination bitmap: its base
+/* Aim the raster helpers (draw_line, icon8_map_draw, ...) at a destination bitmap: its base
    address, the row stride as a shift (log2 of the bytes-per-row, for y<<row_shift address
    math) and that same stride in bytes.  E.g. the 128px 4-plane graph bitmap = (buf, 6, 64). */
 void set_blit_source(src, row_shift, row_bytes)
@@ -166,7 +166,7 @@ COLOR color;
 
 /* Move/redraw the dashed rubber-band box that shows the current tool footprint on the
    map, snapped to the 8px grid and clipped to the map view. */
-void draw_map_view_box(rect)
+void box_map_view_draw(rect)
 GRECT *rect;
 {
     static short unused_conn_flags_table[17] = {

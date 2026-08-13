@@ -40,7 +40,7 @@ void reset_sim_state()
     memsetw(g_rate_of_growth[0],  0, 195);               /* the six 15x13 coverage maps */
     memsetw(g_fire_map[0],        0, 195);
     memsetw(g_police_map[0],      0, 195);
-    memsetw(g_map_view_police[0], 0, 195);
+    memsetw(g_polmap_view[0], 0, 195);
     memsetw(g_fir2_view[0],   0, 195);
     memsetw(g_com_rate_map[0],    0, 195);
 }

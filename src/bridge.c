@@ -9,7 +9,7 @@
  * The seven-entry hbridge_* / vbridge_* tables give, per bridge cell, the (dx,dy) offset
  * plus the tile to look for (match) and the tile to write (new) for each transition.
  *
- * The drawbridge rolls use sim_rand_mix() - the simulation RNG's additive step over g_sim_rng
+ * The drawbridge rolls use mix_rand_sim() - the simulation RNG's additive step over g_sim_rng
  * (byte-exact in src/asm/rng.s); the original DoBridge takes no argument.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
@@ -47,7 +47,7 @@ short do_bridge()
     int i;
 
     if (cur_tile == BRWV) {                          /* open vertical drawbridge: lower it? */
-        if ((sim_rand_mix() & 3) == 0 && to_sprite_dist() > 0x154) {   /* 1-in-4 & ship far away */
+        if ((mix_rand_sim() & 3) == 0 && to_sprite_dist() > 0x154) {   /* 1-in-4 & ship far away */
             for (i = 0; i < 7; i++) {
                 int bx = hbridge_dx[i] + x, by = hbridge_dy[i] + y;
                 if (in_map_bounds(bx, by) && map_col_ptrs[bx][by] == hbridge_match_tile[i])
@@ -57,7 +57,7 @@ short do_bridge()
         return 1;
     }
     if (cur_tile == BRWH) {                          /* open horizontal drawbridge: lower it? */
-        if ((sim_rand_mix() & 3) == 0 && to_sprite_dist() > 0x154) {
+        if ((mix_rand_sim() & 3) == 0 && to_sprite_dist() > 0x154) {
             for (i = 0; i < 7; i++) {
                 int bx = vbridge_dx[i] + x, by = vbridge_dy[i] + y;
                 if (in_map_bounds(bx, by) && map_col_ptrs[bx][by] == vbridge_match_tile[i])
@@ -68,7 +68,7 @@ short do_bridge()
     }
 
     /* a closed bridge-road tile: raise the span only if a ship is near, and not too often */
-    if (to_sprite_dist() > 299 && (sim_rand_mix() & 7) != 0)
+    if (to_sprite_dist() > 299 && (mix_rand_sim() & 7) != 0)
         return 0;
 
     if ((cur_tile & 1) == 0) {                        /* even tile = vertical-road span */

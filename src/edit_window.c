@@ -47,10 +47,10 @@ void edit_window_loop()
         if (ev & MU_M1) {                                /* mouse crossed the tile boundary */
             g_map2_shown ^= 1;
             if (g_map2_shown == 0) erase_map_view_box();
-            else                           draw_map_view_box(&box);
+            else                           box_map_view_draw(&box);
         }
         if ((ev & MU_M2) && g_map2_shown)
-            draw_map_view_box(&box);
+            box_map_view_draw(&box);
         if (ev & MU_KEYBD)
             handle_edit_key(g_ev_key);
 
@@ -209,7 +209,7 @@ short btn_mask;
             GRECT vb;
             vb.g_x = snap_x;
             vb.g_y = snap_y;
-            draw_map_view_box(&vb);
+            box_map_view_draw(&vb);
         }
     }
 }

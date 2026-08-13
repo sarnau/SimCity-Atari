@@ -55,7 +55,7 @@ long _stksize = 3000;   /* dLibs runtime contract: crt0 (DSTART.O) reads __STKSI
 
 long gfloat_ext_market = -2147483581;
 
-short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (sim_rand/sim_rand_mix); [0] = sum slot */
+short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (sim_rand/mix_rand_sim); [0] = sum slot */
     1018, 4521, 202, -419, 3, -25688, 468
 };
 
@@ -907,7 +907,7 @@ ushort graph_industry_pixels[128] = {
     0x8000, 0x8000, 0x8000, 0x8000, 0x00ff, 0x00ff, 0x00ff, 0x00ff
 };
 
-ushort graph_pollution_pixels[128] = {
+ushort pixels_pollution_graph[128] = {
     0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
     0xffff, 0xffff, 0xffff, 0xffff, 0xfeff, 0xfeff, 0xfeff, 0xfeff,
     0xff82, 0xff82, 0xffff, 0xc000, 0x74ff, 0x74ff, 0xfcff, 0x00ff,
@@ -1101,7 +1101,7 @@ short game_palette[16] = {
 
 /* 35 minimap glyphs, each an 8x8 4-plane (16-colour) tile in Atari interleaved format:
    8 scanlines, one 32-bit word per line packing the 4 plane bytes as 0xP0P1P2P3.
-   draw_map_icon8 movep.l's each word straight into the 4 planes of g_minimap_bitmap. */
+   icon8_map_draw movep.l's each word straight into the 4 planes of g_minimap_bitmap. */
 ulong map_icon8_bitmaps[35][8] = {
     { 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF, 0xFFFF00FF },
     { 0xFF778877, 0xFFEE11EE, 0xFFDD22DD, 0xFFBB44BB, 0xFF778877, 0xFFEE11EE, 0xFFDD22DD, 0xFFBB44BB },

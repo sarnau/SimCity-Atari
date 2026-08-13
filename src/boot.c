@@ -186,7 +186,7 @@ BOOL is_startup;
     reque_newci_sim();
     reset_main_window();
     map_window_refresh();
-    graph_window_refresh();
+    graphwin_refresh();
     all_windows_redraw();
     graf_mouse(ARROW, NULL);
     menu_check_item();

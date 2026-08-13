@@ -78,5 +78,5 @@ long  fp_ftoi(f) float f; { return fpftol(f); }
  * to direct absolute loads/stores at the real addresses - no symbol to define here. */
 
 /* (Reconstructed elsewhere, no longer bring-up stubs:
- *   - srand(x) -> sim_rand_mix() directly in zones.c / bridge.c (byte-exact rng.s).
+ *   - srand(x) -> mix_rand_sim() directly in zones.c / bridge.c (byte-exact rng.s).
  *   - the lzss_* city-file codec is now a faithful reconstruction in cityfile.c.) */

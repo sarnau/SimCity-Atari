@@ -59,18 +59,18 @@ L54:
 	movem.l	(%a7)+,%d3-%d7/%a3
 	rts
 
-| ---- draw_map_icon8 @ 0x3fd12 (100 bytes) ----
-	.globl	draw_map_icon8
-	.globl	draw_map_icon8_plot
-	| draw_map_icon8(byte *bitmap, short glyph, short x, short y): plot an 8-row 4-plane glyph
+| ---- icon8_map_draw @ 0x3fd12 (100 bytes) ----
+	.globl	icon8_map_draw
+	.globl	plot_map_icon8_draw
+	| icon8_map_draw(byte *bitmap, short glyph, short x, short y): plot an 8-row 4-plane glyph
 	| from map_icon8_bitmaps[glyph] into `bitmap` at (x,y).  The minimap renderers bsr straight
-	| to draw_map_icon8_plot with glyph/x/y already in d0/d1/d2 and the bitmap in a1.
-draw_map_icon8:
+	| to plot_map_icon8_draw with glyph/x/y already in d0/d1/d2 and the bitmap in a1.
+icon8_map_draw:
 	movea.l	4(%a7),%a1		| a1 = destination bitmap
 	move.w	8(%a7),%d0		| d0 = glyph index
 	move.w	0xa(%a7),%d1		| d1 = x
 	move.w	0xc(%a7),%d2		| d2 = y
-draw_map_icon8_plot:
+plot_map_icon8_draw:
 	lsl.w	#5,%d0			| glyph * 32 bytes
 	movea.l	#map_icon8_bitmaps,%a0
 	lea	(0,%a0,%d0.w),%a0	| a0 = &glyph bitmap
@@ -100,13 +100,13 @@ draw_map_icon8_plot:
 	movep.l	%d0,0x1c0(%a2)		| row 7
 	rts
 
-| ---- draw_minimap_coverage @ 0x3fca2 (112 bytes) ----
-	.globl	draw_minimap_coverage
-	| draw_minimap_coverage(short *src, short mode): render the 15x13 coverage overlay into
+| ---- cover_minimap_draw @ 0x3fca2 (112 bytes) ----
+	.globl	cover_minimap_draw
+	| cover_minimap_draw(short *src, short mode): render the 15x13 coverage overlay into
 	| g_minimap_bitmap, one 8x8 glyph per cell.  Each source value is clamped, shifted to a
 	| 0..15 index into minimap_coverage_glyphs (mode picks the table half), and plotted via
-	| draw_map_icon8_plot at cell (14-col, (12-row)*8).
-draw_minimap_coverage:
+	| plot_map_icon8_draw at cell (14-col, (12-row)*8).
+cover_minimap_draw:
 	movea.l	4(%a7),%a0		| a0 = source overlay map
 	move.w	8(%a7),%d0		| d0 = mode
 	movem.l	%d3-%d7/%a3-%a4,-(%a7)
@@ -147,21 +147,21 @@ Lcov_plot:
 	moveq	#0x0c,%d2
 	sub.w	%d5,%d2			| y = 12 - row
 	asl.w	#3,%d2			| y * 8
-	bsr.s	draw_map_icon8_plot
+	bsr.s	plot_map_icon8_draw
 Lcov_skip:
 	dbf	%d5,Lcov_row
 	dbf	%d4,Lcov_col
 	movem.l	(%a7)+,%d3-%d7/%a3-%a4
 	rts
 
-| ---- draw_minimap_overlay @ 0x3fc14 (142 bytes) ----
-	.globl	draw_minimap_overlay
-	| draw_minimap_overlay(byte *src): dithered translucent overlay straight into the planes of
+| ---- ovl_minimap_draw @ 0x3fc14 (142 bytes) ----
+	.globl	ovl_minimap_draw
+	| ovl_minimap_draw(byte *src): dithered translucent overlay straight into the planes of
 	| g_minimap_bitmap.  For each source cell it picks a 4-plane pattern pair from
 	| minimap_overlay_mask_top/_bot (indexed by value>>2 & 0x3c), masks it into the running
 	| plane words d4/d5, rotates the checkerboard masks d6/d7 by 2, and every other column
 	| (carry from the ror) commits d4/d5 via movep.l and steps a3 to the next 16px group.
-draw_minimap_overlay:
+ovl_minimap_draw:
 	movea.l	4(%a7),%a0		| a0 = source overlay map
 	movem.l	%d3-%d7/%a3-%a6,-(%a7)
 	movea.l	#g_minimap_bitmap,%a2
@@ -213,13 +213,13 @@ Lov_adv:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
 
-| ---- draw_minimap_transport @ 0x3fa12 (256 bytes) ----
-	.globl	draw_minimap_transport
-	| draw_minimap_transport(void): classify every tile of the map by id range into a 4-plane
+| ---- transp_minimap_draw @ 0x3fa12 (256 bytes) ----
+	.globl	transp_minimap_draw
+	| transp_minimap_draw(void): classify every tile of the map by id range into a 4-plane
 	| colour (road/rail/nothing) and dither it into g_minimap_bitmap.  a0 walks the live map via
 	| map_col_ptrs[0]; d3 accumulates one 16px group's planes, committed by movep.l every other
 	| column as the d4/d5 checkerboard masks rotate.
-draw_minimap_transport:
+transp_minimap_draw:
 	movem.l	%d3-%d7/%a3-%a6,-(%a7)
 	movea.l	map_col_ptrs,%a0	| a0 = &map[0][0]
 	movea.l	#g_minimap_bitmap,%a2
@@ -309,12 +309,12 @@ Lt_next:
 	movem.l	(%a7)+,%d3-%d7/%a3-%a6
 	rts
 
-| ---- draw_minimap_power @ 0x3fb12 (258 bytes) ----
-	.globl	draw_minimap_power
-	| draw_minimap_power(void): like draw_minimap_transport, but first tests the tile's power
+| ---- power_minimap_draw @ 0x3fb12 (258 bytes) ----
+	.globl	power_minimap_draw
+	| power_minimap_draw(void): like transp_minimap_draw, but first tests the tile's power
 	| bits (bit 10 = power line, bit 14, bit 15 = powered) to pick a powered/unpowered colour,
 	| falling back to the same id-range cascade.  Dithered into g_minimap_bitmap via movep.l.
-draw_minimap_power:
+power_minimap_draw:
 	movem.l	%d3-%d7/%a3-%a6,-(%a7)
 	movea.l	map_col_ptrs,%a0
 	movea.l	#g_minimap_bitmap,%a2
@@ -411,7 +411,7 @@ Lp_next:
 	.globl	draw_minimap_base
 	| draw_minimap_base(void): the plain terrain minimap - each tile's id range picks a 4-plane
 	| colour (water/dirt/tree/road/rail/...) dithered into g_minimap_bitmap via movep.l and the
-	| rotating checkerboard.  draw_minimap_transport/_power are this with extra classification.
+	| rotating checkerboard.  transp_minimap_draw/_power are this with extra classification.
 draw_minimap_base:
 	movem.l	%d3-%d7/%a3-%a6,-(%a7)
 	movea.l	map_col_ptrs,%a0
@@ -890,13 +890,13 @@ Lbo_exit:
 	movem.l	(%a7)+,%d3-%d7/%a3
 	rts
 
-| ---- blit_offscreen_masked @ 0x42454 (302 bytes) ----
-	.globl	blit_offscreen_masked
-	| blit_offscreen_masked(short *pos, short *dims, short *clip): like blit_offscreen but clips
+| ---- masked_offscreen_blit @ 0x42454 (302 bytes) ----
+	.globl	masked_offscreen_blit
+	| masked_offscreen_blit(short *pos, short *dims, short *clip): like blit_offscreen but clips
 	| the sprite to the map edges.  A negative clip x/y (bit 31 flag in d7) trims the source and
 	| shifts a3/a4; a right edge past 0x100 (clears bit 6 = "no right column") drops the trailing
 	| 16px group.  Each row shifts the four plane words right (lsr.l) and AND/OR-masks them in.
-blit_offscreen_masked:
+masked_offscreen_blit:
 	movea.l	4(%a7),%a0
 	movea.l	8(%a7),%a1
 	movea.l	0xc(%a7),%a2

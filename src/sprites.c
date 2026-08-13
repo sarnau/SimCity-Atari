@@ -1211,7 +1211,7 @@ short y;
     if (rect_equal(&orig, &spr) == NO) {                 /* partly clipped: masked blit */
         spr.g_x  -= view.g_x;  spr.g_y  -= view.g_y;
         orig.g_x -= view.g_x;  orig.g_y -= view.g_y;
-        blit_offscreen_masked(src, (short *)&spr, &orig);
+        masked_offscreen_blit(src, (short *)&spr, &orig);
     } else {                                             /* fully visible: plain blit */
         spr.g_x -= view.g_x;
         spr.g_y -= view.g_y;
@@ -1359,7 +1359,7 @@ void draw_all_sprites()
                         g_x_sprite[SPRITE_HELICOPTER], g_y_sprite[SPRITE_HELICOPTER]))
             play_helicopter_sound();                 /* on screen: near rotor sound */
         else
-            play_helicopter_sound2();                /* off screen: distant rotor sound */
+            sound2_helicopter_play();                /* off screen: distant rotor sound */
     }
     if (g_frame_sprite[SPRITE_AIRPLANE])
         draw_sprite(SPRITE_AIRPLANE, g_frame_sprite[SPRITE_AIRPLANE], g_x_sprite[SPRITE_AIRPLANE], g_y_sprite[SPRITE_AIRPLANE]);
@@ -1665,19 +1665,19 @@ void gen_airport_sprites()
 void sprit_map_marke_dra()
 {
     if (g_frame_sprite[SPRITE_SHIP])
-        draw_map_icon8(g_minimap_bitmap, MAP_ICON_SHIP, g_x_sprite[SPRITE_SHIP] >> 7, g_y_sprite[SPRITE_SHIP] >> 4);
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_SHIP, g_x_sprite[SPRITE_SHIP] >> 7, g_y_sprite[SPRITE_SHIP] >> 4);
     if (g_frame_sprite[SPRITE_TRAIN])
-        draw_map_icon8(g_minimap_bitmap, MAP_ICON_TRAIN, g_x_sprite[SPRITE_TRAIN] >> 7, g_y_sprite[SPRITE_TRAIN] >> 4);
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TRAIN, g_x_sprite[SPRITE_TRAIN] >> 7, g_y_sprite[SPRITE_TRAIN] >> 4);
     if (g_frame_sprite[SPRITE_EXPLOSION])
-        draw_map_icon8(g_minimap_bitmap, MAP_ICON_EXPLOSION, g_x_sprite[SPRITE_EXPLOSION] >> 7, g_y_sprite[SPRITE_EXPLOSION] >> 4);
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_EXPLOSION, g_x_sprite[SPRITE_EXPLOSION] >> 7, g_y_sprite[SPRITE_EXPLOSION] >> 4);
     if (g_frame_sprite[SPRITE_MONSTER])
-        draw_map_icon8(g_minimap_bitmap, MAP_ICON_MONSTER, g_x_sprite[SPRITE_MONSTER] >> 7, g_y_sprite[SPRITE_MONSTER] >> 4);
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_MONSTER, g_x_sprite[SPRITE_MONSTER] >> 7, g_y_sprite[SPRITE_MONSTER] >> 4);
     if (g_frame_sprite[SPRITE_TORNADO])
-        draw_map_icon8(g_minimap_bitmap, MAP_ICON_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 7, g_y_sprite[SPRITE_TORNADO] >> 4);
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 7, g_y_sprite[SPRITE_TORNADO] >> 4);
     if (g_frame_sprite[SPRITE_HELICOPTER])
-        draw_map_icon8(g_minimap_bitmap, MAP_ICON_HELICOPTER, g_x_sprite[SPRITE_HELICOPTER] >> 7, g_y_sprite[SPRITE_HELICOPTER] >> 4);
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_HELICOPTER, g_x_sprite[SPRITE_HELICOPTER] >> 7, g_y_sprite[SPRITE_HELICOPTER] >> 4);
     if (g_frame_sprite[SPRITE_AIRPLANE])
-        draw_map_icon8(g_minimap_bitmap, MAP_ICON_AIRPLANE, g_x_sprite[SPRITE_AIRPLANE] >> 7, g_y_sprite[SPRITE_AIRPLANE] >> 4);
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_AIRPLANE, g_x_sprite[SPRITE_AIRPLANE] >> 7, g_y_sprite[SPRITE_AIRPLANE] >> 4);
 }
 
 /* Advance every active sprite one animation step (unless the sim is paused).  Called from the

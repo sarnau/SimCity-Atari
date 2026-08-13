@@ -156,45 +156,45 @@ WINDOW_ID win;
         overview_tree_map[0xd].ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_POWER:
-        draw_minimap_power();
+        power_minimap_draw();
         overview_tree_map[0xd].ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_TRANSPORT:
-        draw_minimap_transport();
+        transp_minimap_draw();
         overview_tree_map[0xd].ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_POP_DENSITY:
         draw_minimap_base();
-        draw_minimap_overlay(pop_density_ptrs[0]);
+        ovl_minimap_draw(pop_density_ptrs[0]);
         break;
     case MAP_VIEW_TRAFFIC:
         draw_minimap_base();
-        draw_minimap_overlay(densi_ptrs_tra[0]);
+        ovl_minimap_draw(densi_ptrs_tra[0]);
         break;
     case MAP_VIEW_POLLUTION:
         draw_minimap_base();
-        draw_minimap_overlay(pollution_ptrs[0]);
+        ovl_minimap_draw(pollution_ptrs[0]);
         break;
     case MAP_VIEW_CRIME:
         draw_minimap_base();
-        draw_minimap_overlay(crime_ptrs[0]);
+        ovl_minimap_draw(crime_ptrs[0]);
         break;
     case MAP_VIEW_LAND_VALUE:
         draw_minimap_base();
-        draw_minimap_overlay(land_value_ptrs[0]);
+        ovl_minimap_draw(land_value_ptrs[0]);
         break;
     case MAP_VIEW_POLICE:
         draw_minimap_base();
-        draw_minimap_coverage(g_map_view_police[0], 0);
+        cover_minimap_draw(g_polmap_view[0], 0);
         break;
     case MAP_VIEW_POP_GROWTH:
         draw_minimap_base();
-        draw_minimap_coverage(g_rate_of_growth[0], 1);
+        cover_minimap_draw(g_rate_of_growth[0], 1);
         scalebar_param_maplegend.mfdb.fd_addr = maplegend_scalebar_mfdbs[1].fd_addr;
         break;
     case MAP_VIEW_FIRE:
         draw_minimap_base();
-        draw_minimap_coverage(g_fir2_view[0], 0);
+        cover_minimap_draw(g_fir2_view[0], 0);
         break;
     }
     sprit_map_marke_dra();

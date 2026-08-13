@@ -235,7 +235,7 @@ SCENARIO_ID scene;
     request_loadcity_sim();
     reset_main_window();
     map_window_refresh();
-    graph_window_refresh();
+    graphwin_refresh();
     all_windows_redraw();
     strcpy(g_filename_city, filename);
     menu_enable_item(MENU_SAVE);
