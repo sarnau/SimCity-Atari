@@ -79,8 +79,8 @@ short y;
 /* True once more than `interval` VBL ticks have elapsed since *last_tick (which it then
    resets) - a periodic rate limiter on the frame counter. */
 BOOL timer_expired(last_tick, interval)
-long *last_tick;
-ushort interval;
+static long *last_tick;
+static ushort interval;
 {
     if ((ulong)(g_vbl_ticks - *last_tick) > (ulong)interval) {
         *last_tick = g_vbl_ticks;
@@ -92,7 +92,7 @@ ushort interval;
 /* Pop the modal notice dialog whose RSC tree matches this notice code (impeachment ends
    the game back to the title). */
 void show_notice(msg_code)
-MSG msg_code;
+static MSG msg_code;
 {
     static MSG_TREE_ENTRY g_msg_tree_table[21] = {
     { 16, -12 },

@@ -200,7 +200,7 @@ uint y;
    if selected, 0 if unaffordable. */
 short ask_power_plant_type(tool, ask_type)
 TOOL_TYPE tool;
-BOOL ask_type;
+static BOOL ask_type;
 {
     static ushort tool_bulldozer_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,

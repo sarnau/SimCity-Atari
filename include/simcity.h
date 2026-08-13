@@ -90,11 +90,9 @@ extern void * g_linea_base;   /* 0x000430be */
 extern short mouse_cursor_form;   /* 0x000430c2 */
 extern byte g_fsel_scratch[74];   /* 0x0004328a */
 extern ushort title_screen_pixels[20480];   /* 0x00043b84 */
-extern IMAGE_DRAW_PARAM title_screen_mfdb;   /* 0x0004db84 */
 extern ushort scenario_select_pixels[20480];   /* 0x0004dc24 */
 extern ushort blit_edge_mask_left[16];   /* 0x00057da4 */
 extern ushort blit_edge_mask_right[16];   /* 0x00057dc4 */
-extern long _stksize;   /* 0x00057de4 */
 extern GRECT g_screen_rect;   /* 0x00057e00 */
 extern SIM_SPEED g_sim_speed;   /* 0x00057e64 */
 extern long gfloat_ext_market;   /* 0x000580ca */
@@ -107,138 +105,59 @@ extern BOOL g_auto_bulldoze;   /* 0x0005951c */
 extern BOOL g_sound_enabled;   /* 0x0005951e */
 extern TILE_TYPE tile_anim_next[956];   /* 0x00059520 */
 extern ushort tool_bulldozer_btn_pixels[128];   /* 0x00059c98 */
-extern IMAGE_DRAW_PARAM tool_bulldozer_btn_param;   /* 0x00059d98 */
-extern IMAGE_USERBLK tool_bulldozer_btn_userblk;   /* 0x00059db0 */
 extern ushort tool_road_btn_pixels[128];   /* 0x00059db8 */
-extern IMAGE_DRAW_PARAM tool_road_btn_param;   /* 0x00059eb8 */
-extern IMAGE_USERBLK tool_road_btn_userblk;   /* 0x00059ed0 */
 extern ushort tool_power_btn_pixels[128];   /* 0x00059ed8 */
-extern IMAGE_DRAW_PARAM tool_power_btn_param;   /* 0x00059fd8 */
-extern IMAGE_USERBLK tool_power_btn_userblk;   /* 0x00059ff0 */
 extern ushort tool_rail_btn_pixels[128];   /* 0x00059ff8 */
-extern IMAGE_DRAW_PARAM tool_rail_btn_param;   /* 0x0005a0f8 */
-extern IMAGE_USERBLK tool_rail_btn_userblk;   /* 0x0005a110 */
 extern ushort tool_park_btn_pixels[128];   /* 0x0005a118 */
-extern IMAGE_DRAW_PARAM tool_park_btn_param;   /* 0x0005a218 */
-extern IMAGE_USERBLK tool_park_btn_userblk;   /* 0x0005a230 */
 extern ushort tool_residential_btn_pixels[128];   /* 0x0005a238 */
-extern IMAGE_DRAW_PARAM tool_residential_btn_param;   /* 0x0005a338 */
-extern IMAGE_USERBLK tool_residential_btn_userblk;   /* 0x0005a350 */
 extern ushort tool_commercial_btn_pixels[128];   /* 0x0005a358 */
-extern IMAGE_DRAW_PARAM tool_commercial_btn_param;   /* 0x0005a458 */
-extern IMAGE_USERBLK tool_commercial_btn_userblk;   /* 0x0005a470 */
 extern ushort tool_industrial_btn_pixels[128];   /* 0x0005a478 */
-extern IMAGE_DRAW_PARAM tool_industrial_btn_param;   /* 0x0005a578 */
-extern IMAGE_USERBLK tool_industrial_btn_userblk;   /* 0x0005a590 */
 extern ushort tool_police_btn_pixels[128];   /* 0x0005a598 */
-extern IMAGE_DRAW_PARAM tool_police_btn_param;   /* 0x0005a698 */
-extern IMAGE_USERBLK tool_police_btn_userblk;   /* 0x0005a6b0 */
 extern ushort tool_fire_btn_pixels[128];   /* 0x0005a6b8 */
-extern IMAGE_DRAW_PARAM tool_fire_btn_param;   /* 0x0005a7b8 */
-extern IMAGE_USERBLK tool_fire_btn_userblk;   /* 0x0005a7d0 */
 extern ushort tool_stadium_btn_pixels[128];   /* 0x0005a7d8 */
-extern IMAGE_DRAW_PARAM tool_stadium_btn_param;   /* 0x0005a8d8 */
-extern IMAGE_USERBLK tool_stadium_btn_userblk;   /* 0x0005a8f0 */
 extern ushort tool_nuclear_btn_pixels[128];   /* 0x0005a8f8 */
-extern IMAGE_DRAW_PARAM tool_nuclear_btn_param;   /* 0x0005a9f8 */
-extern IMAGE_USERBLK tool_nuclear_btn_userblk;   /* 0x0005aa10 */
 extern ushort tool_seaport_btn_pixels[128];   /* 0x0005aa18 */
-extern IMAGE_DRAW_PARAM tool_seaport_btn_param;   /* 0x0005ab18 */
-extern IMAGE_USERBLK tool_seaport_btn_userblk;   /* 0x0005ab30 */
 extern ushort tool_airport_btn_pixels[128];   /* 0x0005ab38 */
-extern IMAGE_DRAW_PARAM tool_airport_btn_param;   /* 0x0005ac38 */
-extern IMAGE_USERBLK tool_airport_btn_userblk;   /* 0x0005ac50 */
 extern ushort mainwin_corner_pixels[40];   /* 0x0005ac58 */
-extern IMAGE_DRAW_PARAM mainwin_corner_param;   /* 0x0005aca8 */
-extern IMAGE_USERBLK mainwin_corner_userblk;   /* 0x0005acc0 */
 extern ushort rci_graph_pixels[544];   /* 0x0005acc8 */
 extern IMAGE_DRAW_PARAM rci_graph_param;   /* 0x0005b108 */
-extern IMAGE_USERBLK rci_graph_userblk;   /* 0x0005b120 */
 extern ushort tool_residential_pixels[192];   /* 0x0005b948 */
-extern IMAGE_DRAW_PARAM tool_residential_param;   /* 0x0005bac8 */
 extern IMAGE_USERBLK tool_residential_userblk;   /* 0x0005bae0 */
-extern IMAGE_DRAW_PARAM g_map_mfdb;   /* 0x0005cb6c */
-extern IMAGE_DRAW_PARAM map_view_param;   /* 0x0005cb6c */
-extern IMAGE_USERBLK map_view_userblk;   /* 0x0005cb84 */
 extern OBJECT main_window_tree[22];   /* 0x0005cba8 */
 extern TOOL_TYPE g_current_tool;   /* 0x0005cdba */
 extern long tool_cost_table[2][16];   /* 0x0005cf32 */
-extern short unused_road_conn_table[16];   /* 0x0005d0b2 */
-extern short unused_rail_conn_table[16];   /* 0x0005d0d2 */
-extern short unused_wire_conn_table[16];   /* 0x0005d0f2 */
 extern MSG_INFO g_msg_table[50];   /* 0x0005d134 */
 extern ushort mapleg_city_form_pixels[128];   /* 0x0005dade */
-extern IMAGE_DRAW_PARAM mapleg_city_form_param;   /* 0x0005dbde */
-extern IMAGE_USERBLK mapleg_city_form_userblk;   /* 0x0005dbf6 */
 extern ushort mapleg_power_pixels[128];   /* 0x0005dbfe */
-extern IMAGE_DRAW_PARAM mapleg_power_param;   /* 0x0005dcfe */
-extern IMAGE_USERBLK mapleg_power_userblk;   /* 0x0005dd16 */
 extern ushort mapleg_transport_pixels[128];   /* 0x0005dd1e */
-extern IMAGE_DRAW_PARAM mapleg_transport_param;   /* 0x0005de1e */
-extern IMAGE_USERBLK mapleg_transport_userblk;   /* 0x0005de36 */
 extern ushort mapleg_pop_density_pixels[128];   /* 0x0005de3e */
-extern IMAGE_DRAW_PARAM mapleg_pop_density_param;   /* 0x0005df3e */
-extern IMAGE_USERBLK mapleg_pop_density_userblk;   /* 0x0005df56 */
 extern ushort mapleg_traffic_pixels[128];   /* 0x0005df5e */
-extern IMAGE_DRAW_PARAM mapleg_traffic_param;   /* 0x0005e05e */
-extern IMAGE_USERBLK mapleg_traffic_userblk;   /* 0x0005e076 */
 extern ushort mapleg_pollution_pixels[128];   /* 0x0005e07e */
-extern IMAGE_DRAW_PARAM mapleg_pollution_param;   /* 0x0005e17e */
-extern IMAGE_USERBLK mapleg_pollution_userblk;   /* 0x0005e196 */
 extern ushort mapleg_crime_pixels[128];   /* 0x0005e19e */
-extern IMAGE_DRAW_PARAM mapleg_crime_param;   /* 0x0005e29e */
-extern IMAGE_USERBLK mapleg_crime_userblk;   /* 0x0005e2b6 */
 extern ushort mapleg_land_value_pixels[128];   /* 0x0005e2be */
-extern IMAGE_DRAW_PARAM mapleg_land_value_param;   /* 0x0005e3be */
-extern IMAGE_USERBLK mapleg_land_value_userblk;   /* 0x0005e3d6 */
 extern ushort mapleg_police_pixels[128];   /* 0x0005e3de */
-extern IMAGE_DRAW_PARAM mapleg_police_param;   /* 0x0005e4de */
-extern IMAGE_USERBLK mapleg_police_userblk;   /* 0x0005e4f6 */
 extern ushort maplegend_scale_maxmin_pixels[560];   /* 0x0005e4fe */
 extern ushort maplegend_scale_posneg_pixels[560];   /* 0x0005e95e */
 extern MFDB maplegend_scalebar_mfdbs[2];   /* 0x0005edbe */
 extern IMAGE_DRAW_PARAM maplegend_scalebar_param;   /* 0x0005ede6 */
-extern IMAGE_USERBLK maplegend_scalebar_userblk;   /* 0x0005edfe */
-extern IMAGE_DRAW_PARAM graph_view_param;   /* 0x0005ee06 */
-extern IMAGE_USERBLK graph_view_userblk;   /* 0x0005ee1e */
 extern OBJECT map_overview_tree[14];   /* 0x0005ee26 */
 extern MAP_VIEW_MODE g_map_view_mode;   /* 0x0005ef76 */
 extern short g_map_view_index;   /* 0x0005ef78 */
-extern TEDINFO message_ticker_ted;   /* 0x0005cb8c */
 extern ulong minimap_overlay_mask_top[16];   /* 0x0005f05a */
 extern ulong minimap_overlay_mask_bot[16];   /* 0x0005f09a */
 extern ushort graph_population_pixels[128];   /* 0x0005f0fa */
-extern IMAGE_DRAW_PARAM graph_population_param;   /* 0x0005f1fa */
-extern IMAGE_USERBLK graph_population_userblk;   /* 0x0005f212 */
 extern ushort graph_crime_pixels[128];   /* 0x0005f21a */
-extern IMAGE_DRAW_PARAM graph_crime_param;   /* 0x0005f31a */
-extern IMAGE_USERBLK graph_crime_userblk;   /* 0x0005f332 */
 extern ushort graph_commerce_pixels[128];   /* 0x0005f33a */
-extern IMAGE_DRAW_PARAM graph_commerce_param;   /* 0x0005f43a */
-extern IMAGE_USERBLK graph_commerce_userblk;   /* 0x0005f452 */
 extern ushort graph_cashflow_pixels[128];   /* 0x0005f45a */
-extern IMAGE_DRAW_PARAM graph_cashflow_param;   /* 0x0005f55a */
-extern IMAGE_USERBLK graph_cashflow_userblk;   /* 0x0005f572 */
 extern ushort graph_industry_pixels[128];   /* 0x0005f57a */
-extern IMAGE_DRAW_PARAM graph_industry_param;   /* 0x0005f67a */
-extern IMAGE_USERBLK graph_industry_userblk;   /* 0x0005f692 */
 extern ushort graph_pollution_pixels[128];   /* 0x0005f69a */
-extern IMAGE_DRAW_PARAM graph_pollution_param;   /* 0x0005f79a */
-extern IMAGE_USERBLK graph_pollution_userblk;   /* 0x0005f7b2 */
 extern ushort graph_last10yr_pixels[128];   /* 0x0005f7ba */
-extern IMAGE_DRAW_PARAM graph_last10yr_param;   /* 0x0005f8ba */
-extern IMAGE_USERBLK graph_last10yr_userblk;   /* 0x0005f8d2 */
 extern ushort graph_last120yr_pixels[128];   /* 0x0005f8da */
-extern IMAGE_DRAW_PARAM graph_last120yr_param;   /* 0x0005f9da */
-extern IMAGE_USERBLK graph_last120yr_userblk;   /* 0x0005f9f2 */
-extern IMAGE_DRAW_PARAM graph_plot_param;   /* 0x0005f9fa */
-extern IMAGE_USERBLK graph_plot_userblk;   /* 0x0005fa12 */
 extern OBJECT graph_window_tree[12];   /* 0x0005fa1a */
 extern short g_graph_active_obj;   /* 0x0005fb3a */
 extern short g_graph_timescale;   /* 0x0005fb3c - 0 = 10-year, 1 = 120-year */
 extern COLOR COLOR_ARRAY[6];   /* 0x0005fb88 */
 extern ushort line_color_planes[16][4];   /* 0x0005fbe8 - per-colour 4-plane pen masks */
-extern short plane_dy_tab[9];   /* 0x0005fd7e */
 extern short game_palette[16];   /* 0x00065c86 */
 extern TILE_IMG g_tile_images[961];   /* 0x00065ca6 */
 extern ulong map_icon8_bitmaps[35][8];   /* 0x0006d4c6 - 35 8x8 4-plane minimap glyphs */
@@ -309,17 +228,10 @@ extern short g_tornado_count;   /* 0x00072fc4 */
 extern SPRITE_DIR8 g_ship_avoid_dir;   /* 0x00072fc6 */
 extern short g_ship_count;   /* 0x00072fc8 */
 extern SPRITE_DIR8 g_ship_new_dir;   /* 0x00072fca */
-extern void * aes_pblock[6];   /* 0x00072fcc */
-extern short aes_contrl[5];   /* 0x00072fe4 */
-extern short aes_global[15];   /* 0x00072fee */
 extern OBJECT * g_menu_tree;   /* 0x0007300c */
 extern char g_city_filename[82];   /* 0x00073010 */
 extern BOOL g_auto_budget;   /* 0x00073062 */
 extern WINDOW g_window_table[4];   /* 0x00073064 */
-extern WINDOW g_windows[4];   /* 0x00073064 */
-extern short g_win_handle0;   /* 0x00073066 */
-extern BOOL g_win_isopen0;   /* 0x00073068 */
-extern OBJECT * g_window0_tree;   /* 0x0007307a */
 extern short gl_vdi_handle;   /* 0x000730e4 */
 extern short gl_apid;   /* 0x000730e6 */
 extern GRECT g_desk_area;   /* 0x000730e8 */
@@ -348,10 +260,6 @@ extern long sim_clock;   /* 0x0007358c */
 extern short g_city_tax;   /* 0x00073590 */
 extern short g_tax_rate_accum;   /* 0x00073592 - sum of g_city_tax over the tax cycle; /48 = avg rate */
 extern BOOL g_new_map_flags[11];   /* 0x00073594 */
-extern short g_landvalue_map_ready;   /* 0x000735a2 */
-extern short g_crime_map_ready;   /* 0x000735a4 */
-extern short g_police_map_ready;   /* 0x000735a6 */
-extern short g_dynamic_map_ready;   /* 0x000735a8 */
 extern short total_pop_census;   /* 0x000735aa */
 extern TILE_TYPE * map_col_ptrs[120];   /* 0x000735ac */
 extern short sim_x;   /* 0x0007378c */
@@ -434,8 +342,6 @@ extern long g_total_zone_count;   /* 0x0007500e */
 extern long g_powered_zone_count;   /* 0x00075012 */
 extern TILE_TYPE cur_tile;   /* 0x00075016 */
 extern short g_sprite_frame[8];   /* 0x00075018 */
-extern short g_monster_active;   /* 0x00075022 */
-extern short g_explosion_state;   /* 0x00075026 */
 extern DISASTER_REQ disaster_request;   /* 0x0007502a */
 extern short g_quake_key_count;   /* 0x0007502c */
 extern short g_flood_timer;   /* 0x0007502e */
@@ -492,11 +398,11 @@ extern char city_name[22];   /* 0x000824b6 */
    &g_map_cursor (draw_map_tile takes it as a rect; edit_window.c casts it to GRECT*), so they
    must be adjacent and in this order.  See the note in data_bss.c.  The array name is kept
    collision-free at 7 significant chars so the linker can never merge it. */
-extern short g_mvrect[4];    /* 0x000824cc */
-#define g_map_cursor  g_mvrect[0]   /* 0x000824cc - view origin column */
-#define g_map_view_y  g_mvrect[1]   /* 0x000824ce - view origin row    */
-#define g_map_view_w  g_mvrect[2]   /* 0x000824d0 - view width  (tiles) */
-#define g_map_view_h  g_mvrect[3]   /* 0x000824d2 - view height (tiles) */
+extern GRECT g_mvrect;       /* 0x000824cc */
+#define g_map_cursor  g_mvrect.g_x   /* 0x000824cc - view origin column */
+#define g_map_view_y  g_mvrect.g_y   /* 0x000824ce - view origin row    */
+#define g_map_view_w  g_mvrect.g_w   /* 0x000824d0 - view width  (tiles) */
+#define g_map_view_h  g_mvrect.g_h   /* 0x000824d2 - view height (tiles) */
 extern BOOL g_opt_auto_goto;   /* 0x000824d4 */
 extern BOOL g_opt_bg_window_update;   /* 0x000824d6 */
 extern ushort g_map_offscreen[9728];   /* 0x000824d8 */

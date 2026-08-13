@@ -15,9 +15,9 @@
    bytes (the value, little-endian) followed by the answer as a NUL-terminated decimal
    string - the cipher and table are crafted so the tail comes out as ASCII. */
 void protection_answer(challenge, out_str, out_val)
-short challenge;
-char *out_str;
-uint *out_val;
+static short challenge;
+static char *out_str;
+static uint *out_val;
 {
     static byte protection_seed_table[4397] = {
     0x67, 0x9D, 0x64, 0x34, 0x57, 0xC7, 0x7F, 0x5B, 0x55, 0x4E, 0x07, 0xA7, 0xD1, 0x75, 0x4B, 0x42,

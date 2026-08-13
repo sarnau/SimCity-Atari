@@ -66,17 +66,17 @@ short g_tornado_count;
 SPRITE_DIR8 g_ship_avoid_dir;
 short g_ship_count;
 SPRITE_DIR8 g_ship_new_dir;
-void * aes_pblock[6];
-short aes_contrl[5];
-short aes_global[15];
+static void * aes_pblock[6];
+static short aes_contrl[5];
+static short aes_global[15];
 OBJECT * g_menu_tree;
 char g_city_filename[82];
 BOOL g_auto_budget;
 WINDOW g_window_table[4];
-WINDOW g_windows[4];
-short g_win_handle0;
-BOOL g_win_isopen0;
-OBJECT * g_window0_tree;
+static WINDOW g_windows[4];
+static short g_win_handle0;
+static BOOL g_win_isopen0;
+static OBJECT * g_window0_tree;
 short gl_vdi_handle;
 /* gl_apid is defined by the GEM binding library (GEMFAST AESFAST.A, aescomn.o), which owns
    the AES application id and writes it in appl_init().  Defining it here too gave one symbol
@@ -107,10 +107,10 @@ long sim_clock;
 short g_city_tax;
 short g_tax_rate_accum;
 BOOL g_new_map_flags[11];
-short g_landvalue_map_ready;
-short g_crime_map_ready;
-short g_police_map_ready;
-short g_dynamic_map_ready;
+static short g_landvalue_map_ready;
+static short g_crime_map_ready;
+static short g_police_map_ready;
+static short g_dynamic_map_ready;
 short total_pop_census;
 TILE_TYPE * map_col_ptrs[120];
 short sim_x;
@@ -193,8 +193,8 @@ long g_total_zone_count;
 long g_powered_zone_count;
 TILE_TYPE cur_tile;
 short g_sprite_frame[8];
-short g_monster_active;
-short g_explosion_state;
+static short g_monster_active;
+static short g_explosion_state;
 DISASTER_REQ disaster_request;
 short g_quake_key_count;
 short g_flood_timer;
@@ -253,8 +253,9 @@ char city_name[22];
    adjacent, in this order.  Four separate `short` declarations do not guarantee that under the
    Sozobon build (and their names collide at 7 chars, which merged them onto ONE cell and made
    draw_map_tile loop on garbage w/h - the New City hang).  One array guarantees the layout and
-   costs one linker symbol instead of four.  The individual names are macros in simcity.h. */
-short g_mvrect[4];
+   costs one linker symbol instead of four.  It IS a GRECT - {col,row,w,h} is exactly
+   {g_x,g_y,g_w,g_h} - so it is declared as one; the individual names are macros in simcity.h. */
+GRECT g_mvrect;
 BOOL g_opt_auto_goto;
 BOOL g_opt_bg_window_update;
 ushort g_map_offscreen[9728];

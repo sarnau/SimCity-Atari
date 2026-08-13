@@ -145,7 +145,7 @@ short try_drive()
    found (its roads' traffic bumped via traffic_scan), 0 if none reachable, -1 if no road at
    all.  The scan cursor is saved and restored across the drive. */
 short make_traffic(dest_type)
-short dest_type;
+static short dest_type;
 {
     short save_x = sim_x, save_y = sim_y;
     short result;

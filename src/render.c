@@ -15,7 +15,7 @@
    selected, flat-coloured) bevel drawn into the image, then the image blitted to screen
    clipped to g_screen_rect.  Registered on the map/graph content and title objects. */
 short ud_draw_image(pb)
-PARMBLK *pb;
+static PARMBLK *pb;
 {
     IMAGE_DRAW_PARAM *img = pb->pb_parm;
     short r = pb->pb_rect.g_w - 1;                   /* image-local right / bottom edges */
@@ -85,8 +85,8 @@ short y;
    math) and that same stride in bytes.  E.g. the 128px 4-plane graph bitmap = (buf, 6, 64). */
 void set_blit_source(src, row_shift, row_bytes)
 byte *src;
-short row_shift;
-long row_bytes;
+static short row_shift;
+static long row_bytes;
 {
 
     g_draw_dst_base  = src;
@@ -114,10 +114,10 @@ void clear_graph_bitmap()
    x/y pair with a single long move (g_clip_xmin+g_clip_ymin, then g_clip_xmax+g_clip_ymax);
    the four short writes below are equivalent. */
 void set_graph_clip_rect(xmin, ymin, xmax, ymax)
-short xmin;
-short ymin;
-short xmax;
-short ymax;
+static short xmin;
+static short ymin;
+static short xmax;
+static short ymax;
 {
     g_clip_xmin = xmin;
     g_clip_ymin = ymin;

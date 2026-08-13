@@ -22,7 +22,7 @@ ushort blit_edge_mask_right[16] = {
     0x8080, 0x8080, 0xC0C0, 0xC0C0, 0xE0E0, 0xE0E0, 0xF0F0, 0xF0F0, 0xF8F8, 0xF8F8, 0xFCFC, 0xFCFC, 0xFEFE, 0xFEFE, 0xFFFF, 0xFFFF
 };
 
-long _stksize = 3000;
+static long _stksize = 3000;
 
 
 
@@ -538,15 +538,15 @@ long tool_cost_table[2][16] = {
     0, 1, 10, 5, 20, 10, 100, 100, 100, 500, 500, 3000, 5000, 5000, 10000, 3000
 };
 
-short unused_road_conn_table[16] = {
+static short unused_road_conn_table[16] = {
     66, 67, 66, 68, 67, 67, 69, 73, 66, 71, 66, 72, 70, 75, 74, 76
 };
 
-short unused_rail_conn_table[16] = {
+static short unused_rail_conn_table[16] = {
     226, 227, 226, 228, 227, 227, 229, 233, 226, 231, 226, 232, 230, 235, 234, 236
 };
 
-short unused_wire_conn_table[16] = {
+static short unused_wire_conn_table[16] = {
     210, 211, 210, 212, 211, 211, 213, 217, 210, 215, 210, 216, 214, 219, 218, 220
 };
 
@@ -1022,7 +1022,7 @@ ushort line_color_planes[16][4] = {
 
 
 
-short plane_dy_tab[9] = {
+static short plane_dy_tab[9] = {
     8, 6, 0, -6, -8, -6, 8, 8, 8
 };
 

@@ -13,9 +13,9 @@
    suffix for millions); negatives get a leading '-'. */
 void format_money_commas(buf, amount, width, abbreviate)
 char *buf;
-long amount;
+static long amount;
 int width;
-int abbreviate;
+static int abbreviate;
 {
     char *start = buf, *p;
     int group = 0;

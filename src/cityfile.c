@@ -52,7 +52,7 @@ short nbytes;
 
 long lzss_decompress(dst, nbytes)
 byte *dst;
-int nbytes;
+static int nbytes;
 {
     static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
     static short g_lzss_match_char;
@@ -164,8 +164,8 @@ void buffile_close()
 }
 
 int load_city(src_name, scene)
-char *src_name;
-SCENARIO_ID scene;
+static char *src_name;
+static SCENARIO_ID scene;
 {
     static byte city_file_buffer[27120];
 
