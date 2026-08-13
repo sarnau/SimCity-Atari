@@ -78,5 +78,28 @@ than to a syntax port, and is the main work remaining. Until then the two clean 
 3. Run the resulting `.PRG` under Hatari/TOS (or stemu once it grows enough AES/VDI) and debug.
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
-a diff against the shipped `SIMCITY.PRG`) even be on the table — that remains a separate, larger
-milestone.
+a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.
+
+## Byte-identical rebuild — assessment
+
+A byte-identical rebuild is attractive because the hand-asm already assumes fixed addresses, so a
+matching layout would make its position-dependent references valid. But it hinges on one thing:
+**does the reconstructed C compile to the original bytes?** `recon/measure_c_match.py` measures it
+— it extracts each C function's compiled text from the Sozobon `.o` and diffs it against the same
+function in the original image. The answer:
+
+> **~7% overall byte-match; no function above ~13%.**
+
+So the compiled C shares almost nothing with the shipped code at the byte level. That is expected
+and by design: Track B is a *faithful, readable* reconstruction (renamed variables, structured
+control flow), **not a matching decompilation**. Sozobon's register allocation, instruction
+selection and ordering differ from the original throughout.
+
+**Conclusion — both the runnable and the byte-identical paths converge on the same wall:** the C
+is not a matching decompilation. A byte-identical binary would require re-deriving all ~370 C
+functions so the compiler re-emits the exact original instructions (7% → 100%) — effectively
+redoing the entire C reconstruction as a byte-matching decomp, function by function. That is the
+largest possible scope of work, far beyond either the data split or the asm translation done so
+far. The verified guarantees the project *does* provide — a clean compile and byte-exact
+**assembly** (47/47) plus extracted data — stand; whole-binary byte-identity does not follow from
+them.
