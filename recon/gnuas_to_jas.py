@@ -107,6 +107,15 @@ def translate_line(l, prefix):
     code = regs(code)
     code = dispmode(code)
     code = re.sub(r'-?0x[0-9a-fA-F]+', dec, code)            # hex -> decimal
+    # JAS BUG: the static bit-ops on a DATA REGISTER (btst/bchg/bclr/bset #n,dR) are emitted
+    # with a LONG immediate (6 bytes) instead of the architectural WORD immediate (4 bytes) -
+    # the stray extra word executes as an illegal instruction (this was the draw_map_tile
+    # crash at `btst #15,d0`).  Memory-EA immediates assemble correctly; only #n,dR is bad.
+    # Emit the exact opcode words instead.
+    code = re.sub(r'\b(btst|bchg|bclr|bset)(?:\.[bwl])?\s+#(\d+),d([0-7])\s*$',
+                  lambda m: 'dc.w\t%d,%d' % (0x0800 + {'btst':0,'bchg':1,'bclr':2,'bset':3}[m.group(1)]*0x40
+                                             + int(m.group(3)), int(m.group(2))),
+                  code)
     code = underscore(code)
     # module-prefix file-local labels (Lxxx) so concatenated units don't collide
     code = re.sub(r'(?<![\w.])(L\w+)', prefix + r'\1', code)

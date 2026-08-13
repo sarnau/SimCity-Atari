@@ -40,9 +40,13 @@ COMMON=(--tos "$TOS" --machine st --monitor rgb -d "$DRIVE" --gemdos-drive C
 if [ "$MODE" = "shot" ]; then
     # Capture run: record the emulated screen to a PNG-codec AVI, trace CPU exceptions, bound the
     # run with --run-vbls, then pull the LAST frame (post-boot state) out with ffmpeg.
+    # PARSE=<file>: optional Hatari debugger script (breakpoints / input injection) - see
+    # recon/gen_inject.py, which generates scripts that drive the game past its input waits.
     CONOUT="$WORK/conout.txt"; TRACE="$WORK/trace.txt"; AVI="$WORK/rec.avi"; SHOT="$WORK/screen.png"
     VBLS="${VBLS:-1500}"; TMO="${TMO:-90}"   # ~30 s emulated: enough to boot + reach the title/crash
-    hatari "${COMMON[@]}" \
+    PARSE_ARGS=()
+    [ -n "${PARSE:-}" ] && PARSE_ARGS=(--parse "$PARSE")
+    hatari "${COMMON[@]}" "${PARSE_ARGS[@]}" \
         --avirecord --avi-vcodec png --avi-file "$AVI" \
         --trace cpu_exception --trace-file "$TRACE" \
         --bios-intercept on --conout 2 \

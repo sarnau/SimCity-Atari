@@ -247,9 +247,40 @@ as `make verify-asm`.)
    **Milestone:** the reconstruction now **boots to the title screen**: GEM init, all four game tasks
    *run* (`g_main_task_id=1`, `g_sim_task_id=2` verified at runtime), the VBL tick + sound driver fire
    every frame, `main_task` reaches `run_title_screen()` — the title palette is set, the fullscreen
-   window is up, and it waits in `form_do` for a mouse click (headless `shot` mode has no input, so it
-   correctly waits forever). No fault-class exception anywhere. Next: drive mouse input through the
-   title screen (New City) and see the map view draw.
+   window is up, and it waits in `form_do` for a mouse click.
+
+7. **Input injection: the headless loop drives the game itself.** `recon/gen_inject.py <action>`
+   generates Hatari `--parse` breakpoint scripts that force a `form_do` call site's *return value*
+   (breakpoint ON the `jsr`, set `d0=<object>`, `pc=<return addr>` — deterministic, no mouse
+   synthesis / window-scaling / timing races). Call sites are re-decoded from the current binary
+   every run (they shift per relink): function start via LD map + NM, then the Nth `jsr abs.l`
+   (source call order is stable). `run.sh` passes it via the `PARSE` env var:
+   `PARSE=$(python3 recon/gen_inject.py newcity) tools/hatari/run.sh recon shot`.
+   The `newcity` action chains two gates: title `form_do`→1 (New City), then
+   `run_centered_dialog`'s `form_do`→8 (the name/difficulty dialog; Easy + "HERESVILLE" preselected).
+
+   With it the loop found + fixed the next layer:
+   - *Illegal instruction in `draw_map_tile` at the first map draw* → **JAS assembler bug**: the
+     static bit-ops on a DATA register (`btst/bchg/bclr/bset #n,dR`) are emitted with a LONG
+     immediate (6 bytes) instead of the architectural WORD immediate — the stray word executes as
+     an illegal opcode. 37 broken sites (render.s tile-animation checks + connect.s road/rail
+     masks). Memory-EA immediates assemble correctly. Fixed in `gnuas_to_jas.py` by emitting the
+     exact opcode words (`dc.w`) for the `#n,dR` forms.
+   - After the fix, the flow reaches the **fully-rendered New City dialog** (game menu bar, the
+     city-name generator producing "HERESVILLE", Easy/Medium/Hard buttons, OK) — real GEM
+     rendering of a real game dialog — then creates the city... and bounces back to the title:
+     `MSG_NOTICE_IMPEACHMENT` fires immediately (`messages.c` sets `g_return_to_title = YES`).
+     Almost certainly garbage from the ~96 STILL-merged data groups (e.g. `_g_last_` merges NINE
+     symbols including `g_last_message` into one cell; eval/notice state likewise).
+
+   **The wall:** Sozobon LD's symbol table is a hard fixed array — the link tolerates ~265 extra
+   de-collided names (261 links / 267 overflows); full de-collision needs +579. Not movable by
+   stemu RAM (`-m 14`), nor by dropping `-b` or `-m`. Escape routes, in order of promise:
+   (a) pack colliding **BSS** globals into one array symbol per group with `#define` member
+   accessors — zero table growth, covers the 45 pure-`data_bss.c` groups (the mixed/initialized
+   ones need budget slots or initializer-aware packing); (b) re-curate the 15-slot budget per
+   symptom (swap `_g_last_` in when chasing the impeachment); (c) patch/port Sozobon LD's table
+   size (no source in-tree).
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.
