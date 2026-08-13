@@ -20,18 +20,13 @@ SOUND_FX effect;
         play_sound(effect, 0);
 }
 
-/* Dispatch a sound/tune through the driver, in supervisor mode.  The driver does `move #$2700,sr`
-   (privileged), so it MUST run supervisor - enter it with Super(0) / leave with Super(ssp). */
-void play_sound(sound, arg)
-SOUND_FX sound;
-short arg;
-{
-    long ssp;
-    (void)sound; (void)arg;      /* passed on to sound_load_dispatch via registers */
-    ssp = Super(0L);
-    sound_load_dispatch();
-    Super(ssp);
-}
+/* play_sound is NOT reconstructed here: it lives inside the byte-exact sound region that
+   recon/gen_sound.py emits (the original is at 0x4264e, within 0x42026-0x430bc), so defining it
+   again in C produced two definitions of one symbol and the linker silently kept one.  The
+   original also passes its two arguments to the driver in REGISTERS - `move.w 8(a6),d0` /
+   `move.w 10(a6),d1` before the call - which a C body cannot express, so the C version was
+   dispatching sound requests with no arguments at all.  Declared in simcity.h; defined by the
+   region.  play_sfx and sound_stop below are genuinely C and stay here. */
 
 /* Silence all three PSG voices, in supervisor mode (see play_sound on why Super is required). */
 void sound_stop()

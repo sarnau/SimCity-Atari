@@ -43,25 +43,27 @@ void make_earthquake()
     send_message(MSG_EARTHQUAKE);
 }
 
-/* Spawn the explosion sprite (slot 7) at a random offset near (x,y); waits for the
-   slot to free, yielding to the sim, and aborts on a load/new-city request. */
+/* Spawn the explosion sprite at a random offset near tile (x,y); waits for the slot to free,
+   yielding to the sim, and aborts on a load/new-city request.  (Lives here, with the other
+   make_* disaster spawners, because the original sits in that cluster at 0x34806 -
+   make_explosion_at @0x417ec is a DIFFERENT function and stays in sprites.c.) */
 void make_explosion(x, y)
 int x;
 int y;
 {
     for (;;) {
-        if (g_sprite_frame[7] == 0) {
-            int ex = sim_rand(15) + x - 7;
-            int ey = sim_rand(10) + y - 5;
-            if (ex >= 0 && ex < 0x78 && ey >= 0 && ey < 100) {
-                g_sprite_frame[7] = 1;
-                g_sprite_x[7] = ex * 0x10;
-                g_sprite_y[7] = ey * 0x10;
+        if (g_sprite_frame[SPRITE_EXPLOSION] == 0) {
+            int ex = sim_rand(15) + x - 7;               /* jitter +-7 tiles horizontally */
+            int ey = sim_rand(10) + y - 5;               /* jitter -5..+4 tiles vertically */
+            if (ex >= 0 && ex < 120 && ey >= 0 && ey < 100) {
+                g_sprite_frame[SPRITE_EXPLOSION] = 1;
+                g_sprite_x[SPRITE_EXPLOSION] = ex << 4;
+                g_sprite_y[SPRITE_EXPLOSION] = ey << 4;
             }
             return;
         }
-        if (sim_reinit_request != SIM_NONE) return;
-        task_yield(1);
+        if (sim_reinit_request != SIM_NONE) return;  /* abandon if the sim is resetting */
+        task_yield(1);                               /* wait a frame for the slot to free */
     }
 }
 

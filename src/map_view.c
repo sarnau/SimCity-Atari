@@ -100,28 +100,9 @@ BOOL redraw;
     if (redraw != NO) obj_draw1(main_window_tree, 0x13);
 }
 
-/* Enable/disable each tool button by whether the treasury can afford it, redrawing changed
-   buttons only while the editor window is on top. */
-void update_tool_affordability(redraw)
-WINDOW_ID redraw;
-{
-    WINDOW_ID top = get_top_window();
-    int i;
-
-    for (i = 1; i <= 14; i++) {
-        int     tool = (i == 12) ? 15 : i;           /* button 12 maps to cost slot 15 */
-        OBJECT *ob   = &main_window_tree[i + 2];      /* tool buttons start at object index 3 */
-        BOOL    changed = NO;
-
-        if (g_total_funds < tool_cost_table[0][tool]) {   /* can't afford: grey it out */
-            if (!(ob->ob_state & OS_DISABLED)) { ob->ob_state |= OS_DISABLED; changed = YES; }
-        } else {                                          /* can afford: re-enable it */
-            if (ob->ob_state & OS_DISABLED)    { ob->ob_state &= ~OS_DISABLED; changed = YES; }
-        }
-        if (changed && redraw != WIN_EDIT && top == WIN_EDIT)
-            obj_draw1(main_window_tree, i + 2);
-    }
-}
+/* update_tool_affordability (@0x3c308) lives in window.c - it greys the main window's tool
+   palette, not the map view.  It was duplicated here, so both copies collapsed to one symbol
+   at link time and one body was dead code. */
 
 /* Query colour level for `overlay` at tile (x,y): maps the overlay map cell to one of the
    QUERY_* bands the minimap and zone-query dialog use (density 0-3, value 4-7, crime 8-11,

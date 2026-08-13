@@ -1321,26 +1321,9 @@ int y;
 
 /* ------------------------------------------------------------------- fire / explosion */
 
-/* Spawn the explosion sprite near tile (x,y) (jittered), yielding until the slot frees up. */
-void make_explosion(x, y)
-int x;
-int y;
-{
-    for (;;) {
-        if (g_sprite_frame[SPRITE_EXPLOSION] == 0) {
-            int ex = sim_rand(15) + x - 7;               /* jitter +-7 tiles horizontally */
-            int ey = sim_rand(10) + y - 5;               /* jitter -5..+4 tiles vertically */
-            if (ex >= 0 && ex < 120 && ey >= 0 && ey < 100) {
-                g_sprite_frame[SPRITE_EXPLOSION] = 1;
-                g_sprite_x[SPRITE_EXPLOSION] = ex << 4;
-                g_sprite_y[SPRITE_EXPLOSION] = ey << 4;
-            }
-            return;
-        }
-        if (sim_reinit_request != SIM_NONE) return;  /* abandon if the sim is resetting */
-        task_yield(1);                               /* wait a frame for the slot to free */
-    }
-}
+/* make_explosion (@0x34806) lives in disasters.c with the other make_* disaster spawners;
+   it was duplicated here, so both copies became one symbol at link time and one body was
+   dead.  make_explosion_at below (@0x417ec) is a genuinely different function. */
 
 /* Set the tile at pixel (x,y) on fire, if it is burnable or empty dirt and not a zone centre. */
 void make_explosion_at(x, y)

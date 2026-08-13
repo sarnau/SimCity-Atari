@@ -78,7 +78,9 @@ short g_win_handle0;
 BOOL g_win_isopen0;
 OBJECT * g_window0_tree;
 short gl_vdi_handle;
-short gl_apid;
+/* gl_apid is defined by the GEM binding library (GEMFAST AESFAST.A, aescomn.o), which owns
+   the AES application id and writes it in appl_init().  Defining it here too gave one symbol
+   two definitions ("Double def of _gl_apid a8 a1"); simcity.h just declares it extern. */
 GRECT g_desk_area;
 GRECT g_dialog_grow_rect;
 short g_ev_key;
