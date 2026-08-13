@@ -161,8 +161,14 @@ as `make verify-asm`.)
 5. ~~Port the hand-asm for real to replace the inert link-stubs.~~ **Done** (Blocker #4) — all 6
    modules real (`render`/`connect` translated, `sound` as a byte-exact `dc.b` region); **no stubs
    remain**, `make link` writes a complete 275 KB `SIMCITY.PRG`.
-6. Run the PRG under Hatari + a licensed TOS ROM (stemu has no AES/VDI, so it builds but never runs
-   the game) and debug from there — the last remaining step.
+6. **Run + debug under Hatari + TOS** — the remaining phase, now underway. `tools/hatari/run.sh`
+   runs the linked PRG on a real (emulated) ST with GEM (`recon`/`orig`, `play`/`shot`); the `orig`
+   control boots to the SimCity title, proving the harness. `shot` mode captures a screenshot and a
+   filtered crash summary. First run of the reconstruction boots, autostarts, makes GEMDOS/AES/VDI
+   calls, then hits an **address error at `PC=0x24526`** (`move.w 0x15(a0),d0` — a word read at an odd
+   offset → a struct-alignment / bad-pointer bug). Runtime debugging from here needs a symbol map for
+   the linked binary + the load base, then fixing the reconstruction's C/struct bugs one crash at a
+   time (stemu can't help — no AES/VDI).
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.

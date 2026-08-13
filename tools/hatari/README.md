@@ -51,3 +51,32 @@ same name) must be de-duplicated.
 TOS 1.04. The DiskRelease `DLIBS.A` shipped here was corrupt (2 bytes from FAT12 imaging,
 offsets 35711/38013 → ld "Bad reloc"); it has been replaced with the byte-clean dLibs 1.2
 archive (crt0/FFP/GEMFAST were already fine).
+
+## run.sh — run the linked SIMCITY.PRG under TOS + GEM (see it / debug it)
+
+`build.sh` compiles the reconstruction; **`run.sh` runs the linked binary** so you can watch
+it execute on a real (emulated) ST and catch runtime crashes.
+
+```
+tools/hatari/run.sh [recon|orig] [play|shot]
+```
+- `recon` (default) runs `build/link/c/SIMCITY.PRG` (run `make link` first); `orig` runs the
+  shipped `simcity/SIMCITY.PRG` as a control (it boots to the SimCity title — proves the harness).
+- `play` (default) opens a visible color window at real speed with sound — you drive it.
+- `shot` is the automated/debug mode: it records the emulated screen to a PNG-codec AVI, extracts
+  the **last frame** to `build/hatari/run/screen.png` (with `ffmpeg -update 1`), traces CPU
+  exceptions, and prints a **crash summary**.
+
+How it works: the GEM app loads `SIMCITY.RSC` by name, so the resource file + a few sample cities
+are staged next to the PRG on a GEMDOS `C:` drive; `--auto 'C:\SIMCITY.PRG'` autostarts it. SimCity
+runs in **low-res colour** (it ships palettes) → `--monitor rgb`. Needs Hatari (`brew install
+hatari`) + a TOS 1.04 ROM (`TOS=…tos104us.img`, same default as `build.sh`).
+
+**Reading the crash summary.** `--trace cpu_exception` logs *every* exception, so the summary keeps
+only the fault vectors (2 bus / 3 address / 4 illegal / 5–8) **with PC in program RAM** — normal OS
+traps (TRAP#1/2/13, Line-A/F) and TOS's harmless boot-time hardware probes (bus errors at `PC=$fcxxxx`
+in ROM) are filtered out. First run of the reconstruction: it boots, autostarts, makes GEMDOS/AES/VDI
+calls, then hits **`exception 3` (address error) at `PC=0x24526`** — op `0x3028` = `move.w 0x15(a0),d0`,
+a **word read at an odd offset** (inherently unaligned on the 68000) → a struct-alignment / bad-pointer
+bug in the reconstruction. Mapping a program-RAM PC back to a function needs a symbol map for the
+linked binary + the GEMDOS load base — the first task of the runtime-debugging phase.
