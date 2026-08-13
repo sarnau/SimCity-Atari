@@ -33,12 +33,19 @@ def functions():
     out = []
     for oname, ooff, osize in M.ld_map():
         objfile = oname if oname.upper().endswith(".O") else oname + ".O"
-        syms = sorted(M.nm(objfile))
-        for i, (off, name) in enumerate(syms):
+        # collapse aliases (several names can share one offset) so a boundary is a real
+        # code boundary, then take each function's extent to the NEXT DISTINCT offset
+        byoff = {}
+        for off, name in M.nm(objfile):
+            byoff.setdefault(off, []).append(name)
+        offs = sorted(byoff)
+        for i, off in enumerate(offs):
             start = ooff + off
-            end = ooff + (syms[i + 1][0] if i + 1 < len(syms) else osize)
+            end = ooff + (offs[i + 1] if i + 1 < len(offs) else osize)
             if 0 <= start < end <= tsz:
-                out.append((oname, name, start, end))
+                # Key on POSITION, not name: a rename must not look like a changed function.
+                # The names are carried alongside for reporting only.
+                out.append((oname, "#%03d" % i, start, end, "/".join(sorted(byoff[off]))))
     return out
 
 
@@ -72,14 +79,14 @@ def snapshot():
     snap = {}
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, "f.bin")
-        for oname, name, start, end in functions():
+        for oname, name, start, end, syms in functions():
             chunk = body[start:end]
             if not chunk or len(chunk) > 65536:
                 continue
             open(path, "wb").write(chunk)
             r = subprocess.run([OBJDUMP, "-D", "-b", "binary", "-m", "m68k:68000", path],
                                capture_output=True, text=True)
-            snap["%s:%s" % (oname, name)] = normalize(r.stdout)
+            snap["%s:%s" % (oname, name)] = {"syms": syms, "ops": normalize(r.stdout)}
     return snap
 
 
@@ -96,7 +103,7 @@ def main():
     for k, v in snap.items():
         if k not in base:
             added.append(k)
-        elif base[k] != v:
+        elif base[k]["ops"] != v["ops"]:
             changed.append(k)
     for k in base:
         if k not in snap:
@@ -106,7 +113,8 @@ def main():
     print("  CHANGED  : %d" % len(changed))
     print("  added    : %d   removed: %d" % (len(added), len(removed)))
     for k in changed[:25]:
-        b, a = base[k], snap[k]
+        b, a = base[k]["ops"], snap[k]["ops"]
+        print("     (%s -> %s)" % (base[k]["syms"], snap[k]["syms"]))
         print("\n  == %s ==" % k)
         for i in range(min(len(b), len(a))):
             if b[i] != a[i]:
