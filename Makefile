@@ -68,7 +68,7 @@ ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s $(ASMDIR)/render.s
 PRG = SIMCITY.PRG
 
 # ---- rules -------------------------------------------------------------------
-.PHONY: all check verify-asm asm functions architecture docs clean
+.PHONY: all check verify-asm asm functions architecture datamodel docs clean
 
 # Default: run the asm byte-exact verification (the one build step that runs on the host).
 asm: verify-asm
@@ -89,7 +89,9 @@ functions:
 	$(PY) recon/gen_functions.py
 architecture:
 	$(PY) recon/gen_architecture.py
-docs: functions architecture
+datamodel:
+	$(PY) recon/gen_datamodel.py
+docs: functions architecture datamodel
 
 # Intended final link (Sozobon).  NOT wired: Sozobon .o and ELF .o cannot be mixed,
 # and the asm listings are position-dependent - see the header note.

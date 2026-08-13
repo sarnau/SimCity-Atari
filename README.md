@@ -61,7 +61,7 @@ address, prototype, one-line summary) is in **[docs/FUNCTIONS.md](docs/FUNCTIONS
 **Data formats**
 - The `.CTY`/`.PSN` **city-file format**: a flat 27 248-byte image (`CITYMCRP` magic) — 128-byte header, six
   240-entry history graphs, a scalar-state block, and the 120×100 tile map — scattered into memory through a
-  section-descriptor table.
+  section-descriptor table. Fully documented in **[docs/DATA-MODEL.md](docs/DATA-MODEL.md)** (`make datamodel`).
 - The in-memory tile map (`short[12000]`, column-major) with its `TILE_FLAGS` bit layout, and the 60×50 byte
   overlay maps.
 
