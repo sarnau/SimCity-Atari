@@ -58,47 +58,65 @@ at 44 modules (under the count limit). Every global keeps its single definition;
 references resolve through the `simcity.h` externs. Re-run it (idempotent) after regenerating
 `data.c`; it re-merges its own carved files first, so the split always reflects the latest `data.c`.
 
-## Blocker #2 — the hand-asm — in progress 🔧
+## Blocker #2 — `LD` aborted silently under stemu — **SOLVED** ✅
 
-`src/asm/*.s` are GNU-`as` (Motorola) syntax; the ~43 asm routines are undefined at link time.
-The approach is (a): translate the `.s` to Sozobon `jas` syntax and assemble with `JAS`.
-`recon/gnuas_to_jas.py` does this — the pipeline is **proven** (translate → `JAS` → linkable `.o`
-with the right symbols). The translation rules, all found empirically because JAS **crashes with
-no diagnostic** on anything it dislikes (so each fix is a bisect):
+For a long time *every* link produced a 350-byte stub and `LD` exited 1 with no diagnostic —
+wrongly attributed to "unresolved hand-asm". The real cause was in **stemu**: GEMDOS exposes the
+character devices as **negative handles** (`-1` CON:, `-2` AUX:, `-3` PRN:), and Sozobon `LD`
+writes its status/error text (including the `Undef …` list) to CON: via handle `-1`. stemu's file
+ops only accepted handles `0..3` and `6..63`, so LD's very first console write returned `EIHNDL`
+(`-37`) and LD bailed *before* printing anything — the 350 bytes were just the header + crt0 it
+had already emitted. Teaching stemu's `Fread/Fwrite/Fclose/Fseek` about handles `-1..-3`
+(`tools/stemu/os.c`, `IS_STD_HANDLE`) fixed it: **LD now runs to completion, resolves all C + data
++ asm objects, and prints a real undefined-symbol list.** (The header it wrote even under the bug
+was already correct — proof the resolve pass had always worked.)
 
-- registers lose `%`; known globals get a leading `_` (Sozobon C ABI); `(disp,reg)` → `disp(reg)`
-- the branch size suffix `.s` is dropped (it crashes JAS); hex immediates → decimal; output CRLF
-- `.word 0x… | <instr>` hand-encodings become the real instruction from the comment (minus any
-  trailing `(note)`); a `.word` whose comment isn't an instruction (Line-A) stays `dc.w`
-- absolute-address `jsr 0xADDR.l` → `jsr _symbol` via the Ghidra map; `.long` → `dc.l`
-- everything is concatenated into ONE object (labels module-prefixed) to stay under LD's ~46-object
-  count limit; absolute-address code shares (e.g. geom's `rc_intersect_ret0`) get local shims
+## Blocker #3 — the 25 undefined "glue" symbols — the current frontier 🔧
 
-**Status:** `rng.s` and `mouse.s` translate and assemble cleanly (`.o` with correct symbols);
-`geom.s` needs its shim. `connect.s` (151 `.word` hacks), `render.s` (54 `.word` + absolute
-`jsr`s + a `.long` jump table), and `sound.s` still crash JAS on some construct and need
-per-module debugging.
+With LD running, the link resolves everything except **25 symbols** the reconstruction *declares*
+in `simcity.h` and *calls*, but never *defines* — the thin OS/libc glue layer under the game. They
+group cleanly (`make link` prints the live list):
 
-### The deeper obstacle: position-dependent addressing
+- **OS trap wrappers** (should route through the dLibs `gemdos`/`bios`/`xbios` dispatchers):
+  `Physbase Keytbl Setpalette Setcolor Kbrate Random Super Fopen Fread Fwrite Fclose`
+- **Atari lowmem system variables** (fixed addresses in `LOWMEM`): `_vblqueue` (0x456), `nvbls`
+  (0x454), `conterm` (0x484), `vid_sync`
+- **tiny libc**: `abs`, `srand`, `memsetw` (word fill)
+- **FFP conversions**: `fp_itof`, `fp_ftoi` — present in `LIBM.A` but under different export names,
+  so they need aliasing/wrapping
+- **unreconstructed functions**: `lzss_decompress` (city-file decompressor), `dos_open`,
+  `dos_create`, `get_cwd`, `linea_init` (Line-A init, referenced by `mouse.s`)
 
-Syntax is the easy half. The hand-asm has **~105 position-dependent references** — PC-relative
-loads with fixed displacements (`lea -0x69c(pc),a3` gets the sound driver's data base), absolute
-`jsr 0xADDR.l`, and branches to `symbol+offset` — that are only correct at the **original load
-addresses**. A relocatable link places code and data at different addresses, so every such
-reference points at the wrong place unless it is turned into a **symbolic** reference the linker
-can fix up. That needs, per reference: the instruction's own address (→ track PC while
-translating), the Ghidra symbol at the *target* address, and — where a target lands mid-array or
-mid-function (no exact symbol) — a synthetic symbol. Only the exact-address `jsr` case is handled
-so far. This is the real scope of "runnable": it is closer to the byte-identical-layout problem
-than to a syntax port, and is the main work remaining. Until then the two clean modules prove the
-`JAS` pipeline but the whole asm unit can't yet be relinked correctly.
+Closing these — one small `src/` glue module for the wrappers/vars/libc, real bodies for the few
+unreconstructed functions, and a `LIBM.A` alias for the FFP pair — makes LD write a full-size PRG.
+
+## Blocker #4 — a *correct* hand-asm port (deferred behind link-stubs)
+
+The link currently closes the asm boundary with **inert link-stubs** (`recon/gnuas_to_jas.py
+--stub-rest`: each un-ported entry is `clr.w d0 / rts`), so a full-size PRG is reachable for
+bring-up, but the stubbed subsystems (all of `connect.s`, `render.s`, `sound.s`) do nothing. Three
+of the six modules (`rng.s`, `mouse.s`, `geom.s`) translate and assemble for real via the proven
+`translate → JAS → linkable .o` pipeline (rules: strip `%`; `_`-prefix known globals; `(disp,reg)`
+→ `disp(reg)`; drop the `.s` branch suffix that crashes JAS; `.word 0x… | <instr>` → the real
+instruction; hex→decimal; CRLF). A **real** port of the other three faces two obstacles beyond
+syntax:
+
+- **~99 position-dependent references** — PC-relative loads with fixed displacements
+  (`lea -0x69c(pc),a3`), absolute `jsr 0xADDR.l`, `symbol+offset` branches — valid only at the
+  original load addresses. Each must become a **symbolic** reference the linker relocates (needs
+  PC-tracking + the Ghidra symbol at the target; synthetic symbols where a target lands mid-array).
+- **unsourced embedded data** — e.g. the sound driver's state table at `0x42026` (reached by
+  `lea -0x69c(pc),a3`) sits ~1.4 KB *before* its code and is captured in **no** source file yet; a
+  correct port must extract it and place it so the module's internal PC-relative refs stay valid.
 
 ## Remaining steps to a running binary
 
-1. ~~Split `data.c` → link all C/data objects.~~ **Done** — all 45 C+data objects + libraries link.
-2. Produce Sozobon `.o` for the 6 asm modules → resolve the ~43 asm symbols (the only remaining
-   undefineds); LD then writes the full executable instead of a stub.
-3. Run the resulting `.PRG` under Hatari/TOS (or stemu once it grows enough AES/VDI) and debug.
+1. ~~Split `data.c` → link all C/data objects.~~ **Done.**
+2. ~~Get `LD` to run under stemu.~~ **Done** (Blocker #2).
+3. Define the 25 glue symbols (Blocker #3) → LD writes a full-size PRG.
+4. Run that PRG under Hatari/TOS (stemu has no AES/VDI, so it can build but never run the game);
+   debug with the stubbed asm subsystems inert, then port `connect/render/sound` for real
+   (Blocker #4).
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.

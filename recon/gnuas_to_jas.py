@@ -111,6 +111,20 @@ def translate_file(path):
             out.append(t)
     return out
 
+def exported_syms(path):
+    """the .globl symbols a module exports (its entry points)."""
+    return [m.group(1) for l in open(path)
+            for m in [re.match(r'\s*\.globl\s+(\S+)', l)] if m]
+
+def stub_lines(path):
+    """cdecl-safe link stubs (`clr.w d0 / rts`) for a module we haven't ported yet, so the
+    whole thing links into a full-size PRG.  The stubbed subsystem is INERT at runtime -
+    a bring-up scaffold, not a working port (see docs/RUNNABLE-BUILD.md)."""
+    out = ["; ==== %s (LINK STUBS - inert) ====" % os.path.basename(path)]
+    for s in exported_syms(path):
+        out += [".globl _%s" % s, "_%s:" % s, "\tclr.w\td0", "\trts"]
+    return out
+
 # Shared "tails" the byte-exact asm reached by absolute address into a neighbouring C function
 # (not expressible as a relocatable symbol).  For the runnable build we provide equivalent
 # local definitions in the combined unit.  STATUS: rng.s + mouse.s translate & assemble; geom
@@ -124,17 +138,37 @@ SHIMS = [
 ]
 
 def main():
-    files = sorted(glob.glob(os.path.join(ROOT, "src", "asm", "*.s")))
+    # args: [outpath] [--only mod1,..] [--stub-rest]
+    #   --only       restricts real translation to those module basenames
+    #   --stub-rest  emit inert link stubs for the *excluded* modules so the link closes
+    argv = sys.argv[1:]
+    only = None
+    if "--only" in argv:
+        i = argv.index("--only")
+        only = set(argv[i+1].split(","))
+        del argv[i:i+2]
+    stub_rest = "--stub-rest" in argv
+    if stub_rest:
+        argv.remove("--stub-rest")
+    out = argv[0] if argv else None
+
+    allfiles = sorted(glob.glob(os.path.join(ROOT, "src", "asm", "*.s")))
+    files = allfiles if only is None else [p for p in allfiles
+                                           if os.path.splitext(os.path.basename(p))[0] in only]
     lines = ["\t.text"]
     for p in files:
         lines.append("; ==== %s ====" % os.path.basename(p))
         lines += translate_file(p)
+    if stub_rest:
+        for p in allfiles:
+            if p not in files:
+                lines += stub_lines(p)
     lines += SHIMS
     text = "\r\n".join(lines) + "\r\n"
-    out = sys.argv[1] if len(sys.argv) > 1 else None
     if out:
         open(out, "w", newline="").write(text)
-        sys.stderr.write("wrote %s (%d lines from %d files)\n" % (out, len(lines), len(files)))
+        sys.stderr.write("wrote %s (%d lines from %d files: %s)\n" %
+                         (out, len(lines), len(files), ",".join(os.path.basename(p) for p in files)))
     else:
         sys.stdout.write(text)
 

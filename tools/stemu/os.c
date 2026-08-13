@@ -105,6 +105,11 @@ static int con_in(Machine *m)
 /* Standard GEMDOS handles: 0 stdin, 1 stdout, 2 stderr (AUX on real TOS,
  * mapped to host stderr so compiler diagnostics are not silently discarded),
  * 3 printer. */
+/* GEMDOS exposes the character devices as NEGATIVE handles: -1 CON:, -2 AUX:, -3 PRN:
+   (in addition to the 0..2 std handles).  TOS programs - notably Sozobon `ld` - write
+   status/error text to CON: via handle -1, so these must resolve to the console. */
+#define IS_STD_HANDLE(h) ((h) >= -3 && (h) <= 3)
+
 static FILE *std_stream(int h)
 {
     switch (h) {
@@ -112,6 +117,9 @@ static FILE *std_stream(int h)
     case 1: return stdout;
     case 2: return stderr;
     case 3: return stdout;
+    case -1: return stdout;   /* CON: (write path; read maps to stdin at the call site) */
+    case -2: return stderr;   /* AUX: */
+    case -3: return stdout;   /* PRN: */
     default: return 0;
     }
 }
@@ -250,8 +258,8 @@ static int32_t gemdos_call(Machine *m, uint16_t fn, uint32_t a)
 
     case 0x3E: { /* Fclose */
         int h = (int16_t)argw(m, &a);
-        if (h >= 0 && h <= 3)
-            return E_OK;
+        if (IS_STD_HANDLE(h))
+            return E_OK;                    /* closing a std/device handle is a no-op */
         if (!handle_ok(m, h))
             return EIHNDL;
         fclose(m->handles[h].fp);
@@ -268,8 +276,8 @@ static int32_t gemdos_call(Machine *m, uint16_t fn, uint32_t a)
         size_t got;
         FILE *fp;
 
-        if (h >= 0 && h <= 3)
-            fp = std_stream(h);
+        if (IS_STD_HANDLE(h))
+            fp = (h == -1 || h == -2) ? stdin : std_stream(h);  /* read from CON:/AUX: -> stdin */
         else if (handle_ok(m, h))
             fp = m->handles[h].fp;
         else
@@ -293,7 +301,7 @@ static int32_t gemdos_call(Machine *m, uint16_t fn, uint32_t a)
         size_t put;
         FILE *fp;
 
-        if (h >= 0 && h <= 3)
+        if (IS_STD_HANDLE(h))
             fp = std_stream(h);
         else if (handle_ok(m, h))
             fp = m->handles[h].fp;
@@ -333,8 +341,8 @@ static int32_t gemdos_call(Machine *m, uint16_t fn, uint32_t a)
         FILE *fp;
         int w;
 
-        if (h >= 0 && h <= 3)
-            return 0;
+        if (IS_STD_HANDLE(h))
+            return 0;                       /* char devices are not seekable */
         if (!handle_ok(m, h))
             return EIHNDL;
         fp = m->handles[h].fp;
