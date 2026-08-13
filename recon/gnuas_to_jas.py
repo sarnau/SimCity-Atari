@@ -44,7 +44,11 @@ def dec(m):                                   # 0xNN / -0xNN immediate -> decima
     return str(int(s, 16))
 
 def regs(t):                                  # strip % from registers
-    return re.sub(r'%([ad][0-7]|sp|pc|fp)', r'\1', t)
+    return re.sub(r'%(sr|ccr|usp|[ad][0-7]|sp|pc|fp)', r'\1', t)
+
+BR = r'b(ra|sr|hi|ls|cc|cs|ne|eq|vc|vs|pl|mi|ge|lt|gt|le|hs|lo)'
+def branch_size(t):                           # drop the size suffix from a branch (jas auto-sizes)
+    return re.sub(r'\b(%s)\.[bwsl]\b' % BR, r'\1', t)
 
 def dispmode(t):                              # (disp,reg[,idx]) -> disp(reg[,idx])
     return re.sub(r'\(\s*(-?\w+)\s*,\s*(a[0-7]|sp|pc)((?:\s*,\s*[ad][0-7]\.[wl])?)\s*\)',
@@ -87,7 +91,7 @@ def translate_line(l, prefix):
     code = re.sub(r'\.dc\.([bwl])\b', r'dc.\1', code)
     # instruction-level fixups
     code = abs_call(code)
-    code = re.sub(r'\b(b[a-z]{2,3})\.s\b', r'\1', code)      # drop short-branch suffix
+    code = branch_size(code)                                # drop branch size suffix (.b/.w/.s/.l)
     code = regs(code)
     code = dispmode(code)
     code = re.sub(r'-?0x[0-9a-fA-F]+', dec, code)            # hex -> decimal

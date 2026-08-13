@@ -53,9 +53,22 @@ no diagnostic** on anything it dislikes (so each fix is a bisect):
 
 **Status:** `rng.s` and `mouse.s` translate and assemble cleanly (`.o` with correct symbols);
 `geom.s` needs its shim. `connect.s` (151 `.word` hacks), `render.s` (54 `.word` + absolute
-`jsr`s + a `.long` jump table), and `sound.s` (5 `.word`) still crash JAS on some construct and
-need per-module debugging. Once all six assemble into one `.o`, add it to the link (→ 46 objects)
-and LD writes the full executable instead of the 350-byte stub; then run it under Hatari/TOS.
+`jsr`s + a `.long` jump table), and `sound.s` still crash JAS on some construct and need
+per-module debugging.
+
+### The deeper obstacle: position-dependent addressing
+
+Syntax is the easy half. The hand-asm has **~105 position-dependent references** — PC-relative
+loads with fixed displacements (`lea -0x69c(pc),a3` gets the sound driver's data base), absolute
+`jsr 0xADDR.l`, and branches to `symbol+offset` — that are only correct at the **original load
+addresses**. A relocatable link places code and data at different addresses, so every such
+reference points at the wrong place unless it is turned into a **symbolic** reference the linker
+can fix up. That needs, per reference: the instruction's own address (→ track PC while
+translating), the Ghidra symbol at the *target* address, and — where a target lands mid-array or
+mid-function (no exact symbol) — a synthetic symbol. Only the exact-address `jsr` case is handled
+so far. This is the real scope of "runnable": it is closer to the byte-identical-layout problem
+than to a syntax port, and is the main work remaining. Until then the two clean modules prove the
+`JAS` pipeline but the whole asm unit can't yet be relinked correctly.
 
 ## Remaining steps to a running binary
 
