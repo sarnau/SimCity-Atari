@@ -79,14 +79,10 @@ long  fp_ftoi(f) float f; { return fpftol(f); }
 
 /* ---- 3. BRING-UP APPROXIMATIONS (link + boot only; not yet faithful) ------------------ */
 
-/* srand @0x3d3e4-ish: a game RNG that folds its argument into a shared seed and returns the
- * next value (see the notes in zones.c / bridge.c).  BRINGUP: additive placeholder - the real
- * update still needs reconstructing so growth/traffic randomness matches the original. */
-static long g_srand_seed;
-short srand(x) short x; {
-    g_srand_seed = g_srand_seed * 1103515245L + (long)(unsigned short)x + 12345L;
-    return (short)(g_srand_seed >> 8);
-}
+/* (srand removed: the reconstruction's `srand(x)` calls in zones.c / bridge.c were a placeholder
+ * for sim_rand_mix() - the real simulation-RNG step, byte-exact in src/asm/rng.s - so they now
+ * call it directly.  The Ghidra originals (DoResidential/DoCommercial/DoIndustrial/DoBridge)
+ * confirm: every one of those rolls is sim_rand_mix(), which takes no argument.) */
 
 /* lzss_decompress_init @0x40662 / lzss_decompress @0x406a2: the city-file LZSS codec.
  * BRINGUP: stubs so the binary links; city load/save is inert until these are reconstructed. */

@@ -93,15 +93,19 @@ bracketing the shipped 81/171.5/116 KB). The 25 grouped as:
   symbol, but Sozobon LD then *truncates* the executable when an object exports one; and a plain C
   RAM definition would resolve the link but read a copy, not the real cell. `recon/gen_source.py`
   emits any global at `addr < 0x30000` or `≥ 0xFF0000` in this macro form.)
-- **`srand` (a game RNG) and the `lzss_*` city-file codec** — **BRING-UP** placeholders flagged in
-  `osbind.c`; real bodies still need reconstructing from Ghidra, so that RNG and city load/save are
-  not yet faithful.
+- **`srand` (a game RNG)** — **Reconstructed.** It was a placeholder for `sim_rand_mix()`: the
+  Ghidra originals (DoResidential/DoCommercial/DoIndustrial/DoBridge) show every growth/drawbridge
+  roll is `sim_rand_mix()` (the additive step over `g_sim_rng`, no argument), so `zones.c`/`bridge.c`
+  now call it directly and link against the **byte-exact** `rng.s`. (`do_bridge`'s fictional `seed`
+  parameter — the original is `void` — was dropped too.)
+- **the `lzss_*` city-file codec** — **BRING-UP** stub flagged in `osbind.c`; a real body still needs
+  reconstructing from Ghidra, so city load/save is inert.
 
 **What this milestone is and isn't.** It *is* proof the reconstruction is structurally complete and
 self-consistent: every C + data symbol resolves and a valid, correctly-sized executable links. It is
 *not* a faithful running game — the `connect/render/sound` asm is inert link-stubs (Blocker #4) and
-two glue pieces (`srand`, the `lzss_*` codec) are still approximations. stemu has no AES/VDI, so it
-builds but can't run the PRG; running needs Hatari + a licensed TOS ROM, then runtime debugging.
+one glue piece (the `lzss_*` city-file codec) is still a stub. stemu has no AES/VDI, so it builds but
+can't run the PRG; running needs Hatari + a licensed TOS ROM, then runtime debugging.
 
 ## Blocker #4 — a *correct* hand-asm port (deferred behind link-stubs)
 
@@ -129,8 +133,8 @@ syntax:
 3. ~~Define the 25 glue symbols → LD writes a full-size PRG.~~ **Done** (Blocker #3) — `make link`
    now produces a complete 264 KB `SIMCITY.PRG`.
 4. ~~Alias the lowmem/hardware globals to their real addresses.~~ **Done** — absolute-address
-   macros in `simcity.h`. Remaining bring-up glue: reconstruct `srand` + the `lzss_*` city-file
-   codec from Ghidra.
+   macros in `simcity.h`. ~~Reconstruct `srand`.~~ **Done** — it was `sim_rand_mix()` (byte-exact
+   `rng.s`). Remaining bring-up glue: reconstruct the `lzss_*` city-file codec from Ghidra.
 5. Port `connect/render/sound` for real to replace the inert link-stubs (Blocker #4).
 6. Run the PRG under Hatari + a licensed TOS ROM (stemu has no AES/VDI, so it builds but never runs
    the game) and debug from there.

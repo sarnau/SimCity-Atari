@@ -9,9 +9,9 @@
  * Tile values use the TILE_TYPE enums.  Census counters use the (2026-07 corrected)
  * names res_pop/com_pop/ind_pop + res/com/ind_zone_count.  Sozobon C: int = 16-bit.
  *
- * NB: srand() here is the additive RNG returning its next value; the original
- * threads the seed through registers, so the exact stream is a later-pass detail.
- * The +/-350 and +/-26380 constants are the Micropolis grow/shrink probability
+ * The growth/shrink rolls use sim_rand_mix() - the simulation RNG's additive step over
+ * g_sim_rng (byte-exact in src/asm/rng.s), matching the original DoResidential/DoCommercial/
+ * DoIndustrial.  The +/-350 and +/-26380 constants are the Micropolis grow/shrink probability
  * thresholds (a demand score compared against a random value).
  */
 #include "../include/simcity.h"
@@ -64,18 +64,18 @@ int powered;
         build_zone(pop, eval_land_value());
         return;
     }
-    if (cur_tile != FREEZ && (srand(traffic) & 7) != 0) /* re-evaluate on centre, else 1-in-8 */
+    if (cur_tile != FREEZ && (sim_rand_mix() & 7) != 0) /* re-evaluate on centre, else 1-in-8 */
         return;
 
     score = eval_residential() + g_res_valve;
     if (powered == 0) score = -500;                     /* unpowered zones decay */
 
-    if (score > -350 && srand(traffic) < score - 26380) {          /* grow */
+    if (score > -350 && sim_rand_mix() < score - 26380) {          /* grow */
         if (pop == 0 && sim_rand(3) == 0) { set_road_traffic_tile(); return; }
         grow_residential(pop, eval_land_value());
         return;
     }
-    if (score < 350 && score + 26380 < srand(traffic))             /* shrink */
+    if (score < 350 && score + 26380 < sim_rand_mix())             /* shrink */
         build_zone(pop, eval_land_value());
 }
 
@@ -96,16 +96,16 @@ int powered;
         do_com_out(value, eval_land_value());
         return;
     }
-    if ((srand(traffic) & 7) != 0) return;              /* 1-in-8 evaluate */
+    if ((sim_rand_mix() & 7) != 0) return;              /* 1-in-8 evaluate */
 
     score = eval_commercial(traffic) + g_com_valve;
     if (powered == 0) score = -500;
 
-    if (traffic != 0 && score > -350 && srand(traffic) < score - 26380) {  /* grow */
+    if (traffic != 0 && score > -350 && sim_rand_mix() < score - 26380) {  /* grow */
         plop_com_zone(value, eval_land_value());
         return;
     }
-    if (score < 350 && score + 26380 < srand(traffic))                     /* shrink */
+    if (score < 350 && score + 26380 < sim_rand_mix())                     /* shrink */
         do_com_out(value, eval_land_value());
 }
 
@@ -127,16 +127,16 @@ int powered;
         do_ind_out(value, sim_rand(1));
         return;
     }
-    if ((srand(traffic) & 7) != 0) return;
+    if ((sim_rand_mix() & 7) != 0) return;
 
     score = g_ind_valve + eval_industrial(traffic);
     if (powered == 0) score = -500;
 
-    if (score > -350 && srand(traffic) < score - 26380) {          /* grow */
+    if (score > -350 && sim_rand_mix() < score - 26380) {          /* grow */
         plop_ind_zone(value, sim_rand(1));
         return;
     }
-    if (score < 350 && score + 26380 < srand(traffic))             /* shrink */
+    if (score < 350 && score + 26380 < sim_rand_mix())             /* shrink */
         do_ind_out(value, sim_rand(1));
 }
 
