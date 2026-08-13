@@ -15,7 +15,7 @@ static APP_INIT_STATE win_fail(st)
 APP_INIT_STATE st;
 {
     graf_mouse(ARROW, NULL);
-    form_alert(1, get_rsc_string(RSTR_NO_WINDOWS));
+    form_alert(1, rsc_string_get(RSTR_NO_WINDOWS));
     return st;
 }
 
@@ -54,7 +54,7 @@ APP_INIT_STATE gem_init()
 
     if (gl_work_out[0] >= 321 || gl_work_out[1] >= 201) {   /* needs the high-res (>=640x400) mode */
         graf_mouse(ARROW, NULL);
-        form_alert(1, get_rsc_string(RSTR_LOWRES_ALERT));
+        form_alert(1, rsc_string_get(RSTR_LOWRES_ALERT));
         return GEM_INIT_ERR_RESOLUTION;
     }
 
@@ -72,13 +72,13 @@ APP_INIT_STATE gem_init()
                       WA_NAME | WA_CLOSER | WA_FULLER | WA_MOVER | WA_SIZER |
                       WA_UPARROW | WA_DNARROW | WA_VSLIDE |
                       WA_LFARROW | WA_RTARROW | WA_HSLIDE,
-                      main_window_tree, g_main_win_title) == 0)
+                      main_window_tree, g_win_title_main) == 0)
         return win_fail(GEM_INIT_ERR_EDIT_WIN);
     if (create_window(WIN_MAPS, WA_NAME | WA_CLOSER | WA_MOVER,
-                      map_overview_tree, g_map_win_title) == 0)
+                      overview_tree_map, g_map_win_title) == 0)
         return win_fail(GEM_INIT_ERR_MAP_WIN);
     if (create_window(WIN_GRAPHS, WA_NAME | WA_CLOSER | WA_MOVER,
-                      graph_window_tree, g_win2_title) == 0)
+                      window_tree_graph, g_win2_title) == 0)
         return win_fail(GEM_INIT_ERR_GRAPH_WIN);
     if (create_window(WIN_BUDGET, 0, get_tree(TREE_BUDGET), NULL) == 0)   /* no gadgets */
         return win_fail(GEM_INIT_ERR_BUDGET_WIN);
@@ -93,7 +93,7 @@ APP_INIT_STATE gem_init()
         g_key_caps_table = keytbl->capslock;
     }
     for (i = 0; i < 12; i++)                             /* pre-load the copy-protection images */
-        protection_image_table[i] = get_rsc_image(rsc_image_id_table[i]);
+        image_table_protection[i] = get_rsc_image(rsc_image_id_table[i]);
 
     return GEM_INIT_OK;
 }
@@ -108,11 +108,11 @@ void main()
         init_map_pointers();
         random_init();
         get_cwd(g_cwd_path);
-        g_city_filename[0] = '\0';
+        g_filename_city[0] = '\0';
         task_init();
         task_create(700, TASK_SCHEDULED,  2, main_task);              /* the UI / game task */
         task_create(500, TASK_SCHEDULED,  2, sim_task);               /* the simulation task */
-        task_create(500, TASK_SCHEDULED,  2, refresh_window2_task);   /* background window refresh */
+        task_create(500, TASK_SCHEDULED,  2, window2_task_refresh);   /* background window refresh */
         task_create(700, TASK_SCHEDULED, 20, copy_protection_check_task);
         g_sim_task_id = -1;
         g_main_task_id = -1;
@@ -164,7 +164,7 @@ BOOL is_startup;
 
     (void)is_startup;
     sound_stop();
-    g_city_filename[0] = '\0';
+    g_filename_city[0] = '\0';
     menu_disable_item(MENU_SAVE);
     new_city_dialog();
 
@@ -175,19 +175,19 @@ BOOL is_startup;
 
     tree = get_tree(TREE_TERRAFORMING);
     run_centered_dialog(tree, 0, &g_dialog_grow_rect, 1);    /* open progress dialog */
-    generate_terrain();
+    terra_gen();
     run_centered_dialog(tree, 0, &g_dialog_grow_rect, 4);    /* close it */
 
     g_map_view_y = 0;
     g_map_cursor = 0;
     sim_clock = 0;
     g_scenario_id = SCENARIO_NONE;
-    g_auto_budget = NO;
-    sim_request_newcity();
+    g_aut2_budget = NO;
+    reque_newci_sim();
     reset_main_window();
-    refresh_map_window();
-    refresh_graph_window();
-    redraw_all_windows();
+    map_window_refresh();
+    graph_window_refresh();
+    all_windows_redraw();
     graf_mouse(ARROW, NULL);
     menu_check_item();
 }
@@ -222,7 +222,7 @@ short run_title_screen()
     form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
     obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
     Setpallete(game_palette);                                /* restore the in-game colours */
-    redraw_all_windows();
+    all_windows_redraw();
     return sel & 0x7fff;
 }
 
@@ -239,7 +239,7 @@ void mainloop()
             started = YES;
             break;
         case 2:                                              /* Load City */
-            if (load_city(g_city_filename, SCENARIO_NONE) != 0)
+            if (load_city(g_filename_city, SCENARIO_NONE) != 0)
                 started = YES;
             break;
         case 3:                                              /* Scenario */

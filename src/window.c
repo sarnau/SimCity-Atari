@@ -215,14 +215,14 @@ short obj;
 void reset_main_window()
 {
     g_title_last_funds = -1;                          /* force the fund display to repaint */
-    update_main_win_title(WIN_MAPS);
+    updat4_title(WIN_MAPS);
     clear_messages();
-    update_map_sliders(NO);
+    map_sliders_update(NO);
     open_window(WIN_EDIT, &g_dialog_grow_rect);
 }
 
 /* Redraw every open window (bracketed by a wind_update lock).  Frameless C - no LINK frame. */
-void redraw_all_windows()
+void all_windows_redraw()
 {
     int i;
 
@@ -236,7 +236,7 @@ void redraw_all_windows()
 /* Grey out (OS_DISABLED) the palette tool buttons the player can't currently afford and
    un-grey the ones they can; redraw any button that changed while the edit window is on
    top (skipped when the caller is itself about to redraw the edit window). */
-void update_tool_affordability(redraw)
+void tool_affordability_update(redraw)
 WINDOW_ID redraw;
 {
     WINDOW_ID top = get_top_window();
@@ -264,7 +264,7 @@ WINDOW_ID redraw;
 /* Rebuild the main window title ("CityName Mon YEAR  $funds") from the sim clock and
    funds, but only when the month, year, or cash changed since the last redraw; then
    refresh the palette's tool-affordability shading. */
-void update_main_win_title(win)
+void updat4_title(win)
 WINDOW_ID win;
 {
     static short g_title_last_month;
@@ -282,20 +282,20 @@ WINDOW_ID win;
         g_title_last_month = month;
         g_title_last_year  = year;
 
-        strcpy(g_main_win_title, city_name);
-        strcat(g_main_win_title, g_month_names[month]);
-        format_int_rjust(g_main_win_title + strlen(g_main_win_title), (long)year, 5);
-        strcat(g_main_win_title, "  ");
-        strcat(g_main_win_title, funds);
-        wind_set(g_window_table[0].handle, WF_NAME, g_main_win_title, 0, 0);
+        strcpy(g_win_title_main, city_name);
+        strcat(g_win_title_main, g_month_names[month]);
+        int_rjust_format(g_win_title_main + strlen(g_win_title_main), (long)year, 5);
+        strcat(g_win_title_main, "  ");
+        strcat(g_win_title_main, funds);
+        wind_set(g_window_table[0].handle, WF_NAME, g_win_title_main, 0, 0);
     }
-    update_tool_affordability(win);
+    tool_affordability_update(win);
 }
 
 /* The top-level window dispatcher (the game's main modal loop).  Until the player quits back
    to the title screen, control is handed to whichever window is on top: the editor, maps and
    graphs windows each run their own modal loop; the budget window just idles (its controls are
-   driven by wait_event2) until it is closed.  With no window on top, pump AES messages and
+   driven by event2_wait) until it is closed.  With no window on top, pump AES messages and
    menu keystrokes here, yielding to the sim on each idle timer tick. */
 void win_event_loop()
 {
@@ -309,11 +309,11 @@ void win_event_loop()
             ev = evnt_multi(MU_TIMER | MU_MESAG | MU_KEYBD, 1, 0, 1,
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                             (short *)&msg, 0, 0,
-                            &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                            &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
                             &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
             wind_update(BEG_UPDATE);
             if (ev & MU_MESAG)
-                handle_win_message(&msg);
+                win_message_handle(&msg);
             if (ev & MU_KEYBD)
                 menu_title_normal(g_ev_key);
             wind_update(END_UPDATE);

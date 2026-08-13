@@ -61,7 +61,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     if (cur_tile == PORT) {
         seaport_count++;
         if ((sim_clock & 7) == 0) draw_zone_area(PORT, 4);
-        if (g_sprite_frame[4] == 0 && powered)          /* slot 4 = ship */
+        if (g_frame_sprite[4] == 0 && powered)          /* slot 4 = ship */
             spawn_ship();
 
     } else if (cur_tile == AIRPORT) {
@@ -77,8 +77,8 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     } else if (cur_tile == POWERPLANT) {
         coal_plant_count++;
         if ((sim_clock & 0xf) == 0) draw_zone_area(POWERPLANT, 4);
-        push_power_stack();                              /* seed the power flood */
-        draw_special_anim_tiles(sim_x, sim_y);
+        power_stack_push();                              /* seed the power flood */
+        special_anim_tiles_draw(sim_x, sim_y);
 
     } else if (cur_tile == FIRESTATION) {
         fire_station_count++;
@@ -88,7 +88,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
         COVERAGE(g_fire_map, sim_x >> 3, sim_y >> 3) += effect;
 
     } else if (cur_tile == POLICESTATION) {
-        police_station_count++;
+        station_count_police++;
         if ((sim_clock & 7) == 0) draw_zone_area(POLICESTATION, 3);
         effect = powered ? police_effect : police_effect >> 1;
         if (find_perimeter_road() == 0) effect >>= 1;
@@ -109,12 +109,12 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 
     } else if (cur_tile == NUCLEAR) {
         /* random meltdown chance scaled by difficulty */
-        if (sim_rand(meltdown_chance_by_level[g_game_level]) == 0 && g_disasters_disabled == NO) {
+        if (sim_rand(meltdown_chance_by_level[g_game_level]) == 0 && g_disabled_disasters == NO) {
             do_meltdown(sim_x, sim_y);
         } else {
             nuclear_plant_count++;
             if ((sim_clock & 7) == 0) draw_zone_area(NUCLEAR, 4);
-            push_power_stack();
+            power_stack_push();
             map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
         }
     }
@@ -132,7 +132,7 @@ void do_service_zone()
     } else if (cur_tile == CHURCH) {
         hospital_count++;
         if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
-        if (g_need_hospital == -1 && sim_rand(20) == 0)
+        if (g_hospital_need == -1 && sim_rand(20) == 0)
             drop_service_effect(RESBASE);
     }
 }
@@ -145,8 +145,8 @@ void set_road_traffic_tile()
     if (g_need_church > 0) {
         drop_service_effect(HOSPITAL - 4);             /* top-left of the 3x3 hospital */
         g_need_church = 0;
-    } else if (g_need_hospital > 0) {
+    } else if (g_hospital_need > 0) {
         drop_service_effect(CHURCH - 4);           /* top-left of the 3x3 church */
-        g_need_hospital = 0;
+        g_hospital_need = 0;
     }
 }

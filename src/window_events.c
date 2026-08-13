@@ -9,14 +9,14 @@
 #include "../include/simcity.h"
 
 /* Dispatch one AES window/menu message; returns YES if we handled it. */
-BOOL handle_win_message(msg)
+BOOL win_message_handle(msg)
 AES_MSG *msg;
 {
     WINDOW_ID win;
 
     switch (msg->msg_type) {
     case MN_SELECTED:                                       /* menu pick: title + item */
-        handle_menu_select(msg->handle, msg->rect.g_x);
+        menu_select_handle(msg->handle, msg->rect.g_x);
         break;
     case WM_REDRAW:
         redraw_window(msg->handle, &msg->rect);
@@ -44,9 +44,9 @@ AES_MSG *msg;
 void refresh_window(rect)
 GRECT *rect;
 {
-    TOOL_TYPE tool = g_current_tool;
+    TOOL_TYPE tool = g_tool;
 
-    if ((g_ev_mbutton & 2) == 0 || g_current_tool == TOOL_BULLDOZER) {
+    if ((g_ev_mbutton & 2) == 0 || g_tool == TOOL_BULLDOZER) {
         wind_update(BEG_MCTRL);
         dialog_interact(1);
         wind_update(END_MCTRL);
@@ -74,7 +74,7 @@ void zoom_window()
                      full.g_x, full.g_y, full.g_w, full.g_h);
         calc_window_work_area(WIN_EDIT, &full);
         win_set(WIN_EDIT, WF_CURRXYWH, &full);
-        update_map_sliders(NO);
+        map_sliders_update(NO);
     } else {                                                /* full -> shrink to previous */
         win_get(WIN_EDIT, WF_PREVXYWH, &prev);
         if (rect_equal(&prev, &full) == NO) {
@@ -82,7 +82,7 @@ void zoom_window()
                            full.g_x, full.g_y, full.g_w, full.g_h);
             calc_window_work_area(WIN_EDIT, &prev);
             win_set(WIN_EDIT, WF_CURRXYWH, &prev);
-            update_map_sliders(NO);
+            map_sliders_update(NO);
         }
     }
     show_mouse();
@@ -95,7 +95,7 @@ void zoom_window()
    ticker, animates + redraws the editor map, refreshes the minimap and graph windows when
    their census/overlays change, blinks the map/cursor boxes, and services pending budget.
    Update intervals run a touch faster on 60Hz NTSC than on 50Hz PAL. */
-void refresh_window2_task()
+void window2_task_refresh()
 {
 
     long   t_move = 0, t_edit = 0, t_maps = 0, t_blink = 0;
@@ -130,8 +130,8 @@ void refresh_window2_task()
                 draw_map_tile(&g_map_cursor, 0, 0);
                 draw_all_sprites();
                 redraw_window(g_window_table[0].handle, &g_win0_clip_rect);
-                if (top == WIN_EDIT && g_map_view_box_shown != 0)
-                    draw_map_view_box(&g_view_box_rect);
+                if (top == WIN_EDIT && g_map2_shown != 0)
+                    draw_map_view_box(&g_vie2_rect);
             }
         }
 
@@ -143,10 +143,10 @@ void refresh_window2_task()
 
         if ((top == WIN_GRAPHS ||
              (g_window_table[2].is_open != NO && g_opt_bg_window_update != NO)) &&
-            g_census_changed_x74fe8 != 0) {
-            update_graph_window(0);
-            redraw_window(g_window_table[2].handle, &g_win2_clip_rect);
-            g_census_changed_x74fe8 = 0;
+            g_changed_x74fe8_census != 0) {
+            updat3_window(0);
+            redraw_window(g_window_table[2].handle, &g_clip_rect_win2);
+            g_changed_x74fe8_census = 0;
         }
 
         if (timer_expired(&t_blink, iv_blink) != NO) {

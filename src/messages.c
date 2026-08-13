@@ -3,10 +3,10 @@
  *
  * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The message
  * layer: simple setters that stash a pending MSG (+optional map location) in g_message,
- * show_notice which pops the modal dialog for a notice code, and send_messages - the
+ * show_notice which pops the modal dialog for a notice code, and messa_sen - the
  * per-frame dispatcher (Micropolis SendMessages) that scrolls the ticker, shows modal
  * notices, and runs the priority-ordered notice queue.  Sozobon C: int = 16-bit.
- * clear_messages, restore_message, flush_pending_message and refresh_notice_window are also
+ * clear_messages, restore_message, flush_pending_message and notice_window_refresh are also
  * here (along with tick_status_messages) - they are frameless C (void, no args -> no LINK frame).
  */
 #include "../include/simcity.h"
@@ -25,7 +25,7 @@ MSG msg;
 }
 
 /* Post a message unless it's the same one we last posted (de-dupes repeats). */
-void send_message_once(msg)
+void messa_once_sen(msg)
 MSG msg;
 {
     static MSG g_last_message;
@@ -37,14 +37,14 @@ MSG msg;
 }
 
 /* Post a message tied to a map location. */
-void send_message_at(msg, x, y)
+void messa_at_sen(msg, x, y)
 MSG msg;
 short x;
 short y;
 {
     flush_pending_message();
-    g_message_x = x;
-    g_message_y = y;
+    g_x_message = x;
+    g_y_message = y;
     g_message = msg;
 }
 
@@ -58,8 +58,8 @@ short y;
     if (y > 99)  y = 99;
     if (g_message == MSG_NONE) {
         g_message = msg;
-        g_message_x = x;
-        g_message_y = y;
+        g_x_message = x;
+        g_y_message = y;
     }
 }
 
@@ -72,8 +72,8 @@ short y;
     if (x > 0x77) x = 0x77;
     if (y > 99)   y = 99;
     g_message = msg;
-    g_message_x = x;
-    g_message_y = y;
+    g_x_message = x;
+    g_y_message = y;
 }
 
 /* True once more than `interval` VBL ticks have elapsed since *last_tick (which it then
@@ -131,7 +131,7 @@ MSG msg_code;
 
 /* ---------------------------------------------------- the per-frame dispatcher */
 
-void send_messages()
+void messa_sen()
 {
     static short g_notice_queue[20];
     static long g_ticker_timer;
@@ -145,8 +145,8 @@ void send_messages()
     /* --- scroll the status ticker one character every 3 ticks --- */
     if (timer_expired(&g_ticker_timer, 3) != NO && g_window_table[0].is_open != NO &&
         g_msg_table[0].priority <= g_ticker_len) {
-        char *dst = g_message_ticker_text;
-        char *src = g_ticker_text_ptr;
+        char *dst = g_mes2_text;
+        char *src = g_text_ptr_ticker;
         int   width = (g_window_table[0].work.g_w - 0x38) >> 3;   /* ticker width in chars */
         int   off = g_msg_table[0].priority;
 
@@ -158,7 +158,7 @@ void send_messages()
             for (; i < width; i++) *dst++ = *src++;
             *dst = '\0';
         } else {
-            strcpy(g_message_ticker_text, g_ticker_text_ptr + off);
+            strcpy(g_mes2_text, g_text_ptr_ticker + off);
         }
         g_msg_table[0].priority++;
         if (top == WIN_EDIT)                          obj_draw1(main_window_tree, 0x14);
@@ -173,13 +173,13 @@ void send_messages()
                 return;                               /* budget dialog up: try again next frame */
             if (msg < MSG_NOTICE_TRAFFIC || msg > MSG_NOTICE_POLLUTION) {
                 if (msg > MSG_NOTICE_WINNER) {        /* has a map location */
-                    g_current_notice = -msg;
+                    g_cur2_notice = -msg;
                     bring_win_to_top();
                 }
                 show_notice(msg);
             } else {                                  /* pollution/crime/traffic: throttle ~5s */
                 if (timer_expired(&g_disaster_notice_timer, 300) != NO) {
-                    g_current_notice = -msg;
+                    g_cur2_notice = -msg;
                     bring_win_to_top();
                     show_notice(msg);
                 }
@@ -194,15 +194,15 @@ void send_messages()
         {
             int dup = 0, i;
             if (prio < 6 || prio > 8)                 /* de-dupe non-located notices */
-                for (i = 0; i < g_notice_queue_len; i++)
+                for (i = 0; i < g_queue_len_notice; i++)
                     if (g_notice_queue[i] == msg) dup = 1;
             if (!dup) {
                 i = 0;
-                while (i < g_notice_queue_len && prio <= g_msg_table[g_notice_queue[i]].priority)
+                while (i < g_queue_len_notice && prio <= g_msg_table[g_notice_queue[i]].priority)
                     i++;
                 if (i != 20) {                        /* not past the end of the queue */
-                    int n = g_notice_queue_len, j;
-                    if (g_notice_queue_len != 20) n = ++g_notice_queue_len;
+                    int n = g_queue_len_notice, j;
+                    if (g_queue_len_notice != 20) n = ++g_queue_len_notice;
                     for (j = n - 1; j > i; j--)
                         g_notice_queue[j] = g_notice_queue[j - 1];
                     g_notice_queue[i] = msg;
@@ -212,22 +212,22 @@ void send_messages()
     }
 
     /* --- promote the next queued notice (unless one is already showing) --- */
-    if (g_current_notice == MSG_NONE || prio > 5) {
-        if (g_notice_queue_len == 0) {
-            g_current_notice = MSG_NONE;
+    if (g_cur2_notice == MSG_NONE || prio > 5) {
+        if (g_queue_len_notice == 0) {
+            g_cur2_notice = MSG_NONE;
         } else {
             int i;
-            g_notice_queue_len--;
-            g_current_notice = g_notice_queue[0];
-            for (i = 0; i < g_notice_queue_len; i++)
+            g_queue_len_notice--;
+            g_cur2_notice = g_notice_queue[0];
+            for (i = 0; i < g_queue_len_notice; i++)
                 g_notice_queue[i] = g_notice_queue[i + 1];
-            if (g_msg_table[g_current_notice].priority > 5) {
+            if (g_msg_table[g_cur2_notice].priority > 5) {
                 bring_win_to_top();
                 return;
             }
         }
     }
-    refresh_notice_window();
+    notice_window_refresh();
 }
 
 /* -------------------------------------------------- frameless C notice helpers (no LINK) */
@@ -239,7 +239,7 @@ void flush_pending_message()
     if (g_message == MSG_NONE)
         return;
     if (task_current_task_index() == g_main_task_id) {
-        send_messages();
+        messa_sen();
     } else {
         while (g_message != MSG_NONE && sim_reinit_request == SIM_NONE)
             task_yield(2);
@@ -251,14 +251,14 @@ void clear_messages()
 {
     g_message = MSG_NONE;
     g_prev_notice_code = MSG_NONE;
-    g_notice_time = g_vbl_ticks;
+    g_time_notice = g_vbl_ticks;
     g_ticker_len = 0;
-    g_notice_queue_len = 0;
+    g_queue_len_notice = 0;
     g_msg_table[0].priority = 1;
-    g_ticker_text_ptr = " ";
-    g_current_notice = MSG_NONE;
+    g_text_ptr_ticker = " ";
+    g_cur2_notice = MSG_NONE;
     g_cur_notice_code = MSG_NONE;
-    strcpy(g_message_ticker_text, " ");
+    strcpy(g_mes2_text, " ");
     obj_set_state(main_window_tree, 0x15, OS_DISABLED);   /* grey out the ticker object */
 }
 
@@ -266,15 +266,15 @@ void clear_messages()
 void restore_message()
 {
     if (g_prev_notice_code != MSG_NONE) {
-        g_current_notice = g_prev_notice_code;
+        g_cur2_notice = g_prev_notice_code;
         bring_win_to_top();
     }
 }
 
 /* Periodically re-assert the notice window on top (every ~5s, or whenever no notice shows). */
-void refresh_notice_window()
+void notice_window_refresh()
 {
-    if (timer_expired(&g_notice_time, 300) != NO || g_cur_notice_code == MSG_NONE)
+    if (timer_expired(&g_time_notice, 300) != NO || g_cur_notice_code == MSG_NONE)
         bring_win_to_top();
 }
 
@@ -283,9 +283,9 @@ void tick_status_messages()
 {
     static short g_title_last_tick;
 
-    send_messages();
+    messa_sen();
     if (sim_clock >> 2 != g_title_last_tick) {
         g_title_last_tick = sim_clock >> 2;
-        update_main_win_title(WIN_EDIT);
+        updat4_title(WIN_EDIT);
     }
 }

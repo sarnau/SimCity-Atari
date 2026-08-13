@@ -3,9 +3,9 @@
  *
  * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The small
  * derived-statistic helpers that feed the yearly evaluation and the scenario win/lose
- * check.  calc_city_score itself lives in problems.c; the FFP-float bits are shown as
+ * check.  calc_2_score itself lives in problems.c; the FFP-float bits are shown as
  * native float with the constants decoded.  Sozobon C: int = 16-bit.
- * (city_evaluation, eval_init, eval_vote, calc_city_value, calc_traffic_average and
+ * (city_evaluation, eval_init, eval_vote, city_value_calc, calc_traffic_average and
  * calc_com_rate are assembly.)
  */
 #include "../include/simcity.h"
@@ -16,7 +16,7 @@ void calc_city_pop()
     long prev = city_pop;
 
     city_pop = (long)(ind_pop * 8 + res_pop + com_pop * 8) * 20;
-    city_pop_delta = city_pop - prev;
+    pop_delta_city = city_pop - prev;
 
     city_class = (city_pop > 2000);          /* 0 Village .. 5 Megalopolis */
     if (city_pop > 10000)  city_class++;
@@ -76,10 +76,10 @@ SCENARIO_ID scenario;
         if (city_class > 3)         msg = MSG_NOTICE_WINNER;
         break;
     case SCENARIO_BERN:                      /* tame the traffic */
-        if (traffic_average < 0x50) msg = MSG_NOTICE_WINNER;
+        if (average_traffic < 0x50) msg = MSG_NOTICE_WINNER;
         break;
     case SCENARIO_DETROIT:                   /* cut the crime */
-        if (g_crime_average < 60)   msg = MSG_NOTICE_WINNER;
+        if (g_average_crime < 60)   msg = MSG_NOTICE_WINNER;
         break;
     case SCENARIO_TOKYO:                     /* reach a high approval score */
     case SCENARIO_BOSTON:
@@ -106,10 +106,10 @@ void city_evaluation()
     if (total_pop_census == 0) {
         eval_init();
     } else {
-        calc_city_value();
+        city_value_calc();
         calc_city_pop();
         eval_problems();
-        calc_city_score();
+        calc_2_score();
         eval_vote();
     }
     g_eval_valid_b = YES;
@@ -117,13 +117,13 @@ void city_evaluation()
 }
 
 /* Assessed city value = (weighted infrastructure count) x 1000.  Frameless C. */
-void calc_city_value()
+void city_value_calc()
 {
     city_assessed_value =
         ((long)nuclear_plant_count  * 6000  + (long)coal_plant_count     * 3000  +
          (long)airport_count        * 10000 + (long)seaport_count        * 5000  +
          (long)stadium_count        * 3000  + (long)church_count         * 400   +
-         (long)fire_station_count   * 1000  + (long)police_station_count * 1000  +
+         (long)fire_station_count   * 1000  + (long)station_count_police * 1000  +
          (long)rail_total           * 10    + (long)road_total           * 5) * 1000;
 }
 
@@ -133,13 +133,13 @@ void eval_init()
     votes_yes = 0;
     votes_no = 0;
     city_pop = 0;
-    city_pop_delta = 0;
+    pop_delta_city = 0;
     city_assessed_value = 0;
     city_class = 0;
     city_score = 500;
-    city_score_delta = 0;
+    score_delta_city = 0;
     g_eval_valid = YES;
-    memsetw(g_problem_votes, 0, 10);
+    memsetw(g_votes_problem, 0, 10);
     memsetw(g_problem_order, 0, 4);
 }
 
@@ -190,7 +190,7 @@ void eval_vote()
 ulong calc_traffic_average()
 {
     byte *lval = land_value_ptrs[0];
-    byte *traf = traffic_density_ptrs[0];
+    byte *traf = densi_ptrs_tra[0];
     long sum = 0, avg;
     int  count = 1, i;
 
@@ -202,6 +202,6 @@ ulong calc_traffic_average()
         }
     }
     avg = (sum / count);
-    traffic_average = (short)((double)avg * 2.4);    /* FFP 0x9999A442 = 2.4 */
-    return traffic_average;
+    average_traffic = (short)((double)avg * 2.4);    /* FFP 0x9999A442 = 2.4 */
+    return average_traffic;
 }

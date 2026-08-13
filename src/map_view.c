@@ -16,7 +16,7 @@ int y;
 {
     g_map_cursor = x - (g_map_view_w >> 1);          /* view origin = centre - half the span */
     g_map_view_y = y - (g_map_view_h >> 1);
-    update_map_sliders(NO);
+    map_sliders_update(NO);
     draw_window_object(0, 0x13);
 }
 
@@ -24,16 +24,16 @@ int y;
    into g_notice_x/y so a second call returns to where we were. */
 void recenter_map_view()
 {
-    short x = g_notice_x, y = g_notice_y;
+    short x = g_notice_x, y = g_y_notice;
 
     g_notice_x = g_map_cursor + (g_map_view_w >> 1);
-    g_notice_y = g_map_view_y + (g_map_view_h >> 1);
+    g_y_notice = g_map_view_y + (g_map_view_h >> 1);
     set_map_view_pos(x, y);
 }
 
 /* Clip `rect` (x,y,w,h) against `bounds`.  Returns NO if they don't overlap; otherwise YES,
    and if `rect` stuck out past `bounds` its origin is slid back so the whole rect fits. */
-BOOL clip_rect_to_bounds(rect, bounds)
+BOOL rect_to_bounds_clip(rect, bounds)
 short *rect;
 short *bounds;
 {
@@ -65,7 +65,7 @@ int dir;
 
 /* Recompute the view size from the window work area, clamp the view origin to the map, redraw
    the tiles/sprites, and push the four scroll-bar positions/sizes (0..1000) to the window. */
-void update_map_sliders(redraw)
+void map_sliders_update(redraw)
 BOOL redraw;
 {
     static short g_last_hslide;
@@ -100,7 +100,7 @@ BOOL redraw;
     if (redraw != NO) obj_draw1(main_window_tree, 0x13);
 }
 
-/* update_tool_affordability (@0x3c308) lives in window.c - it greys the main window's tool
+/* tool_affordability_update (@0x3c308) lives in window.c - it greys the main window's tool
    palette, not the map view.  It was duplicated here, so both copies collapsed to one symbol
    at link time and one body was dead code. */
 

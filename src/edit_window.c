@@ -16,7 +16,7 @@ void edit_window_loop()
     AES_MSG msg;
     int dummy;
 
-    g_map_view_box_shown = 0;
+    g_map2_shown = 0;
     box.g_x = 0;
     box.g_y = 0;
     obj_calc_offset(main_window_tree, 0x13, &g_win0_clip_rect);
@@ -24,45 +24,45 @@ void edit_window_loop()
 
     while (get_top_window() == WIN_EDIT && g_return_to_title == NO) {
         EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_M2 | MU_M1 | MU_BUTTON | MU_KEYBD, 1, 1, 1,
-                                  g_map_view_box_shown, g_win0_clip_rect.g_x, g_win0_clip_rect.g_y,
+                                  g_map2_shown, g_win0_clip_rect.g_x, g_win0_clip_rect.g_y,
                                   g_win0_clip_rect.g_w, g_win0_clip_rect.g_h, 1, box.g_x, box.g_y,
-                                  8, 8, (short *)&msg, 0, 0, &g_ev_mouse_x, &g_ev_mouse_y,
+                                  8, 8, (short *)&msg, 0, 0, &g_ev_mouse_x, &g_mouse_y_ev,
                                   &g_ev_mbutton, &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
         graf_mkstate(&dummy, &dummy, &g_ev_mbutton, &g_ev_kstate);
         box.g_x = g_ev_mouse_x & 0xfff8;                 /* snap to the tile grid */
-        box.g_y = g_ev_mouse_y & 0xfff8;
+        box.g_y = g_mouse_y_ev & 0xfff8;
         if (g_ev_mbutton & 2)                            /* right button also counts as a click */
             ev |= MU_BUTTON;
         wind_update(BEG_UPDATE);
 
         if (ev & MU_MESAG) {                             /* window scroll/size/etc. */
             erase_map_view_box();
-            handle_map_scroll_message(&msg);
+            map_scroll_message_handle(&msg);
             obj_calc_offset(main_window_tree, 0x13, &g_win0_clip_rect);
             rc_intersect(&g_window_table[0].work, &g_win0_clip_rect);
-            g_map_view_box_shown = 0;
+            g_map2_shown = 0;
             ev &= ~MU_BUTTON;
             g_ev_mbutton = 0;
         }
         if (ev & MU_M1) {                                /* mouse crossed the tile boundary */
-            g_map_view_box_shown ^= 1;
-            if (g_map_view_box_shown == 0) erase_map_view_box();
+            g_map2_shown ^= 1;
+            if (g_map2_shown == 0) erase_map_view_box();
             else                           draw_map_view_box(&box);
         }
-        if ((ev & MU_M2) && g_map_view_box_shown)
+        if ((ev & MU_M2) && g_map2_shown)
             draw_map_view_box(&box);
         if (ev & MU_KEYBD)
             handle_edit_key(g_ev_key);
 
         if (ev & MU_BUTTON) {
-            int obj = objc_find(main_window_tree, 0, 8, g_ev_mouse_x, g_ev_mouse_y);
+            int obj = objc_find(main_window_tree, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
             ev &= ~MU_BUTTON;
             if (obj == 0x13) {                           /* the map area: use the current tool */
                 refresh_window(&box);
             } else if (obj == 0x14) {                    /* the message ticker */
                 if (!(g_ev_mbutton & 2)) restore_message();
             } else if (obj != -1 && !(g_ev_mbutton & 2) &&
-                       handle_form_object(main_window_tree, &obj) != NO) {
+                       form_object_handle(main_window_tree, &obj) != NO) {
                 if (obj == 0x15) {                       /* the go-to-notice button */
                     recenter_map_view();
                 } else {
@@ -86,7 +86,7 @@ void edit_window_loop()
 void handle_edit_key(key)
 uint key;
 {
-    TOOL_TYPE saved_tool = g_current_tool;
+    TOOL_TYPE saved_tool = g_tool;
     TOOL_TYPE tool = TOOL_NONE;
 
     if (menu_title_normal(key) != NO)                    /* menu shortcut / cheat consumed it */
@@ -104,18 +104,18 @@ uint key;
         }
         msg.msg_type = WM_ARROWED;
         msg.rect.g_x = arrow;
-        handle_map_scroll_message(&msg);
+        map_scroll_message_handle(&msg);
         return;
     }
 
     switch (key & 0x7f) {                                /* tool shortcuts (over the map) */
-    case 'B': case 'b': if (g_map_view_box_shown) tool = TOOL_BULLDOZER; break;
-    case 'P': case 'p': if (g_map_view_box_shown) tool = TOOL_POWER; break;
-    case 'R': case 'r': if (g_map_view_box_shown) tool = TOOL_ROAD; break;
-    case 'T': case 't': if (g_map_view_box_shown) tool = TOOL_RAIL; break;
+    case 'B': case 'b': if (g_map2_shown) tool = TOOL_BULLDOZER; break;
+    case 'P': case 'p': if (g_map2_shown) tool = TOOL_POWER; break;
+    case 'R': case 'r': if (g_map2_shown) tool = TOOL_ROAD; break;
+    case 'T': case 't': if (g_map2_shown) tool = TOOL_RAIL; break;
     case 'Q': case 'q':
-        if (objc_find(main_window_tree, 0, 8, g_ev_mouse_x, g_ev_mouse_y) == 0x13)
-            run_zone_query_dialog(g_ev_mouse_x, g_ev_mouse_y);
+        if (objc_find(main_window_tree, 0, 8, g_ev_mouse_x, g_mouse_y_ev) == 0x13)
+            run_zone_query_dialog(g_ev_mouse_x, g_mouse_y_ev);
         break;
     }
 
@@ -136,43 +136,43 @@ short btn_mask;
 {
     short lock_x = 0, lock_y = 0;                         /* held axis while constraining */
     short snap_x = g_ev_mouse_x & 0xfff8;                 /* mouse snapped to the tile grid */
-    short snap_y = g_ev_mouse_y & 0xfff8;
+    short snap_y = g_mouse_y_ev & 0xfff8;
     short drag = 0;                                       /* 0 on the first pass also lets a
                                                             failure message through */
     for (;;) {
-        short result = do_tool(&g_view_box_rect);
+        short result = do_tool(&g_vie2_rect);
 
         if (result == 1) {                               /* 1 = tile(s) placed */
-            if (g_current_tool == TOOL_BULLDOZER)  play_bulldoze_sound();
-            else if (g_current_tool < TOOL_PARK)   play_sfx(SND_BUILD);        /* road/wire/rail */
+            if (g_tool == TOOL_BULLDOZER)  play_bulldoze_sound();
+            else if (g_tool < TOOL_PARK)   play_sfx(SND_BUILD);        /* road/wire/rail */
             else                                   play_sfx(SND_BUILD_ZONE);   /* zones/buildings */
             erase_map_view_box();
 
             {   /* redraw the affected tiles into the map view */
                 GRECT area;
-                area.g_w = (g_view_box_rect.g_w >> 3) + 2;
+                area.g_w = (g_vie2_rect.g_w >> 3) + 2;
                 area.g_h = area.g_w;
                 area.g_x = g_tool_map_x;
-                area.g_y = g_tool_map_y;
+                area.g_y = g_map_y_tool;
                 if (rc_intersect(&g_mvrect, &area)) {    /* the map-view rect */
-                    draw_map_tile(&area.g_x, g_tool_view_x, g_tool_view_y);
+                    draw_map_tile(&area.g_x, g_too2_x, g_too3_y);
                     draw_all_sprites();
-                    area.g_x = g_view_box_rect.g_x - 8;
-                    area.g_y = g_view_box_rect.g_y - 8;
-                    area.g_w = (g_view_box_rect.g_w + 0x1f) & 0xfff0;
-                    area.g_h = g_view_box_rect.g_h + 0x10;
+                    area.g_x = g_vie2_rect.g_x - 8;
+                    area.g_y = g_vie2_rect.g_y - 8;
+                    area.g_w = (g_vie2_rect.g_w + 0x1f) & 0xfff0;
+                    area.g_h = g_vie2_rect.g_h + 0x10;
                     if (rc_intersect(&g_window_table[0].work, &area))
                         objc_draw(main_window_tree, 0x13, 1, area.g_x, area.g_y, area.g_w, area.g_h);
                 }
             }
-            g_city_dirty = YES;
+            g_dirty_city = YES;
         } else {
             play_sfx(SND_BUILD_FAIL);
             if (drag == 0)                               /* only report the first failure */
                 g_message = result;
         }
 
-        drag = tool_table[g_current_tool].drag;          /* continuous-drag tool? */
+        drag = tool_table[g_tool].drag;          /* continuous-drag tool? */
         if (drag == 0)
             break;
 
@@ -181,7 +181,7 @@ short btn_mask;
             EVNT_MASK ev = evnt_multi(MU_M2 | MU_M1 | MU_BUTTON, 1, btn_mask, 0, 1,
                                       g_win0_clip_rect.g_x, g_win0_clip_rect.g_y,
                                       g_win0_clip_rect.g_w, g_win0_clip_rect.g_h, 1, snap_x, snap_y,
-                                      8, 8, evbuf, 0, 0, &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                                      8, 8, evbuf, 0, 0, &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
                                       &g_ev_kstate, &g_ev_key, &g_ev_clicks, evbuf);
             if (ev & (MU_M1 | MU_BUTTON)) {
                 play_drag_tick_sound();
@@ -193,18 +193,18 @@ short btn_mask;
             lock_x = lock_y = 0;
         } else if (lock_x == 0) {
             if (lock_y == 0) {                           /* first constrained step: choose axis */
-                if (abs(g_ev_mouse_x - snap_x) < abs(g_ev_mouse_y - snap_y))
+                if (abs(g_ev_mouse_x - snap_x) < abs(g_mouse_y_ev - snap_y))
                     lock_x = snap_x;                     /* mostly vertical -> lock x */
                 else
                     lock_y = snap_y;                     /* mostly horizontal -> lock y */
             } else {
-                g_ev_mouse_y = lock_y;
+                g_mouse_y_ev = lock_y;
             }
         } else {
             g_ev_mouse_x = lock_x;
         }
         snap_x = g_ev_mouse_x & 0xfff8;
-        snap_y = g_ev_mouse_y & 0xfff8;
+        snap_y = g_mouse_y_ev & 0xfff8;
         {
             GRECT vb;
             vb.g_x = snap_x;

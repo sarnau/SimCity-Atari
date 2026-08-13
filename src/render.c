@@ -13,7 +13,7 @@
 
 /* GEM USERDEF callback (USERBLK.ub_code): draw a custom image object - a 3D (or, when
    selected, flat-coloured) bevel drawn into the image, then the image blitted to screen
-   clipped to g_screen_rect.  Registered on the map/graph content and title objects. */
+   clipped to g_rect_screen.  Registered on the map/graph content and title objects. */
 short ud_draw_image(pb)
 PARMBLK *pb;
 {
@@ -56,7 +56,7 @@ PARMBLK *pb;
 
     clip = pb->pb_clip;
     rect = pb->pb_rect;
-    if (rc_intersect(&g_screen_rect, &clip) == NO || rc_intersect(&rect, &clip) == NO)
+    if (rc_intersect(&g_rect_screen, &clip) == NO || rc_intersect(&rect, &clip) == NO)
         return 0;                                    /* nothing visible */
 
     rect.g_x = clip.g_x - rect.g_x;                  /* source offset into the image */
@@ -73,10 +73,10 @@ short x;
 short y;
 {
     int c = 0;
-    if (x < g_clip_xmin) c |= 1;
-    if (y < g_clip_ymin) c |= 2;
+    if (x < g_xmin_clip) c |= 1;
+    if (y < g_ymin_clip) c |= 2;
     if (x > g_clip_xmax) c |= 4;
-    if (y > g_clip_ymax) c |= 8;
+    if (y > g_ymax_clip) c |= 8;
     return c;
 }
 
@@ -111,7 +111,7 @@ void clear_graph_bitmap()
 }
 
 /* Set the rectangle that clip_draw_line / outcode clip against.  The original stores each
-   x/y pair with a single long move (g_clip_xmin+g_clip_ymin, then g_clip_xmax+g_clip_ymax);
+   x/y pair with a single long move (g_xmin_clip+g_ymin_clip, then g_clip_xmax+g_ymax_clip);
    the four short writes below are equivalent. */
 void set_graph_clip_rect(xmin, ymin, xmax, ymax)
 short xmin;
@@ -119,10 +119,10 @@ short ymin;
 short xmax;
 short ymax;
 {
-    g_clip_xmin = xmin;
-    g_clip_ymin = ymin;
+    g_xmin_clip = xmin;
+    g_ymin_clip = ymin;
     g_clip_xmax = xmax;
-    g_clip_ymax = ymax;
+    g_ymax_clip = ymax;
 }
 
 /* Clip a line to the clip rectangle (Cohen-Sutherland), then draw it. */
@@ -147,17 +147,17 @@ COLOR color;
             c1 = c2; c2 = tc;
         }
         if (c1 & 1) {                                /* left */
-            y1 += (short)((long)(y2 - y1) * (g_clip_xmin - x1) / (x2 - x1));
-            x1 = g_clip_xmin;
+            y1 += (short)((long)(y2 - y1) * (g_xmin_clip - x1) / (x2 - x1));
+            x1 = g_xmin_clip;
         } else if (c1 & 2) {                         /* top */
-            x1 += (short)((long)(x2 - x1) * (g_clip_ymin - y1) / (y2 - y1));
-            y1 = g_clip_ymin;
+            x1 += (short)((long)(x2 - x1) * (g_ymin_clip - y1) / (y2 - y1));
+            y1 = g_ymin_clip;
         } else if (c1 & 4) {                         /* right */
             y1 += (short)((long)(y2 - y1) * (g_clip_xmax - x1) / (x2 - x1));
             x1 = g_clip_xmax;
         } else if (c1 & 8) {                         /* bottom */
-            x1 += (short)((long)(x2 - x1) * (g_clip_ymax - y1) / (y2 - y1));
-            y1 = g_clip_ymax;
+            x1 += (short)((long)(x2 - x1) * (g_ymax_clip - y1) / (y2 - y1));
+            y1 = g_ymax_clip;
         }
         c1 = outcode(x1, y1);
     }
@@ -175,12 +175,12 @@ GRECT *rect;
 };
 
     erase_map_view_box();
-    g_view_box_rect.g_x = rect->g_x & 0xfff8;
-    g_view_box_rect.g_y = rect->g_y & 0xfff8;
-    g_view_box_rect.g_w = unused_conn_flags_table[g_current_tool];   /* tool footprint (px) */
-    g_view_box_rect.g_h = g_view_box_rect.g_w;
-    if (clip_rect_to_bounds(&g_view_box_rect.g_x, &g_win0_clip_rect.g_x) != NO) {
-        draw_graph(g_window_table[0].handle, &g_view_box_rect.g_x, &g_win0_clip_rect);
+    g_vie2_rect.g_x = rect->g_x & 0xfff8;
+    g_vie2_rect.g_y = rect->g_y & 0xfff8;
+    g_vie2_rect.g_w = unused_conn_flags_table[g_tool];   /* tool footprint (px) */
+    g_vie2_rect.g_h = g_vie2_rect.g_w;
+    if (rect_to_bounds_clip(&g_vie2_rect.g_x, &g_win0_clip_rect.g_x) != NO) {
+        draw_graph(g_window_table[0].handle, &g_vie2_rect.g_x, &g_win0_clip_rect);
         g_view_box_drawn = YES;
     } else {
         g_view_box_drawn = NO;
@@ -253,7 +253,7 @@ TILE_TYPE base_tile;
 }
 
 /* Update the four animated smoke/glow tiles around a power plant at (x,y). */
-void draw_special_anim_tiles(x, y)
+void special_anim_tiles_draw(x, y)
 int x;
 int y;
 {
@@ -279,17 +279,17 @@ void draw_editor_cursor_box(pt)
 short *pt;
 {
     erase_editor_cursor_box();
-    g_cursor_box_rect.g_x = pt[0] + g_win1_clip_rect.g_x;
-    g_cursor_box_rect.g_y = pt[1] + g_win1_clip_rect.g_y;
-    g_cursor_box_rect.g_w = g_map_view_w;
-    g_cursor_box_rect.g_h = g_map_view_h;
-    if (clip_rect_to_bounds(&g_cursor_box_rect.g_x, &g_win1_clip_rect.g_x) != NO) {
-        g_map_cursor = g_cursor_box_rect.g_x - g_win1_clip_rect.g_x;    /* sync main view origin */
-        g_map_view_y = g_cursor_box_rect.g_y - g_win1_clip_rect.g_y;
-        draw_graph(g_window_table[1].handle, &g_cursor_box_rect.g_x, &g_win1_clip_rect);
-        g_cursor_box_drawn = YES;
+    g_box_rect_cursor.g_x = pt[0] + g_win1_clip_rect.g_x;
+    g_box_rect_cursor.g_y = pt[1] + g_win1_clip_rect.g_y;
+    g_box_rect_cursor.g_w = g_map_view_w;
+    g_box_rect_cursor.g_h = g_map_view_h;
+    if (rect_to_bounds_clip(&g_box_rect_cursor.g_x, &g_win1_clip_rect.g_x) != NO) {
+        g_map_cursor = g_box_rect_cursor.g_x - g_win1_clip_rect.g_x;    /* sync main view origin */
+        g_map_view_y = g_box_rect_cursor.g_y - g_win1_clip_rect.g_y;
+        draw_graph(g_window_table[1].handle, &g_box_rect_cursor.g_x, &g_win1_clip_rect);
+        g_box_drawn_cursor = YES;
     } else {
-        g_cursor_box_drawn = NO;
+        g_box_drawn_cursor = NO;
     }
 }
 
@@ -297,7 +297,7 @@ short *pt;
 void erase_map_view_box()
 {
     if (g_view_box_drawn != NO) {
-        draw_graph(g_window_table[0].handle, &g_view_box_rect.g_x, &g_win0_clip_rect);
+        draw_graph(g_window_table[0].handle, &g_vie2_rect.g_x, &g_win0_clip_rect);
         g_view_box_drawn = NO;
     }
 }
@@ -305,8 +305,8 @@ void erase_map_view_box()
 /* Erase the cursor outline in the minimap window (XOR it away).  Frameless C. */
 void erase_editor_cursor_box()
 {
-    if (g_cursor_box_drawn != NO) {
-        draw_graph(g_window_table[1].handle, &g_cursor_box_rect.g_x, &g_win1_clip_rect);
-        g_cursor_box_drawn = NO;
+    if (g_box_drawn_cursor != NO) {
+        draw_graph(g_window_table[1].handle, &g_box_rect_cursor.g_x, &g_win1_clip_rect);
+        g_box_drawn_cursor = NO;
     }
 }

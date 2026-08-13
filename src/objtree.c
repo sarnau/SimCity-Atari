@@ -41,7 +41,7 @@ short obj;
     obj_clr_state(tree, obj, OS_SELECTED);
 }
 
-BOOL obj_is_selected(tree, obj)
+BOOL is_selected_obj(tree, obj)
 OBJECT *tree;
 short obj;
 {
@@ -78,7 +78,7 @@ short depth;
 }
 
 /* The text buffer (TEDINFO.te_ptext) behind object `obj`'s ob_spec. */
-void *obj_get_spec(tree, obj)
+void *get_spec_obj(tree, obj)
 OBJECT *tree;
 short obj;
 {
@@ -106,7 +106,7 @@ short obj;
 /* Walk the tree from `startob` down to `depth`, calling callback(tree, obj) on each
    object in GEM's ob_head/ob_next/ob_tail order; a callback returning 0 prunes that
    subtree.  Used to draw or reset a whole dialog tree. */
-void obj_draw_tree(tree, startob, depth, callback)
+void draw_tree_obj(tree, startob, depth, callback)
 OBJECT *tree;
 short startob;
 short depth;
@@ -156,7 +156,7 @@ RSC_TREE tree;
 }
 
 /* The free string `id` from the RSC (the address is a pointer to the string pointer). */
-char *get_rsc_string(id)
+char *rsc_string_get(id)
 RSC_STRING id;
 {
     return *(char **)rsrc_addr(R_FRSTR, id);
@@ -214,7 +214,7 @@ short obj;
 }
 
 /* Deselect `obj` (with redraw) if it is currently selected. */
-void obj_check_deselected(tree, obj)
+void check_deselected_obj(tree, obj)
 OBJECT *tree;
 short obj;
 {
@@ -233,7 +233,7 @@ short obj;
 
     for (cur = tree[parent].ob_head; cur != parent; cur = tree[cur].ob_next)
         if (cur != obj)
-            obj_check_deselected(tree, cur);
+            check_deselected_obj(tree, cur);
     obj_check_selected(tree, obj);
 }
 

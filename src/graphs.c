@@ -11,12 +11,12 @@
 
 /* Refresh the graphs window: sync the title, pick the 10-year vs 120-year time scale
    from the active button, and redraw the history graph. */
-void update_graph_window(redraw)
+void updat3_window(redraw)
 short redraw;
 {
-    update_graph_win_title();
-    if (g_graph_active_obj == 9)       g_graph_timescale = 0;   /* 10-year  */
-    else if (g_graph_active_obj == 10) g_graph_timescale = 1;   /* 120-year */
+    updat2_title();
+    if (g_active_obj_graph == 9)       g_timescale_graph = 0;   /* 10-year  */
+    else if (g_active_obj_graph == 10) g_timescale_graph = 1;   /* 120-year */
     draw_history_graph(redraw);
 }
 
@@ -26,28 +26,28 @@ void graphs_window_loop()
 {
     AES_MSG msg;
 
-    obj_calc_offset(graph_window_tree, 0xb, &g_win2_clip_rect);
+    obj_calc_offset(window_tree_graph, 0xb, &g_clip_rect_win2);
 
     while (get_top_window() == WIN_GRAPHS && g_return_to_title == NO) {
         EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
                                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
-                                  &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                                  &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
                                   &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
         wind_update(BEG_UPDATE);
 
         if (ev & MU_MESAG) {
-            handle_win_message(&msg);
+            win_message_handle(&msg);
             if (msg.msg_type == WM_MOVED)                       /* moving shifts the clip rect */
-                obj_calc_offset(graph_window_tree, 0xb, &g_win2_clip_rect);
+                obj_calc_offset(window_tree_graph, 0xb, &g_clip_rect_win2);
         }
         if (ev & MU_KEYBD)
             menu_title_normal(g_ev_key);
         if (ev & MU_BUTTON) {
-            int obj = objc_find(graph_window_tree, 0, 8, g_ev_mouse_x, g_ev_mouse_y);
-            if (obj != -1 && handle_form_object(graph_window_tree, &obj) != NO) {
-                if (obj_is_selected(graph_window_tree, obj) != NO)
-                    g_graph_active_obj = obj;
-                update_graph_window(1);
+            int obj = objc_find(window_tree_graph, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
+            if (obj != -1 && form_object_handle(window_tree_graph, &obj) != NO) {
+                if (is_selected_obj(window_tree_graph, obj) != NO)
+                    g_active_obj_graph = obj;
+                updat3_window(1);
             }
         }
         wind_update(END_UPDATE);
@@ -124,14 +124,14 @@ int redraw;
 
     year = (int)(sim_clock / 48) + 1900;
 
-    if (g_graph_timescale == 0) {                        /* 10-year (monthly) view */
+    if (g_timescale_graph == 0) {                        /* 10-year (monthly) view */
         major = 12; minor = 3; year_step = 1; label_step = 5;
         label_year = year;
         time_ctr = (int)((sim_clock % 48) >> 2);
         max = 0;
-        if (g_hist_res_10yr_max > 0)    max = g_hist_res_10yr_max;
-        if (max < g_hist_com_10yr_max)  max = g_hist_com_10yr_max;
-        if (max < g_hist_ind_10yr_max)  max = g_hist_ind_10yr_max;
+        if (g_res_10yr_max_hist > 0)    max = g_res_10yr_max_hist;
+        if (max < g_com_10yr_max_hist)  max = g_com_10yr_max_hist;
+        if (max < g_ind_10yr_max_hist)  max = g_ind_10yr_max_hist;
         arr_off = 0;
     } else {                                             /* 120-year (yearly) view */
         major = 10; minor = 5; year_step = 10; label_step = 50;
@@ -158,7 +158,7 @@ int redraw;
                         int  row = (label_year % (label_step * 2) == 0) ? 67 : 71;  /* stagger rows */
                         int  cx = (x >> 3) - 2;
                         char buf[10], *p;
-                        format_int_rjust(buf, label_year, 5);
+                        int_rjust_format(buf, label_year, 5);
                         for (p = buf; *p != '\0'; p++, cx++)
                             if ((uint)cx < 0x10)
                                 draw_map_icon8(g_graph_bitmap, *p - MAP_ICON_EXPLOSION, cx, row);
@@ -173,7 +173,7 @@ int redraw;
                 }
             } else {                                     /* ---- one series polyline ---- */
                 int y;
-                if (obj_is_selected(graph_window_tree, series + 2) == NO)
+                if (is_selected_obj(window_tree_graph, series + 2) == NO)
                     break;                               /* series not shown */
                 y = 63 - (int)((long)*data * 0x2000) / (scale);
                 data++;
@@ -190,7 +190,7 @@ int redraw;
     }
 
     if (redraw != 0)
-        obj_draw1(graph_window_tree, 0xb);
+        obj_draw1(window_tree_graph, 0xb);
 }
 
 /* Draw the double-line border of a graph pane at data[]={x,y,w,h}: an outer rectangle outline
@@ -230,15 +230,15 @@ GRECT *clip_rect;
 }
 
 /* Refresh the graphs window: retitle it (10yr/120yr) and redraw the trend plot.  Frameless C. */
-void refresh_graph_window()
+void graph_window_refresh()
 {
-    update_graph_win_title();
+    updat2_title();
     draw_history_graph(0);
 }
 
 /* Set the graphs window title to the active graph's label (looked up in g_graph_labels[] by
    the selected object), deduped via g_graph_title_obj.  Frameless C - no LINK frame. */
-void update_graph_win_title()
+void updat2_title()
 {
     static GRAPH_LABEL g_graph_labels[8] = {
     { "Population",     2 },
@@ -254,11 +254,11 @@ void update_graph_win_title()
 
     int i;
 
-    if (g_graph_title_obj == g_graph_active_obj)
+    if (g_graph_title_obj == g_active_obj_graph)
         return;
-    g_graph_title_obj = g_graph_active_obj;
+    g_graph_title_obj = g_active_obj_graph;
     for (i = 0; i < 11; i++)
-        if (g_graph_active_obj == g_graph_labels[i].obj) {
+        if (g_active_obj_graph == g_graph_labels[i].obj) {
             strcpy(g_win2_title, g_graph_labels[i].text);
             wind_set(g_window_table[2].handle, WF_NAME, g_win2_title, 0, 0);
             return;

@@ -3,7 +3,7 @@
  *
  * Hand-cleaned from the Ghidra decompile.  These are C, but Sozobon omits the LINK frame for a
  * void, no-parameter function, so they open without one.  reset_sim_state wipes all the runtime
- * state and overlay maps; sim_init_newcity / sim_init_loadcity bring the engine up for a fresh
+ * state and overlay maps; sim_init_newcity / init_loadcity_sim bring the engine up for a fresh
  * or loaded city.  A few external-market values are Motorola FFP floats stored as longs (shown
  * as the raw FFP bit pattern with the decoded value in a comment).  Sozobon C: int = 16-bit.
  */
@@ -20,18 +20,18 @@ void reset_sim_state()
     police_effect = 1000;
     fire_effect = 1000;
     city_score = 500;
-    g_city_dirty = NO;
+    g_dirty_city = NO;
     g_sim_reset_flag = 0;
     g_message = MSG_NONE;
     road_fund_cost = 0;
-    police_fund_cost = 0;
+    fund_cost_police = 0;
     fire_fund_cost = 0;
-    memsetw(g_sprite_frame, 0, 9);                   /* all sprites off */
-    g_disaster_event = SCENARIO_NONE;
+    memsetw(g_frame_sprite, 0, 9);                   /* all sprites off */
+    g_event_disaster = SCENARIO_NONE;
     budget_pending = 0;
 
     memset((char *)pop_density_ptrs[0],     0, 3000);    /* the five 60x50 overlays */
-    memset((char *)traffic_density_ptrs[0], 0, 3000);
+    memset((char *)densi_ptrs_tra[0], 0, 3000);
     memset((char *)pollution_ptrs[0],       0, 3000);
     memset((char *)land_value_ptrs[0],      0, 3000);
     memset((char *)crime_ptrs[0],           0, 3000);
@@ -40,8 +40,8 @@ void reset_sim_state()
     memsetw(g_rate_of_growth[0],  0, 195);               /* the six 15x13 coverage maps */
     memsetw(g_fire_map[0],        0, 195);
     memsetw(g_police_map[0],      0, 195);
-    memsetw(g_police_map_view[0], 0, 195);
-    memsetw(g_fire_map_view[0],   0, 195);
+    memsetw(g_map_view_police[0], 0, 195);
+    memsetw(g_fir2_view[0],   0, 195);
     memsetw(g_com_rate_map[0],    0, 195);
 }
 
@@ -69,16 +69,16 @@ void sim_init_newcity()
     g_com_cap = NO;
     g_ind_cap = NO;
     gfloat_ext_market = 0xC0000043;                  /* FFP 6.0 - starting external market */
-    g_disaster_event = SCENARIO_NONE;
-    g_scenario_active = SCENARIO_NONE;
-    power_stack_num = 0;
-    pop_density_scan();
+    g_event_disaster = SCENARIO_NONE;
+    g_sce2_active = SCENARIO_NONE;
+    stack_num_power = 0;
+    density_scan_pop();
     g_census_changed = 1;
 }
 
 /* Bring the engine up for a loaded city: restore the saved census/valves/averages, sanitise
    the difficulty/class/score, rebuild the power map and re-run any active scenario. */
-void sim_init_loadcity()
+void init_loadcity_sim()
 {
     sim_reinit_request &= ~SIM_LOADCITY;
     task_yield(0);
@@ -93,8 +93,8 @@ void sim_init_loadcity()
     g_crime_ramp = misc_state.crime_ramp;
     g_pollution_ramp = misc_state.pollution_ramp;
     g_landvalue_average = misc_state.landvalue_avg;
-    g_crime_average = misc_state.crime_avg;
-    g_pollution_average = misc_state.pollution_avg;
+    g_average_crime = misc_state.crime_avg;
+    g_pol3_average = misc_state.pollution_avg;
     g_game_level = misc_state.game_level;
 
     if (sim_clock < 0) sim_clock = 0;
@@ -136,7 +136,7 @@ void init_power_scan()
                 sim_x = x;
                 sim_y = y;
                 g_cur_tile_raw = *p;
-                update_tile_power();
+                updat6_power();
             }
     }
 }
@@ -154,13 +154,13 @@ void init_scenario()
     if (g_scenario_id > 8)
         g_scenario_id = SCENARIO_NONE;
     if (g_scenario_id == SCENARIO_NONE) {
-        g_scenario_active = SCENARIO_NONE;
+        g_sce2_active = SCENARIO_NONE;
     } else {
         g_disaster_wait = scenario_disaster_wait[g_scenario_id];
-        g_scenario_active = g_scenario_id;
+        g_sce2_active = g_scenario_id;
         g_score_wait = scenario_score_wait[g_scenario_id];
     }
-    g_disaster_event = g_scenario_active;
+    g_event_disaster = g_sce2_active;
 }
 
 /* Full derived-state rebuild after a new/load city: run every scan once, mark all minimaps
@@ -172,12 +172,12 @@ void do_sim_init()
     sim_frame();
     sim_reset_counters();
     map_scan();
-    pop_density_scan();
-    pollution_landvalue_scan();
+    density_scan_pop();
+    landvalue_scan_pollution();
     g_census_changed = 1;
     crime_scan();
     growth_rate_scan();
-    smooth_police_effect();
+    police_effect_smooth();
     for (i = 0; i < 11; i++)
         g_new_map_flags[i] = 1;
     total_pop_census = 1;
@@ -197,7 +197,7 @@ void sim_control()
     if (sim_reinit_request & SIM_NEWCITY)
         sim_init_newcity();
     if (sim_reinit_request & SIM_LOADCITY)
-        sim_init_loadcity();
+        init_loadcity_sim();
 }
 
 /* The simulation task (Micropolis Simulate): the endless real-time sim loop.  Each frame it
@@ -254,10 +254,10 @@ void sim_task()
         map_scan();           task_yield(0);
         if (sim_reinit_request != SIM_NONE) continue;
 
-        if (sim_clock % 4 == 0) { update_history_10yr(); city_evaluation(); task_yield(0); }
+        if (sim_clock % 4 == 0) { history_10yr_update(); city_evaluation(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
 
-        if (sim_clock % 0x30 == 0) { update_history_120yr(); task_yield(0); }
+        if (sim_clock % 0x30 == 0) { histo_120yr_upd(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
 
         if (sim_clock % 0x30 == 0) {                      /* yearly: collect tax */
@@ -278,16 +278,16 @@ void sim_task()
         g_census_changed = 0;
         speed = g_sim_speed & SIM_SPEED_FAST;            /* 0..3 index into the *_scan_period tables */
         if (frame % pop_density_scan_period[speed] == 0) {
-            pop_density_scan(); g_new_map_flags[1] = 1; g_census_changed = 1; task_yield(0);
+            density_scan_pop(); g_new_map_flags[1] = 1; g_census_changed = 1; task_yield(0);
         }
         if (sim_reinit_request != SIM_NONE) continue;
-        if (frame % pollution_scan_period[speed] == 0) { pollution_landvalue_scan(); task_yield(0); }
+        if (frame % pollution_scan_period[speed] == 0) { landvalue_scan_pollution(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
         if (frame % crime_scan_period[speed] == 0) { crime_scan(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
         if (frame % growth_scan_period[speed] == 0) { growth_rate_scan(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
-        if (frame % police_scan_period[speed] == 0) { smooth_police_effect(); task_yield(0); }
+        if (frame % police_scan_period[speed] == 0) { police_effect_smooth(); task_yield(0); }
         if (sim_reinit_request != SIM_NONE) continue;
 
         do_disasters();

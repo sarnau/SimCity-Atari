@@ -10,19 +10,19 @@
 #include "../include/simcity.h"
 
 /* Click in the minimap: centre the editor view box on the clicked point. */
-void handle_map_overview_click()
+void handl2_click()
 {
     short pt[2];                                          /* {x, y} in tiles */
 
     pt[0] = (g_ev_mouse_x - g_win1_clip_rect.g_x) - (g_map_view_w >> 1);
     if (pt[0] < 0) pt[0] = 0;
-    pt[1] = (g_ev_mouse_y - g_win1_clip_rect.g_y) - (g_map_view_h >> 1);
+    pt[1] = (g_mouse_y_ev - g_win1_clip_rect.g_y) - (g_map_view_h >> 1);
     if (pt[1] < 0) pt[1] = 0;
 
-    obj_draw1(map_overview_tree, 0xb);
-    g_cursor_box_drawn = NO;
+    obj_draw1(overview_tree_map, 0xb);
+    g_box_drawn_cursor = NO;
     draw_editor_cursor_box(pt);
-    update_map_sliders(NO);
+    map_sliders_update(NO);
     draw_window_object(0, 0x13);                          /* refresh the editor view */
 }
 
@@ -32,34 +32,34 @@ void maps_window_loop()
 {
     AES_MSG msg;
 
-    obj_calc_offset(map_overview_tree, 0xb, &g_win1_clip_rect);
+    obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
     draw_editor_cursor_box(&g_map_cursor);
 
     while (get_top_window() == WIN_MAPS && g_return_to_title == NO) {
         EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
                                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
-                                  &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                                  &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
                                   &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
         wind_update(BEG_UPDATE);
 
         if (ev & MU_MESAG) {
             if (msg.msg_type == WM_MOVED) {              /* moving repositions the clip rect */
                 erase_editor_cursor_box();
-                handle_win_message(&msg);
-                obj_calc_offset(map_overview_tree, 0xb, &g_win1_clip_rect);
+                win_message_handle(&msg);
+                obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
                 draw_editor_cursor_box(&g_map_cursor);
             } else {
-                handle_win_message(&msg);
+                win_message_handle(&msg);
             }
         }
         if (ev & MU_KEYBD)
             menu_title_normal(g_ev_key);
         if (ev & MU_BUTTON) {
-            int obj = objc_find(map_overview_tree, 0, 8, g_ev_mouse_x, g_ev_mouse_y);
+            int obj = objc_find(overview_tree_map, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
             if (obj != -1) {
                 if (obj == 0xb) {                        /* the map area itself */
-                    handle_map_overview_click();
-                } else if (handle_form_object(map_overview_tree, &obj) != NO) {
+                    handl2_click();
+                } else if (form_object_handle(overview_tree_map, &obj) != NO) {
                     g_map_view_mode = obj;               /* a legend button: switch overlay */
                     setup_map_legends(WIN_MAPS);
                 }
@@ -74,12 +74,12 @@ void maps_window_loop()
 
 /* Scroll / slider / size messages for the main editor map (WIN_EDIT).  Anything the
    generic handler doesn't take (topping/closing/moving) is a scroll operation here. */
-void handle_map_scroll_message(msg)
+void map_scroll_message_handle(msg)
 AES_MSG *msg;
 {
     WINDOW_ID win;
 
-    if (handle_win_message(msg) != NO)
+    if (win_message_handle(msg) != NO)
         return;
 
     switch (msg->msg_type) {
@@ -98,17 +98,17 @@ AES_MSG *msg;
         case 6: g_map_cursor -= 1; break;                /* line left  */
         case 7: g_map_cursor += 1; break;                /* line right */
         }
-        update_map_sliders(YES);
+        map_sliders_update(YES);
         break;
 
     case WM_HSLID:
         g_map_cursor = (short)((long)(0x78 - g_map_view_w) * msg->rect.g_x / 1000);
-        update_map_sliders(YES);
+        map_sliders_update(YES);
         break;
 
     case WM_VSLID:
         g_map_view_y = (short)((long)(100 - g_map_view_h) * msg->rect.g_x / 1000);
-        update_map_sliders(YES);
+        map_sliders_update(YES);
         break;
 
     case WM_SIZED:
@@ -118,7 +118,7 @@ AES_MSG *msg;
         if (msg->rect.g_h < 82) msg->rect.g_h = 82;
         calc_window_work_area(win, &msg->rect);
         win_set(win, WF_CURRXYWH, &msg->rect);
-        update_map_sliders(NO);
+        map_sliders_update(NO);
         break;
     }
 }
@@ -133,35 +133,35 @@ WINDOW_ID win;
 
     if (win != WIN_EDIT) {
         if (g_map_view_mode == MAP_VIEW_POP_DENSITY) {
-            obj_calc_offset(map_overview_tree, 5, &rect);
+            obj_calc_offset(overview_tree_map, 5, &rect);
             if (run_window_dialog(get_tree(TREE_LEGEND_DENSITY), 0xf, &rect, 7) == 2)
                 g_map_view_mode = MAP_VIEW_POP_GROWTH;         /* density -> growth sub-view */
         } else if (g_map_view_mode == MAP_VIEW_POLICE) {
-            obj_calc_offset(map_overview_tree, 10, &rect);
+            obj_calc_offset(overview_tree_map, 10, &rect);
             if (run_window_dialog(get_tree(TREE_LEGEND_SERVICES), 0xf, &rect, 7) == 2)
                 g_map_view_mode = MAP_VIEW_FIRE;               /* police -> fire sub-view */
         }
-        update_map_win_title();
-        g_new_map_flags[g_map_view_index] = 1;                 /* force the redraw below */
+        updat5_title();
+        g_new_map_flags[g_map3_index] = 1;                 /* force the redraw below */
     }
 
-    if (g_new_map_flags[g_map_view_index] == 0)
+    if (g_new_map_flags[g_map3_index] == 0)
         return 0;
 
-    maplegend_scalebar_param.mfdb.fd_addr = maplegend_scalebar_mfdbs[0].fd_addr;
-    map_overview_tree[0xd].ob_flags = OF_NONE;                 /* scale bar visible by default */
+    scalebar_param_maplegend.mfdb.fd_addr = maplegend_scalebar_mfdbs[0].fd_addr;
+    overview_tree_map[0xd].ob_flags = OF_NONE;                 /* scale bar visible by default */
     switch (g_map_view_mode) {
     default:
         draw_minimap_base();
-        map_overview_tree[0xd].ob_flags = OF_HIDETREE;
+        overview_tree_map[0xd].ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_POWER:
         draw_minimap_power();
-        map_overview_tree[0xd].ob_flags = OF_HIDETREE;
+        overview_tree_map[0xd].ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_TRANSPORT:
         draw_minimap_transport();
-        map_overview_tree[0xd].ob_flags = OF_HIDETREE;
+        overview_tree_map[0xd].ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_POP_DENSITY:
         draw_minimap_base();
@@ -169,7 +169,7 @@ WINDOW_ID win;
         break;
     case MAP_VIEW_TRAFFIC:
         draw_minimap_base();
-        draw_minimap_overlay(traffic_density_ptrs[0]);
+        draw_minimap_overlay(densi_ptrs_tra[0]);
         break;
     case MAP_VIEW_POLLUTION:
         draw_minimap_base();
@@ -185,31 +185,31 @@ WINDOW_ID win;
         break;
     case MAP_VIEW_POLICE:
         draw_minimap_base();
-        draw_minimap_coverage(g_police_map_view[0], 0);
+        draw_minimap_coverage(g_map_view_police[0], 0);
         break;
     case MAP_VIEW_POP_GROWTH:
         draw_minimap_base();
         draw_minimap_coverage(g_rate_of_growth[0], 1);
-        maplegend_scalebar_param.mfdb.fd_addr = maplegend_scalebar_mfdbs[1].fd_addr;
+        scalebar_param_maplegend.mfdb.fd_addr = maplegend_scalebar_mfdbs[1].fd_addr;
         break;
     case MAP_VIEW_FIRE:
         draw_minimap_base();
-        draw_minimap_coverage(g_fire_map_view[0], 0);
+        draw_minimap_coverage(g_fir2_view[0], 0);
         break;
     }
-    draw_sprite_map_markers();
-    g_new_map_flags[g_map_view_index] = 0;
-    g_cursor_box_drawn = NO;
+    sprit_map_marke_dra();
+    g_new_map_flags[g_map3_index] = 0;
+    g_box_drawn_cursor = NO;
     if (win != WIN_EDIT) {
-        obj_draw1(map_overview_tree, 0xb);
-        obj_draw1(map_overview_tree, 0xc);
+        obj_draw1(overview_tree_map, 0xb);
+        obj_draw1(overview_tree_map, 0xc);
     }
     return 1;
 }
 
 /* Update the minimap window's title from the current view mode (looks the mode up in the
    legend table, remembers its index, and pushes the name to the window).  Frameless C. */
-void update_map_win_title()
+void updat5_title()
 {
     static MAP_VIEW_MODE g_last_map_view_mode;
     static MAP_LEGEND g_map_legends[11] = {
@@ -233,7 +233,7 @@ void update_map_win_title()
     g_last_map_view_mode = g_map_view_mode;
     for (i = 0; i < 11; i++)
         if (g_map_view_mode == g_map_legends[i].view_mode) {
-            g_map_view_index = i;
+            g_map3_index = i;
             strcpy(g_map_win_title, g_map_legends[i].title);
             wind_set(g_window_table[1].handle, WF_NAME, g_map_win_title, 0, 0);
             return;
@@ -241,9 +241,9 @@ void update_map_win_title()
 }
 
 /* Refresh the whole minimap window: retitle it, mark the current view dirty, and redraw. */
-void refresh_map_window()
+void map_window_refresh()
 {
-    update_map_win_title();
-    g_new_map_flags[g_map_view_index] = 1;
+    updat5_title();
+    g_new_map_flags[g_map3_index] = 1;
     setup_map_legends(WIN_EDIT);
 }

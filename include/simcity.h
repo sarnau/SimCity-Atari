@@ -90,17 +90,17 @@ extern void * g_linea_base;   /* 0x000430be */
 extern short mouse_cursor_form;   /* 0x000430c2 */
 extern byte g_fsel_scratch[74];   /* 0x0004328a */
 extern ushort title_screen_pixels[20480];   /* 0x00043b84 */
-extern ushort scenario_select_pixels[20480];   /* 0x0004dc24 */
+extern ushort selec_pixel_sce[20480];   /* 0x0004dc24 */
 extern ushort blit_edge_mask_left[16];   /* 0x00057da4 */
 extern ushort blit_edge_mask_right[16];   /* 0x00057dc4 */
-extern GRECT g_screen_rect;   /* 0x00057e00 */
+extern GRECT g_rect_screen;   /* 0x00057e00 */
 extern SIM_SPEED g_sim_speed;   /* 0x00057e64 */
 extern long gfloat_ext_market;   /* 0x000580ca */
 extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/sim_rand_mix; zones/disasters/sprites) */
-extern BUDGET_ROW budget_row_road, budget_row_police, budget_row_fire, budget_row_tax;
-extern BUDGET_ROW * budget_row_ptrs[4];   /* -> road, police, fire, tax */
-extern CITY_HEADER cityfile_header;   /* 0x000582da */
-extern CITY_SECTION cityfile_table[10];   /* 0x0005835a */
+extern BUDGET_ROW row_road_budget, row_police_budget, row_fire_budget, row_tax_budget;
+extern BUDGET_ROW * row_ptrs_budget[4];   /* -> road, police, fire, tax */
+extern CITY_HEADER header_cityfile;   /* 0x000582da */
+extern CITY_SECTION table_cityfile[10];   /* 0x0005835a */
 extern BOOL g_auto_bulldoze;   /* 0x0005951c */
 extern BOOL g_sound_enabled;   /* 0x0005951e */
 extern TILE_TYPE tile_anim_next[956];   /* 0x00059520 */
@@ -109,53 +109,53 @@ extern ushort tool_road_btn_pixels[128];   /* 0x00059db8 */
 extern ushort tool_power_btn_pixels[128];   /* 0x00059ed8 */
 extern ushort tool_rail_btn_pixels[128];   /* 0x00059ff8 */
 extern ushort tool_park_btn_pixels[128];   /* 0x0005a118 */
-extern ushort tool_residential_btn_pixels[128];   /* 0x0005a238 */
-extern ushort tool_commercial_btn_pixels[128];   /* 0x0005a358 */
+extern ushort residential_btn_pixels_tool[128];   /* 0x0005a238 */
+extern ushort comme_btn_pixel_too[128];   /* 0x0005a358 */
 extern ushort tool_industrial_btn_pixels[128];   /* 0x0005a478 */
-extern ushort tool_police_btn_pixels[128];   /* 0x0005a598 */
+extern ushort polic_btn_pixel_too[128];   /* 0x0005a598 */
 extern ushort tool_fire_btn_pixels[128];   /* 0x0005a6b8 */
 extern ushort tool_stadium_btn_pixels[128];   /* 0x0005a7d8 */
 extern ushort tool_nuclear_btn_pixels[128];   /* 0x0005a8f8 */
 extern ushort tool_seaport_btn_pixels[128];   /* 0x0005aa18 */
 extern ushort tool_airport_btn_pixels[128];   /* 0x0005ab38 */
 extern ushort mainwin_corner_pixels[40];   /* 0x0005ac58 */
-extern ushort rci_graph_pixels[544];   /* 0x0005acc8 */
+extern ushort graph_pixels_rci[544];   /* 0x0005acc8 */
 extern IMAGE_DRAW_PARAM rci_graph_param;   /* 0x0005b108 */
 extern ushort tool_residential_pixels[192];   /* 0x0005b948 */
-extern IMAGE_USERBLK tool_residential_userblk;   /* 0x0005bae0 */
+extern IMAGE_USERBLK resid_userb_too;   /* 0x0005bae0 */
 extern OBJECT main_window_tree[22];   /* 0x0005cba8 */
-extern TOOL_TYPE g_current_tool;   /* 0x0005cdba */
+extern TOOL_TYPE g_tool;   /* 0x0005cdba */
 extern long tool_cost_table[2][16];   /* 0x0005cf32 */
 extern MSG_INFO g_msg_table[50];   /* 0x0005d134 */
-extern ushort mapleg_city_form_pixels[128];   /* 0x0005dade */
-extern ushort mapleg_power_pixels[128];   /* 0x0005dbfe */
-extern ushort mapleg_transport_pixels[128];   /* 0x0005dd1e */
-extern ushort mapleg_pop_density_pixels[128];   /* 0x0005de3e */
-extern ushort mapleg_traffic_pixels[128];   /* 0x0005df5e */
-extern ushort mapleg_pollution_pixels[128];   /* 0x0005e07e */
+extern ushort city_form_pixels_mapleg[128];   /* 0x0005dade */
+extern ushort power_pixels_mapleg[128];   /* 0x0005dbfe */
+extern ushort transport_pixels_mapleg[128];   /* 0x0005dd1e */
+extern ushort maple3_pixels[128];   /* 0x0005de3e */
+extern ushort traff_pixel_map[128];   /* 0x0005df5e */
+extern ushort pollu_pixel_map[128];   /* 0x0005e07e */
 extern ushort mapleg_crime_pixels[128];   /* 0x0005e19e */
-extern ushort mapleg_land_value_pixels[128];   /* 0x0005e2be */
-extern ushort mapleg_police_pixels[128];   /* 0x0005e3de */
-extern ushort maplegend_scale_maxmin_pixels[560];   /* 0x0005e4fe */
-extern ushort maplegend_scale_posneg_pixels[560];   /* 0x0005e95e */
+extern ushort maple2_pixels[128];   /* 0x0005e2be */
+extern ushort polic_pixel_map[128];   /* 0x0005e3de */
+extern ushort scale_maxmin_pixels_maplegend[560];   /* 0x0005e4fe */
+extern ushort scale_posneg_pixels_maplegend[560];   /* 0x0005e95e */
 extern MFDB maplegend_scalebar_mfdbs[2];   /* 0x0005edbe */
-extern IMAGE_DRAW_PARAM maplegend_scalebar_param;   /* 0x0005ede6 */
-extern OBJECT map_overview_tree[14];   /* 0x0005ee26 */
+extern IMAGE_DRAW_PARAM scalebar_param_maplegend;   /* 0x0005ede6 */
+extern OBJECT overview_tree_map[14];   /* 0x0005ee26 */
 extern MAP_VIEW_MODE g_map_view_mode;   /* 0x0005ef76 */
-extern short g_map_view_index;   /* 0x0005ef78 */
+extern short g_map3_index;   /* 0x0005ef78 */
 extern ulong minimap_overlay_mask_top[16];   /* 0x0005f05a */
-extern ulong minimap_overlay_mask_bot[16];   /* 0x0005f09a */
-extern ushort graph_population_pixels[128];   /* 0x0005f0fa */
+extern ulong overl_mask_bot_min[16];   /* 0x0005f09a */
+extern ushort population_pixels_graph[128];   /* 0x0005f0fa */
 extern ushort graph_crime_pixels[128];   /* 0x0005f21a */
-extern ushort graph_commerce_pixels[128];   /* 0x0005f33a */
-extern ushort graph_cashflow_pixels[128];   /* 0x0005f45a */
+extern ushort commerce_pixels_graph[128];   /* 0x0005f33a */
+extern ushort cashflow_pixels_graph[128];   /* 0x0005f45a */
 extern ushort graph_industry_pixels[128];   /* 0x0005f57a */
 extern ushort graph_pollution_pixels[128];   /* 0x0005f69a */
 extern ushort graph_last10yr_pixels[128];   /* 0x0005f7ba */
-extern ushort graph_last120yr_pixels[128];   /* 0x0005f8da */
-extern OBJECT graph_window_tree[12];   /* 0x0005fa1a */
-extern short g_graph_active_obj;   /* 0x0005fb3a */
-extern short g_graph_timescale;   /* 0x0005fb3c - 0 = 10-year, 1 = 120-year */
+extern ushort last120yr_pixels_graph[128];   /* 0x0005f8da */
+extern OBJECT window_tree_graph[12];   /* 0x0005fa1a */
+extern short g_active_obj_graph;   /* 0x0005fb3a */
+extern short g_timescale_graph;   /* 0x0005fb3c - 0 = 10-year, 1 = 120-year */
 extern COLOR COLOR_ARRAY[6];   /* 0x0005fb88 */
 extern ushort line_color_planes[16][4];   /* 0x0005fbe8 - per-colour 4-plane pen masks */
 extern short game_palette[16];   /* 0x00065c86 */
@@ -164,73 +164,73 @@ extern ulong map_icon8_bitmaps[35][8];   /* 0x0006d4c6 - 35 8x8 4-plane minimap 
 extern void * _break;   /* 0x0006d926 */
 extern short g_crime_ramp;   /* 0x0006d93a */
 extern short g_pollution_ramp;   /* 0x0006d93c */
-extern short g_traffic_stack_ptr;   /* 0x0006d93e */
+extern short g_stack_ptr_traffic;   /* 0x0006d93e */
 extern short g_traffic_stack_x[31];   /* 0x0006d940 */
-extern short g_traffic_stack_y[31];   /* 0x0006d97e */
+extern short g_tra3_y[31];   /* 0x0006d97e */
 extern short g_last_drive_dir;   /* 0x0006d9bc */
-extern short g_traffic_dest_type;   /* 0x0006d9be */
-extern short g_river_start_x;   /* 0x0006d9c0 */
-extern short g_river_start_y;   /* 0x0006d9c2 */
+extern short g_tra2_type;   /* 0x0006d9be */
+extern short g_start_x_river;   /* 0x0006d9c0 */
+extern short g_riv2_y;   /* 0x0006d9c2 */
 extern short g_river_dir;   /* 0x0006d9c4 */
-extern short g_river_dir2;   /* 0x0006d9c6 */
+extern short g_dir2_river;   /* 0x0006d9c6 */
 extern BOOL g_eval_valid;   /* 0x0006d9d0 */
 extern byte g_pop_density[3000];   /* 0x0006d9e6 */
 extern byte power_stack_x[3000];   /* 0x0007176c */
-extern byte power_stack_y[3000];   /* 0x00072324 */
+extern byte stack_y_power[3000];   /* 0x00072324 */
 extern BOOL g_task_quit;   /* 0x00072ee0 */
-extern void * g_task_old_vbl;   /* 0x00072ee6 */
+extern void * g_old_vbl_task;   /* 0x00072ee6 */
 extern OBJECT * g_budget_tree;   /* 0x00072f0a */
-extern long g_total_funding_cost;   /* 0x00072f0e */
-extern BOOL g_map_view_box_shown;   /* 0x00072f12 */
+extern long g_funding_cost_total;   /* 0x00072f0e */
+extern BOOL g_map2_shown;   /* 0x00072f12 */
 extern long g_title_last_funds;   /* 0x00072f14 */
 extern TOOL_STRUCT tool_table[16];   /* 0x0005cfb2 - per-tool build descriptors */
 extern short g_tool_map_x;   /* 0x00072f28 */
-extern short g_tool_map_y;   /* 0x00072f2a */
-extern short g_tool_view_x;   /* 0x00072f2c */
-extern short g_tool_view_y;   /* 0x00072f2e */
+extern short g_map_y_tool;   /* 0x00072f2a */
+extern short g_too2_x;   /* 0x00072f2c */
+extern short g_too3_y;   /* 0x00072f2e */
 extern short g_ticker_len;   /* 0x00072f30 */
-extern char * g_ticker_text_ptr;   /* 0x00072f32 */
-extern MSG g_current_notice;   /* 0x00072f36 */
+extern char * g_text_ptr_ticker;   /* 0x00072f32 */
+extern MSG g_cur2_notice;   /* 0x00072f36 */
 extern MSG g_prev_notice_code;   /* 0x00072f38 */
 extern MSG g_cur_notice_code;   /* 0x00072f3a */
-extern long g_notice_time;   /* 0x00072f3c */
-extern short g_notice_queue_len;   /* 0x00072f68 */
+extern long g_time_notice;   /* 0x00072f3c */
+extern short g_queue_len_notice;   /* 0x00072f68 */
 extern short g_notice_x;   /* 0x00072f6a */
-extern short g_notice_y;   /* 0x00072f6c */
-extern short g_clip_xmin;   /* 0x00072f86 */
-extern short g_clip_ymin;   /* 0x00072f88 */
+extern short g_y_notice;   /* 0x00072f6c */
+extern short g_xmin_clip;   /* 0x00072f86 */
+extern short g_ymin_clip;   /* 0x00072f88 */
 extern short g_clip_xmax;   /* 0x00072f8a */
-extern short g_clip_ymax;   /* 0x00072f8c */
+extern short g_ymax_clip;   /* 0x00072f8c */
 extern byte * g_lzss_src;   /* 0x00072f8e */
-extern short g_lzss_avail;   /* 0x00072f92 */
-extern short g_lzss_state;   /* 0x00072f94 */
-extern short g_lzss_ring_pos;   /* 0x00072f96 */
-extern short g_lzss_flags;   /* 0x00072f98 */
+extern short g_avail_lzss;   /* 0x00072f92 */
+extern short g_state_lzss;   /* 0x00072f94 */
+extern short g_ring_pos_lzss;   /* 0x00072f96 */
+extern short g_flags_lzss;   /* 0x00072f98 */
 extern short g_buffile_handle;   /* 0x00072f9e */
-extern short g_sprite_dist;   /* 0x00072fa0 */
-extern short g_sprite_cycle;   /* 0x00072fa2 */
+extern short g_dist_sprite;   /* 0x00072fa0 */
+extern short g_cycle_sprite;   /* 0x00072fa2 */
 extern short g_plane_dest_x;   /* 0x00072fa4 */
-extern short g_plane_dest_y;   /* 0x00072fa6 */
-extern short g_heli_dest_x;   /* 0x00072fa8 */
-extern short g_heli_home_y;   /* 0x00072faa */
+extern short g_pla2_y;   /* 0x00072fa6 */
+extern short g_hel2_x;   /* 0x00072fa8 */
+extern short g_home_y_heli;   /* 0x00072faa */
 extern short g_heli_count;   /* 0x00072fac */
 extern TRAIN_DIR g_train_dir;   /* 0x00072fae */
 extern short g_monster_count;   /* 0x00072fb0 */
-extern short g_monster_dest_x;   /* 0x00072fb4 */
-extern short g_monster_dest_y;   /* 0x00072fb6 */
-extern short g_monster_home_x;   /* 0x00072fb8 */
-extern short g_monster_home_y;   /* 0x00072fba */
-extern BOOL  g_monster_home_flag;   /* 0x00072fbc */
-extern short g_heli_traffic_cooldown;   /* 0x00072fbe */
-extern short g_monster_sound_count;   /* 0x00072fc0 */
-extern short g_ship_sound_count;   /* 0x00072fc2 */
+extern short g_mon2_x;   /* 0x00072fb4 */
+extern short g_mon3_y;   /* 0x00072fb6 */
+extern short g_mon5_x;   /* 0x00072fb8 */
+extern short g_mon6_y;   /* 0x00072fba */
+extern BOOL  g_mon4_flag;   /* 0x00072fbc */
+extern short g_hel3_cooldown;   /* 0x00072fbe */
+extern short g_mon7_count;   /* 0x00072fc0 */
+extern short g_shi2_count;   /* 0x00072fc2 */
 extern short g_tornado_count;   /* 0x00072fc4 */
-extern SPRITE_DIR8 g_ship_avoid_dir;   /* 0x00072fc6 */
+extern SPRITE_DIR8 g_avoid_dir_ship;   /* 0x00072fc6 */
 extern short g_ship_count;   /* 0x00072fc8 */
-extern SPRITE_DIR8 g_ship_new_dir;   /* 0x00072fca */
+extern SPRITE_DIR8 g_new_dir_ship;   /* 0x00072fca */
 extern OBJECT * g_menu_tree;   /* 0x0007300c */
-extern char g_city_filename[82];   /* 0x00073010 */
-extern BOOL g_auto_budget;   /* 0x00073062 */
+extern char g_filename_city[82];   /* 0x00073010 */
+extern BOOL g_aut2_budget;   /* 0x00073062 */
 extern WINDOW g_window_table[4];   /* 0x00073064 */
 extern short gl_vdi_handle;   /* 0x000730e4 */
 extern short gl_apid;   /* 0x000730e6 */
@@ -241,7 +241,7 @@ extern short g_ev_clicks;   /* 0x000730fa */
 extern short g_ev_kstate;   /* 0x000730fc */
 extern short g_ev_mbutton;   /* 0x000730fe */
 extern short g_ev_mouse_x;   /* 0x00073100 */
-extern short g_ev_mouse_y;   /* 0x00073102 */
+extern short g_mouse_y_ev;   /* 0x00073102 */
 extern BOOL g_is_pal;   /* 0x00073104 */
 extern long g_vbl_ticks;   /* 0x00073106 */
 extern void * g_screen_base;   /* 0x0007310a */
@@ -250,8 +250,8 @@ extern short g_main_task_id;   /* 0x000734fa */
 extern short g_sim_task_id;   /* 0x000734fc */
 extern BOOL g_return_to_title;   /* 0x000734fe */
 extern char * g_key_caps_table;   /* 0x00073500 */
-extern void * protection_image_table[12];   /* 0x00073504 */
-extern char g_main_win_title[40];   /* 0x00073534 */
+extern void * image_table_protection[12];   /* 0x00073504 */
+extern char g_win_title_main[40];   /* 0x00073534 */
 extern char g_map_win_title[20];   /* 0x0007355c */
 extern char g_win2_title[20];   /* 0x00073570 */
 extern BOOL  g_census_changed;   /* 0x00073584 */
@@ -265,7 +265,7 @@ extern TILE_TYPE * map_col_ptrs[120];   /* 0x000735ac */
 extern short sim_x;   /* 0x0007378c */
 extern short sim_y;   /* 0x0007378e */
 extern TILE_TYPE g_cur_tile_raw;   /* 0x00073790 */
-extern byte * traffic_density_ptrs[60];   /* 0x00073792 */
+extern byte * densi_ptrs_tra[60];   /* 0x00073792 */
 extern short g_rate_of_growth[15][13];   /* 0x00073882 */
 extern short hist_res[240];   /* 0x00073a08 */
 extern short hist_com[240];   /* 0x00073be8 */
@@ -279,16 +279,16 @@ extern short g_ind_valve;   /* 0x0007454c */
 extern BOOL g_res_cap;   /* 0x0007454e */
 extern BOOL g_com_cap;   /* 0x00074550 */
 extern BOOL g_ind_cap;   /* 0x00074552 */
-extern SCENARIO_ID g_disaster_event;   /* 0x00074554 */
-extern SCENARIO_ID g_scenario_active;   /* 0x00074556 */
-extern short power_stack_num;   /* 0x00074558 */
+extern SCENARIO_ID g_event_disaster;   /* 0x00074554 */
+extern SCENARIO_ID g_sce2_active;   /* 0x00074556 */
+extern short stack_num_power;   /* 0x00074558 */
 extern CITY_MISC misc_state;   /* 0x0007455a */
 extern short res_pop;   /* 0x0007464a */
 extern short com_pop;   /* 0x0007464c */
 extern short ind_pop;   /* 0x0007464e */
 extern short g_landvalue_average;   /* 0x00074650 */
-extern short g_crime_average;   /* 0x00074652 */
-extern short g_pollution_average;   /* 0x00074654 */
+extern short g_average_crime;   /* 0x00074652 */
+extern short g_pol3_average;   /* 0x00074654 */
 extern GAME_LEVEL g_game_level;   /* 0x00074656 */
 extern short city_class;   /* 0x00074658 */
 extern short city_score;   /* 0x0007465a */
@@ -306,12 +306,12 @@ extern short g_rci_valves_changed;   /* 0x00074cb2 */
 extern short fire_count;   /* 0x00074cb4 */
 extern short road_total;   /* 0x00074cb6 */
 extern short rail_total;   /* 0x00074cb8 */
-extern short res_zone_count;   /* 0x00074cba */
+extern short zone_count_res;   /* 0x00074cba */
 extern short com_zone_count;   /* 0x00074cbc */
 extern short ind_zone_count;   /* 0x00074cbe */
 extern short church_count;   /* 0x00074cc0 */
 extern short hospital_count;   /* 0x00074cc2 */
-extern short police_station_count;   /* 0x00074cc4 */
+extern short station_count_police;   /* 0x00074cc4 */
 extern short fire_station_count;   /* 0x00074cc6 */
 extern short stadium_count;   /* 0x00074cc8 */
 extern short coal_plant_count;   /* 0x00074cca */
@@ -320,68 +320,68 @@ extern short seaport_count;   /* 0x00074cce */
 extern short airport_count;   /* 0x00074cd0 */
 extern short g_fire_map[15][13];   /* 0x00074cd2 */
 extern short g_police_map[15][13];   /* 0x00074e58 */
-extern short g_hist_res_10yr_max;   /* 0x00074fde */
-extern short g_hist_com_10yr_max;   /* 0x00074fe0 */
-extern short g_hist_ind_10yr_max;   /* 0x00074fe2 */
+extern short g_res_10yr_max_hist;   /* 0x00074fde */
+extern short g_com_10yr_max_hist;   /* 0x00074fe0 */
+extern short g_ind_10yr_max_hist;   /* 0x00074fe2 */
 extern short g_hist_10yr_max;   /* 0x00074fe4 */
 extern short g_cash_flow;   /* 0x00074fe6 */
-extern BOOL  g_census_changed_x74fe8;   /* 0x00074fe8 */
+extern BOOL  g_changed_x74fe8_census;   /* 0x00074fe8 */
 extern short g_need_church;   /* 0x00074fea */
-extern short g_need_hospital;   /* 0x00074fec */
+extern short g_hospital_need;   /* 0x00074fec */
 extern short g_res_hist_max_120yr;   /* 0x00074fee */
 extern short g_com_hist_max_120yr;   /* 0x00074ff0 */
 extern short g_ind_hist_max_120yr;   /* 0x00074ff2 */
-extern short g_hist_max_120yr;   /* 0x00074ff4 */
-extern long police_fund_cost;   /* 0x00074ff6 */
+extern short g_max_120yr_hist;   /* 0x00074ff4 */
+extern long fund_cost_police;   /* 0x00074ff6 */
 extern long fire_fund_cost;   /* 0x00074ffa */
 extern long road_fund_cost;   /* 0x00074ffe */
 extern long g_road_fund_spent;   /* 0x00075002 */
-extern long g_police_fund_spent;   /* 0x00075006 */
-extern long g_fire_fund_spent;   /* 0x0007500a */
-extern long g_total_zone_count;   /* 0x0007500e */
-extern long g_powered_zone_count;   /* 0x00075012 */
+extern long g_pol2_spent;   /* 0x00075006 */
+extern long g_fund_spent_fire;   /* 0x0007500a */
+extern long g_tot2_count;   /* 0x0007500e */
+extern long g_zone_count_powered;   /* 0x00075012 */
 extern TILE_TYPE cur_tile;   /* 0x00075016 */
-extern short g_sprite_frame[8];   /* 0x00075018 */
+extern short g_frame_sprite[8];   /* 0x00075018 */
 extern DISASTER_REQ disaster_request;   /* 0x0007502a */
 extern short g_quake_key_count;   /* 0x0007502c */
 extern short g_flood_timer;   /* 0x0007502e */
-extern BOOL g_disasters_disabled;   /* 0x00075030 */
-extern PROTECT_STATE protect_failed_flag;   /* 0x00075032 */
+extern BOOL g_disabled_disasters;   /* 0x00075030 */
+extern PROTECT_STATE failed_flag_protect;   /* 0x00075032 */
 extern BOOL  g_earthquake_shake;   /* 0x00075034 */
-extern short g_city_center_x;   /* 0x00075036 */
-extern short g_message_x;   /* 0x00075038 */
-extern short g_city_center_y;   /* 0x0007503a */
-extern short g_message_y;   /* 0x0007503c */
-extern short g_sprite_x[9];   /* 0x0007503e */
-extern short g_sprite_y[9];   /* 0x00075050 */
+extern short g_center_x_city;   /* 0x00075036 */
+extern short g_x_message;   /* 0x00075038 */
+extern short g_cit2_y;   /* 0x0007503a */
+extern short g_y_message;   /* 0x0007503c */
+extern short g_x_sprite[9];   /* 0x0007503e */
+extern short g_y_sprite[9];   /* 0x00075050 */
 extern short g_chopper_dest_x;   /* 0x00075062 */
-extern short g_chopper_dest_y;   /* 0x00075064 */
+extern short g_dest_y_chopper;   /* 0x00075064 */
 extern short g_gen_x;   /* 0x00075066 */
 extern short g_gen_y;   /* 0x00075068 */
-extern BOOL g_city_dirty;   /* 0x0007506a */
+extern BOOL g_dirty_city;   /* 0x0007506a */
 extern MSG g_message;   /* 0x0007506e */
 extern byte * pop_density_ptrs[60];   /* 0x00075070 */
 extern byte * pollution_ptrs[60];   /* 0x00075160 */
 extern byte * land_value_ptrs[60];   /* 0x00075250 */
 extern byte * crime_ptrs[60];   /* 0x00075340 */
 extern byte * g_terrain_ptrs[30];   /* 0x00075430 */
-extern short g_police_map_view[15][13];   /* 0x000754a8 */
-extern short g_fire_map_view[15][13];   /* 0x0007562e */
+extern short g_map_view_police[15][13];   /* 0x000754a8 */
+extern short g_fir2_view[15][13];   /* 0x0007562e */
 extern short g_com_rate_map[15][13];   /* 0x000757b4 */
-extern short traffic_average;   /* 0x0007593c */
-extern short city_score_delta;   /* 0x0007593e */
+extern short average_traffic;   /* 0x0007593c */
+extern short score_delta_city;   /* 0x0007593e */
 extern short votes_yes;   /* 0x00075942 */
 extern short votes_no;   /* 0x00075944 */
-extern short g_problem_table[10];   /* 0x00075946 */
-extern short g_problem_votes[10];   /* 0x0007595a */
+extern short g_table_problem[10];   /* 0x00075946 */
+extern short g_votes_problem[10];   /* 0x0007595a */
 extern short g_problem_order[4];   /* 0x0007596e */
 extern long city_pop;   /* 0x00075976 */
-extern long city_pop_delta;   /* 0x0007597a */
+extern long pop_delta_city;   /* 0x0007597a */
 extern long city_assessed_value;   /* 0x0007597e */
 extern short g_center_x;   /* 0x00075984 */
-extern short g_center_y;   /* 0x00075986 */
-extern long g_pollution_max_loc;   /* 0x00075988 */
-extern byte * map_tem2_ptrs[60];   /* 0x0007598c */
+extern short g_y_center;   /* 0x00075986 */
+extern long g_max_loc_pollution;   /* 0x00075988 */
+extern byte * tem2_ptrs_map[60];   /* 0x0007598c */
 extern byte * map_tem_ptrs[60];   /* 0x00075a7c */
 extern byte * terrain_mem_ptrs[30];   /* 0x00075b6c */
 extern CITY_HEADER cityfile_buf;   /* 0x00075be4 */
@@ -408,13 +408,13 @@ extern BOOL g_opt_bg_window_update;   /* 0x000824d6 */
 extern ushort g_map_offscreen[9728];   /* 0x000824d8 */
 extern ushort map_view_pixels[9728];   /* 0x000824d8 */
 extern BOOL g_view_box_drawn;   /* 0x000870da */
-extern char g_message_ticker_text[50];   /* 0x000870dc */
+extern char g_mes2_text[50];   /* 0x000870dc */
 extern GRECT g_win0_clip_rect;   /* 0x0008710e */
-extern GRECT g_view_box_rect;   /* 0x00087116 */
+extern GRECT g_vie2_rect;   /* 0x00087116 */
 extern GRECT g_win1_clip_rect;   /* 0x0008711e */
-extern GRECT g_win2_clip_rect;   /* 0x00087126 */
-extern BOOL g_cursor_box_drawn;   /* 0x0008712e */
-extern GRECT g_cursor_box_rect;   /* 0x00087130 */
+extern GRECT g_clip_rect_win2;   /* 0x00087126 */
+extern BOOL g_box_drawn_cursor;   /* 0x0008712e */
+extern GRECT g_box_rect_cursor;   /* 0x00087130 */
 extern MINIMAP_ROW g_minimap_bitmap[100];   /* 0x00087138 */
 extern byte g_graph_bitmap[5120];   /* 0x00088c38 */
 
@@ -432,22 +432,22 @@ void obj_set_state();   /* 0x303c6 */
 void obj_clr_state();   /* 0x303e4 */
 void obj_select();   /* 0x30404 */
 void obj_deselect();   /* 0x3041c */
-BOOL obj_is_selected();   /* 0x30434 */
+BOOL is_selected_obj();   /* 0x30434 */
 short obj_is_enabled();   /* 0x3045a */
 void obj_calc_offset();   /* 0x30480 */
 void obj_draw1();   /* 0x304d2 */
 void obj_toggle_redraw();   /* 0x30506 */
 void obj_check_selected();   /* 0x30532 */
-void obj_check_deselected();   /* 0x3055c */
+void check_deselected_obj();   /* 0x3055c */
 short obj_get_next();   /* 0x30586 */
 void menu_enable_item();   /* 0x305d6 */
 void menu_disable_item();   /* 0x305f2 */
-void obj_draw_tree();   /* 0x3060e */
+void draw_tree_obj();   /* 0x3060e */
 short run_centered_dialog();   /* 0x3068a */
 void xywh_to_corners();   /* 0x3078e */
 void set_clip();   /* 0x307be */
-char * get_rsc_string();   /* 0x307e6 */
-void * obj_get_spec();   /* 0x30806 */
+char * rsc_string_get();   /* 0x307e6 */
+void * get_spec_obj();   /* 0x30806 */
 OBJECT * get_tree();   /* 0x30828 */
 void * get_rsc_image();   /* 0x30844 */
 void draw_window_object();   /* 0x30864 */
@@ -462,7 +462,7 @@ void delete_window();   /* 0x30be6 */
 void open_window();   /* 0x30c2e */
 void close_window();   /* 0x30ca4 */
 void redraw_window();   /* 0x30d0a */
-void redraw_all_windows();   /* 0x30dde */
+void all_windows_redraw();   /* 0x30dde */
 short ud_draw_image();   /* 0x30e2a */
 short dos_open();   /* 0x311bc */
 short dos_create();   /* 0x311f4 */
@@ -473,9 +473,9 @@ void build_fsel_path();   /* 0x31426 */
 void get_cwd();   /* 0x31458 */
 short obj_is_visible();   /* 0x314a0 */
 void find_selected_radio();   /* 0x314e6 */
-short handle_dialog_key();   /* 0x31546 */
+short dialo_key_han();   /* 0x31546 */
 BOOL wait_event();   /* 0x315fa */
-BOOL handle_form_object();   /* 0x316b8 */
+BOOL form_object_handle();   /* 0x316b8 */
 short run_window_dialog();   /* 0x31764 */
 short sprite_rand();   /* 0x31974 */
 short mapgen_rand();   /* 0x3197e */
@@ -514,14 +514,14 @@ void init_power_scan();   /* 0x32bf0 */
 void decay_traffic();   /* 0x32c50 */
 void decay_rate_of_growth();   /* 0x32cac */
 void sim_init_newcity();   /* 0x32d22 */
-void sim_init_loadcity();   /* 0x32e1c */
+void init_loadcity_sim();   /* 0x32e1c */
 void init_funding_levels();   /* 0x32fb0 */
 void init_scenario();   /* 0x32ffa */
 void pack_misc_state();   /* 0x33064 */
 void sim_frame();   /* 0x33106 */
 void sim_reset_counters();   /* 0x339b4 */
-void update_history_10yr();   /* 0x33a72 */
-void update_history_120yr();   /* 0x33d38 */
+void history_10yr_update();   /* 0x33a72 */
+void histo_120yr_upd();   /* 0x33d38 */
 ulong collect_tax();   /* 0x33f00 */
 void map_scan();   /* 0x341ac */
 void do_rail();   /* 0x342e4 */
@@ -538,7 +538,7 @@ BOOL is_vulnerable_tile();   /* 0x349c4 */
 void make_flood();   /* 0x349fe */
 void do_flood();   /* 0x34b30 */
 short make_traffic();   /* 0x34c3a */
-void traffic_scan();   /* 0x34c9c */
+void scan_traffic();   /* 0x34c9c */
 void push_pos();   /* 0x34d7a */
 void pull_pos();   /* 0x34dae */
 short find_perimeter_road();   /* 0x34de2 */
@@ -547,14 +547,14 @@ short try_go();   /* 0x34eca */
 TILE_TYPE get_from_map();   /* 0x34f48 */
 short drive_done();   /* 0x35052 */
 short road_test();   /* 0x350a0 */
-void generate_terrain();   /* 0x350da */
+void terra_gen();   /* 0x350da */
 void make_island();   /* 0x35122 */
 void make_lakes();   /* 0x3521e */
 void set_river_start();   /* 0x352ce */
 void do_trees();   /* 0x3530e */
 void tree_splash();   /* 0x3535c */
-void smooth_river();   /* 0x35406 */
-void smooth_trees();   /* 0x354e8 */
+void river_smooth();   /* 0x35406 */
+void trees_smooth();   /* 0x354e8 */
 void do_rivers();   /* 0x355e0 */
 void do_big_river();   /* 0x3565a */
 void do_small_river();   /* 0x356d8 */
@@ -570,31 +570,31 @@ void announce_city_growth();   /* 0x36054 */
 void check_scenario_result();   /* 0x36140 */
 short send_message();   /* 0x3625c */
 void set_message();   /* 0x3627a */
-void send_message_once();   /* 0x3628a */
-void send_message_at();   /* 0x362ae */
+void messa_once_sen();   /* 0x3628a */
+void messa_at_sen();   /* 0x362ae */
 void city_evaluation();   /* 0x362d4 */
 void eval_init();   /* 0x36314 */
-void calc_city_value();   /* 0x36378 */
+void city_value_calc();   /* 0x36378 */
 void calc_city_pop();   /* 0x3641c */
 void eval_problems();   /* 0x364d4 */
 void vote_problems();   /* 0x365e4 */
 ulong calc_traffic_average();   /* 0x3664a */
 int calc_unemployment();   /* 0x366d2 */
 int get_fire_rate();   /* 0x3675e */
-void calc_city_score();   /* 0x36788 */
+void calc_2_score();   /* 0x36788 */
 void eval_vote();   /* 0x36b20 */
-void smooth_police_effect();   /* 0x36b62 */
+void police_effect_smooth();   /* 0x36b62 */
 void growth_rate_scan();   /* 0x36b92 */
-int get_tile_population();   /* 0x36cea */
-void pollution_landvalue_scan();   /* 0x36d44 */
-short get_tile_pollution();   /* 0x37006 */
+int get_t2_population();   /* 0x36cea */
+void landvalue_scan_pollution();   /* 0x36d44 */
+short tile_pollution_get();   /* 0x37006 */
 int dist_to_center();   /* 0x3706e */
 void crime_scan();   /* 0x370dc */
-void smooth_pollution_map();   /* 0x371e4 */
+void pollution_map_smooth();   /* 0x371e4 */
 void smooth_map();   /* 0x372c8 */
-void smooth_map2();   /* 0x373a8 */
-void smooth_coverage_map();   /* 0x37488 */
-void smooth_police_map();   /* 0x37574 */
+void map2_smooth();   /* 0x373a8 */
+void coverage_map_smooth();   /* 0x37488 */
+void polic_map_smo();   /* 0x37574 */
 void calc_com_rate();   /* 0x37660 */
 void init_map_pointers();   /* 0x376f6 */
 void process_map_tile();   /* 0x3783e */
@@ -602,7 +602,7 @@ void do_service_zone();   /* 0x378b0 */
 void draw_ind_smoke();   /* 0x37954 */
 void do_industrial();   /* 0x37bac */
 void do_commercial();   /* 0x37cae */
-void do_road_tile();   /* 0x37db0 */
+void road_tile_do();   /* 0x37db0 */
 void set_road_traffic_tile();   /* 0x37ef8 */
 short eval_land_value();   /* 0x37f2c - land-value class 0..3 */
 void grow_residential();   /* 0x37fa2 */
@@ -613,48 +613,48 @@ void build_zone();   /* 0x3811a */
 void do_com_out();   /* 0x382fa */
 void do_ind_out();   /* 0x3833e */
 short res_tile_density();   /* 0x38382 */
-short com_pop_level();   /* 0x383a2 */
-short ind_pop_level();   /* 0x383ce */
+short pop_level_com();   /* 0x383a2 */
+short ind_p2_level();   /* 0x383ce */
 void eval_lot();   /* 0x383f6 */
 void res_plop();   /* 0x384e2 */
 void com_plop();   /* 0x38504 */
 void ind_plop();   /* 0x38526 */
-short eval_lot_tile();   /* 0x38548 */
+short lot_tile_eval();   /* 0x38548 */
 short drop_service_effect();   /* 0x3860a */
 short eval_residential();   /* 0x38722 */
 short eval_commercial();   /* 0x387a8 */
-short eval_industrial();   /* 0x387e0 */
+short industrial_eval();   /* 0x387e0 */
 int res_zone_pop();   /* 0x387f6 */
 BOOL is_residential_tile();   /* 0x38866 */
 BOOL is_commercial_tile();   /* 0x38884 */
 BOOL is_industrial_tile();   /* 0x388a2 */
-short update_tile_power();   /* 0x388c0 */
-void pop_density_scan();   /* 0x38910 */
-void push_power_stack();   /* 0x38afc */
+short updat6_power();   /* 0x388c0 */
+void density_scan_pop();   /* 0x38910 */
+void power_stack_push();   /* 0x38afc */
 void set_power_bit();   /* 0x38b30 */
 short check_power();   /* 0x38b5c */
 short get_power_bit();   /* 0x38baa */
-void do_road();   /* 0x38be2 */
+void road_do();   /* 0x38be2 */
 short do_bridge();   /* 0x38d30 */
-int dist_to_sprite();   /* 0x390c0 */
+int to_sprite_dist();   /* 0x390c0 */
 void do_fire();   /* 0x3910e */
 void fire_zone();   /* 0x39264 */
 void do_special_zone();   /* 0x39308 */
 void draw_stadium_tiles();   /* 0x396b0 */
 void gen_airport_sprites();   /* 0x39740 */
-void draw_special_anim_tiles();   /* 0x3978c */
+void special_anim_tiles_draw();   /* 0x3978c */
 void do_meltdown();   /* 0x39802 */
 void draw_zone_area();   /* 0x3993a */
-short sim_request_loadcity();   /* 0x399ba */
-short sim_request_newcity();   /* 0x399dc */
+short request_loadcity_sim();   /* 0x399ba */
+short reque_newci_sim();   /* 0x399dc */
 short sim_request_pause();   /* 0x399fe */
-void task_sched_timer();   /* 0x39a3c */
+void sched_timer_task();   /* 0x39a3c */
 short task_create();   /* 0x39a74 */
 short task_current_task_index();   /* 0x39b1a */
 TASK * task_park();   /* 0x39b3e */
 TASK * task_activate();   /* 0x39bac */
 void task_vbl_tick();   /* 0x39be8 */
-void * task_vbl_install();   /* 0x39c14 */
+void * vbl_install_task();   /* 0x39c14 */
 void task_scheduler();   /* 0x39da2 */
 void task_init();   /* 0x39df2 */
 void task_shutdown();   /* 0x39e72 */
@@ -672,12 +672,12 @@ void * task_get_stack_ptr();   /* 0x39ed4 */
 void init_rci_demand();   /* 0x39ee4 */
 void calc_demand_fraction();   /* 0x39f0c */
 void calc_rci_percent();   /* 0x39f5a */
-void calc_rci_bar_fractions();   /* 0x39faa */
-void update_budget_row();   /* 0x39fe2 */
+void rci_bar_fractions_calc();   /* 0x39faa */
+void budget_row_update();   /* 0x39fe2 */
 void draw_budget_balance();   /* 0x3a084 */
 void setup_budget_dialog();   /* 0x3a11c */
 void calc_budget_funding();   /* 0x3a27a */
-void wait_event2();   /* 0x3a582 */
+void event2_wait();   /* 0x3a582 */
 void new_city_dialog();   /* 0x3a7c4 */
 void start_new_city();   /* 0x3a8c4 */
 void load_misc_state();   /* 0x3a99e */
@@ -690,42 +690,42 @@ long atol();   /* 0x3afe0 */
 short strnicmp();   /* 0x3b04e */
 void copy_protection_check_task();   /* 0x3b098 */
 void protection_answer();   /* 0x3b32a */
-void handle_menu_select();   /* 0x3b3d0 */
+void menu_select_handle();   /* 0x3b3d0 */
 void menu_check_item();   /* 0x3b7d8 */
 void animate_tiles();   /* 0x3b86a */
 void draw_map_tile();   /* 0x3b8d0 */
-void update_main_win_title();   /* 0x3b9b2 */
+void updat4_title();   /* 0x3b9b2 */
 void reset_main_window();   /* 0x3bafa */
 void zoom_window();   /* 0x3bb2e */
-void update_map_sliders();   /* 0x3bc22 */
-void handle_map_scroll_message();   /* 0x3be1c */
+void map_sliders_update();   /* 0x3bc22 */
+void map_scroll_message_handle();   /* 0x3be1c */
 void handle_edit_key();   /* 0x3bfd2 */
 void draw_rci_graph();   /* 0x3c188 */
 void tick_status_messages();   /* 0x3c2da */
-void update_tool_affordability();   /* 0x3c308 */
+void tool_affordability_update();   /* 0x3c308 */
 short ask_power_plant_type();   /* 0x3c3aa */
 void refresh_window();   /* 0x3c4ac */
 void edit_window_loop();   /* 0x3c534 */
-void refresh_window2_task();   /* 0x3c81a */
+void window2_task_refresh();   /* 0x3c81a */
 void blink_map_cursor();   /* 0x3ca00 */
 void do_pending_budget();   /* 0x3cada */
 BOOL menu_title_normal();   /* 0x3cb06 */
-BOOL handle_win_message();   /* 0x3cda0 */
+BOOL win_message_handle();   /* 0x3cda0 */
 void win_event_loop();   /* 0x3ce62 */
 void run_evaluation_dialog();   /* 0x3cf72 */
 void format_dollars();   /* 0x3d286 */
-void format_money_commas();   /* 0x3d2c6 */
-char * format_int_rjust();   /* 0x3d372 */
+void money_commas_format();   /* 0x3d2c6 */
+char * int_rjust_format();   /* 0x3d372 */
 short abs();   /* 0x3d3e4 */
 BOOL is_auto_bulldozable();   /* 0x3d3fe */
-/* do_tool(pos): applies the current build tool (g_current_tool) at a map position. Reads the 16-byte tool descriptor at tool_table (0x5cfb0)[tool] = {cost, tile id, footprint size @+3, flags @+4, ...}, checks funds (tool_cost_table[tool]) and terrain, auto-bulldozes if needed, stamps the tile(s), and charges the cost. Returns a placement result code. Central handler for all palette + keyboard build actions. */
+/* do_tool(pos): applies the current build tool (g_tool) at a map position. Reads the 16-byte tool descriptor at tool_table (0x5cfb0)[tool] = {cost, tile id, footprint size @+3, flags @+4, ...}, checks funds (tool_cost_table[tool]) and terrain, auto-bulldozes if needed, stamps the tile(s), and charges the cost. Returns a placement result code. Central handler for all palette + keyboard build actions. */
 MSG do_tool();   /* 0x3d438 */
 void dialog_interact();   /* 0x3d7a6 */
-void connect_zone_borders();   /* 0x3da40 */
+void zone_borders_connect();   /* 0x3da40 */
 short do_bulldoze();   /* 0x3db5c */
 void put_rubble();   /* 0x3dc90 */
 short get_zone_size();   /* 0x3dd1c */
-short get_zone_origin_offset();   /* 0x3dd72 */
+short zone_origin_offset_get();   /* 0x3dd72 */
 void funds_check_afford();   /* 0x3dea8 */
 void funds_deduct();   /* 0x3deb4 */
 short connect_tile();   /* 0x3deba */
@@ -743,24 +743,24 @@ void draw_map_view_box();   /* 0x3e5e2 */
 void erase_map_view_box();   /* 0x3e664 */
 void draw_editor_cursor_box();   /* 0x3e68e - pt = {x,y} in tiles */
 void erase_editor_cursor_box();   /* 0x3e70e */
-BOOL clip_rect_to_bounds();   /* 0x3e736 */
+BOOL rect_to_bounds_clip();   /* 0x3e736 */
 void draw_graph();   /* 0x3e79a */
 void show_notice();   /* 0x3e930 */
 void flush_pending_message();   /* 0x3e98c */
-void send_messages();   /* 0x3e9c6 */
+void messa_sen();   /* 0x3e9c6 */
 void clear_messages();   /* 0x3ec9a */
 void restore_message();   /* 0x3ed04 */
-void refresh_notice_window();   /* 0x3ed1e */
+void notice_window_refresh();   /* 0x3ed1e */
 void bring_win_to_top();   /* 0x3ed44 */
 void recenter_map_view();   /* 0x3ef84 */
 void set_map_view_pos();   /* 0x3efd0 */
 BOOL timer_expired();   /* 0x3f016 */
 void run_zone_query_dialog();   /* 0x3f044 */
 QUERY_LEVEL map_overlay_level();   /* 0x3f21e */
-void refresh_map_window();   /* 0x3f36c */
-void update_map_win_title();   /* 0x3f38c */
+void map_window_refresh();   /* 0x3f36c */
+void updat5_title();   /* 0x3f38c */
 short setup_map_legends();   /* 0x3f40e */
-void handle_map_overview_click();   /* 0x3f706 */
+void handl2_click();   /* 0x3f706 */
 void maps_window_loop();   /* 0x3f7a6 */
 void draw_minimap_base();   /* 0x3f94c */
 void draw_minimap_transport();   /* 0x3fa12 */
@@ -768,9 +768,9 @@ void draw_minimap_power();   /* 0x3fb12 */
 void draw_minimap_overlay();   /* 0x3fc14 */
 void draw_minimap_coverage();   /* 0x3fca2 */
 void draw_map_icon8();   /* 0x3fd12 */
-void refresh_graph_window();   /* 0x3fd76 */
-void update_graph_win_title();   /* 0x3fd82 */
-void update_graph_window();   /* 0x3fdfe */
+void graph_window_refresh();   /* 0x3fd76 */
+void updat2_title();   /* 0x3fd82 */
+void updat3_window();   /* 0x3fdfe */
 void draw_history_graph();   /* 0x3fe34 */
 void graphs_window_loop();   /* 0x401d4 */
 void clear_graph_bitmap();   /* 0x40358 */
@@ -779,11 +779,11 @@ void set_line_draw_mode();   /* 0x40390 */
 void draw_line();   /* 0x403d6 */
 void clip_draw_line();   /* 0x40512 */
 void set_graph_clip_rect();   /* 0x40650 */
-void lzss_decompress_init();   /* 0x40662 */
+void decompress_init_lzss();   /* 0x40662 */
 long lzss_decompress();   /* 0x406a2 */
 short buffile_open();   /* 0x407c6 */
-long buffile_read();   /* 0x407f4 */
-void buffile_close();   /* 0x4085c */
+long read_buffile();   /* 0x407f4 */
+void close_buffile();   /* 0x4085c */
 void move_objects();   /* 0x4086c */
 void do_ship_sprite();   /* 0x408da */
 BOOL ship_can_turn();   /* 0x40b2e */
@@ -792,28 +792,28 @@ uint do_train_sprite();   /* 0x40e52 */
 void do_tornado_sprite();   /* 0x40fd4 */
 BOOL is_sprite_off_map();   /* 0x410f0 */
 void do_explosion();   /* 0x41128 */
-void update_helicopter();   /* 0x41210 */
+void helic_upd();   /* 0x41210 */
 void update_airplane();   /* 0x4134e */
 SPRITE_DIR8 get_sprite_dir();   /* 0x41452 */
 void do_sprite_crash();   /* 0x414e6 */
-int get_sprite_dist();   /* 0x415d0 */
-BOOL check_sprite_collision();   /* 0x41620 */
+int sprit_dist_get();   /* 0x415d0 */
+BOOL sprit_colli_che();   /* 0x41620 */
 SPRITE_DIR8 turn_toward_dir();   /* 0x416a0 */
 void destroy_tile_at();   /* 0x416f8 */
 BOOL is_transit_tile();   /* 0x417b6 */
-void make_explosion_at();   /* 0x417ec */
+void explosion_at_make();   /* 0x417ec */
 BOOL is_rail_tile();   /* 0x41886 */
 TILE_TYPE get_tile_at_pixel();   /* 0x418b8 */
 void generate_train();   /* 0x41906 */
 void make_tornado();   /* 0x4194c */
-void generate_helicopter();   /* 0x419b6 */
-void generate_airplane();   /* 0x41a38 */
+void helicopter_generate();   /* 0x419b6 */
+void airplane_generate();   /* 0x41a38 */
 void spawn_monster();   /* 0x41ac2 */
 void make_air_crash();   /* 0x41bcc */
 void spawn_ship();   /* 0x41c30 */
-void spawn_sprite();   /* 0x41d34 */
+void sprit_spa();   /* 0x41d34 */
 void draw_all_sprites();   /* 0x41d7a */
-void draw_sprite_map_markers();   /* 0x41e80 */
+void sprit_map_marke_dra();   /* 0x41e80 */
 void random_init();   /* 0x41fd6 */
 void send_disaster_message();   /* 0x42004 */
 void set_disaster_message();   /* 0x42048 */

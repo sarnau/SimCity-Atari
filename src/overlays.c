@@ -5,14 +5,14 @@
  * a void, no-parameter function (their only locals are register variables, so they open with
  * movem).  They build/smooth the reduced overlay maps.  Sozobon C: int = 16-bit.
  *
- * (The other box-smoothers - smooth_map / smooth_map2 / smooth_coverage_map - and the crime
+ * (The other box-smoothers - smooth_map / map2_smooth / coverage_map_smooth - and the crime
  * box-smoother helpers remain in asm; see recon/gen_asm.py.)
  */
 #include "../include/simcity.h"
 
 /* Box-smooth the 15x13 police-coverage map in place: each cell becomes (self + neighbour
    average/4) / 2, computed into the city-file scratch buffer and copied back. */
-void smooth_police_map()
+void polic_map_smo()
 {
     short *dst = (short *)&cityfile_buf;
     int x, y;
@@ -33,7 +33,7 @@ void smooth_police_map()
 
 /* Box-smooth the 30x25 terrain/pollution scratch map: each cell becomes (self + neighbour
    average/4) / 2, reading terrain_mem_ptrs and writing g_terrain_ptrs. */
-void smooth_pollution_map()
+void pollution_map_smooth()
 {
     byte *src = terrain_mem_ptrs[0];
     byte *dst = g_terrain_ptrs[0];
@@ -64,9 +64,9 @@ void crime_scan()
     long sum = 0;
     int  count = 0, x, y;
 
-    smooth_police_map();
-    smooth_police_map();
-    smooth_police_map();
+    polic_map_smo();
+    polic_map_smo();
+    polic_map_smo();
 
     for (x = 0; x < 60; x++) {
         if ((x & 0x1f) == 0x1f) task_yield(0);
@@ -85,9 +85,9 @@ void crime_scan()
             }
         }
     }
-    g_crime_average = count ? (short)(sum / count) : 0;
+    g_average_crime = count ? (short)(sum / count) : 0;
     task_yield(0);
-    memcpy((char *)g_police_map_view, (char *)g_police_map, 0x186);
+    memcpy((char *)g_map_view_police, (char *)g_police_map, 0x186);
     g_new_map_flags[6] = 1;                           /* crime + police minimaps dirty */
     g_new_map_flags[8] = 1;
 }
@@ -97,7 +97,7 @@ void crime_scan()
 void smooth_map()
 {
     byte *src = map_tem_ptrs[0];
-    byte *dst = map_tem2_ptrs[0];
+    byte *dst = tem2_ptrs_map[0];
     int x, y;
 
     for (x = 0; x < 60; x++) {
@@ -114,8 +114,8 @@ void smooth_map()
 }
 
 /* Box-smooth the 15x13 fire-coverage map in place: each cell becomes (self + neighbour
-   average/4) / 2, via the city-file scratch buffer.  (Same kernel as smooth_police_map.) */
-void smooth_coverage_map()
+   average/4) / 2, via the city-file scratch buffer.  (Same kernel as polic_map_smo.) */
+void coverage_map_smooth()
 {
     short *dst = (short *)&cityfile_buf;
     int x, y;
@@ -135,20 +135,20 @@ void smooth_coverage_map()
 }
 
 /* The reverse leg of the smooth_map ping-pong: box-smooth map_tem2 back into map_tem. */
-void smooth_map2()
+void map2_smooth()
 {
     byte *dst = map_tem_ptrs[0];
-    byte *src = map_tem2_ptrs[0];
+    byte *src = tem2_ptrs_map[0];
     int x, y;
 
     for (x = 0; x < 60; x++) {
         if ((x & 0x1f) == 0x1f) task_yield(0);
         for (y = 0; y < 50; y++, dst++, src++) {
             uint sum = 0;
-            if (x > 0)  sum += map_tem2_ptrs[x - 1][y];
-            if (x < 59) sum += map_tem2_ptrs[x + 1][y];
-            if (y > 0)  sum += map_tem2_ptrs[x][y - 1];
-            if (y < 49) sum += map_tem2_ptrs[x][y + 1];
+            if (x > 0)  sum += tem2_ptrs_map[x - 1][y];
+            if (x < 59) sum += tem2_ptrs_map[x + 1][y];
+            if (y > 0)  sum += tem2_ptrs_map[x][y - 1];
+            if (y < 49) sum += tem2_ptrs_map[x][y + 1];
             *dst = (byte)((sum + *src) >> 2);
         }
     }
@@ -164,7 +164,7 @@ void calc_com_rate()
     for (x = 0; x < 15; x++) {
         if ((x & 7) == 7) task_yield(0);
         for (y = 0; y < 13; y++) {
-            int dist = g_city_center_x - x;
+            int dist = g_center_x_city - x;
             int rate;
 
             if (dist < 0) dist = -dist;
@@ -177,13 +177,13 @@ void calc_com_rate()
     }
 }
 
-/* Spread the fire coverage (smooth_coverage_map x3) into the fire-map view for the minimap.
+/* Spread the fire coverage (coverage_map_smooth x3) into the fire-map view for the minimap.
    (Named "police" but operates on the fire map - historical.) */
-void smooth_police_effect()
+void police_effect_smooth()
 {
-    smooth_coverage_map();
-    smooth_coverage_map();
-    smooth_coverage_map();
-    memcpy((char *)g_fire_map_view, (char *)g_fire_map, 0x186);
+    coverage_map_smooth();
+    coverage_map_smooth();
+    coverage_map_smooth();
+    memcpy((char *)g_fir2_view, (char *)g_fire_map, 0x186);
     g_new_map_flags[9] = 1;
 }

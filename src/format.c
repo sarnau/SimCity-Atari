@@ -11,7 +11,7 @@
 
 /* Format `amount` into `buf` with thousands commas (and, when abbreviate is set, an "M"
    suffix for millions); negatives get a leading '-'. */
-void format_money_commas(buf, amount, width, abbreviate)
+void money_commas_format(buf, amount, width, abbreviate)
 char *buf;
 long amount;
 int width;
@@ -64,12 +64,12 @@ short flags;
         width--;
     }
     *p = '$';
-    format_money_commas(p + 1, value, width - 1, flags);
+    money_commas_format(p + 1, value, width - 1, flags);
 }
 
 /* Format `value` as a plain base-10 number in a `width` field (leading '-' for
    negatives), compacted left.  Returns 0 (the exhausted value). */
-char *format_int_rjust(dest, value, width)
+char *int_rjust_format(dest, value, width)
 char *dest;
 long value;
 short width;

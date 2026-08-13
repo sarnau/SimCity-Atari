@@ -26,7 +26,7 @@ TILE_TYPE tile;
 }
 
 /* Population level (0..5) of a commercial tile by building size. */
-short com_pop_level(tile)
+short pop_level_com(tile)
 TILE_TYPE tile;
 {
     if (tile == COMCLR) return 0;             /* empty commercial zone */
@@ -34,7 +34,7 @@ TILE_TYPE tile;
 }
 
 /* Population level (0..4) of an industrial tile by building size. */
-short ind_pop_level(tile)
+short ind_p2_level(tile)
 TILE_TYPE tile;
 {
     if (tile == INDCLR) return 0;             /* empty industrial zone */
@@ -46,15 +46,15 @@ TILE_TYPE tile;
 
 /* ----------------------------------------------------------------- zone handlers */
 
-/* Residential zone (DoResidential; the misnamed do_road_tile - roads are handled by
-   do_road in map_scan).  Adds population, sends residents commuting, grows/shrinks. */
-void do_road_tile(powered)
+/* Residential zone (DoResidential; the misnamed road_tile_do - roads are handled by
+   road_do in map_scan).  Adds population, sends residents commuting, grows/shrinks. */
+void road_tile_do(powered)
 int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
     int pop, score;
     short traffic;
 
-    res_zone_count++;
+    zone_count_res++;
     pop = (cur_tile == FREEZ) ? res_zone_pop()          /* empty zone: houses nearby */
                               : res_tile_density(cur_tile);
     res_pop += pop;
@@ -84,7 +84,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 void do_commercial(powered)
 int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
-    short value = com_pop_level(cur_tile);
+    short value = pop_level_com(cur_tile);
     short traffic;
     int score;
 
@@ -119,7 +119,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 
     ind_zone_count++;
     draw_ind_smoke(powered);
-    value = ind_pop_level(cur_tile);
+    value = ind_p2_level(cur_tile);
     ind_pop += value;
 
     traffic = (sim_rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
@@ -129,7 +129,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     }
     if ((sim_rand_mix() & 7) != 0) return;
 
-    score = g_ind_valve + eval_industrial(traffic);
+    score = g_ind_valve + industrial_eval(traffic);
     if (powered == 0) score = -500;
 
     if (score > -350 && sim_rand_mix() < score - 26380) {          /* grow */

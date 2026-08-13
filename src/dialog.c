@@ -62,7 +62,7 @@ short start_obj;
                         1, rect.g_x, rect.g_y, rect.g_w, rect.g_h,   /* M1: leaving `rect` */
                         0, 0, 0, 0, 0,
                         msg, 0, 0,
-                        &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                        &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
                         &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg);
         if (ev & MU_M1) {                            /* pointer left the button: cancel */
             obj_toggle_redraw(form, start_obj);      /* pop it back up */
@@ -76,7 +76,7 @@ short start_obj;
 
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
-BOOL handle_form_object(tree, obj)
+BOOL form_object_handle(tree, obj)
 OBJECT *tree;
 int *obj;
 {
@@ -107,7 +107,7 @@ int *obj;
 
 /* Handle a keypress in a dialog: Enter triggers the default button; '0'..'3' pick a speed
    in the speed dialog.  Returns 1 (with the object in *out_obj) if the key was consumed. */
-short handle_dialog_key(tree, out_obj)
+short dialo_key_han(tree, out_obj)
 OBJECT *tree;
 short *out_obj;
 {
@@ -117,7 +117,7 @@ short *out_obj;
 
     if (key == 0xd) {                                    /* Enter -> the DEFAULT object */
         g_default_dialog_obj = -1;
-        obj_draw_tree(tree, 0, -1, obj_is_visible);      /* locates the default object */
+        draw_tree_obj(tree, 0, -1, obj_is_visible);      /* locates the default object */
         if (g_default_dialog_obj != -1) {
             obj_check_selected(tree, g_default_dialog_obj);
             *out_obj = g_default_dialog_obj;
@@ -135,7 +135,7 @@ short *out_obj;
 /* Drive a modal dialog in the shared dialog window (WIN_BUDGET slot).  phase bits:
    1 = open, 2 = run the event loop, 4 = close.  The loop auto-closes after timeout_sec
    seconds of inactivity, and objects with a non-zero ob_type high byte auto-advance via
-   wait_event2.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
+   event2_wait.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
    power-plant/notice/copy-protection dialogs. */
 short run_window_dialog(tree, timeout_sec, arg3, phase)
 OBJECT *tree;
@@ -165,22 +165,22 @@ ushort phase;
                 obj = 0;
                 ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, msg_buf, 0, 0,
-                                &g_ev_mouse_x, &g_ev_mouse_y, &g_ev_mbutton,
+                                &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
                                 &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg_buf);
                 if (ev & MU_KEYBD) {
-                    if (handle_dialog_key(tree, &obj) != 0) break;
+                    if (dialo_key_han(tree, &obj) != 0) break;
                     start = g_vbl_ticks;
                 }
                 if (ev & MU_BUTTON) {
-                    obj = objc_find(tree, 0, 8, g_ev_mouse_x, g_ev_mouse_y);
-                    if (obj != -1 && handle_form_object(tree, &obj) != NO) break;
+                    obj = objc_find(tree, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
+                    if (obj != -1 && form_object_handle(tree, &obj) != NO) break;
                     start = g_vbl_ticks;
                 }
                 task_yield(0);
             }
             type = tree[obj].ob_type;
             if ((type & 0xff00) == 0) break;             /* no auto-advance: done */
-            wait_event2(tree, obj, type >> 8);
+            event2_wait(tree, obj, type >> 8);
         }
     }
 
@@ -188,7 +188,7 @@ ushort phase;
         wind_update(END_MCTRL);
         close_window(WIN_BUDGET, arg3);
         obj_deselect(tree, obj);
-        redraw_all_windows();
+        all_windows_redraw();
     }
     return obj;
 }

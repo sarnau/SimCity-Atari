@@ -26,8 +26,8 @@ void make_earthquake()
 
     g_earthquake_shake = 1;
     send_message(MSG_EARTHQUAKE);
-    g_message_x = g_city_center_x;
-    g_message_y = g_city_center_y;
+    g_x_message = g_center_x_city;
+    g_y_message = g_cit2_y;
 
     count = sim_rand(700) + 300;
     for (i = 0; i < count; i++) {
@@ -46,19 +46,19 @@ void make_earthquake()
 /* Spawn the explosion sprite at a random offset near tile (x,y); waits for the slot to free,
    yielding to the sim, and aborts on a load/new-city request.  (Lives here, with the other
    make_* disaster spawners, because the original sits in that cluster at 0x34806 -
-   make_explosion_at @0x417ec is a DIFFERENT function and stays in sprites.c.) */
+   explosion_at_make @0x417ec is a DIFFERENT function and stays in sprites.c.) */
 void make_explosion(x, y)
 int x;
 int y;
 {
     for (;;) {
-        if (g_sprite_frame[SPRITE_EXPLOSION] == 0) {
+        if (g_frame_sprite[SPRITE_EXPLOSION] == 0) {
             int ex = sim_rand(15) + x - 7;               /* jitter +-7 tiles horizontally */
             int ey = sim_rand(10) + y - 5;               /* jitter -5..+4 tiles vertically */
             if (ex >= 0 && ex < 120 && ey >= 0 && ey < 100) {
-                g_sprite_frame[SPRITE_EXPLOSION] = 1;
-                g_sprite_x[SPRITE_EXPLOSION] = ex << 4;
-                g_sprite_y[SPRITE_EXPLOSION] = ey << 4;
+                g_frame_sprite[SPRITE_EXPLOSION] = 1;
+                g_x_sprite[SPRITE_EXPLOSION] = ex << 4;
+                g_y_sprite[SPRITE_EXPLOSION] = ey << 4;
             }
             return;
         }
@@ -75,9 +75,9 @@ short y;
 {
     int i, dx, dy;
 
-    g_sprite_frame[7] = 1;
-    g_sprite_x[7] = x << 3;
-    g_sprite_y[7] = y << 3;
+    g_frame_sprite[7] = 1;
+    g_x_sprite[7] = x << 3;
+    g_y_sprite[7] = y << 3;
     for (dx = 0; dx < 4; dx++)                           /* 4x4 fire core */
         for (dy = 0; dy < 4; dy++)
             map_col_ptrs[x - 1 + dx][y - 1 + dy] = FIRE_TILE(sim_rand(3));
@@ -93,8 +93,8 @@ short y;
                 *t = RADIATION_TILE;
         }
     }
-    g_message_x = x;
-    g_message_y = y;
+    g_x_message = x;
+    g_y_message = y;
     set_message(MSG_NOTICE_MELTDOWN);
 }
 
@@ -130,7 +130,7 @@ void make_flood()
                 *t = FLOOD_TILE;
                 g_flood_timer = 30;
                 play_sfx(SND_FLOOD);
-                send_message_at(MSG_FLOOD, x, y);
+                messa_at_sen(MSG_FLOOD, x, y);
                 return;
             }
         }
@@ -141,8 +141,8 @@ void make_flood()
    countdown down (clearing the scenario when it reaches 0). */
 void do_scenario_disaster()
 {
-    if (g_disaster_event != SCENARIO_DULLSVILLE) {       /* Dullsville has no disaster */
-        switch (g_disaster_event) {
+    if (g_event_disaster != SCENARIO_DULLSVILLE) {       /* Dullsville has no disaster */
+        switch (g_event_disaster) {
         case SCENARIO_SAN_FRANCISCO:
             if (g_disaster_wait == 1) make_earthquake();
             break;
@@ -167,7 +167,7 @@ void do_scenario_disaster()
         }
     }
     if (g_disaster_wait == 0)
-        g_disaster_event = SCENARIO_NONE;
+        g_event_disaster = SCENARIO_NONE;
     else
         g_disaster_wait--;
 }
@@ -228,16 +228,16 @@ void do_fire()
             if (*t & TILE_ZONE) {                    /* a zone building: damage it */
                 fire_zone(x, y, *t);
                 if ((*t & TILE_TYPEMASK) > IZB) {    /* large building: throw an explosion */
-                    g_sprite_x[SPRITE_EXPLOSION] = x * 8;
-                    g_sprite_y[SPRITE_EXPLOSION] = y * 8;
-                    g_sprite_frame[SPRITE_EXPLOSION] = 1;
+                    g_x_sprite[SPRITE_EXPLOSION] = x * 8;
+                    g_y_sprite[SPRITE_EXPLOSION] = y * 8;
+                    g_frame_sprite[SPRITE_EXPLOSION] = 1;
                 }
             }
             *t = (FIRE | TILE_ANIM) + sim_rand(3);       /* ignite the neighbour */
         }
     }
 
-    cover = g_fire_map_view[sim_x >> 3][sim_y >> 3];
+    cover = g_fir2_view[sim_x >> 3][sim_y >> 3];
     rate = 10;                                       /* no fire coverage: slow burn-out */
     if (cover != 0) {
         rate = 3;
@@ -306,24 +306,24 @@ void do_disasters()
     }
     if (g_flood_timer != 0)
         g_flood_timer--;
-    if (g_disaster_event != SCENARIO_NONE)
+    if (g_event_disaster != SCENARIO_NONE)
         do_scenario_disaster();
 
     req = disaster_request;
-    if (g_disasters_disabled != NO && protect_failed_flag != PROTECT_FAILED) {
+    if (g_disabled_disasters != NO && failed_flag_protect != PROTECT_FAILED) {
         disaster_request = 0;                        /* disasters off (and not the crack punish) */
         return;
     }
     if (disaster_request == 0) {                     /* no explicit request: roll the dice */
         GAME_LEVEL level = g_game_level;
         if (level > GAME_LEVEL_HARD) level = GAME_LEVEL_EASY;
-        if (sim_rand(disaster_chance_table[level]) == 0 || protect_failed_flag == PROTECT_FAILED) {
+        if (sim_rand(disaster_chance_table[level]) == 0 || failed_flag_protect == PROTECT_FAILED) {
             int which = sim_rand(63) >> 3;             /* 0..7 */
             if (which == 0 || which == 1)      make_fire();
             else if (which == 2 || which == 3) make_flood();
             else if (which == 5)               make_tornado();
             else if (which == 6)               make_earthquake();
-            else if (g_pollution_average > 0x50)             /* which 4 or 7 */
+            else if (g_pol3_average > 0x50)             /* which 4 or 7 */
                 spawn_monster();
         }
     } else {                                         /* service the explicit request bits */
@@ -349,7 +349,7 @@ void make_fire()
         if (!(*t & TILE_ZONE) && type > HOUSE && type < LASTZONE) {
             *t = (FIRE | TILE_ANIM) + sim_rand(7);
             play_sfx(SND_FIRE);
-            send_message_at(MSG_FIRE, x, y);
+            messa_at_sen(MSG_FIRE, x, y);
             return;
         }
     }
@@ -367,7 +367,7 @@ void start_fire()
         if (!(*t & TILE_ZONE) && (*t & TILE_BURNABLE) && type > TREEBASE && type < LASTZONE) {
             *t = (FIRE | TILE_ANIM) + sim_rand(7);
             play_sfx(SND_FIRE);
-            send_message_at(MSG_FIRE, x, y);
+            messa_at_sen(MSG_FIRE, x, y);
             return;
         }
     }

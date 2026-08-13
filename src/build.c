@@ -34,7 +34,7 @@ int tile;
 }
 
 /* From any tile of a special zone, the (dx,dy) back to its origin and the zone size. */
-short get_zone_origin_offset(tile, dx, dy)
+short zone_origin_offset_get(tile, dx, dy)
 int tile;
 int *dx;
 int *dy;
@@ -78,7 +78,7 @@ int size;
 }
 
 /* Re-fix the connection graphics of the tiles ringing a newly built size x size zone. */
-void connect_zone_borders(x, y, size)
+void zone_borders_connect(x, y, size)
 short x;
 short y;
 int size;
@@ -120,7 +120,7 @@ int y;
         g_total_funds -= 1;
         size = get_zone_size(type);
         if (size == 0)
-            size = get_zone_origin_offset(type, &ox, &oy);
+            size = zone_origin_offset_get(type, &ox, &oy);
         else
             ox = oy = -((size - 1) >> 1);            /* centre the footprint on the tile */
         put_rubble(x + ox, y + oy, size);
@@ -156,7 +156,7 @@ int base_tile;
         base_tile++;
     }
     g_cur_tile_raw = map_col_ptrs[sim_x][sim_y];
-    update_tile_power();
+    updat6_power();
     map_col_ptrs[sim_x][sim_y] |= TILE_ZONE | TILE_BULLDOZABLE;
     return sim_y * 2;                                /* nonzero = placed */
 }
@@ -186,9 +186,9 @@ uint y;
         if (raw & TILE_ZONE) {
             fire_zone(tx, ty, raw);
             if (type > RZB) {                        /* big building: throw an explosion */
-                g_sprite_frame[7] = 1;
-                g_sprite_x[7] = x;
-                g_sprite_y[7] = y;
+                g_frame_sprite[7] = 1;
+                g_x_sprite[7] = x;
+                g_y_sprite[7] = y;
             }
         }
         *p = is_transit_tile(type) ? RIVER : (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP);
@@ -505,27 +505,27 @@ BOOL ask_type;
     static IMAGE_USERBLK tool_coal_userblk = { (void*)ud_draw_image, &tool_coal_param };
     static IMAGE_USERBLK tool_query_userblk = { (void*)ud_draw_image, &tool_query_param };
 
-    static IMAGE_USERBLK * g_tool_preview_ptrs[17] = { &tool_bulldozer_userblk, &tool_bulldozer_userblk, &tool_road_userblk, &tool_power_userblk, &tool_rail_userblk, &tool_park_userblk, &tool_residential_userblk, &tool_commercial_userblk, &tool_industrial_userblk, &tool_police_userblk, &tool_fire_userblk, &tool_stadium_userblk, &tool_nuclear_userblk, &tool_seaport_userblk, &tool_airport_userblk, &tool_coal_userblk, &tool_query_userblk };
+    static IMAGE_USERBLK * g_tool_preview_ptrs[17] = { &tool_bulldozer_userblk, &tool_bulldozer_userblk, &tool_road_userblk, &tool_power_userblk, &tool_rail_userblk, &tool_park_userblk, &resid_userb_too, &tool_commercial_userblk, &tool_industrial_userblk, &tool_police_userblk, &tool_fire_userblk, &tool_stadium_userblk, &tool_nuclear_userblk, &tool_seaport_userblk, &tool_airport_userblk, &tool_coal_userblk, &tool_query_userblk };
 
     for (;;) {
         if (tool_cost_table[0][tool] <= g_total_funds) {
-            g_current_tool = tool;
+            g_tool = tool;
             if (tool == TOOL_NUCLEAR && ask_type != NO) {   /* which power plant? */
                 GRECT rect;
                 short sel;
                 obj_calc_offset(main_window_tree, 0xe, &rect);
                 sel = run_window_dialog(get_tree(TREE_POWER_PLANT_TYPE), 0x1e, &rect, 7);
                 if (sel == 0 || sel == 4)
-                    g_current_tool = TOOL_COAL;
+                    g_tool = TOOL_COAL;
             }
-            main_window_tree[0x12].ob_spec = (void *)g_tool_preview_ptrs[g_current_tool];   /* cursor preview */
+            main_window_tree[0x12].ob_spec = (void *)g_tool_preview_ptrs[g_tool];   /* cursor preview */
             obj_draw1(main_window_tree, 0x12);
-            if (g_current_tool != TOOL_QUERY) {      /* light up the palette button */
+            if (g_tool != TOOL_QUERY) {      /* light up the palette button */
                 short obj;
-                if (g_current_tool == TOOL_COAL)
+                if (g_tool == TOOL_COAL)
                     obj = TOOL_AIRPORT;              /* coal shares the airport radio slot */
                 else
-                    obj = g_current_tool + TOOL_ROAD;
+                    obj = g_tool + TOOL_ROAD;
                 find_selected_radio(main_window_tree, obj);
             }
             return 1;
@@ -542,7 +542,7 @@ BOOL ask_type;
 MSG do_tool(rect)
 GRECT *rect;
 {
-    TOOL_STRUCT *ti = &tool_table[g_current_tool];
+    TOOL_STRUCT *ti = &tool_table[g_tool];
     int    size   = ti->size;
     ushort flags  = ti->flags;
     ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
@@ -556,12 +556,12 @@ GRECT *rect;
     TILE_TYPE *tile, type;
     int    dx, dy;
 
-    g_tool_view_x = (vx - 1 < 0) ? 0 : vx - 1;
-    g_tool_view_y = (vy - 1 < 0) ? 0 : vy - 1;
+    g_too2_x = (vx - 1 < 0) ? 0 : vx - 1;
+    g_too3_y = (vy - 1 < 0) ? 0 : vy - 1;
     x = vx + g_map_cursor;                           /* map coords */
     y = vy + g_map_view_y;
     g_tool_map_x = (x - 1 < 0) ? 0 : x - 1;
-    g_tool_map_y = (y - 1 < 0) ? 0 : y - 1;
+    g_map_y_tool = (y - 1 < 0) ? 0 : y - 1;
 
     if (vx < 0 || vy < 0 || g_map_view_w < size + vx || g_map_view_h < size + vy) return 0;
     if ((int)x < 0 || 0x78 < (int)(size + x) || (int)y < 0 || 100 < (int)(size + y)) return 0;
@@ -569,18 +569,18 @@ GRECT *rect;
     tile = &map_col_ptrs[x][y];
     type = *tile & TILE_TYPEMASK;
 
-    if (g_current_tool == TOOL_BULLDOZER) {
+    if (g_tool == TOOL_BULLDOZER) {
         do_bulldoze(x, y);
-    } else if (g_current_tool == TOOL_ROAD || g_current_tool == TOOL_POWER ||
-               g_current_tool == TOOL_RAIL) {
-        short r = connect_tile(x, y, tile, g_current_tool);
+    } else if (g_tool == TOOL_ROAD || g_tool == TOOL_POWER ||
+               g_tool == TOOL_RAIL) {
+        short r = connect_tile(x, y, tile, g_tool);
         if (r != 0) {
             if (r != MSG_INSUFFICIENT_FUNDS) return r;
-            update_main_win_title(WIN_MAPS);
+            updat4_title(WIN_MAPS);
             return MSG_INSUFFICIENT_FUNDS;
         }
     } else {
-        if (g_current_tool == TOOL_PARK) {
+        if (g_tool == TOOL_PARK) {
             short r;
             if (type == FOUNTAIN || (type > PARK2 && type < PARK5))
                 goto done;                            /* already parkland */
@@ -620,10 +620,10 @@ GRECT *rect;
                     map_col_ptrs[x + dx][y + dy] = word;
                 }
         }
-        connect_zone_borders(x, y, size);
+        zone_borders_connect(x, y, size);
     }
 
 done:
-    update_main_win_title(WIN_MAPS);
+    updat4_title(WIN_MAPS);
     return 1;
 }

@@ -40,7 +40,7 @@ void *entry;
     } else if (start_delay == -1) {                          /* created but not scheduled */
         task->state = TASK_SUSPENDED;
     } else {                                                 /* wake after start_delay ticks */
-        task_sched_timer(task, (long)start_delay);           /* K&R: cast to the long param (see task_yield note) */
+        sched_timer_task(task, (long)start_delay);           /* K&R: cast to the long param (see task_yield note) */
     }
 
     task->retval = 0;
@@ -51,7 +51,7 @@ void *entry;
 }
 
 /* Put `task` on the first free timer slot with a VBL countdown. */
-void task_sched_timer(task, ticks)
+void sched_timer_task(task, ticks)
 TASK *task;
 long ticks;
 {
@@ -140,7 +140,7 @@ void *task_get_stack_ptr()
    do_save_state != 0: snapshot the palette + key-repeat rate, slow the repeat, disable the
    key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
    of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
-void *task_vbl_install(old_handler, new_handler, do_save_state)
+void *vbl_install_task(old_handler, new_handler, do_save_state)
 void *old_handler;
 void *new_handler;
 short do_save_state;
@@ -234,7 +234,7 @@ void task_scheduler()
             if (task_timer_table[slot].task != NULL && task_timer_table[slot].countdown < 1)
                 task_resume(slot);
     }
-    task_vbl_install(task_vbl_tick, g_task_old_vbl, 0);
+    vbl_install_task(task_vbl_tick, g_old_vbl_task, 0);
 }
 
 /* Bring the cooperative scheduler up: install the VBL tick handler (saving the old one),
@@ -244,7 +244,7 @@ void task_init()
 {
     static void * task_stack_limit;
 
-    g_task_old_vbl = task_vbl_install(task_vbl_tick, NULL, 1);
+    g_old_vbl_task = vbl_install_task(task_vbl_tick, NULL, 1);
     task_stack_top = (long)task_get_stack_ptr();
     task_stack_limit = _break;                        /* heap break = bottom of task stacks */
     g_vbl_ticks = Random();
@@ -262,7 +262,7 @@ void task_shutdown()
 }
 
 /* Request a new city and block until the sim task has acknowledged it. */
-short sim_request_newcity()
+short reque_newci_sim()
 {
     sim_reinit_request |= SIM_NEWCITY;
     while (sim_reinit_request & SIM_NEWCITY)
@@ -271,7 +271,7 @@ short sim_request_newcity()
 }
 
 /* Request a city load and block until the sim task has acknowledged it. */
-short sim_request_loadcity()
+short request_loadcity_sim()
 {
     sim_reinit_request |= SIM_LOADCITY;
     while (sim_reinit_request & SIM_LOADCITY)

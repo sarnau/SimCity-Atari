@@ -5,7 +5,7 @@
  * Hand-cleaned from the Ghidra decompile:
  *   detect_city_problems - Micropolis SendMessages: once per sim tick, post at most one
  *                    advisory ("More residential needed", "Traffic warning", ...).
- *   calc_city_score      - the yearly 0..1000 city assessment / mayor rating.
+ *   calc_2_score      - the yearly 0..1000 city assessment / mayor rating.
  *
  * Its companions eval_problems / vote_problems (score the seven "city problems", let
  * 100 simulated citizens vote, pick the four most-cited) were hand-written in 68000
@@ -18,14 +18,14 @@
    city problem, apply multiplicative penalties for capped zones, poor road/police/fire
    service and severe unmet demand, weight by population growth, smooth against last
    year, and scale by the powered-zone fraction. */
-void calc_city_score()
+void calc_2_score()
 {
     short saved = city_score;
     int score = 0, i;
     float growth;
 
     for (i = 0; i < 7; i++)                          /* base from the mean problem level */
-        score += g_problem_table[i];
+        score += g_table_problem[i];
     score /= 3;
     if (score > 256) score = 256;
     score = (256 - score) * 4;
@@ -49,20 +49,20 @@ void calc_city_score()
     if (g_ind_valve < -1000) score = (int)(score * 0.85);
 
     /* population-growth factor (>1 growing, <1 shrinking) */
-    if (city_pop == 0 || city_pop_delta == 0 || city_pop_delta == city_pop)
+    if (city_pop == 0 || pop_delta_city == 0 || pop_delta_city == city_pop)
         growth = 1.0;
-    else if (city_pop_delta < 0)
-        growth = (float)city_pop_delta / (city_pop - city_pop_delta) + 1.0;
+    else if (pop_delta_city < 0)
+        growth = (float)pop_delta_city / (city_pop - pop_delta_city) + 1.0;
     else
-        growth = (float)city_pop_delta / city_pop + 1.0;
+        growth = (float)pop_delta_city / city_pop + 1.0;
     score = (int)(score * growth);
     if (score > 1000) score = 1000;
     if (score < 0)    score = 0;
 
     city_score = (short)((score + saved) >> 1);      /* smooth against last year */
-    if (g_total_zone_count != 0)                     /* weight by the powered fraction */
-        city_score = (short)((long)city_score * g_powered_zone_count / g_total_zone_count);
-    city_score_delta = city_score - saved;
+    if (g_tot2_count != 0)                     /* weight by the powered fraction */
+        city_score = (short)((long)city_score * g_zone_count_powered / g_tot2_count);
+    score_delta_city = city_score - saved;
 }
 
 /* SendMessages: one advisory per sim tick.  sim_clock&63 selects which check runs;
@@ -76,19 +76,19 @@ void detect_city_problems()
 
     uint tick;
 
-    if (g_scenario_id != SCENARIO_NONE && g_scenario_active != SCENARIO_NONE &&
+    if (g_scenario_id != SCENARIO_NONE && g_sce2_active != SCENARIO_NONE &&
         g_score_wait != 0 && --g_score_wait == 0)
-        check_scenario_result(g_scenario_active);
+        check_scenario_result(g_sce2_active);
 
     announce_city_growth();
-    g_total_zone_count_x7593a = ind_zone_count + com_zone_count + res_zone_count;
+    g_total_zone_count_x7593a = ind_zone_count + com_zone_count + zone_count_res;
 
     tick = sim_clock & 0x3f;
     for (;;) {
         switch (tick) {
         /* ---- growth advisories (the "tick 1" fall-back sweep) ---- */
         case 1:
-            if (res_zone_count <= g_total_zone_count_x7593a >> 2) { send_message(MSG_MORE_RESIDENTIAL); return; }
+            if (zone_count_res <= g_total_zone_count_x7593a >> 2) { send_message(MSG_MORE_RESIDENTIAL); return; }
             /* fall through */
         case 5:
             if (com_zone_count <= g_total_zone_count_x7593a >> 3) { send_message(MSG_MORE_COMMERCIAL); return; }
@@ -120,16 +120,16 @@ void detect_city_problems()
 
         /* ---- service / funding / nuisance advisories ---- */
         case 35:
-            if (g_pollution_average > 80) { send_message_once(MSG_NOTICE_POLLUTION); play_sfx(SND_POLLUTION_ALERT); return; }
+            if (g_pol3_average > 80) { messa_once_sen(MSG_NOTICE_POLLUTION); play_sfx(SND_POLLUTION_ALERT); return; }
             /* fall through */
         case 42:
-            if (g_crime_average > 100 && total_pop_census > 20) { send_message_once(MSG_NOTICE_CRIME); play_sfx(SND_CRIME_ALERT); return; }
+            if (g_average_crime > 100 && total_pop_census > 20) { messa_once_sen(MSG_NOTICE_CRIME); play_sfx(SND_CRIME_ALERT); return; }
             /* fall through */
         case 45:
             if (total_pop_census > 60 && fire_station_count == 0) { send_message(MSG_NEED_FIRE_DEPT); return; }
             /* fall through */
         case 48:
-            if (total_pop_census > 60 && police_station_count == 0) { send_message(MSG_NEED_POLICE_DEPT); return; }
+            if (total_pop_census > 60 && station_count_police == 0) { send_message(MSG_NEED_POLICE_DEPT); return; }
             /* fall through */
         case 51:
             if (g_city_tax > 12) { send_message(MSG_TAX_TOO_HIGH); return; }
@@ -144,7 +144,7 @@ void detect_city_problems()
             if (police_effect < 700 && total_pop_census > 20) { send_message(MSG_POLICE_FUNDING); return; }
             /* fall through */
         case 63:
-            if (traffic_average > 60) { send_message_once(MSG_NOTICE_TRAFFIC); play_sfx(SND_TRAFFIC_ALERT); return; }
+            if (average_traffic > 60) { messa_once_sen(MSG_NOTICE_TRAFFIC); play_sfx(SND_TRAFFIC_ALERT); return; }
             /* fall through */
         default:
             /* tick==1 here is unreachable (case 1 catches it) - the dullsville branch
@@ -160,7 +160,7 @@ void detect_city_problems()
 /* These two open with movem (register-variable locals) rather than a LINK frame - Sozobon
    omits the frame for a void, no-parameter function.  They are C, not assembly. */
 
-/* Score the seven city problems into g_problem_table (crime, pollution, land value, taxes,
+/* Score the seven city problems into g_table_problem (crime, pollution, land value, taxes,
    traffic, unemployment, fire), vote on them, and record the four worst in g_problem_order. */
 void eval_problems()
 {
@@ -168,27 +168,27 @@ void eval_problems()
 
     int i, j, best, best_idx = 0;
 
-    memsetw(g_problem_table, 0, 10);
-    g_problem_table[0] = g_crime_average;
-    g_problem_table[1] = g_pollution_average;
-    g_problem_table[2] = (short)(g_landvalue_average * 0.7);   /* FFP 0xB3333340 = 0.7 */
-    g_problem_table[3] = g_city_tax * 10;
-    g_problem_table[4] = calc_traffic_average();
-    g_problem_table[5] = calc_unemployment();
-    g_problem_table[6] = get_fire_rate();
+    memsetw(g_table_problem, 0, 10);
+    g_table_problem[0] = g_average_crime;
+    g_table_problem[1] = g_pol3_average;
+    g_table_problem[2] = (short)(g_landvalue_average * 0.7);   /* FFP 0xB3333340 = 0.7 */
+    g_table_problem[3] = g_city_tax * 10;
+    g_table_problem[4] = calc_traffic_average();
+    g_table_problem[5] = calc_unemployment();
+    g_table_problem[6] = get_fire_rate();
     vote_problems();
 
     memsetw(g_problem_taken, 0, 10);
     for (i = 0; i < 4; i++) {                         /* take the 4 highest vote counts */
         best = 0;
         for (j = 0; j < 7; j++)
-            if (g_problem_votes[j] > best && g_problem_taken[j] == 0) {
-                best = g_problem_votes[j];
+            if (g_votes_problem[j] > best && g_problem_taken[j] == 0) {
+                best = g_votes_problem[j];
                 best_idx = j;
             }
         if (best == 0) {                             /* fewer than 4 problems: pad with "none" */
             g_problem_order[i] = 7;
-            g_problem_table[7] = 0;
+            g_table_problem[7] = 0;
         } else {
             g_problem_taken[best_idx] = 1;
             g_problem_order[i] = best_idx;
@@ -202,10 +202,10 @@ void vote_problems()
 {
     int idx = 0, votes = 0, round;
 
-    memsetw(g_problem_votes, 0, 10);
+    memsetw(g_votes_problem, 0, 10);
     for (round = 0; votes < 100 && round < 600; round++) {
-        if (sim_rand(300) < g_problem_table[idx]) {
-            g_problem_votes[idx]++;
+        if (sim_rand(300) < g_table_problem[idx]) {
+            g_votes_problem[idx]++;
             votes++;
         }
         if (++idx > 10)                              /* wrap round-robin over the slots */

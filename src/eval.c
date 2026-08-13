@@ -41,7 +41,7 @@ int traffic;
 
 /* Industrial desirability (EvalInd): SimCity gives industry no positive pull -
    only a penalty for having no road access. */
-short eval_industrial(traffic)
+short industrial_eval(traffic)
 int traffic;
 {
     return (traffic < 0) ? -1000 : 0;

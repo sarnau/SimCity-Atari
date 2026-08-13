@@ -49,7 +49,7 @@ TILE_TYPE tile;
 }
 
 /* Per-tile pollution contribution (Micropolis GetPValue): +ve pollutes, -ve cleans. */
-short get_tile_pollution(tile)
+short tile_pollution_get(tile)
 int tile;
 {
     if (tile >= FIRESTBASE)  return 0;
@@ -70,7 +70,7 @@ int x;
 int y;
 {
     int dx = (x > g_center_x) ? x - g_center_x : g_center_x - x;
-    int dy = (y > g_center_y) ? y - g_center_y : g_center_y - y;
+    int dy = (y > g_y_center) ? y - g_y_center : g_y_center - y;
     int d  = dx + dy;
     return (d > 0x20) ? 0x20 : d;
 }
@@ -132,8 +132,8 @@ short try_drive()
         if (try_go(step)) {               /* moved (pushes pos on odd steps) */
             if (drive_done()) return 1;
         } else {                          /* dead end: pop and take a penalty */
-            if (g_traffic_stack_ptr == 0) return 0;
-            g_traffic_stack_ptr--;
+            if (g_stack_ptr_traffic == 0) return 0;
+            g_stack_ptr_traffic--;
             step += 3;
         }
         step++;
@@ -142,7 +142,7 @@ short try_drive()
 
 /* Route traffic from the current zone (sim_x,sim_y) to the nearest `dest_type` zone: find a
    bordering road, then drive the road network toward the destination.  Returns 1 on a route
-   found (its roads' traffic bumped via traffic_scan), 0 if none reachable, -1 if no road at
+   found (its roads' traffic bumped via scan_traffic), 0 if none reachable, -1 if no road at
    all.  The scan cursor is saved and restored across the drive. */
 short make_traffic(dest_type)
 short dest_type;
@@ -150,15 +150,15 @@ short dest_type;
     short save_x = sim_x, save_y = sim_y;
     short result;
 
-    g_traffic_dest_type = dest_type;
-    g_traffic_stack_ptr = 0;
+    g_tra2_type = dest_type;
+    g_stack_ptr_traffic = 0;
     if (find_perimeter_road() == 0)
         return -1;                                   /* zone isn't next to a road */
 
     if (try_drive() == 0) {
         result = 0;                                  /* no route to a destination zone */
     } else {
-        traffic_scan();                              /* lay traffic along the driven route */
+        scan_traffic();                              /* lay traffic along the driven route */
         result = 1;
     }
     sim_x = save_x;
@@ -171,17 +171,17 @@ short dest_type;
 /* Push the current scan position onto the route-backtrack stack. */
 void push_pos()
 {
-    g_traffic_stack_ptr++;
-    g_traffic_stack_x[g_traffic_stack_ptr] = sim_x;
-    g_traffic_stack_y[g_traffic_stack_ptr] = sim_y;
+    g_stack_ptr_traffic++;
+    g_traffic_stack_x[g_stack_ptr_traffic] = sim_x;
+    g_tra3_y[g_stack_ptr_traffic] = sim_y;
 }
 
 /* Pop the last scan position back off the route-backtrack stack. */
 void pull_pos()
 {
-    sim_x = g_traffic_stack_x[g_traffic_stack_ptr];
-    sim_y = g_traffic_stack_y[g_traffic_stack_ptr];
-    g_traffic_stack_ptr--;
+    sim_x = g_traffic_stack_x[g_stack_ptr_traffic];
+    sim_y = g_tra3_y[g_stack_ptr_traffic];
+    g_stack_ptr_traffic--;
 }
 
 /* Scan the 12 tiles bordering the current zone footprint for a road; on the first one found,
@@ -214,7 +214,7 @@ short find_perimeter_road()
 }
 
 /* True once a destination-type zone borders the current tile: check the 4 neighbours against
-   the [lo,hi] tile range for g_traffic_dest_type. */
+   the [lo,hi] tile range for g_tra2_type. */
 short drive_done()
 {
     static TILE_TYPE drive_dest_tile_lo[3] = {
@@ -228,8 +228,8 @@ short drive_done()
 
     for (dir = 0; dir <= 3; dir++) {
         int tile = get_from_map(dir);
-        if (tile >= drive_dest_tile_lo[g_traffic_dest_type] &&
-            tile <= drive_dest_tile_hi[g_traffic_dest_type])
+        if (tile >= drive_dest_tile_lo[g_tra2_type] &&
+            tile <= drive_dest_tile_hi[g_tra2_type])
             return 1;
     }
     return 0;
@@ -238,9 +238,9 @@ short drive_done()
 /* Lay traffic down along a driven route: walk back down the routing stack and bump the 2x
    traffic-density overlay (+50, capped 240) under each road tile; a maxed cell records the
    jam location for the traffic helicopter.  Frameless C - no LINK frame. */
-void traffic_scan()
+void scan_traffic()
 {
-    int n = g_traffic_stack_ptr;
+    int n = g_stack_ptr_traffic;
 
     while (n >= 1) {
         uint type;
@@ -251,13 +251,13 @@ void traffic_scan()
             return;
         type = map_col_ptrs[sim_x][sim_y] & TILE_TYPEMASK;
         if (type > 0x3f && type < HPOWER) {          /* a road tile */
-            int d = traffic_density_ptrs[sim_x >> 1][sim_y >> 1] + 0x32;
+            int d = densi_ptrs_tra[sim_x >> 1][sim_y >> 1] + 0x32;
             if (d > 0xf0) {
                 d = 0xf0;
                 g_chopper_dest_x = sim_x << 4;       /* remember the worst jam */
-                g_chopper_dest_y = sim_y << 4;
+                g_dest_y_chopper = sim_y << 4;
             }
-            traffic_density_ptrs[sim_x >> 1][sim_y >> 1] = (char)d;
+            densi_ptrs_tra[sim_x >> 1][sim_y >> 1] = (char)d;
         }
         n--;
     }

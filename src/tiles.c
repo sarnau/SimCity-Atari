@@ -43,7 +43,7 @@ TILE_TYPE tile;
 
 /* Set or clear the TILE_POWERED bit on the current tile from check_power();
    returns the power state verbatim (the truthy power bit, not 0/1 - see check_power). */
-short update_tile_power()
+short updat6_power()
 {
     uint powered = check_power();
     map_col_ptrs[sim_x][sim_y] = powered ? (g_cur_tile_raw | TILE_POWERED)
@@ -61,13 +61,13 @@ TILE_TYPE tile;  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
 
 /* Population contributed by a zone tile: empty residential counts nearby houses;
    developed residential uses tile density; commercial/industrial use their level x8. */
-int get_tile_population(tile)
+int get_t2_population(tile)
 TILE_TYPE tile;
 {
     if (tile == FREEZ)      return res_zone_pop();
     if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
-    if (tile < INDBASE)     return com_pop_level(tile) << 3; /* commercial  */
-    if (tile < PORTBASE)    return ind_pop_level(tile) << 3; /* industrial  */
+    if (tile < INDBASE)     return pop_level_com(tile) << 3; /* commercial  */
+    if (tile < PORTBASE)    return ind_p2_level(tile) << 3; /* industrial  */
     return 0;
 }
 

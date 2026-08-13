@@ -39,7 +39,7 @@ ulong collect_tax()
     g_tax_rate_accum = 0;
 
     /* department costs */
-    police_fund_cost = (long)police_station_count * 100;
+    fund_cost_police = (long)station_count_police * 100;
     fire_fund_cost   = (long)fire_station_count   * 100;
     road_fund_cost   = (long)((double)(road_total + rail_total * 2)
                               * road_cost_levels[g_game_level]);   /* FFP difficulty factor */
@@ -60,16 +60,16 @@ ulong collect_tax()
     while (budget_pending != 0 && sim_reinit_request == SIM_NONE)
         task_yield(10);
 
-    g_cash_flow = (short)(g_tax_fund - (road_fund_cost + fire_fund_cost + police_fund_cost));
+    g_cash_flow = (short)(g_tax_fund - (road_fund_cost + fire_fund_cost + fund_cost_police));
 
     /* service effectiveness = fraction of each department that got funded, scaled
        (FFP: road x33 [fallback 32], police/fire x1000). */
     road_effect   = road_fund_cost   == 0 ? 32
                     : (short)((double)g_road_fund_spent   / road_fund_cost   * 33);
-    police_effect = police_fund_cost == 0 ? 1000
-                    : (short)((double)g_police_fund_spent / police_fund_cost * 1000);
+    police_effect = fund_cost_police == 0 ? 1000
+                    : (short)((double)g_pol2_spent / fund_cost_police * 1000);
     fire_effect   = fire_fund_cost   == 0 ? 1000
-                    : (short)((double)g_fire_fund_spent   / fire_fund_cost   * 1000);
+                    : (short)((double)g_fund_spent_fire   / fire_fund_cost   * 1000);
     return g_tax_fund;
 }
 
@@ -84,51 +84,51 @@ void calc_budget_funding(show_dialog, msg)
 int show_dialog;
 void *msg;
 {
-    short auto_ok = g_auto_budget;
+    short auto_ok = g_aut2_budget;
     long  cash;
 
-    budget_row_tax.percent  = g_city_tax;
-    budget_row_fire.cost   = fire_fund_cost;
-    budget_row_police.cost = police_fund_cost;
-    budget_row_road.cost   = road_fund_cost;
+    row_tax_budget.percent  = g_city_tax;
+    row_fire_budget.cost   = fire_fund_cost;
+    row_police_budget.cost = fund_cost_police;
+    row_road_budget.cost   = road_fund_cost;
 
-    g_fire_fund_spent   = budget_row_fire.alloc   = FUND_ALLOC(fire_fund_cost,   budget_row_fire.percent);
-    g_police_fund_spent = budget_row_police.alloc = FUND_ALLOC(police_fund_cost, budget_row_police.percent);
-    g_road_fund_spent   = budget_row_road.alloc   = FUND_ALLOC(road_fund_cost,   budget_row_road.percent);
-    g_total_funding_cost = budget_row_road.alloc + g_police_fund_spent + g_fire_fund_spent;
+    g_fund_spent_fire   = row_fire_budget.alloc   = FUND_ALLOC(fire_fund_cost,   row_fire_budget.percent);
+    g_pol2_spent = row_police_budget.alloc = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
+    g_road_fund_spent   = row_road_budget.alloc   = FUND_ALLOC(road_fund_cost,   row_road_budget.percent);
+    g_funding_cost_total = row_road_budget.alloc + g_pol2_spent + g_fund_spent_fire;
 
     cash = g_total_funds + g_tax_fund;
-    if (cash < g_total_funding_cost) {               /* short of cash: scale back */
+    if (cash < g_funding_cost_total) {               /* short of cash: scale back */
         auto_ok = NO;
-        if (cash < budget_row_road.alloc) {              /* roads take what's there, others zeroed */
+        if (cash < row_road_budget.alloc) {              /* roads take what's there, others zeroed */
             if (road_fund_cost != 0)
-                budget_row_road.percent = (short)(cash * 100 / road_fund_cost);
-            g_road_fund_spent = FUND_ALLOC(road_fund_cost, budget_row_road.percent);
-            budget_row_fire.alloc = budget_row_fire.percent = g_fire_fund_spent = 0;
-            budget_row_police.alloc = budget_row_police.percent = g_police_fund_spent = 0;
+                row_road_budget.percent = (short)(cash * 100 / road_fund_cost);
+            g_road_fund_spent = FUND_ALLOC(road_fund_cost, row_road_budget.percent);
+            row_fire_budget.alloc = row_fire_budget.percent = g_fund_spent_fire = 0;
+            row_police_budget.alloc = row_police_budget.percent = g_pol2_spent = 0;
         }
         cash -= g_road_fund_spent;
-        budget_row_road.alloc = g_road_fund_spent;
-        if (cash < g_fire_fund_spent) {              /* then fire */
+        row_road_budget.alloc = g_road_fund_spent;
+        if (cash < g_fund_spent_fire) {              /* then fire */
             if (fire_fund_cost != 0)
-                budget_row_fire.percent = (short)(cash * 100 / fire_fund_cost);
-            g_fire_fund_spent = budget_row_fire.alloc = FUND_ALLOC(fire_fund_cost, budget_row_fire.percent);
-            budget_row_police.alloc = budget_row_police.percent = g_police_fund_spent = 0;
+                row_fire_budget.percent = (short)(cash * 100 / fire_fund_cost);
+            g_fund_spent_fire = row_fire_budget.alloc = FUND_ALLOC(fire_fund_cost, row_fire_budget.percent);
+            row_police_budget.alloc = row_police_budget.percent = g_pol2_spent = 0;
         }
-        if (police_fund_cost != 0)                   /* police get whatever remains */
-            budget_row_police.percent = (short)((cash - g_fire_fund_spent) * 100 / police_fund_cost);
-        g_police_fund_spent = budget_row_police.alloc = FUND_ALLOC(police_fund_cost, budget_row_police.percent);
+        if (fund_cost_police != 0)                   /* police get whatever remains */
+            row_police_budget.percent = (short)((cash - g_fund_spent_fire) * 100 / fund_cost_police);
+        g_pol2_spent = row_police_budget.alloc = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
     }
-    g_total_funding_cost = g_road_fund_spent + g_police_fund_spent + g_fire_fund_spent;
+    g_funding_cost_total = g_road_fund_spent + g_pol2_spent + g_fund_spent_fire;
 
     if (auto_ok == NO || show_dialog != 0) {
         setup_budget_dialog(show_dialog, msg);
         if (show_dialog == 0)                        /* auto-review path still commits */
-            g_total_funds += g_tax_fund - g_total_funding_cost;
+            g_total_funds += g_tax_fund - g_funding_cost_total;
     } else {
-        g_total_funds += g_tax_fund - g_total_funding_cost;
+        g_total_funds += g_tax_fund - g_funding_cost_total;
     }
-    update_main_win_title(WIN_MAPS);
+    updat4_title(WIN_MAPS);
 }
 
 /* Reset the budget to its new-city defaults: 7% tax and all three services fully funded.
@@ -137,26 +137,26 @@ void init_rci_demand()
 {
     g_tax_fund = 0;
     g_city_tax = 7;
-    budget_row_fire.percent   = 100;
-    budget_row_police.percent = 100;
-    budget_row_road.percent   = 100;
+    row_fire_budget.percent   = 100;
+    row_police_budget.percent = 100;
+    row_road_budget.percent   = 100;
 }
 
 /* Convert the three service budgets (0..65500 money units) into funding percentages (0..100)
    for display; 655 = 65500 / 100. */
 void calc_rci_percent()
 {
-    budget_row_police.percent = (misc_state.police_fund / 655);
-    budget_row_fire.percent   = (misc_state.fire_fund / 655);
-    budget_row_road.percent   = (misc_state.road_fund / 655);
+    row_police_budget.percent = (misc_state.police_fund / 655);
+    row_fire_budget.percent   = (misc_state.fire_fund / 655);
+    row_road_budget.percent   = (misc_state.road_fund / 655);
 }
 
 /* Recompute each service's funded fraction (drives the budget-dialog bar graphics). */
-void calc_rci_bar_fractions()
+void rci_bar_fractions_calc()
 {
-    calc_demand_fraction(budget_row_police.percent, (short *)&misc_state.police_fund);
-    calc_demand_fraction(budget_row_fire.percent,   (short *)&misc_state.fire_fund);
-    calc_demand_fraction(budget_row_road.percent,   (short *)&misc_state.road_fund);
+    calc_demand_fraction(row_police_budget.percent, (short *)&misc_state.police_fund);
+    calc_demand_fraction(row_fire_budget.percent,   (short *)&misc_state.fire_fund);
+    calc_demand_fraction(row_road_budget.percent,   (short *)&misc_state.road_fund);
 }
 
 /* New-city funding/effect defaults: reset the service effect strengths and clamp the chosen

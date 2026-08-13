@@ -221,7 +221,7 @@ int powered;
 /* Score a candidate lot tile (x,y): buildable (bare dirt or an empty residential slot)
    scores 1 plus one for each of its 4 neighbours that offers road/rail access; an
    already-built or blocked tile scores -1. */
-short eval_lot_tile(x, y)
+short lot_tile_eval(x, y)
 int x;
 int y;
 {
@@ -264,7 +264,7 @@ int value;
     int best_score = 0, best_pos = 0, i;
 
     for (i = 1; i < 9; i++) {
-        short s = eval_lot_tile(lot_scan_dx[i - 1] + sim_x, lot_scan_dy[i - 1] + sim_y);
+        short s = lot_tile_eval(lot_scan_dx[i - 1] + sim_x, lot_scan_dy[i - 1] + sim_y);
         if (s != 0) {
             if (best_score < s) { best_score = s; best_pos = i; }
             if (s == best_score && sim_rand(7) == 0) best_pos = i;   /* random tiebreak */

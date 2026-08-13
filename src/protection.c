@@ -340,17 +340,17 @@ void copy_protection_check_task()
         long answer_val;
         char *input;
 
-        protect_failed_flag = PROTECT_FAILED;
+        failed_flag_protect = PROTECT_FAILED;
 
-        strcpy(obj_get_spec(tree, 1), get_rsc_string((coin & 0x80) ? 9 : 10));   /* the city */
-        *(void **)tree[3].ob_spec = *(void **)protection_image_table[challenge / 88];        /* page */
-        *(void **)tree[4].ob_spec = *(void **)protection_image_table[(challenge % 88) / 12];  /* row  */
-        *(void **)tree[5].ob_spec = *(void **)protection_image_table[(challenge % 88) % 12];  /* col  */
+        strcpy(get_spec_obj(tree, 1), rsc_string_get((coin & 0x80) ? 9 : 10));   /* the city */
+        *(void **)tree[3].ob_spec = *(void **)image_table_protection[challenge / 88];        /* page */
+        *(void **)tree[4].ob_spec = *(void **)image_table_protection[(challenge % 88) / 12];  /* row  */
+        *(void **)tree[5].ob_spec = *(void **)image_table_protection[(challenge % 88) % 12];  /* col  */
 
-        input = (char *)obj_get_spec(tree, 6);
+        input = (char *)get_spec_obj(tree, 6);
         strcpy(input, "");               /* clear the answer field */
         obj_deselect(tree, run_centered_dialog(tree, 6, &g_dialog_grow_rect, 7));
-        redraw_all_windows();
+        all_windows_redraw();
 
         protection_answer(challenge, answer_str, (uint *)&answer_val);
 
@@ -361,26 +361,26 @@ void copy_protection_check_task()
                     input[j++] = input[k];       /* strip separators */
             input[j] = '\0';
             if (answer_val == atol(input)) {
-                protect_failed_flag = PROTECT_PASSED;
+                failed_flag_protect = PROTECT_PASSED;
                 break;
             }
         } else {                         /* text: the city name (accept two suffix variants) */
             int variant = 0;
             for (;;) {
                 if (strnicmp(input, answer_str, strlen(answer_str)) == 0) {
-                    protect_failed_flag = PROTECT_PASSED;
+                    failed_flag_protect = PROTECT_PASSED;
                     break;
                 }
                 if (variant == 0)      { strcat(input, "n"); variant = 1; continue; }
                 else if (variant == 1) { input[strlen(input) - 1] = 'a'; variant = 2; continue; }
                 break;
             }
-            if (protect_failed_flag == PROTECT_PASSED)
+            if (failed_flag_protect == PROTECT_PASSED)
                 break;
         }
     }
 
-    run_window_dialog(get_tree(protect_failed_flag == PROTECT_FAILED ? TREE_PROTECT_FAILED
+    run_window_dialog(get_tree(failed_flag_protect == PROTECT_FAILED ? TREE_PROTECT_FAILED
                                                                      : TREE_PROTECT_PASSED),
                       0x1e, &g_dialog_grow_rect, 7);
     task_yield(-1);                       /* done: park this task forever */

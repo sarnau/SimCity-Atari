@@ -47,7 +47,7 @@ short do_bridge()
     int i;
 
     if (cur_tile == BRWV) {                          /* open vertical drawbridge: lower it? */
-        if ((sim_rand_mix() & 3) == 0 && dist_to_sprite() > 0x154) {   /* 1-in-4 & ship far away */
+        if ((sim_rand_mix() & 3) == 0 && to_sprite_dist() > 0x154) {   /* 1-in-4 & ship far away */
             for (i = 0; i < 7; i++) {
                 int bx = hbridge_dx[i] + x, by = hbridge_dy[i] + y;
                 if (in_map_bounds(bx, by) && map_col_ptrs[bx][by] == hbridge_match_tile[i])
@@ -57,7 +57,7 @@ short do_bridge()
         return 1;
     }
     if (cur_tile == BRWH) {                          /* open horizontal drawbridge: lower it? */
-        if ((sim_rand_mix() & 3) == 0 && dist_to_sprite() > 0x154) {
+        if ((sim_rand_mix() & 3) == 0 && to_sprite_dist() > 0x154) {
             for (i = 0; i < 7; i++) {
                 int bx = vbridge_dx[i] + x, by = vbridge_dy[i] + y;
                 if (in_map_bounds(bx, by) && map_col_ptrs[bx][by] == vbridge_match_tile[i])
@@ -68,7 +68,7 @@ short do_bridge()
     }
 
     /* a closed bridge-road tile: raise the span only if a ship is near, and not too often */
-    if (dist_to_sprite() > 299 && (sim_rand_mix() & 7) != 0)
+    if (to_sprite_dist() > 299 && (sim_rand_mix() & 7) != 0)
         return 0;
 
     if ((cur_tile & 1) == 0) {                        /* even tile = vertical-road span */

@@ -1,10 +1,10 @@
 /*
  * terraform.c - Terrain generation  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile.  The full random-map generator: generate_terrain
+ * Hand-cleaned from the Ghidra decompile.  The full random-map generator: terra_gen
  * dispatches to make_island or the river/lake/tree passes (set_river_start, do_rivers ->
  * do_big_river/do_small_river -> plot_big_river/plot_small_river over the brush patterns,
- * make_lakes, do_trees -> tree_splash), then smooth_river / smooth_trees tidy the raw fill
+ * make_lakes, do_trees -> tree_splash), then river_smooth / trees_smooth tidy the raw fill
  * and tree markers into the correct edge tiles by looking at each tile's 4 neighbours.
  *
  * Tile values use the TILE_TYPE enum.  Sozobon C: int = 16-bit.  The generator
@@ -38,7 +38,7 @@ void make_lakes()
 /* Convert raw river-fill markers (tile value 3) into the proper river-edge tile for
    their neighbourhood: build a 4-bit mask of which neighbours are land, look it up in
    river_edge_table, and dither non-solid edges for a natural shoreline. */
-void smooth_river()
+void river_smooth()
 {
     static short river_smooth_dx[4] = {
     -1, 0, 1, 0
@@ -75,7 +75,7 @@ void smooth_river()
 
 /* Same idea for forests: tidy each woods tile (PARK_FLAGS set) into the right tree-edge
    tile from its burnable neighbours; isolated tiles become bare dirt. */
-void smooth_trees()
+void trees_smooth()
 {
     static short tree_smooth_dx[4] = {
     -1, 0, 1, 0
@@ -218,7 +218,7 @@ void do_big_river()
         plot_big_river();
         if (mapgen_rand(10) > 4) g_river_dir++;
         if (mapgen_rand(10) > 4) g_river_dir--;
-        if (mapgen_rand(10) == 0) g_river_dir = g_river_dir2;
+        if (mapgen_rand(10) == 0) g_river_dir = g_dir2_river;
         move_river_pos(g_river_dir);
     }
 }
@@ -230,7 +230,7 @@ void do_small_river()
         plot_small_river();
         if (mapgen_rand(10) > 5) g_river_dir++;
         if (mapgen_rand(10) > 5) g_river_dir--;
-        if (mapgen_rand(12) == 0) g_river_dir = g_river_dir2;
+        if (mapgen_rand(12) == 0) g_river_dir = g_dir2_river;
         move_river_pos(g_river_dir);
     }
 }
@@ -238,10 +238,10 @@ void do_small_river()
 /* Pick a random river source near the map centre and park the pen there. */
 void set_river_start()
 {
-    g_river_start_x = mapgen_rand(40) + 40;
-    g_river_start_y = mapgen_rand(33) + 33;
-    g_gen_x = g_river_start_x;
-    g_gen_y = g_river_start_y;
+    g_start_x_river = mapgen_rand(40) + 40;
+    g_riv2_y = mapgen_rand(33) + 33;
+    g_gen_x = g_start_x_river;
+    g_gen_y = g_riv2_y;
 }
 
 /* The map-generation RNG mapgen_rand(range) - a four-tap additive (lagged-Fibonacci) generator over
@@ -264,18 +264,18 @@ short range;
 void do_rivers()
 {
     g_river_dir = mapgen_rand(3);
-    g_river_dir2 = g_river_dir;
+    g_dir2_river = g_river_dir;
     do_big_river();
 
-    g_gen_x = g_river_start_x;
-    g_gen_y = g_river_start_y;
+    g_gen_x = g_start_x_river;
+    g_gen_y = g_riv2_y;
     g_river_dir ^= 4;                                /* opposite heading for the second branch */
-    g_river_dir2 = g_river_dir;
+    g_dir2_river = g_river_dir;
     do_big_river();
 
-    g_gen_x = g_river_start_x;
-    g_gen_y = g_river_start_y;
-    g_river_dir2 = mapgen_rand(3);
+    g_gen_x = g_start_x_river;
+    g_gen_y = g_riv2_y;
+    g_dir2_river = mapgen_rand(3);
     do_small_river();
 }
 
@@ -286,8 +286,8 @@ void do_trees()
 
     for (i = 0; i < n; i++)
         tree_splash(mapgen_rand(119), mapgen_rand(99));
-    smooth_trees();
-    smooth_trees();
+    trees_smooth();
+    trees_smooth();
 }
 
 /* Generate an island map: fill with water, carve a dirt interior, then ring the edges with big
@@ -319,13 +319,13 @@ void make_island()
         g_gen_x = 0;                      plot_small_river();
         g_gen_x = 114;                   plot_small_river();
     }
-    smooth_river();
+    river_smooth();
     do_trees();
 }
 
 /* Generate a fresh map: 1-in-10 it is an island, otherwise clear to dirt and lay a river
    system, lakes, and trees.  Seeds the terrain RNG from the VBL tick counter. */
-void generate_terrain()
+void terra_gen()
 {
 
     g_mapgen_rng[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
@@ -336,7 +336,7 @@ void generate_terrain()
         set_river_start();
         do_rivers();
         make_lakes();
-        smooth_river();
+        river_smooth();
         do_trees();
     }
 }
