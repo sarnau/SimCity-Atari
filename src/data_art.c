@@ -4,6 +4,7 @@
 
 /* cross-file: the DATA-segment gap fillers live in data_gaps.c */
 
+static IMAGE_DRAW_PARAM title_screen_mfdb = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
 GRECT g_rect_screen = { 0, 0, 320, 200 };
 SIM_SPEED g_sim_speed = SIM_SPEED_AVERAGE;
 CITY_HEADER header_cityfile = { 13, { 67, 73, 84, 89, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 67, 73, 84, 89, 77, 67, 82, 80 }, { 1, 0, 0, 0, 0, 0, 0, 0, 136, 0, 0, 0, 105, 240, 0, 0, 0, 0, 159, 229, 228, 0, 159, 242, 105, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
@@ -53,6 +54,7 @@ IMAGE_DRAW_PARAM rci_graph_param = { { (void*)graph_pixels_rci, 64, 34, 4, 0, 4,
 static IMAGE_USERBLK rci_graph_userblk = { (void*)ud_draw_image, &rci_graph_param };
 static IMAGE_DRAW_PARAM tool_residential_param = { { (void*)tool_residential_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
 IMAGE_USERBLK resid_userb_too = { (void*)ud_draw_image, &tool_residential_param };
+static IMAGE_DRAW_PARAM g_map_mfdb = { { (void*)map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
 static IMAGE_DRAW_PARAM map_view_param = { { (void*)map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
 static IMAGE_USERBLK map_view_userblk = { (void*)ud_draw_image, &map_view_param };
 /* TEDINFO for the main window's scrolling message-ticker boxtext (main_window_tree[20],
@@ -1174,8 +1176,3 @@ TILE_IMG g_tile_images[961] = {
     { { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 } },
     { { 0x0000, 0x0005, 0x0050, 0x0055, 0x0500, 0x0505, 0x0431, 0x0555, 0x0222, 0x0227, 0x0272, 0x0277, 0x0722, 0x0727, 0x0772, 0x0777 } }
 };
-
-/* Deleted as dead: g_map_mfdb and title_screen_mfdb - no function referenced either and no
-   descriptor named them.  title_screen_mfdb was an exact duplicate of title_screen_param
-   (Ghidra shows both names on ONE object at 0x4db84), which is why nothing used it.
-   g_rect_screen stays global by policy: it is one of the two screen variables. */
