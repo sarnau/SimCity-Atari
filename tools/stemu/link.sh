@@ -26,14 +26,21 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # translate the hand-asm into one Sozobon-jas unit (ASMJAS.S) and stage it in the drive.
 # ASM_ONLY selects which modules to include (the ones that assemble cleanly under JAS);
 # empty ASM_ONLY = all six.  See docs/RUNNABLE-BUILD.md Blocker #2.
-# rng/mouse/geom/render/connect translate to jas (ASMJAS.S); sound.s can't be translated
+# rng/mouse/geom/render/connect/sched translate to jas (ASMJAS.S); sound.s can't be translated
 # (byte-exact-layout driver) so it is reconstructed as a verbatim dc.b region by gen_sound.py
-# (SNDREG.S).  All six modules are now real, so nothing needs the --stub-rest link-stubs.
+# (SNDREG.S).  All modules are now real, so nothing needs the --stub-rest link-stubs.  sched.s is
+# the cooperative context switch (task_yield/task_resume) - without it the green-thread scheduler
+# can't actually switch stacks and no game task ever runs.
 # The sound region is APPENDED into ASMJAS.S (one combined asm object) rather than linked as a
 # separate .o - Sozobon LD caps the object table at 46 and a 47th overflows it.
-ASM_ONLY="${ASM_ONLY-rng,mouse,geom,render,connect}"
+ASM_ONLY="${ASM_ONLY-rng,mouse,geom,render,connect,sched}"
 python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY"
 python3 "$REPO/recon/gen_sound.py"    >> "$DRIVE/ASMJAS.S"
+# de-collide 8-char symbols in the asm too, with the SAME map the C staging uses.
+# (Read the file BEFORE opening it for write - open(f,'w') truncates first.)
+python3 -c "import sys; sys.path.insert(0,'$REPO/recon'); import mangle_syms; \
+f='$DRIVE/ASMJAS.S'; mp=mangle_syms.build_map(); s=open(f).read(); \
+open(f,'w',newline='').write(mangle_syms.apply_asm(s,mp))"
 
 # overwrite MAKEFILE with a compile-to-.o + link recipe
 python3 - "$DRIVE" <<'PY'

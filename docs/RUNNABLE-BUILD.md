@@ -185,15 +185,50 @@ as `make verify-asm`.)
      sharing a 7-significant-char prefix silently resolve to one address. The earlier "harmless 468
      Double def" note was **wrong** — they misdirect calls, and are the next hard wall.
 
-   **Fix for the collisions (next):** a build-time **symbol-mangling pass** that renames every
-   reconstruction-defined symbol (our functions + globals + asm exports, *not* the dLibs/GEMFAST/FFP
-   archive symbols we only call) to a unique ≤8-char name, applied consistently across the staged
-   C sources, `ASMJAS.S`, and `SNDREG.S`. This fixes all ~468 collisions at once, versus renaming
-   hundreds of functions by hand. It must key off C-source definitions (the full names survive only
-   there — `hcc` truncates in the `.s`) and leave archive-symbol references untouched.
+   - *Symbol collisions* → **fixed** by `recon/mangle_syms.py`, a build-time pass that renames every
+     colliding reconstruction-defined symbol to a unique `Q<hex>` (keying off C-source definitions —
+     the full names survive only there, `hcc` truncates in the `.s`), applied consistently to the
+     staged C (`gen_atari_build.py`) and asm (`ASMJAS.S`, via `link.sh`). *Subtlety:* Sozobon LD also
+     has a fixed symbol-table capacity, so de-colliding *everything* (579 syms) overflows it — we
+     mangle only groups containing a **callable** (229 syms, the call-misdirection class); pure
+     data↔data collisions stay merged (latent, not a crash). Double def 468 → 243, all `Undef` = 0.
+   - *Privilege violation in `sound_silence`* (`move #$2700,sr` in user mode) → `play_sound`/
+     `sound_stop` in `sound.c` had their `Super(0)` supervisor-entry commented out. Implemented them.
 
-   This is open-ended (the C is faithful-but-unverified Ghidra decomp), but each crash is now
-   observable, reproducible, and mappable to a source function.
+   - *The cooperative scheduler never ran any task* (blank window, spinning in `task_scheduler`) →
+     **two** bugs, both now fixed:
+     1. *No real context switch.* `task_yield`/`task_resume` are the coroutine SP-swap — un-expressible
+        in C (the `(void*)0` sentinel), so tasks were resumed but never actually entered. Added the
+        byte-exact `src/asm/sched.s` (`task_yield_l`/`task_resume`, verified 49/49) and removed the two
+        sentinel C bodies from `scheduler.c`.
+     2. *Garbage task countdowns* — the decisive one, found by dumping `task_timer_table` from Hatari
+        RAM (note: DATA/BSS operands are GEMDOS-relocated by +load_base, so a global's runtime address
+        is its `file_immediate + 0x12596`, **not** the file immediate — that cost several wrong-address
+        dumps). `task_sched_timer(task,long ticks)` and `task_yield(long)` take **long** delays, but
+        K&R `hcc` does **not** coerce `int`→`long` at a call, so `task_yield(2)`/`task_create`'s
+        `start_delay` pushed only 16 bits → `countdown = delay<<16 | stack_junk`, a huge value the VBL
+        decrement never drives below 1, so the scheduler never woke anything. Fixed by casting to long
+        at the boundary: a `task_yield(t)` macro in `simcity.h` routing through the asm entry
+        `task_yield_l` (a plain self-referential macro OOMs Sozobon's cpp; `(task_yield)(...)` is
+        rejected by hcc — hence the renamed entry), plus `(long)start_delay` in `task_create`. Also
+        taught `gnuas_to_jas.py` to underscore a module's own `.globl` exports (the new `task_yield_l`
+        has no Ghidra counterpart, so it wasn't being prefixed → `Undef _task_yi`).
+
+   - *Bus error in `get_tile_at_pixel`* (`tiles.c:13`, fault addr `0xfffffffe`) once the sprite tasks
+     ran → **signed/unsigned bug**. The original shifts the pixel coords with `lsr.w` and bounds-checks
+     with `bhi`/`bls` (UNSIGNED), so an off-map sprite coord like `0xfffe` shifts to `0x0fff > 0x77` and
+     returns UNKNOWN. The reconstruction declared `int x, y` (signed) → `asr.w` + signed `< 0x78`, so a
+     negative coord slipped through and indexed `map_col_ptrs[negative]` → wild pointer. Fixed by making
+     the params `unsigned int` (restores `lsr`+`bcc`, verified against the original's disassembly).
+
+   **Milestone:** the reconstruction now **runs its simulation without crashing**: it boots, initialises
+   GEM, the cooperative scheduler switches into and runs the game tasks (`main_task`, `sim_task`, the
+   sprite/sound drivers), the VBL tick + YM2149 sound driver fire every frame, and `main_task` settles
+   into its `evnt_multi` input wait — no fault-class exception anywhere in program space (from earlier
+   dying in `create_window`, then idle-spinning an empty scheduler). Remaining: it does not yet render a
+   SimCity screen (the GEM desktop shows through — the title/edit UI isn't drawing, or the flow is parked
+   at an input-gated step such as the title screen / copy-protection). That render/flow gap is the next
+   thread; every step stays observable, reproducible, and mappable (`recon/mapcrash.py`).
 
 Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
 a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.

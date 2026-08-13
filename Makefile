@@ -65,7 +65,7 @@ CSRC = $(addprefix $(SRC)/, $(addsuffix .c, $(CMODULES)))
 COBJ = $(CSRC:.c=.o)
 
 # ---- hand-written assembly modules (byte-exact; verified by verify_asm.py) ----
-ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s $(ASMDIR)/render.s $(ASMDIR)/mouse.s $(ASMDIR)/rng.s
+ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s $(ASMDIR)/render.s $(ASMDIR)/mouse.s $(ASMDIR)/rng.s $(ASMDIR)/sched.s
 
 PRG = SIMCITY.PRG
 

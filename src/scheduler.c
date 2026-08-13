@@ -9,15 +9,11 @@
  * Sozobon omits the LINK frame for a void/no-arg function.
  *
  * task_yield/task_resume perform the context switch: they store the frame's stack pointer
- * into TASK.saved_sp (Ghidra shows this as &stack0xffffffdc - there is no portable C spelling;
- * the reloaded saved_sp resumes the task on wake).  That capture is written here as CAPTURED_SP
- * with that meaning - it is the only genuinely-asm idiom in the kernel.  Sozobon C: int = 16-bit.
+ * into TASK.saved_sp and reload the other context's saved_sp to resume it.  That SP swap has no
+ * portable C spelling, so those two live in src/asm/sched.s (byte-exact) - the only genuinely-asm
+ * part of the kernel; task_park/task_activate (their C helpers) stay here.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
-
-/* The stack pointer the original captures for the cooperative context switch (see the
-   header note).  There is no portable C spelling, so it is shown as this sentinel. */
-#define CAPTURED_SP  ((void *)0 /* = this frame's SP */)
 
 /* Spawn a green thread: carve its stack, plant the entry point so it starts there on its
    first resume, and either block it on a wait-queue, leave it suspended, or schedule it
@@ -44,7 +40,7 @@ void *entry;
     } else if (start_delay == -1) {                          /* created but not scheduled */
         task->state = TASK_SUSPENDED;
     } else {                                                 /* wake after start_delay ticks */
-        task_sched_timer(task, start_delay);
+        task_sched_timer(task, (long)start_delay);           /* K&R: cast to the long param (see task_yield note) */
     }
 
     task->retval = 0;
@@ -93,12 +89,11 @@ long delay;
     return self;
 }
 
-/* Sleep the caller for `ticks` VBL ticks (yield the CPU). */
-void task_yield(ticks)
-long ticks;
-{
-    task_park(ticks)->saved_sp = CAPTURED_SP;               /* record the resume point */
-}
+/* Sleep the caller for `ticks` VBL ticks (yield the CPU).
+   task_yield performs the coroutine stack-pointer swap - park self via task_park(), stash the
+   live SP in self->saved_sp, then load the scheduler's saved_sp and rts back to it.  The SP swap
+   has no portable C spelling, so the real routine is hand-asm in src/asm/sched.s (byte-exact).
+   void task_yield(long ticks); */
 
 /* Make the task in timer slot `slot` current and free the slot; the scheduler sleeps. */
 TASK *task_activate(slot)
@@ -113,14 +108,11 @@ short slot;
     return task;
 }
 
-/* Resume the task in slot `slot` (called from the scheduler); returns its retval. */
-short task_resume(slot)
-short slot;
-{
-    TASK *task = task_activate(slot);
-    task_tcb_array[0].saved_sp = CAPTURED_SP;               /* scheduler's resume point */
-    return task->retval;
-}
+/* Resume the task in slot `slot` (called from the scheduler); returns its retval.
+   task_resume is the other half of the coroutine swap - activate the slot's task via
+   task_activate(), stash the scheduler's live SP in task_tcb_array[0].saved_sp, then load
+   task->saved_sp and rts INTO the task (its entry, on the first resume).  Hand-asm, see
+   src/asm/sched.s (byte-exact).   short task_resume(short slot); */
 
 /* Pause the simulation and block until the pause request is acknowledged, then restore the
    previous speed.  Used to freeze the sim while a modal dialog is up. */

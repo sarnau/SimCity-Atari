@@ -1078,7 +1078,15 @@ void * task_vbl_install();   /* 0x39c14 */
 void task_scheduler();   /* 0x39da2 */
 void task_init();   /* 0x39df2 */
 void task_shutdown();   /* 0x39e72 */
-void task_yield();   /* 0x39e7c */
+void task_yield_l();   /* 0x39e7c - the real asm entry; takes a LONG ticks */
+/* task_yield_l's `ticks` is a LONG (asm src/asm/sched.s reads it long, forwards to task_park).
+ * Sozobon hcc is K&R and does NOT coerce int->long at a call, so a bare task_yield(2) would push
+ * only 16 bits and the callee would read a garbage 32-bit delay (countdown = ticks<<16 | junk,
+ * a huge value the VBL decrement never drives below 1 -> the scheduler never wakes the task).
+ * This macro casts every call to long in one place.  It routes through the distinctly-named asm
+ * entry task_yield_l (not `task_yield`) because Sozobon's cpp mis-handles a self-referential macro
+ * (it recurses to OOM) and hcc rejects the `(task_yield)(...)` parenthesised-designator workaround. */
+#define task_yield(ticks)   task_yield_l((long)(ticks))
 short task_resume();   /* 0x39ea6 */
 void * task_get_stack_ptr();   /* 0x39ed4 */
 void init_rci_demand();   /* 0x39ee4 */

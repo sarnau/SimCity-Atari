@@ -20,21 +20,23 @@ SOUND_FX effect;
         play_sound(effect, 0);
 }
 
-/* Dispatch a sound/tune through the driver, in supervisor mode. */
+/* Dispatch a sound/tune through the driver, in supervisor mode.  The driver does `move #$2700,sr`
+   (privileged), so it MUST run supervisor - enter it with Super(0) / leave with Super(ssp). */
 void play_sound(sound, arg)
 SOUND_FX sound;
 short arg;
 {
+    long ssp;
     (void)sound; (void)arg;      /* passed on to sound_load_dispatch via registers */
-    /* trap #1: ssp = Super(0);  -- enter supervisor mode */
+    ssp = Super(0L);
     sound_load_dispatch();
-    /* trap #1: Super(ssp);      -- back to user mode */
+    Super(ssp);
 }
 
-/* Silence all three PSG voices, in supervisor mode. */
+/* Silence all three PSG voices, in supervisor mode (see play_sound on why Super is required). */
 void sound_stop()
 {
-    /* trap #1: ssp = Super(0); */
+    long ssp = Super(0L);
     sound_silence_super();
-    /* trap #1: Super(ssp); */
+    Super(ssp);
 }

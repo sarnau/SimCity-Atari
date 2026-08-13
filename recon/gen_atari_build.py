@@ -11,8 +11,11 @@ bare 8.3 header names.  A Sozobon-syntax MAKEFILE with a compile-check rule
 Usage: python3 recon/gen_atari_build.py <outdir>   (run from repo root)
 """
 import os, re, sys, shutil
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mangle_syms                       # unique <=8-char symbol names (Sozobon truncates to 8)
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "build/atari"
+MANGLE = mangle_syms.build_map()         # {full symbol -> Qxxx} for colliding reconstruction symbols
 
 # C modules to build (mirrors the host Makefile CMODULES; asm handled separately)
 CMODULES = """boot bridge budget_dialog build city_dialogs cityfile dialog disasters
@@ -62,7 +65,7 @@ def rewrite_includes(text):
     text = text.replace('"../include/simcity.h"', '"simcity.h"')
     text = text.replace('"simcity_types.h"',  '"%s"' % HDRS["simcity_types.h"])
     text = text.replace('"ghidra_prelude.h"', '"%s"' % HDRS["ghidra_prelude.h"])
-    return sozobon_dialect(text)
+    return mangle_syms.apply_c(sozobon_dialect(text), MANGLE)   # de-collide 8-char symbols
 
 # headers
 for src, dst in HDRS.items():

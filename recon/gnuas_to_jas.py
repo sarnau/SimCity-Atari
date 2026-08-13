@@ -198,6 +198,13 @@ def main():
     allfiles = sorted(glob.glob(os.path.join(ROOT, "src", "asm", "*.s")))
     files = allfiles if only is None else [p for p in allfiles
                                            if os.path.splitext(os.path.basename(p))[0] in only]
+    # A module's own .globl exports must underscore like every C global.  Ghidra-known symbols
+    # already do (they are in GLOBALS), but a NEW asm entry point that has no original-binary
+    # counterpart (e.g. task_yield_l, added for the runnable build) is absent from the export -
+    # register each module's exports so `underscore()` prefixes them to match the C references.
+    for p in files:
+        for s in exported_syms(p):
+            GLOBALS.setdefault(s, 0)
     lines = ["\t.text"]
     for p in files:
         lines.append("; ==== %s ====" % os.path.basename(p))

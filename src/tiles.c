@@ -9,10 +9,14 @@
  */
 #include "../include/simcity.h"
 
-/* Tile type (& TILE_TYPEMASK) at pixel (x,y) - 16px tiles; UNKNOWN if off the map. */
+/* Tile type (& TILE_TYPEMASK) at pixel (x,y) - 16px tiles; UNKNOWN if off the map.
+   x and y are UNSIGNED: the original shifts with lsr.w and bounds-checks with bhi/bls, so an
+   off-map (negative) sprite coord like 0xfffe becomes 0x0fff > 0x77 and returns UNKNOWN.  With a
+   signed int the >>4 is an arithmetic shift and the < 0x78 test is signed, so a negative coord
+   slips through and indexes map_col_ptrs[negative] -> wild pointer -> bus error. */
 TILE_TYPE get_tile_at_pixel(x, y)
-int x;
-int y;
+unsigned int x;
+unsigned int y;
 {
     if ((x >> 4) < 0x78 && (y >> 4) < 100)          /* 0x78 = 120 tiles wide */
         return map_col_ptrs[x >> 4][y >> 4] & TILE_TYPEMASK;
