@@ -66,10 +66,17 @@ short g_tornado_count;
 SPRITE_DIR8 g_avoid_dir_ship;
 short g_ship_count;
 SPRITE_DIR8 g_new_dir_ship;
+static void * aes_pblock[6];
+static short aes_contrl[5];
+static short aes_global[15];
 OBJECT * g_menu_tree;
 char g_filename_city[82];
 BOOL g_aut2_budget;
 WINDOW g_window_table[4];
+static WINDOW g_windows[4];
+static short g_win_handle0;
+static BOOL g_win_isopen0;
+static OBJECT * g_window0_tree;
 short gl_vdi_handle;
 /* gl_apid is defined by the GEM binding library (GEMFAST AESFAST.A, aescomn.o), which owns
    the AES application id and writes it in appl_init().  Defining it here too gave one symbol
@@ -100,6 +107,10 @@ long sim_clock;
 short g_city_tax;
 short g_tax_rate_accum;
 BOOL g_new_map_flags[11];
+static short g_landvalue_map_ready;
+static short g_crime_map_ready;
+static short g_police_map_ready;
+static short g_dynamic_map_ready;
 short total_pop_census;
 TILE_TYPE * map_col_ptrs[120];
 short sim_x;
@@ -182,6 +193,8 @@ long g_tot2_count;
 long g_zone_count_powered;
 TILE_TYPE cur_tile;
 short g_frame_sprite[8];
+static short g_monster_active;
+static short g_explosion_state;
 DISASTER_REQ disaster_request;
 short g_quake_key_count;
 short g_flood_timer;
@@ -261,9 +274,3 @@ BOOL g_cursor_box_blink;
 byte * g_draw_dst_base;
 long g_row_bytes_draw;
 short g_row_shift_draw;
-
-/* Removed as dead: 13 file-static globals no function referenced - aes_contrl/aes_global/
-   aes_pblock (the GEM binding library supplies its own AES parameter block), g_windows,
-   g_window0_tree, g_win_handle0, g_win_isopen0 (superseded by g_window_table), the four
-   *_map_ready flags, g_explosion_state and g_monster_active.  They only became visible as
-   dead once single-file globals were made static. */
