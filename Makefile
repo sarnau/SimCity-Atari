@@ -68,7 +68,7 @@ ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s $(ASMDIR)/render.s
 PRG = SIMCITY.PRG
 
 # ---- rules -------------------------------------------------------------------
-.PHONY: all check verify-asm asm clean
+.PHONY: all check verify-asm asm functions clean
 
 # Default: run the asm byte-exact verification (the one build step that runs on the host).
 asm: verify-asm
@@ -82,6 +82,11 @@ verify-asm:
 # via a ROM-free 68000 emulator (no Hatari), and exits non-zero if the build is not clean.
 check:
 	tools/stemu/build.sh
+
+# Regenerate docs/FUNCTIONS.md (the function index) from recon/ghidra_export.json.
+# Run `python3 recon/export_ghidra.py` first to refresh the export from the live Ghidra DB.
+functions:
+	$(PY) recon/gen_functions.py
 
 # Intended final link (Sozobon).  NOT wired: Sozobon .o and ELF .o cannot be mixed,
 # and the asm listings are position-dependent - see the header note.

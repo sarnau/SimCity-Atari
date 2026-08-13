@@ -16,7 +16,7 @@ flist = [(m.group(1), int(m.group(2), 16)) for l in rows
          for m in [re.match(r"(\w+) at ([0-9a-fA-F]+)", l)] if m]
 flist.sort(key=lambda x: x[1])
 print("functions:", len(flist))
-deadline = time.time() + 320
+deadline = time.time() + 900
 for i, (name, addr) in enumerate(flist):
     if time.time() > deadline:
         print("  (deadline hit at %d)" % i); break

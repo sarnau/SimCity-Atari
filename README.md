@@ -33,6 +33,8 @@ script that parses the GEMDOS header and applies all 4 818 relocation fixups, pr
 | `IO` | `0xFF0000–0xFFFFFF` | hardware registers |
 
 Findings (function names, prototypes, structs, enums, comments) are applied directly to the Ghidra database.
+A browsable index of all 502 named functions — load address, recovered prototype, and a one-line summary —
+is generated to **[docs/FUNCTIONS.md](docs/FUNCTIONS.md)** (`make functions`).
 
 ## What's been mapped
 
