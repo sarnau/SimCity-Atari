@@ -4,6 +4,14 @@
 #include "simcity_types.h"
 #include "osbind.h"     /* GEMDOS/BIOS/XBIOS mnemonics: Physbase(), Setpallete(), Random(), Keytbl(), ... */
 
+/* osbind.h defines the OS traps as call-site MACROS - Physbase() expands to xbios(2).  Sozobon is
+   K&R, so a macro call has no declared return type and defaults to 16-bit int, truncating every
+   32-bit value an OS trap returns: g_screen_base came back as 0x0fffffff and blit_bitmap then
+   wrote through it into I/O space (bus error at 0xffff8002).  src/osbind.c already provides real
+   long-returning wrappers; undo the macros so callers bind to those instead. */
+#undef Physbase
+extern long Physbase();
+
 /* ---- 924 globals ---- */
 /* Atari lowmem / ST-hardware cells accessed by absolute address (as in the original).  Macros,
    not extern vars, so each use compiles to a direct absolute load/store - no symbol to define,
