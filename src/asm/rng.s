@@ -16,6 +16,16 @@
 
 	.text
 
+| The 68000 encodes op-with-immediate TWO ways: the ORI/SUBI/CMPI/ANDI/ADDI forms, which
+| GNU as always emits, and <op> with an immediate-EA (0x*03c/0x*07c), which the original
+| uses.  gas has no mnemonic for the latter, so encode it by hand - readable as instructions.
+	.macro	andiw_ea imm, dn
+	.word	0xc07c + (\dn * 0x200), \imm
+	.endm
+
+
+
+
 | ---- sprite_rand @ 0x31974 (10 bytes) ----
 	.globl	sprite_rand
 sprite_rand:
@@ -50,7 +60,7 @@ Lrand_sum:
 	move.w	#0x7fff,%d2
 	ext.l	%d2
 	divs.w	%d1,%d2			| d2 = 0x7fff / (range+1)
-	.word	0xc07c, 0x7fff		| and.w #0x7fff,%d0   (immediate-EA form)
+	andiw_ea	0x7fff, 0		| and.w #0x7fff,%d0   (immediate-EA form)
 	ext.l	%d0
 	divs.w	%d2,%d0			| d0 = (sum & 0x7fff) / divisor
 	tst.w	%d0

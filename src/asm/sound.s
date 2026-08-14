@@ -6,6 +6,16 @@
 
 	.text
 
+| The 68000 encodes op-with-immediate TWO ways: the ORI/SUBI/CMPI/ANDI/ADDI forms, which
+| GNU as always emits, and <op> with an immediate-EA (0x*03c/0x*07c), which the original
+| uses.  gas has no mnemonic for the latter, so encode it by hand - readable as instructions.
+	.macro	cmpib_ea imm, dn
+	.word	0xb03c + (\dn * 0x200), \imm
+	.endm
+
+
+
+
 | ---- sound_player @ 0x426c0 (434 bytes) ----
 	.globl	sound_player
 sound_player:
@@ -123,7 +133,7 @@ load_dispatch_sound:
 	.globl	load_voice_sound
 load_voice_sound:
          lea	-0x8d6(%pc),%a3
-         .word	0xb23c, 0x0000	| cmp.b #0x0,%d1
+         cmpib_ea	0x0000, 1	| cmp.b #0x0,%d1
          bne.b	L4296e
          sf	0x8d0(%a3)
          ext.w	%d0
@@ -263,7 +273,7 @@ L42b02:  subq.b	#0x1,0x1037(%a3)
          movea.l	0x554(%pc),%a2
          move.b	(%a2)+,%d0
          bpl.b	L42b22
-         .word	0xb03c, 0x0080	| cmp.b #-0x80,%d0
+         cmpib_ea	0x0080, 0	| cmp.b #-0x80,%d0
          bne.b	L42b2a
          movea.l	0x542(%pc),%a2
          move.b	(%a2)+,%d0
@@ -322,7 +332,7 @@ L42bbc:  subq.b	#0x1,0x1051(%a3)
          movea.l	0x4b4(%pc),%a2
          move.b	(%a2)+,%d0
          bpl.b	L42bdc
-         .word	0xb03c, 0x0080	| cmp.b #-0x80,%d0
+         cmpib_ea	0x0080, 0	| cmp.b #-0x80,%d0
          bne.b	L42be4
          movea.l	0x4a2(%pc),%a2
          move.b	(%a2)+,%d0
@@ -381,7 +391,7 @@ L42c76:  subq.b	#0x1,0x106b(%a3)
          movea.l	0x414(%pc),%a2
          move.b	(%a2)+,%d0
          bpl.b	L42c96
-         .word	0xb03c, 0x0080	| cmp.b #-0x80,%d0
+         cmpib_ea	0x0080, 0	| cmp.b #-0x80,%d0
          bne.b	L42c9e
          movea.l	0x402(%pc),%a2
          move.b	(%a2)+,%d0

@@ -121,6 +121,36 @@ def translate_line(l, prefix):
     code = re.sub(r'(?<![\w.])(L\w+)', prefix + r'\1', code)
     return code
 
+# The immediate-EA macros defined in src/asm/*.s (andib_ea/andiw_ea/cmpib_ea/cmpiw_ea - see the
+# note there) exist because gas has no mnemonic for the AND/CMP-with-immediate-EA encodings the
+# original uses.  JAS has no .macro, so expand them here to the exact opcode words.
+_EA_MACROS = {}
+for _nm, _base in (('or', 0x8000), ('sub', 0x9000), ('cmp', 0xb000),
+                   ('and', 0xc000), ('add', 0xd000)):
+    _EA_MACROS[_nm + 'ib_ea'] = _base + 0x003c      # <op>.b #imm,dN
+    _EA_MACROS[_nm + 'iw_ea'] = _base + 0x007c      # <op>.w #imm,dN
+
+def expand_ea_macros(lines):
+    """drop the .macro/.endm definitions and expand each call to its dc.w opcode pair"""
+    out, skip = [], False
+    for l in lines:
+        st = l.strip()
+        if st.startswith('.macro'):
+            skip = True
+            continue
+        if skip:
+            if st.startswith('.endm'):
+                skip = False
+            continue
+        m = re.match(r'\s*(\w+)\s+(0x[0-9a-fA-F]+|\d+)\s*,\s*(\d)\s*(\|.*)?$', l)
+        if m and m.group(1) in _EA_MACROS:
+            op = _EA_MACROS[m.group(1)] + int(m.group(3)) * 0x200
+            imm = int(m.group(2), 0)
+            out.append("\tdc.w\t%d,%d%s" % (op, imm, ("\t" + m.group(4)) if m.group(4) else ""))
+            continue
+        out.append(l)
+    return out
+
 def expand_rept(lines):
     """expand GNU-as `.rept N` / `.endr` blocks (JAS/Alcyon has no such directive) by
     repeating the body N times, exactly as gas would before assembling."""
@@ -140,7 +170,7 @@ def expand_rept(lines):
 def translate_file(path):
     prefix = "M%s_" % re.sub(r'\W', '', os.path.basename(path).split('.')[0])[:3]
     out = []
-    for l in expand_rept([x.rstrip('\n') for x in open(path)]):
+    for l in expand_rept(expand_ea_macros([x.rstrip('\n') for x in open(path)])):
         if l.lstrip().startswith('|'):         # whole-line comment
             continue
         t = translate_line(l, prefix)

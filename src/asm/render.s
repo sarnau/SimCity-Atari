@@ -14,6 +14,33 @@
 
 	.text
 
+| The 68000 encodes op-with-immediate TWO ways: the ORI/SUBI/CMPI/ANDI/ADDI forms, which
+| GNU as always emits, and <op> with an immediate-EA (0x*03c/0x*07c), which the original
+| uses.  gas has no mnemonic for the latter, so encode it by hand - readable as instructions.
+	.macro	andib_ea imm, dn
+	.word	0xc03c + (\dn * 0x200), \imm
+	.endm
+	.macro	andiw_ea imm, dn
+	.word	0xc07c + (\dn * 0x200), \imm
+	.endm
+	.macro	cmpib_ea imm, dn
+	.word	0xb03c + (\dn * 0x200), \imm
+	.endm
+	.macro	cmpiw_ea imm, dn
+	.word	0xb07c + (\dn * 0x200), \imm
+	.endm
+	.macro	subiw_ea imm, dn
+	.word	0x907c + (\dn * 0x200), \imm
+	.endm
+
+
+
+
+| which is what GNU as always emits, and AND/CMP with an immediate-EA (0xC07C/0xB07C family),
+| which is what the original uses.  gas has no mnemonic for the latter, so it must be encoded
+| by hand; these macros do that while keeping the source readable as instructions.
+
+
 | ---- animate_tiles @ 0x3b86a (102 bytes) ----
 	.globl	animate_tiles
 	| animate_tiles(short *rect): rect = {x, y, w, h}.  For every tile in the w*h block whose
@@ -76,8 +103,8 @@ plot_map_icon8_draw:
 	lea	(0,%a0,%d0.w),%a0	| a0 = &glyph bitmap
 	lsl.w	#6,%d2			| y * 64 (bytes per row)
 	move.w	%d1,%d0
-	.word	0xc07c, 0x0001		| and.w #1,%d0    (immediate-EA form; gas would emit andi)
-	.word	0xc23c, 0x00fe		| and.b #0xfe,%d1
+	andiw_ea	0x0001, 0		| and.w #1,%d0    (immediate-EA form; gas would emit andi)
+	andib_ea	0x00fe, 1		| and.b #0xfe,%d1
 	lsl.w	#2,%d1			| (x & ~1) * 4
 	add.w	%d1,%d0
 	add.w	%d2,%d0			| d0 = byte offset of (x,y) in the interleaved bitmap
@@ -124,17 +151,17 @@ Lcov_row:
 	beq.s	Lcov_skip		| zero: nothing to draw
 	tst.w	%d3
 	bne.s	Lcov_signed
-	.word	0xb07c, 0x00ff		| cmp.w #0xff,%d0   (immediate-EA form)
+	cmpiw_ea	0x00ff, 0		| cmp.w #0xff,%d0   (immediate-EA form)
 	bcs.s	Lcov_plot
 	move.w	#0xff,%d0		| clamp to 255
 	bra.s	Lcov_plot
 Lcov_signed:
 	move.w	%d7,%d3
-	.word	0xb07c, 0x007f		| cmp.w #0x7f,%d0
+	cmpiw_ea	0x007f, 0		| cmp.w #0x7f,%d0
 	ble.s	Lcov_lo
 	moveq	#0x7f,%d0		| clamp high
 Lcov_lo:
-	.word	0xb07c, 0xff81		| cmp.w #0xff81,%d0
+	cmpiw_ea	0xff81, 0		| cmp.w #0xff81,%d0
 	bge.s	Lcov_plot
 	moveq	#-127,%d0		| clamp low
 Lcov_plot:
@@ -186,7 +213,7 @@ Lov_row:
 	move.b	(%a1),%d2		| d2 = cell value
 	beq.s	Lov_next		| zero: leave planes as-is
 	lsr.b	#2,%d2
-	.word	0xc43c, 0x003c		| and.b #0x3c,%d2   (immediate-EA form)
+	andib_ea	0x003c, 2		| and.b #0x3c,%d2   (immediate-EA form)
 	move.l	0x40(%a6,%d2.w),%d3	| bottom pattern
 	move.l	(0,%a6,%d2.w),%d2	| top pattern
 	and.l	%d6,%d4			| keep checkerboard-selected bits
@@ -246,47 +273,47 @@ Lt_row:
 	move.l	#0xffff00,%d2		| id 0
 	bra.w	Lt_commit
 Lt_c0:
-	.word	0xb47c, 0x0004		| cmp.w #0x4,%d2   (immediate-EA form)
+	cmpiw_ea	0x0004, 2		| cmp.w #0x4,%d2   (immediate-EA form)
 	bne.s	Lt_c1
 	move.l	#-0xffff01,%d2
 	bra.s	Lt_commit
 Lt_c1:
-	.word	0xb47c, 0x0015		| cmp.w #0x15,%d2
+	cmpiw_ea	0x0015, 2		| cmp.w #0x15,%d2
 	bge.s	Lt_c2
 	move.l	#-0x1000000,%d2
 	bra.s	Lt_commit
 Lt_c2:
-	.word	0xb47c, 0x0028		| cmp.w #0x28,%d2
+	cmpiw_ea	0x0028, 2		| cmp.w #0x28,%d2
 	bge.s	Lt_c3
 	move.l	#0xff0000,%d2
 	bra.s	Lt_commit
 Lt_c3:
-	.word	0xb47c, 0x002c		| cmp.w #0x2c,%d2
+	cmpiw_ea	0x002c, 2		| cmp.w #0x2c,%d2
 	bge.s	Lt_c4
 	move.l	#0xff00ff,%d2
 	bra.s	Lt_commit
 Lt_c4:
-	.word	0xb47c, 0x0040		| cmp.w #0x40,%d2
+	cmpiw_ea	0x0040, 2		| cmp.w #0x40,%d2
 	bge.s	Lt_c5
 	move.l	#0xff,%d2
 	bra.s	Lt_commit
 Lt_c5:
-	.word	0xb47c, 0x00cf		| cmp.w #0xcf,%d2
+	cmpiw_ea	0x00cf, 2		| cmp.w #0xcf,%d2
 	bge.s	Lt_c6
 	move.l	#-0x1000000,%d2
 	bra.s	Lt_commit
 Lt_c6:
-	.word	0xb47c, 0x00dd		| cmp.w #0xdd,%d2
+	cmpiw_ea	0x00dd, 2		| cmp.w #0xdd,%d2
 	bge.s	Lt_c7
 	move.l	#0xffffff,%d2
 	bra.s	Lt_commit
 Lt_c7:
-	.word	0xb47c, 0x00ed		| cmp.w #0xed,%d2
+	cmpiw_ea	0x00ed, 2		| cmp.w #0xed,%d2
 	bge.s	Lt_c8
 	move.l	#-0xff0100,%d2
 	bra.s	Lt_commit
 Lt_c8:
-	.word	0xb47c, 0x00ef		| cmp.w #0xef,%d2
+	cmpiw_ea	0x00ef, 2		| cmp.w #0xef,%d2
 	bge.s	Lt_c9
 	move.l	#-0xff0001,%d2
 	bra.s	Lt_commit
@@ -345,27 +372,27 @@ Lp_row:
 	move.l	#0xffff00,%d2
 	bra.s	Lp_commit
 Lp_c0:
-	.word	0xb47c, 0x0004		| cmp.w #0x4,%d2   (immediate-EA form)
+	cmpiw_ea	0x0004, 2		| cmp.w #0x4,%d2   (immediate-EA form)
 	bne.s	Lp_c1
 	move.l	#-0xffff01,%d2
 	bra.s	Lp_commit
 Lp_c1:
-	.word	0xb47c, 0x0015		| cmp.w #0x15,%d2
+	cmpiw_ea	0x0015, 2		| cmp.w #0x15,%d2
 	bge.s	Lp_c2
 	move.l	#-0x1000000,%d2
 	bra.s	Lp_commit
 Lp_c2:
-	.word	0xb47c, 0x0028		| cmp.w #0x28,%d2
+	cmpiw_ea	0x0028, 2		| cmp.w #0x28,%d2
 	bge.s	Lp_c3
 	move.l	#0xff0000,%d2
 	bra.s	Lp_commit
 Lp_c3:
-	.word	0xb47c, 0x002c		| cmp.w #0x2c,%d2
+	cmpiw_ea	0x002c, 2		| cmp.w #0x2c,%d2
 	bge.s	Lp_c4
 	move.l	#0xff00ff,%d2
 	bra.s	Lp_commit
 Lp_c4:
-	.word	0xb47c, 0x0040		| cmp.w #0x40,%d2
+	cmpiw_ea	0x0040, 2		| cmp.w #0x40,%d2
 	bge.s	Lp_c5
 	move.l	#0xff,%d2
 	bra.s	Lp_commit
@@ -382,9 +409,9 @@ Lp_powered:
 	bra.s	Lp_commit
 Lp_pc:
 	and.w	%d7,%d2
-	.word	0xb47c, 0x0330		| cmp.w #0x330,%d2  (power plant)
+	cmpiw_ea	0x0330, 2		| cmp.w #0x330,%d2  (power plant)
 	beq.s	Lp_plant
-	.word	0xb47c, 0x02ee		| cmp.w #0x2ee,%d2  (nuclear)
+	cmpiw_ea	0x02ee, 2		| cmp.w #0x2ee,%d2  (nuclear)
 	beq.s	Lp_plant
 	moveq	#-1,%d2
 	bra.s	Lp_commit
@@ -439,27 +466,27 @@ Lb_row:
 	move.l	#0xffff00,%d2
 	bra.s	Lb_commit
 Lb_c0:
-	.word	0xb47c, 0x0004		| cmp.w #0x4,%d2   (immediate-EA form)
+	cmpiw_ea	0x0004, 2		| cmp.w #0x4,%d2   (immediate-EA form)
 	bne.s	Lb_c1
 	move.l	#-0xffff01,%d2
 	bra.s	Lb_commit
 Lb_c1:
-	.word	0xb47c, 0x0015		| cmp.w #0x15,%d2
+	cmpiw_ea	0x0015, 2		| cmp.w #0x15,%d2
 	bge.s	Lb_c2
 	move.l	#-0x1000000,%d2
 	bra.s	Lb_commit
 Lb_c2:
-	.word	0xb47c, 0x0028		| cmp.w #0x28,%d2
+	cmpiw_ea	0x0028, 2		| cmp.w #0x28,%d2
 	bge.s	Lb_c3
 	move.l	#0xff0000,%d2
 	bra.s	Lb_commit
 Lb_c3:
-	.word	0xb47c, 0x002c		| cmp.w #0x2c,%d2
+	cmpiw_ea	0x002c, 2		| cmp.w #0x2c,%d2
 	bge.s	Lb_c4
 	move.l	#0xff00ff,%d2
 	bra.s	Lb_commit
 Lb_c4:
-	.word	0xb47c, 0x0040		| cmp.w #0x40,%d2
+	cmpiw_ea	0x0040, 2		| cmp.w #0x40,%d2
 	bge.s	Lb_c5
 	move.l	#0xff,%d2
 	bra.s	Lb_commit
@@ -501,9 +528,9 @@ draw_map_tile:
 	adda.l	%d1,%a0
 	move.l	#0x70001,%d5		| 16px-group stride selector
 	move.w	%d0,%d1
-	.word	0xc23c, 0x00fe		| and.b #0xfe,%d1   (immediate-EA form)
+	andib_ea	0x00fe, 1		| and.b #0xfe,%d1   (immediate-EA form)
 	lsl.w	#2,%d1			| (x & ~1) * 4
-	.word	0xc07c, 0x0001		| and.w #1,%d0
+	andiw_ea	0x0001, 0		| and.w #1,%d0
 	beq.s	Ldmt_even
 	addq.w	#1,%d1
 	swap	%d5
@@ -587,13 +614,13 @@ blit_offscreen:
 	movea.l	#0x80,%a2		| row stride
 	lea	(0,%a1,%d1.w),%a1
 	move.w	%d0,%d1
-	.word	0xc23c, 0x00f0		| and.b #-0x10,%d1  (immediate-EA form)
+	andib_ea	0x00f0, 1		| and.b #-0x10,%d1  (immediate-EA form)
 	asr.w	#1,%d1
 	lea	(0,%a1,%d1.w),%a1	| a1 = destination word
 	movem.w	(%a0)+,%d1-%d2		| d1 = width, d2 = height
 	subq.w	#1,%d2
 	movea.l	(%a0),%a0		| a0 = source plane data
-	.word	0xc07c, 0x000f		| and.w #0xf,%d0    (pixel shift)
+	andiw_ea	0x000f, 0		| and.w #0xf,%d0    (pixel shift)
 	bne.s	Lbo_shift
 	subq.w	#1,%d1			| ---- word-aligned fast path ----
 	asr.w	#4,%d1
@@ -617,9 +644,9 @@ Lbo_al_row:
 	dbf	%d2,Lbo_al_col
 	bra.w	Lbo_exit
 Lbo_shift:
-	.word	0xb23c, 0x0010		| cmp.b #0x10,%d1   (width == 16?)
+	cmpib_ea	0x0010, 1		| cmp.b #0x10,%d1   (width == 16?)
 	bne.w	Lbo_wide
-	.word	0xb07c, 0x0007		| cmp.w #0x7,%d0
+	cmpiw_ea	0x0007, 0		| cmp.w #0x7,%d0
 	bgt.s	Lbo_s16hi
 	moveq	#0x10,%d3		| ---- 16px, shift<=7 ----
 	suba.l	%d3,%a2
@@ -666,7 +693,7 @@ Lbo_s16lo:
 	dbf	%d2,Lbo_s16lo
 	bra.w	Lbo_exit
 Lbo_s16hi:
-	.word	0x907c, 0x0010		| sub.w #0x10,%d0  (immediate-EA form)
+	subiw_ea	0x0010, 0		| sub.w #0x10,%d0  (immediate-EA form)
 					| ---- 16px, shift>7 ----
 	neg.w	%d0
 	lea	0x8(%a1),%a3
@@ -715,7 +742,7 @@ Lbo_s16hi_row:
 	dbf	%d2,Lbo_s16hi_row
 	bra.w	Lbo_exit
 Lbo_wide:
-	.word	0xb07c, 0x0007		| cmp.w #0x7,%d0
+	cmpiw_ea	0x0007, 0		| cmp.w #0x7,%d0
 	bgt.w	Lbo_wide_hi
 	moveq	#0x18,%d3		| ---- 24px, shift<=7 ----
 	suba.l	%d3,%a2
@@ -801,7 +828,7 @@ Lbo_wide_lo:
 	dbf	%d2,Lbo_wide_lo
 	bra.w	Lbo_exit
 Lbo_wide_hi:
-	.word	0x907c, 0x0010		| sub.w #0x10,%d0  (immediate-EA form)
+	subiw_ea	0x0010, 0		| sub.w #0x10,%d0  (immediate-EA form)
 	neg.w	%d0
 	lea	0x8(%a1),%a3
 	moveq	#0x10,%d3
@@ -926,7 +953,7 @@ masked_offscreen_blit:
 	bra.s	Lbm_x2
 Lbm_xpos:
 	asr.w	#1,%d0
-	.word	0xc07c, 0xfff8		| and.w #-8,%d0    (immediate-EA form)
+	andiw_ea	0xfff8, 0		| and.w #-8,%d0    (immediate-EA form)
 	adda.l	%d0,%a4
 Lbm_x2:
 	move.w	2(%a2),%d1		| clip y
@@ -944,15 +971,15 @@ Lbm_y2:
 	bset	#0x6,%d7		| assume a trailing right column
 	move.w	(%a2),%d0
 	move.w	%d0,%d4
-	.word	0xc87c, 0x000f		| and.w #0xf,%d4   (left shift amount)
+	andiw_ea	0x000f, 4		| and.w #0xf,%d4   (left shift amount)
 	add.w	(%a0),%d0
-	.word	0xb07c, 0x0100		| cmp.w #0x100,%d0
+	cmpiw_ea	0x0100, 0		| cmp.w #0x100,%d0
 	ble.s	Lbm_nort
 	bclr	#0x6,%d7		| clipped at right edge: no trailing column
 	move.w	4(%a1),%d6
 	move.w	%d6,%d0
 	asr.w	#4,%d6
-	.word	0xc07c, 0x000f		| and.w #0xf,%d0
+	andiw_ea	0x000f, 0		| and.w #0xf,%d0
 	beq.s	Lbm_nort
 	addq.w	#1,%d6
 Lbm_nort:
@@ -1057,9 +1084,9 @@ blit_bitmap:
 	adda.l	%d1,%a5
 	move.w	%d0,%d3
 	move.w	%d0,%d1
-	.word	0xc03c, 0x00f0		| and.b #-0x10,%d0   (immediate-EA form)
+	andib_ea	0x00f0, 0		| and.b #-0x10,%d0   (immediate-EA form)
 	asr.w	#1,%d0
-	.word	0xc23c, 0x0008		| and.b #0x8,%d1
+	andib_ea	0x0008, 1		| and.b #0x8,%d1
 	beq.s	Lbb_1
 	swap	%d7
 	addq.w	#1,%d0
@@ -1071,9 +1098,9 @@ Lbb_1:
 	move.w	(%a1)+,%d0
 	move.w	%d0,%d4
 	move.w	%d0,%d1
-	.word	0xc03c, 0x00f0		| and.b #-0x10,%d0
+	andib_ea	0x00f0, 0		| and.b #-0x10,%d0
 	asr.w	#1,%d0
-	.word	0xc23c, 0x0008		| and.b #0x8,%d1
+	andib_ea	0x0008, 1		| and.b #0x8,%d1
 	beq.s	Lbb_2
 	swap	%d6
 	addq.w	#1,%d0
@@ -1089,16 +1116,16 @@ Lbb_3:
 	adda.l	%d1,%a3
 	move.w	%d3,%d0
 	or.w	%d4,%d0
-	.word	0xc03c, 0x000f		| and.b #0xf,%d0    (any sub-word alignment?)
+	andib_ea	0x000f, 0		| and.b #0xf,%d0    (any sub-word alignment?)
 	bne.s	Lbb_left
 	move.w	(%a1),%d0
-	.word	0xc03c, 0x000f		| and.b #0xf,%d0
+	andib_ea	0x000f, 0		| and.b #0xf,%d0
 	beq.w	Lbb_disp		| word-aligned: dispatch through the jump table
-	.word	0xc03c, 0x0007		| and.b #0x7,%d0
+	andib_ea	0x0007, 0		| and.b #0x7,%d0
 	beq.w	Lbb_big
 	bra.s	Lbb_mid
 Lbb_left:
-	.word	0xc87c, 0x0007		| and.w #0x7,%d4    (left partial column width)
+	andiw_ea	0x0007, 4		| and.w #0x7,%d4    (left partial column width)
 	beq.s	Lbb_mid
 	move.w	%d4,%d0
 	movea.l	#blit_edge_mask_left,%a2
@@ -1106,7 +1133,7 @@ Lbb_left:
 	move.l	(0,%a2,%d0.w),%d5	| d5 = left edge mask
 	move.w	(%a1),%d0
 	add.w	%d4,%d0
-	.word	0xb07c, 0x0008		| cmp.w #0x8,%d0
+	cmpiw_ea	0x0008, 0		| cmp.w #0x8,%d0
 	ble.w	Lbb_rt
 	move.w	2(%a1),%d0
 	subq.w	#1,%d0
@@ -1139,7 +1166,7 @@ Lbb_mid:
 	asr.w	#3,%d0
 	beq.w	Lbb_rt
 	subq.w	#1,%d0
-	.word	0xc67c, 0x0007		| and.w #0x7,%d3
+	andiw_ea	0x0007, 3		| and.w #0x7,%d3
 	beq.s	Lbb_mid2
 	asl.w	#2,%d3
 	movea.l	#edge_mask_right_blit,%a0
@@ -1218,7 +1245,7 @@ Lbb_rt_loop:
 	bra.s	Lbb_exit
 Lbb_disp:
 	movem.w	(%a1),%d0-%d1
-	.word	0xb07c, 0x0100		| cmp.w #0x100,%d0
+	cmpiw_ea	0x0100, 0		| cmp.w #0x100,%d0
 	bgt.s	Lbb_big
 	asr.w	#2,%d0
 	subq.w	#1,%d1
@@ -1227,7 +1254,7 @@ Lbb_disp:
 	jmp	(%a0)
 Lbb_big:
 	movem.w	(%a1),%d0-%d1
-	.word	0xb07c, 0x0018		| cmp.w #0x18,%d0
+	cmpiw_ea	0x0018, 0		| cmp.w #0x18,%d0
 	beq.s	Lbb_big24
 	asr.w	#4,%d0
 	subq.w	#1,%d1
@@ -1473,7 +1500,7 @@ Ldl_1:
 	move.w	g_row_shift_draw,%d5
 	lsl.w	%d5,%d4			| y << row_shift
 	move.w	%d2,%d5
-	.word	0xca3c, 0x00f0		| and.b #-0x10,%d5   (immediate-EA form)
+	andib_ea	0x00f0, 5		| and.b #-0x10,%d5   (immediate-EA form)
 	asr.w	#1,%d5
 	add.w	%d4,%d5
 	lea	(0,%a0,%d5.w),%a0	| a0 = start word
@@ -1491,7 +1518,7 @@ Ldl_1:
 	neg.l	%d4
 	movea.l	%d4,%a1
 Ldl_2:
-	.word	0xc43c, 0x000f		| and.b #0xf,%d2    (x & 15)
+	andib_ea	0x000f, 2		| and.b #0xf,%d2    (x & 15)
 	ror.l	%d2,%d5			| align the mask/colour to the pixel column
 	and.l	%d5,%d6
 	and.l	%d5,%d7

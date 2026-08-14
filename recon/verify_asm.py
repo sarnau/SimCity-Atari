@@ -37,6 +37,15 @@ def orig_bytes(addr, n):
 
 HDR = re.compile(r"[|;]\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\((\d+)\s*bytes\)\s*----")
 
+def preamble(path):
+    """file-level lines BEFORE the first routine header - .macro definitions live here and must
+    be assembled with the routines that use them, or gas rejects the macro calls."""
+    lines = open(path).read().splitlines()
+    for i, l in enumerate(lines):
+        if HDR.match(l):
+            return lines[:i]
+    return []
+
 def functions(path):
     """yield (name, addr, length, body_lines) for each delimited routine."""
     lines = open(path).read().splitlines()
@@ -61,7 +70,7 @@ def verify(path, syms):
     prelude = "".join("\t.set %s,0x%x\n" % (n, a) for n, a in syms.items() if n not in defined)
     # assemble ALL routines in one unit, each at its real .org (sorted, so .org never rewinds).
     # inter-routine bsr/jmp then resolve to real labels and encode PC-relative exactly.
-    src = [prelude, "\t.text"]
+    src = [prelude, "\t.text"] + preamble(path)
     for name, addr, length, body in sorted(funcs, key=lambda f: f[1]):
         src.append("\t.org 0x%x" % addr)
         src.extend(body)
