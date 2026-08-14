@@ -60,7 +60,7 @@ if has_asm:                                      # assemble the hand-asm unit (t
 out.append("\t$B\\ECHO.TTP LINKING")
 # TOS command lines are capped at 127 bytes, so the object list goes in an LD response
 # file (ld -f). Order: dLibs crt0, our objects, then the dLibs/float/GEM archives.
-out.append("\t-$B\\LD.TTP -b -m -o SIMCITY.PRG -f LDFILE")   # -b: low-memory mode (large link)
+out.append("\t-$B\\LD.TTP -b -m -t -o SIMCITY.PRG -f LDFILE")   # -b: low-memory mode (large link)
 out.append("\t$B\\ECHO.TTP LINK_DONE")
 open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
 ld_items = ([r"C:\SOZOBON\LIB\DSTART.O"] + ["%s.O" % m for m in mods] +
