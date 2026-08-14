@@ -22,7 +22,12 @@ ushort edge_mask_right_blit[16] = {
     0x8080, 0x8080, 0xC0C0, 0xC0C0, 0xE0E0, 0xE0E0, 0xF0F0, 0xF0F0, 0xF8F8, 0xF8F8, 0xFCFC, 0xFCFC, 0xFEFE, 0xFEFE, 0xFFFF, 0xFFFF
 };
 
-long _stksize = 3000;   /* dLibs runtime contract: crt0 (DSTART.O) reads __STKSIZ - keep external */
+/* dLibs runtime contract: crt0 (DSTART.O) references __STKSIZ to size the program stack.
+   Sozobon prepends one _ and keeps 8 significant chars, and its LD is CASE-SENSITIVE - so the
+   C name must be _STKSIZE (-> __STKSIZE -> __STKSIZ) to bind.  Spelled _stksize it became
+   __stksiz, which matched nothing, dLibs' stksiz.o was pulled in for the default instead, and
+   this value was silently inert (raising it had no effect on the stack at all). */
+long _STKSIZE = 3000;
 
 
 
