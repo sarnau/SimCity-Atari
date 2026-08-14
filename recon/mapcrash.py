@@ -20,7 +20,12 @@ REPO = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 DRIVE = os.path.join(REPO, "build", "link", "c")
 CONOUT = os.path.join(REPO, "build", "link", "conout.txt")
 PRG = os.path.join(DRIVE, "SIMCITY.PRG")
-LOAD_BASE = 0x12596          # GEMDOS TPA base for tools/hatari on TOS 1.04 (stable across rebuilds)
+# The ST does NOT load a program at a fixed address - GEMDOS hands out whatever TPA is free,
+# which varies per launch.  tools/hatari/run.sh derives the real base for each run from crt0's
+# Mshrink (visible with --trace gemdos) and writes it to build/hatari/run/loadbase.txt; use that
+# when present.  The constant is only a fallback for mapping an address from an unknown run.
+_LB = os.path.join(REPO, "build", "hatari", "run", "loadbase.txt")
+LOAD_BASE = (int(open(_LB).read().strip(), 16) if os.path.exists(_LB) else 0x12596)
 
 def segments():
     d = open(PRG, "rb").read()

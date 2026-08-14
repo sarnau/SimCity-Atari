@@ -48,7 +48,7 @@ if [ "$MODE" = "shot" ]; then
     [ -n "${PARSE:-}" ] && PARSE_ARGS=(--parse "$PARSE")
     hatari "${COMMON[@]}" "${PARSE_ARGS[@]}" \
         --avirecord --avi-vcodec png --avi-file "$AVI" \
-        --trace cpu_exception --trace-file "$TRACE" \
+        --trace cpu_exception,gemdos --trace-file "$TRACE" \
         --bios-intercept on --conout 2 \
         --sound off --fast-forward on --fast-boot on --cpuclock 32 \
         --run-vbls "$VBLS" --auto 'C:\SIMCITY.PRG' >"$CONOUT" 2>"$WORK/hatari.log" &
@@ -57,6 +57,23 @@ if [ "$MODE" = "shot" ]; then
     wait $HPID 2>/dev/null || true; kill $WPID 2>/dev/null || true
     # last frame = post-boot state (`-update 1` overwrites per frame, so the file ends on the last)
     [ -f "$AVI" ] && ffmpeg -y -i "$AVI" -update 1 "$SHOT" >/dev/null 2>&1 || true
+    # On the Atari ST a program is NOT loaded at a fixed address: GEMDOS hands out whatever TPA
+    # is free, which varies per launch.  Absolute-address breakpoints derived from a hardcoded
+    # base silently never fire, which is indistinguishable from "the code was never reached" -
+    # that produced a string of false negatives before it was spotted.  So derive the base from
+    # the run itself: our crt0 calls Mshrink(basepage, keep) as its first GEMDOS call, and
+    # --trace gemdos logs it with the basepage as argument.  text base = basepage + 0x100.
+    BASELINE=$(grep -m1 -E 'Mshrink\(0x[0-9a-fA-F]+, 0x[0-9a-fA-F]+\) at PC 0x1[0-9a-fA-F]{4}' "$TRACE" 2>/dev/null)
+    if [ -n "$BASELINE" ]; then
+        BP_HEX=$(echo "$BASELINE" | sed -E 's/.*Mshrink\((0x[0-9a-fA-F]+),.*/\1/')
+        TEXT_BASE=$(python3 -c "print(hex($BP_HEX + 0x100))")
+        echo "$TEXT_BASE" > "$WORK/loadbase.txt"
+        echo "===== load base (derived from crt0 Mshrink this run) ====="
+        echo "  basepage $BP_HEX   TEXT base $TEXT_BASE   -> $WORK/loadbase.txt"
+        echo "  a function at file offset F is at TEXT_BASE + (F - 28); crash PCs map the same way."
+    else
+        echo "===== load base: NOT FOUND (no crt0 Mshrink in the trace - did the program load?) ====="
+    fi
     echo "===== conout ====="; cat "$CONOUT" 2>/dev/null
     # `--trace cpu_exception` logs EVERY exception, including the normal OS traps (TRAP#1 GEMDOS
     # =33, TRAP#2 AES/VDI =34, TRAP#13 BIOS =45) and the Line-A/F emulator (10/11) the game and
