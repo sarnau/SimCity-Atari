@@ -113,8 +113,8 @@ GRECT *rect;
     int i;
 
     int_rjust_format(get_spec_obj(tree, 2), (sim_clock / 48) + 1900, 5);   /* year */
-    int_rjust_format(get_spec_obj(tree, 8),  votes_yes, 3);                   /* % approve */
-    int_rjust_format(get_spec_obj(tree, 0xd), votes_no, 3);                   /* % disapprove */
+    int_rjust_format(get_spec_obj(tree, 8),  (long)votes_yes, 3);                   /* % approve */
+    int_rjust_format(get_spec_obj(tree, 0xd), (long)votes_no, 3);                   /* % disapprove */
 
     for (i = 0; i < 4; i++) {                            /* the four most-cited problems */
         TEDINFO *ted = (TEDINFO *)tree[eval_problem_obj_idx[i]].ob_spec;
@@ -125,7 +125,7 @@ GRECT *rect;
             ted->te_ptext[0] = 0;                        /* no problem: blank the line */
         } else {
             ted->te_color = (ted->te_color & 0xf0ff) | (votes < 0x14 ? 0x200 : 0x400);  /* colour by severity */
-            int_rjust_format(ted->te_ptext, votes, 3);
+            int_rjust_format(ted->te_ptext, (long)votes, 3);
             strcat(ted->te_ptext, "%  ");
             strcat(ted->te_ptext, g_problem_names[prob]);
         }

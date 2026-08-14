@@ -21,7 +21,7 @@ BOOL redraw;
         format_dollars(get_spec_obj(g_budget_tree, r->spend_obj), r->alloc, 10, 1);
         if (redraw) obj_draw1(g_budget_tree, r->spend_obj);
     }
-    int_rjust_format(get_spec_obj(g_budget_tree, r->pct_obj), r->percent, 3);
+    int_rjust_format(get_spec_obj(g_budget_tree, r->pct_obj), (long)r->percent, 3);
     if (redraw) obj_draw1(g_budget_tree, r->pct_obj);
 }
 

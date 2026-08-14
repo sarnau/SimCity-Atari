@@ -158,7 +158,7 @@ int redraw;
                         int  row = (label_year % (label_step * 2) == 0) ? 67 : 71;  /* stagger rows */
                         int  cx = (x >> 3) - 2;
                         char buf[10], *p;
-                        int_rjust_format(buf, label_year, 5);
+                        int_rjust_format(buf, (long)label_year, 5);   /* K&R: no prototype coercion - the cast is required */
                         for (p = buf; *p != '\0'; p++, cx++)
                             if ((uint)cx < 0x10)
                                 icon8_map_draw(g_graph_bitmap, *p - MAP_ICON_EXPLOSION, cx, row);
