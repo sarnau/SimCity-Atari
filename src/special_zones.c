@@ -14,139 +14,18 @@
  */
 #include "../include/simcity.h"
 
-/* Full tile-words (flags | type) the zones write into the map. */
-#define RADAR_STATIC (TILE_CONDUCT | TILE_BURNABLE | RADAR)                            /* 0x62c7 */
-#define RADAR_ANIM   (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE | TILE_ANIM | RADAR0)/* 0xeb40 */
-#define FOOTBALL_TOP    (TILE_POWERED | TILE_ANIM | FOOTBALLGAME1)                     /* 0x8ba4 */
-#define FOOTBALL_BOTTOM (TILE_POWERED | TILE_ANIM | FOOTBALLGAME2)                     /* 0x8bac */
-#define NUKE_ANIM    (TILE_POWERED | TILE_CONDUCT | TILE_ANIM | NUCLEARSWIRL)          /* 0xcbb8 */
-
-/* One cell of an 8x8-tile coverage map (fire/police/rate-of-growth): indexed [block_x][block_y]. */
-#define COVERAGE(map, bx, by)  ((map)[bx][by])
+/* The RADAR/FOOTBALL/NUKE_ANIM tile words and COVERAGE() moved to simcity.h -
+   used across the original's file layout (special_zones, disasters, render). */
 
 /* Fire damage to the zone whose centre is (x,y): tank its growth rate, then flag every
    developed tile of the zone footprint bulldozable so the fire can reduce it to rubble. */
-void do_service_zone()
-{
-    if (cur_tile == HOSPITAL) {
-        church_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
-        if (g_need_church == -1 && sim_rand(20) == 0)
-            drop_service_effect(RESBASE);
-    } else if (cur_tile == CHURCH) {
-        hospital_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
-        if (g_hospital_need == -1 && sim_rand(20) == 0)
-            drop_service_effect(RESBASE);
-    }
-}
 
 /* Per-tick handler for the tile at the centre of a special zone (cur_tile is its type,
    powered says whether it has power). */
-void set_road_traffic_tile()
-{
-    if (g_need_church > 0) {
-        drop_service_effect(HOSPITAL - 4);             /* top-left of the 3x3 hospital */
-        g_need_church = 0;
-    } else if (g_hospital_need > 0) {
-        drop_service_effect(CHURCH - 4);           /* top-left of the 3x3 church */
-        g_hospital_need = 0;
-    }
-}
 
 /* Per-tick handler for a church or hospital zone centre: count it, animate periodically, and -
    once the city has outgrown its need for one - occasionally let it decay away.  Frameless C. */
-void fire_zone(x, y, tile)
-int x;
-int y;
-TILE_TYPE tile;
-{
-    int size, dx, dy;
-
-    COVERAGE(g_rate_of_growth, x >> 3, y >> 3) -= 20;
-
-    if      ((tile & TILE_TYPEMASK) < PORTBASE) size = 3;   /* ordinary 3x3 zone      */
-    else if ((tile & TILE_TYPEMASK) == AIRPORT) size = 6;   /* airport is 6x6         */
-    else                                        size = 5;   /* port/power/stadium 5x5 */
-
-    for (dx = 0; dx < size; dx++)
-        for (dy = 0; dy < size; dy++) {
-            TILE_TYPE *t = &map_col_ptrs[x - 1 + dx][y - 1 + dy];
-            if ((*t & TILE_TYPEMASK) > 0x3f)                /* skip water/rubble/fire */
-                *t |= TILE_BULLDOZABLE;
-        }
-}
 
 /* Drop a needed church or hospital: when the city wants one (g_need_* > 0) stamp its 3x3
    building over the current tile and clear the need.  (Ghidra misnamed this
    set_road_traffic_tile; it has nothing to do with roads.)  Frameless C - no LINK frame. */
-void do_special_zone(powered)
-int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
-{
-    static short meltdown_chance_by_level[3] = {
-    30000, 15000, 9000
-};
-
-    short effect;
-
-    if (cur_tile == PORT) {
-        seaport_count++;
-        if ((sim_clock & 7) == 0) draw_zone_area(PORT, 4);
-        if (g_frame_sprite[4] == 0 && powered)          /* slot 4 = ship */
-            spawn_ship();
-
-    } else if (cur_tile == AIRPORT) {
-        airport_count++;
-        if ((sim_clock & 7) == 0) draw_zone_area(AIRPORT, 6);
-        if (powered == 0)
-            map_col_ptrs[sim_x + 1][sim_y - 1] = RADAR_STATIC;   /* radar dish idle */
-        else if ((map_col_ptrs[sim_x + 1][sim_y - 1] & TILE_TYPEMASK) == RADAR)
-            map_col_ptrs[sim_x + 1][sim_y - 1] = RADAR_ANIM;     /* start it spinning */
-        if (powered)
-            gen_airport_sprites();
-
-    } else if (cur_tile == POWERPLANT) {
-        coal_plant_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(POWERPLANT, 4);
-        stack_push_power();                              /* seed the power flood */
-        special_anim_tiles_draw(sim_x, sim_y);
-
-    } else if (cur_tile == FIRESTATION) {
-        fire_station_count++;
-        if ((sim_clock & 7) == 0) draw_zone_area(FIRESTATION, 3);
-        effect = powered ? fire_effect : fire_effect >> 1;   /* unpowered = half strength */
-        if (find_perimeter_road() == 0) effect >>= 1;        /* no road access = half again */
-        COVERAGE(g_fire_map, sim_x >> 3, sim_y >> 3) += effect;
-
-    } else if (cur_tile == POLICESTATION) {
-        station_count_police++;
-        if ((sim_clock & 7) == 0) draw_zone_area(POLICESTATION, 3);
-        effect = powered ? police_effect : police_effect >> 1;
-        if (find_perimeter_road() == 0) effect >>= 1;
-        COVERAGE(g_police_map, sim_x >> 3, sim_y >> 3) += effect;
-
-    } else if (cur_tile == STADIUM) {
-        stadium_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(STADIUM, 4);
-        if (powered && (sim_clock & 0x1f) == 0) {            /* kick off a football game */
-            draw_stadium_tiles(FULLSTADIUM);
-            map_col_ptrs[sim_x + 1][sim_y]     = FOOTBALL_TOP;     /* upper field cell */
-            map_col_ptrs[sim_x + 1][sim_y + 1] = FOOTBALL_BOTTOM;  /* lower field cell */
-        }
-
-    } else if (cur_tile == FULLSTADIUM) {
-        stadium_count++;
-        if ((sim_clock & 7) == 0) draw_stadium_tiles(STADIUM);   /* game over, back to empty */
-
-    } else if (cur_tile == NUCLEAR) {
-        /* random meltdown chance scaled by difficulty */
-        if (sim_rand(meltdown_chance_by_level[g_game_level]) == 0 && g_disabled_disasters == NO) {
-            do_meltdown(sim_x, sim_y);
-        } else {
-            nuclear_plant_count++;
-            if ((sim_clock & 7) == 0) draw_zone_area(NUCLEAR, 4);
-            stack_push_power();
-            map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
-        }
-    }
-}

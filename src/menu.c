@@ -168,3 +168,70 @@ uint key;
     g_money_cheat_state = MONEY_CHEAT_NONE;                              /* any other key resets the cheat */
     return NO;
 }
+
+
+/* Dispatch one AES window/menu message; returns YES if we handled it. */
+BOOL win_message_handle(msg)
+AES_MSG *msg;
+{
+    WINDOW_ID win;
+
+    switch (msg->msg_type) {
+    case MN_SELECTED:                                       /* menu pick: title + item */
+        menu_select_handle(msg->handle, msg->rect.g_x);
+        break;
+    case WM_REDRAW:
+        redraw_window(msg->handle, &msg->rect);
+        break;
+    case WM_TOPPED:
+        wind_set(msg->handle, WF_TOP, 0, 0, 0, 0);
+        break;
+    case WM_CLOSED:
+        win = win_find_by_handle(msg->handle);
+        close_window(win, &g_dialog_grow_rect);
+        break;
+    case WM_MOVED:
+        win = win_find_by_handle(msg->handle);
+        calc_window_work_area(win, &msg->rect);             /* re-align, then reposition */
+        win_set(win, WF_CURRXYWH, &msg->rect);
+        break;
+    default:
+        return NO;
+    }
+    return YES;
+}
+
+void win_event_loop()
+{
+    AES_MSG   msg;
+    EVNT_MASK ev;
+    WINDOW_ID top;
+
+    while (g_return_to_title == NO) {
+        top = get_top_window();
+        if (top == WIN_NONE) {
+            ev = evnt_multi(MU_TIMER | MU_MESAG | MU_KEYBD, 1, 0, 1,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            (short *)&msg, 0, 0,
+                            &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
+                            &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
+            wind_update(BEG_UPDATE);
+            if (ev & MU_MESAG)
+                win_message_handle(&msg);
+            if (ev & MU_KEYBD)
+                menu_title_normal(g_ev_key);
+            wind_update(END_UPDATE);
+            if (ev == MU_TIMER)
+                task_yield(0);
+        } else if (top == WIN_EDIT) {
+            edit_window_loop();
+        } else if (top == WIN_MAPS) {
+            maps_window_loop();
+        } else if (top == WIN_GRAPHS) {
+            graphs_window_loop();
+        } else if (top == WIN_BUDGET) {
+            while (get_top_window() == WIN_BUDGET)     /* idle while the budget dialog is up */
+                task_yield(WIN_BUDGET);
+        }
+    }
+}

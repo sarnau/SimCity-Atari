@@ -229,6 +229,32 @@ void main()
 
 /* The main game task: record its own task id, wait for the sim task to come up, then loop
    forever running the title menu and the editor event loop.  Frameless C - no LINK frame. */
+/* New-city dialog: pick a difficulty (which sets the starting treasury) and a name. */
+void new_city_dialog()
+{
+    OBJECT *tree = get_tree(TREE_NEW_CITY);
+
+    obj_select(tree, 5);                                 /* preselect Easy */
+    strcpy(city_name, "HERESVILLE");
+    *(char **)tree[2].ob_spec = city_name;               /* point the name field's TEDINFO at it */
+    run_centered_dialog(tree, 2, &g_dialog_grow_rect, 7);
+
+    if (is_selected_obj(tree, 5)) {                      /* Easy */
+        g_game_level = 0;
+        g_total_funds = 20000;
+    } else if (is_selected_obj(tree, 6)) {              /* Medium */
+        g_game_level = 1;
+        g_total_funds = 10000;
+    } else if (is_selected_obj(tree, 7)) {              /* Hard */
+        g_game_level = 2;
+        g_total_funds = 5000;
+    }
+    draw_tree_obj(tree, 0, -1, obj_deselect);
+    all_windows_redraw();
+}
+
+
+
 void start_new_city(is_startup)
 BOOL is_startup;
 {
@@ -262,12 +288,4 @@ BOOL is_startup;
     all_windows_redraw();
     graf_mouse(ARROW, NULL);
     menu_check_item();
-}
-
-/* Seed the RNG from the hardware random generator (twice, with a throwaway draw between). */
-void random_init()
-{
-    g_sim_rng[1] = Random();
-    sim_rand(10);
-    g_sim_rng[1] = Random();
 }

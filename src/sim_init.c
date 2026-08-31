@@ -163,6 +163,47 @@ void init_power_scan()
     }
 }
 
+void decay_traffic()
+{
+    register byte *p = densi_ptrs_tra[0];
+    int i;
+
+    for (i = 0; i < 3000; i++, p++) {
+        short v = *p;
+        if ((i & 0x7f) == 0x7f) task_yield(0);
+        if (v != 0) {
+            if (v < 25)        *p = 0;
+            else if (v < 201)  *p = v - 24;
+            else               *p = v - 34;
+        }
+    }
+}
+
+/* Full derived-state rebuild after a new/load city: run every scan once, mark all minimaps
+   dirty, and evaluate the city, so real-time simulation resumes from a consistent state. */
+void decay_rate_of_growth()
+{
+    register short *p = g_rate_of_growth[0];
+    int i;
+
+    for (i = 0; i < 15 * 13; i++, p++) {
+        short v;
+
+        if ((i & 0x1f) == 0x1f)
+            task_yield(0);
+        v = *p;
+        if (v > 0) {
+            *p = v - 1;
+            if (v > 200) *p = 200;
+        } else if (v < 0) {
+            *p = v + 1;
+            if (v < -200) *p = -200;
+        }
+    }
+}
+
+/* Top of the per-tick simulation dispatch: clear messages, then honour a pending pause (spin
+   until unpaused) or a new-city / load-city request. */
 /* Bring the engine up for a brand-new (generated) city: clear the history and RCI state. */
 void sim_init_newcity()
 {
@@ -194,8 +235,14 @@ void sim_init_newcity()
     g_census_changed = 1;
 }
 
-/* Full derived-state rebuild after a new/load city: run every scan once, mark all minimaps
-   dirty, and evaluate the city, so real-time simulation resumes from a consistent state. */
+/* The simulation task (Micropolis Simulate): the endless real-time sim loop.  Each frame it
+   ticks the clock, runs the full map scan, and - on a rotating schedule keyed by a 0..0x3ff
+   frame counter and the sim speed - the census/history/tax/decay/overlay scans, then the
+   disaster roll, and finally throttles to the selected speed.  A pending new/load-city request
+   (sim_reinit_request) restarts the frame from the top after re-initialising.  The per-step
+   `continue` checks are the original's "abort this frame and restart" on a reinit request. */
+
+
 void init_loadcity_sim()
 {
     sim_reinit_request &= ~SIM_LOADCITY;
@@ -239,8 +286,19 @@ void init_loadcity_sim()
     police_effect = 1000;
 }
 
-/* Top of the per-tick simulation dispatch: clear messages, then honour a pending pause (spin
-   until unpaused) or a new-city / load-city request. */
+void init_funding_levels()
+{
+    eval_init();
+    road_effect   = 0x20;
+    police_effect = 1000;
+    fire_effect   = 1000;
+    budget_pending = 0;
+    census_busy    = 0;
+    g_tax_fund     = 0;
+    if (g_game_level < GAME_LEVEL_EASY || g_game_level > GAME_LEVEL_HARD)
+        g_game_level = GAME_LEVEL_EASY;
+}
+
 /* Arm the active scenario's disaster + score timers from the selected scenario id. */
 void init_scenario()
 {
@@ -263,44 +321,332 @@ void init_scenario()
     g_event_disaster = g_sce2_active;
 }
 
-/* The simulation task (Micropolis Simulate): the endless real-time sim loop.  Each frame it
-   ticks the clock, runs the full map scan, and - on a rotating schedule keyed by a 0..0x3ff
-   frame counter and the sim speed - the census/history/tax/decay/overlay scans, then the
-   disaster roll, and finally throttles to the selected speed.  A pending new/load-city request
-   (sim_reinit_request) restarts the frame from the top after re-initialising.  The per-step
-   `continue` checks are the original's "abort this frame and restart" on a reinit request. */
-/* Reset all runtime simulation state and clear every overlay map (new game / load). */
-void reset_sim_state()
+void pack_misc_state()
 {
-    static short g_sim_reset_flag;
+    misc_state.ext_market   = (short)fp_ftoi(gfloat_ext_market);   /* FFP -> int */
+    misc_state.total_pop    = res_pop;
+    misc_state.res_pop      = com_pop;
+    misc_state.comind_pop   = ind_pop;
+    misc_state.res_valve    = g_res_valve;
+    misc_state.com_valve    = g_com_valve;
+    misc_state.ind_valve    = g_ind_valve;
+    misc_state.crime_ramp   = g_crime_ramp;
+    misc_state.pollution_ramp = g_pollution_ramp;
+    misc_state.landvalue_avg  = g_landvalue_average;
+    misc_state.crime_avg    = g_average_crime;
+    misc_state.pollution_avg = g_pol3_average;
+    misc_state.game_level   = g_game_level;
+    misc_state.city_class   = city_class;
+    misc_state.city_score   = city_score;
+}
 
-    g_sim_rng[1] = Random();                         /* reseed from the hardware RNG */
-    compute_history_scale();
-    road_effect = 0x20;
-    police_effect = 1000;
-    fire_effect = 1000;
-    city_score = 500;
-    g_dirty_city = NO;
-    g_sim_reset_flag = 0;
-    g_message = MSG_NONE;
-    road_fund_cost = 0;
-    fund_cost_police = 0;
-    fire_fund_cost = 0;
-    memsetw(g_frame_sprite, 0, 9);                   /* all sprites off */
-    g_event_disaster = SCENARIO_NONE;
-    budget_pending = 0;
+void sim_frame()
+{
+    static short tax_demand_table[21] = {
+    200, 150, 120, 100, 80, 50, 30, 0, -10, -40, -100, -150, -200, -250, -300, -350,
+    -400, -450, -500, -550, -600
+};
+    static short g_prev_total_pop;
 
-    memset((char *)pop_density_ptrs[0],     0, 3000);    /* the five 60x50 overlays */
-    memset((char *)densi_ptrs_tra[0], 0, 3000);
-    memset((char *)pollution_ptrs[0],       0, 3000);
-    memset((char *)land_value_ptrs[0],      0, 3000);
-    memset((char *)crime_ptrs[0],           0, 3000);
-    memset((char *)g_terrain_ptrs[0],       0, 750);     /* the 30x25 terrain map */
+    float norm_res, com, ind;
+    float employment, proj_res, labor_base, int_market, level_factor, proj_ind;
+    float res_ratio, com_ratio, ind_ratio;
+    float delta_res, delta_com, delta_ind, tax_effect;
+    int   tax_idx;
 
-    memsetw(g_rate_of_growth[0],  0, 195);               /* the six 15x13 coverage maps */
-    memsetw(g_fire_map[0],        0, 195);
-    memsetw(g_police_map[0],      0, 195);
-    memsetw(g_polmap_view[0], 0, 195);
-    memsetw(g_fir2_view[0],   0, 195);
-    memsetw(g_com_rate_map[0],    0, 195);
+    census_busy = 1;
+    pack_misc_state();                              /* snapshot game state for saving */
+    census_busy = 0;
+
+    norm_res = (float)(res_pop >> 3);               /* residential population, /8 scale */
+    g_prev_total_pop = total_pop_census;
+    com = (float)com_pop;
+    ind = (float)ind_pop;
+    total_pop_census = (short)(norm_res + com + ind);
+
+    /* jobs (commercial+industrial, last month) available per resident */
+    employment = (norm_res == 0.0) ? 1.0
+               : (float)(hist_ind[1] + hist_com[1]) / norm_res;
+
+    /* projected residents = current + migration (jobs pull) + a 2% birth rate */
+    proj_res = norm_res + norm_res * (employment - 1.0) + norm_res * 0.02;
+
+    /* available labour per existing job, clamped to 0..1.3 */
+    {
+        int jobs = hist_ind[1] + hist_com[1];
+        labor_base = (jobs == 0) ? 1.0 : (float)hist_res[1] / jobs;
+    }
+    if (labor_base > 1.3) labor_base = 1.3;
+    if (labor_base < 0.0) labor_base = 0.0;
+
+    /* (the binary also sums the last two years of R+C+I history here and discards it) */
+
+    /* projected commercial pop from the internal-market size */
+    int_market = (norm_res + com + ind) / 3.7;
+    com_ratio  = int_market * labor_base;           /* -> ComRatio once divided below */
+
+    level_factor = 1.0;                            /* industry factor by difficulty */
+    if      (g_game_level == 0) level_factor = 1.2;
+    else if (g_game_level == 1) level_factor = 1.1;
+    else if (g_game_level == 2) level_factor = 0.98;
+
+    proj_ind = ind * labor_base * level_factor;     /* projected industrial pop, floored at 5 */
+    if (proj_ind < 5.0) proj_ind = 5.0;
+
+    /* demand = projected / current population, each capped at 2.0 */
+    res_ratio = (norm_res == 0.0) ? 1.3 : proj_res / norm_res;
+    if (com_pop != 0) com_ratio = com_ratio / com_pop;
+    ind_ratio = (ind_pop == 0) ? proj_ind : proj_ind / ind_pop;
+
+    if (res_ratio > 2.0) res_ratio = 2.0;
+    if (com_ratio > 2.0) com_ratio = 2.0;
+    if (ind_ratio > 2.0) ind_ratio = 2.0;
+
+    /* tax (plus difficulty) drags demand down via the lookup table */
+    tax_idx = g_game_level + g_city_tax;
+    if (tax_idx > 0x14) tax_idx = 0x14;
+    tax_effect = (float)tax_demand_table[tax_idx];
+
+    delta_res = (res_ratio - 1.0) * 600.0 + tax_effect;
+    delta_com = (com_ratio - 1.0) * 600.0 + tax_effect;
+    delta_ind = (ind_ratio - 1.0) * 600.0 + tax_effect;
+
+    apply_valve(&g_res_valve, delta_res, 2000);
+    apply_valve(&g_com_valve, delta_com, 1500);
+    apply_valve(&g_ind_valve, delta_ind, 1500);
+
+    /* a zone type capped for want of a special building can't show positive demand */
+    if (g_res_cap != NO && g_res_valve > 0) g_res_valve = 0;
+    if (g_com_cap != NO && g_com_valve > 0) g_com_valve = 0;
+    if (g_ind_cap != NO && g_ind_valve > 0) g_ind_valve = 0;
+
+    g_rci_valves_changed = 1;
+}
+
+/* Zero all the per-scan counters and clear the fire/police coverage maps before a census. */
+void sim_reset_counters()
+{
+    static short g_unpowered_zone_count;
+    static short g_powered_zone_count_x73588;
+
+    g_powered_zone_count_x73588 = 0;
+    g_unpowered_zone_count = 0;
+    fire_count = 0;
+    road_total = 0;
+    rail_total = 0;
+    res_pop = 0;
+    com_pop = 0;
+    ind_pop = 0;
+    zone_count_res = 0;
+    com_zone_count = 0;
+    ind_zone_count = 0;
+    church_count = 0;
+    hospital_count = 0;
+    station_count_police = 0;
+    fire_station_count = 0;
+    stadium_count = 0;
+    coal_plant_count = 0;
+    nuclear_plant_count = 0;
+    seaport_count = 0;
+    airport_count = 0;
+    census_busy = 0;
+    stack_num_power = 0;
+    task_yield(0);
+    memsetw(g_fire_map[0], 0, 195);
+    memsetw(g_police_map[0], 0, 195);
+}
+
+void history_10yr_update()
+{
+    int i;
+
+    g_res_10yr_max_hist = 0;
+    g_com_10yr_max_hist = 0;
+    g_ind_10yr_max_hist = 0;
+    for (i = 118; i >= 0; i--) {                      /* shift [0..118] up to [1..119] */
+        hist_res[i + 1] = hist_res[i];
+        if (hist_res[i] > g_res_10yr_max_hist) g_res_10yr_max_hist = hist_res[i];
+        hist_com[i + 1] = hist_com[i];
+        if (hist_com[i] > g_com_10yr_max_hist) g_com_10yr_max_hist = hist_com[i];
+        hist_ind[i + 1] = hist_ind[i];
+        if (hist_ind[i] > g_ind_10yr_max_hist) g_ind_10yr_max_hist = hist_ind[i];
+        hist_crime[i + 1]     = hist_crime[i];
+        hist_pollution[i + 1] = hist_pollution[i];
+        hist_money[i + 1]     = hist_money[i];
+    }
+    g_hist_10yr_max = g_res_10yr_max_hist;
+    if (g_com_10yr_max_hist > g_hist_10yr_max) g_hist_10yr_max = g_com_10yr_max_hist;
+    if (g_ind_10yr_max_hist > g_hist_10yr_max) g_hist_10yr_max = g_ind_10yr_max_hist;
+
+    hist_res[0]       = res_pop >> 3;
+    hist_com[0]       = com_pop;
+    hist_ind[0]       = ind_pop;
+    hist_crime[0]     = ((g_average_crime - g_crime_ramp) >> 2) + g_crime_ramp;   /* smooth /4 */
+    g_crime_ramp      = hist_crime[0];
+    hist_pollution[0] = ((g_pol3_average - g_pollution_ramp) >> 2) + g_pollution_ramp;
+    g_pollution_ramp  = hist_pollution[0];
+    hist_money[0]     = g_cash_flow / 20 + 128;       /* cash flow centred on 128 */
+    if (hist_money[0] < 0)       hist_money[0] = 0;
+    if (hist_money[0] > 255)     hist_money[0] = 255;
+    if (hist_crime[0] > 255)     hist_crime[0] = 255;
+    if (hist_pollution[0] > 255) hist_pollution[0] = 255;
+
+    g_changed_x74fe8_census = 1;
+    census_busy = 0;
+
+    /* church/hospital demand: +1 = want more, -1 = fewer, vs one per 256 residents */
+    i = res_pop >> 8;
+    g_need_church   = (church_count   < i) ? 1 : (church_count   > i) ? -1 : 0;
+    g_hospital_need = (hospital_count < i) ? 1 : (hospital_count > i) ? -1 : 0;
+}
+
+void histo_120yr_upd()
+{
+    int i;
+
+    g_res_hist_max_120yr = 0;
+    g_com_hist_max_120yr = 0;
+    g_ind_hist_max_120yr = 0;
+    for (i = 238; i >= 120; i--) {                    /* shift [120..238] up to [121..239] */
+        hist_res[i + 1] = hist_res[i];
+        if (hist_res[i] > g_res_hist_max_120yr) g_res_hist_max_120yr = hist_res[i];
+        hist_com[i + 1] = hist_com[i];
+        if (hist_com[i] > g_com_hist_max_120yr) g_com_hist_max_120yr = hist_com[i];
+        hist_ind[i + 1] = hist_ind[i];
+        if (hist_ind[i] > g_ind_hist_max_120yr) g_ind_hist_max_120yr = hist_ind[i];
+        hist_crime[i + 1]     = hist_crime[i];
+        hist_pollution[i + 1] = hist_pollution[i];
+        hist_money[i + 1]     = hist_money[i];
+    }
+    g_max_120yr_hist = g_res_hist_max_120yr;
+    if (g_com_hist_max_120yr > g_max_120yr_hist) g_max_120yr_hist = g_com_hist_max_120yr;
+    if (g_ind_hist_max_120yr > g_max_120yr_hist) g_max_120yr_hist = g_ind_hist_max_120yr;
+
+    hist_res[120]       = res_pop >> 3;
+    hist_com[120]       = com_pop;
+    hist_ind[120]       = ind_pop;
+    hist_crime[120]     = hist_crime[0];              /* carry the latest 10yr sample across */
+    hist_pollution[120] = hist_pollution[0];
+    hist_money[120]     = hist_money[0];
+    g_changed_x74fe8_census = 1;
+    census_busy = 0;
+}
+
+ulong collect_tax()
+{
+    static float road_cost_levels[3] = { 0.7, 0.9, 1.2 };
+    static float tax_income_levels[3] = { 1.4, 1.2, 0.8 };
+
+    short avg_tax;
+    long  income;
+
+    if ((sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) != SIM_NONE) {
+        budget_pending = 0;
+        return sim_reinit_request & 0xc;
+    }
+
+    g_cash_flow = 0;
+    if (budget_pending != 0)
+        return 0;                                    /* already settled this cycle */
+
+    avg_tax = g_tax_rate_accum / 48;                 /* mean tax rate over the 48-tick cycle */
+    g_tax_rate_accum = 0;
+
+    /* department costs */
+    fund_cost_police = (long)station_count_police * 100;
+    fire_fund_cost   = (long)fire_station_count   * 100;
+    road_fund_cost   = (long)((double)(road_total + rail_total * 2)
+                              * road_cost_levels[g_game_level]);   /* FFP difficulty factor */
+
+    /* tax income = pop * land-value / 120 * avg-tax-rate, scaled by difficulty */
+    income = (long)total_pop_census * g_landvalue_average / 120 * avg_tax;
+    g_tax_fund = (long)((double)income * tax_income_levels[g_game_level]);
+
+    if (total_pop_census == 0) {                     /* empty city: full service, no drain */
+        police_effect = 1000;
+        fire_effect   = 1000;
+        road_effect   = 32;
+        return g_tax_fund;
+    }
+
+    /* Let the budget be reviewed (auto or via the dialog), then settle. */
+    budget_pending = 1;
+    while (budget_pending != 0 && sim_reinit_request == SIM_NONE)
+        task_yield(10);
+
+    g_cash_flow = (short)(g_tax_fund - (road_fund_cost + fire_fund_cost + fund_cost_police));
+
+    /* service effectiveness = fraction of each department that got funded, scaled
+       (FFP: road x33 [fallback 32], police/fire x1000). */
+    road_effect   = road_fund_cost   == 0 ? 32
+                    : (short)((double)g_road_fund_spent   / road_fund_cost   * 33);
+    police_effect = fund_cost_police == 0 ? 1000
+                    : (short)((double)g_pol2_spent / fund_cost_police * 1000);
+    fire_effect   = fire_fund_cost   == 0 ? 1000
+                    : (short)((double)g_fund_spent_fire   / fire_fund_cost   * 1000);
+    return g_tax_fund;
+}
+
+void map_scan()
+{
+    register TILE_TYPE *p = map_col_ptrs[0];
+    int x, y;
+
+    g_tot2_count = 0;
+    g_zone_count_powered = 0;
+    for (x = 0; x < 120; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 100; y++, p++) {
+            TILE_TYPE raw = *p;
+            g_cur_tile_raw = raw;
+            if (raw == DIRT) continue;
+            sim_x = x;
+            sim_y = y;
+            if (raw & TILE_CONDUCT)                       /* conductive: refresh the power bit */
+                *p = check_power() ? (raw | TILE_POWERED) : (raw & ~TILE_POWERED);
+            cur_tile = raw & TILE_TYPEMASK;
+            if (cur_tile <= LASTRUBBLE) continue;
+
+            if (cur_tile < HBRIDGE) {                     /* flood / radioactive / fire */
+                if (cur_tile < FIRE) {
+                    if (cur_tile < RADIOACTIVE) do_flood();
+                    else                        do_rad_tile();
+                } else {
+                    fire_count++;
+                    if ((mix_rand_sim() & 3) == 0) do_fire();
+                }
+            } else if (cur_tile >= HPOWER) {              /* power lines / rail / zones / anim */
+                if (raw & TILE_ZONE) {
+                    process_map_tile();                   /* a zone centre */
+                } else if (cur_tile >= HRAIL && cur_tile < RESBASE) {
+                    do_rail();
+                } else if (cur_tile >= TINYEXP && cur_tile <= LASTTINYEXP) {
+                    *p = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* explosion debris -> rubble */
+                }
+            } else {                                      /* roads (HBRIDGE..HPOWER-1) */
+                road_do();
+            }
+        }
+    }
+}
+
+void do_rail()
+{
+    rail_total++;
+    if (g_frame_sprite[SPRITE_TRAIN] == 0)
+        generate_train(sim_x, sim_y);
+    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mix_rand_sim() & 0x1f)) {
+        if (cur_tile < LHRAIL)
+            map_col_ptrs[sim_x][sim_y] = RIVER;                       /* washes out to water */
+        else
+            map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
+    }
+}
+
+/* A radioactive tile has a 1-in-4000 chance each tick to decay back to bare dirt. */
+void do_rad_tile()
+{
+    if (sim_rand(4000) == 0)
+        map_col_ptrs[sim_x][sim_y] = DIRT;
 }

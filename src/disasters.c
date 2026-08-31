@@ -15,17 +15,11 @@
 /* Tile "words" the disasters stamp into the map: type + animation/bulldoze flags. */
 #define FIRE_TILE(r)   (TILE_ANIM | FIRE  | (r))         /* animated fire         */
 #define RUBBLE_TILE(r) (TILE_BULLDOZABLE | RUBBLE | (r)) /* collapsed rubble      */
-#define RADIATION_TILE (TILE_ANIM | RADIOACTIVE)         /* meltdown fallout      */
+/* RADIATION_TILE moved to simcity.h (used by disasters.c and render.c). */
 #define FLOOD_TILE     (TILE_ANIM | FLOOD)               /* flood water           */
 
 /* Earthquake (MakeEarthquake): shake the screen and damage 300..1000 random tiles;
    vulnerable ones catch fire (every 4th) or collapse to rubble. */
-/* A radioactive tile has a 1-in-4000 chance each tick to decay back to bare dirt. */
-void do_rad_tile()
-{
-    if (sim_rand(4000) == 0)
-        map_col_ptrs[sim_x][sim_y] = DIRT;
-}
 
 /* Spawn the explosion sprite at a random offset near tile (x,y); waits for the slot to free,
    yielding to the sim, and aborts on a load/new-city request.  (Lives here, with the other
@@ -218,6 +212,19 @@ void start_fire()
 /* Flood tile behaviour: once the flood timer expires a flood tile has a 1-in-8 chance to dry
    back to dirt; while it runs, the flood spreads (1-in-8 per neighbour) into burnable/empty/
    woods-rubble tiles, washing out any zone building it reaches. */
+/* True if a tile can be damaged by a disaster (a developed, non-zone-centre tile). */
+BOOL is_vulnerable_tile(tile)
+TILE_TYPE tile;
+{
+    TILE_TYPE t = tile & TILE_TYPEMASK;
+    if (t < RESBASE)        return NO;        /* below the zone range        */
+    if (t >= LIGHTNINGBOLT) return NO;        /* above the damageable range  */
+    return (tile & TILE_ZONE) ? NO : YES;     /* zone-centre tiles are spared */
+}
+
+/* Per-tick disaster manager: honour the earthquake key-combo, age the flood timer, run any
+   scenario disaster, then either service an explicit disaster_request bitmask or (when
+   disasters are enabled) roll a random disaster scaled by difficulty. */
 void make_flood()
 {
     static short flood_seed_dx[4] = {
@@ -255,9 +262,6 @@ void make_flood()
     }
 }
 
-/* Per-tick disaster manager: honour the earthquake key-combo, age the flood timer, run any
-   scenario disaster, then either service an explicit disaster_request bitmask or (when
-   disasters are enabled) roll a random disaster scaled by difficulty. */
 void do_flood()
 {
     static short flood_spread_dx[4] = {
@@ -295,6 +299,8 @@ void do_flood()
         }
     }
 }
+
+
 
 void do_fire()
 {
@@ -344,31 +350,23 @@ void do_fire()
         map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
 }
 
-void do_meltdown(x, y)
-short x;
-short y;
+void fire_zone(x, y, tile)
+int x;
+int y;
+TILE_TYPE tile;
 {
-    int i, dx, dy;
+    int size, dx, dy;
 
-    g_frame_sprite[7] = 1;
-    g_x_sprite[7] = x << 3;
-    g_y_sprite[7] = y << 3;
-    for (dx = 0; dx < 4; dx++)                           /* 4x4 fire core */
-        for (dy = 0; dy < 4; dy++)
-            map_col_ptrs[x - 1 + dx][y - 1 + dy] = FIRE_TILE(sim_rand(3));
+    COVERAGE(g_rate_of_growth, x >> 3, y >> 3) -= 20;
 
-    for (i = 0; i < 200; i++) {                          /* scatter fallout */
-        int tx, ty;
-        if ((i & 0x1f) == 0x1f) task_yield(0);
-        tx = sim_rand(40) + x - 20;
-        ty = sim_rand(30) + y - 15;
-        if (tx >= 0 && tx < 0x77 && ty >= 0 && ty < 99) {
-            TILE_TYPE *t = &map_col_ptrs[tx][ty];
-            if (!(*t & TILE_ZONE) && ((*t & TILE_BURNABLE) || *t == DIRT))
-                *t = RADIATION_TILE;
+    if      ((tile & TILE_TYPEMASK) < PORTBASE) size = 3;   /* ordinary 3x3 zone      */
+    else if ((tile & TILE_TYPEMASK) == AIRPORT) size = 6;   /* airport is 6x6         */
+    else                                        size = 5;   /* port/power/stadium 5x5 */
+
+    for (dx = 0; dx < size; dx++)
+        for (dy = 0; dy < size; dy++) {
+            TILE_TYPE *t = &map_col_ptrs[x - 1 + dx][y - 1 + dy];
+            if ((*t & TILE_TYPEMASK) > 0x3f)                /* skip water/rubble/fire */
+                *t |= TILE_BULLDOZABLE;
         }
-    }
-    g_x_message = x;
-    g_y_message = y;
-    set_message(MSG_NOTICE_MELTDOWN);
 }

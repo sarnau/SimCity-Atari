@@ -9,82 +9,48 @@
  */
 #include "../include/simcity.h"
 
-/* Click in the minimap: centre the editor view box on the clicked point. */
-void handl2_click()
-{
-    short pt[2];                                          /* {x, y} in tiles */
-
-    pt[0] = (g_ev_mouse_x - g_win1_clip_rect.g_x) - (g_map_view_w >> 1);
-    if (pt[0] < 0) pt[0] = 0;
-    pt[1] = (g_mouse_y_ev - g_win1_clip_rect.g_y) - (g_map_view_h >> 1);
-    if (pt[1] < 0) pt[1] = 0;
-
-    obj_draw1(overview_tree_map, 0xb);
-    g_box_drawn_cursor = NO;
-    draw_editor_cursor_box(pt);
-    map_sliders_update(NO);
-    draw_window_object(0, 0x13);                          /* refresh the editor view */
-}
-
-/* Modal event loop for the minimap window: dispatch messages, menu keys, and clicks
-   (on the map to reposition the view, or on a legend button to change the overlay). */
-void map_scroll_message_handle(msg)
-register AES_MSG *msg;
-{
-    WINDOW_ID win;
-
-    if (win_message_handle(msg) != NO)
-        return;
-
-    switch (msg->msg_type) {
-    case WM_FULLED:
-        zoom_window();
-        break;
-
-    case WM_ARROWED:
-        switch (msg->rect.g_x) {                         /* which arrow / page control */
-        case 0: g_map_view_y -= g_map_view_h; break;     /* page up    */
-        case 1: g_map_view_y += g_map_view_h; break;     /* page down  */
-        case 2: g_map_view_y -= 1; break;                /* line up    */
-        case 3: g_map_view_y += 1; break;                /* line down  */
-        case 4: g_map_cursor -= g_map_view_w; break;     /* page left  */
-        case 5: g_map_cursor += g_map_view_w; break;     /* page right */
-        case 6: g_map_cursor -= 1; break;                /* line left  */
-        case 7: g_map_cursor += 1; break;                /* line right */
-        }
-        map_sliders_update(YES);
-        break;
-
-    case WM_HSLID:
-        g_map_cursor = (short)((long)(0x78 - g_map_view_w) * msg->rect.g_x / 1000);
-        map_sliders_update(YES);
-        break;
-
-    case WM_VSLID:
-        g_map_view_y = (short)((long)(100 - g_map_view_h) * msg->rect.g_x / 1000);
-        map_sliders_update(YES);
-        break;
-
-    case WM_SIZED:
-        win = win_find_by_handle(msg->handle);
-        if (msg->rect.g_w > g_desk_area.g_w) msg->rect.g_w = g_desk_area.g_w;
-        if (msg->rect.g_w < 108) msg->rect.g_w = 108;  /* min 108 x 82 */
-        if (msg->rect.g_h < 82) msg->rect.g_h = 82;
-        calc_window_work_area(win, &msg->rect);
-        win_set(win, WF_CURRXYWH, &msg->rect);
-        map_sliders_update(NO);
-        break;
-    }
-}
-
-/* Scroll / slider / size messages for the main editor map (WIN_EDIT).  Anything the
-   generic handler doesn't take (topping/closing/moving) is a scroll operation here. */
 /* Refresh the whole minimap window: retitle it, mark the current view dirty, and redraw. */
 void map_window_refresh()
 {
     updat5_title();
     g_new_map_flags[g_map3_index] = 1;
     setup_map_legends(WIN_EDIT);
+}
+
+/* Modal event loop for the minimap window: dispatch messages, menu keys, and clicks
+   (on the map to reposition the view, or on a legend button to change the overlay). */
+
+/* Scroll / slider / size messages for the main editor map (WIN_EDIT).  Anything the
+   generic handler doesn't take (topping/closing/moving) is a scroll operation here. */
+void updat5_title()
+{
+    static MAP_VIEW_MODE g_last_map_view_mode;
+    static MAP_LEGEND g_map_legends[11] = {
+    { "City Form",          MAP_VIEW_CITY_FORM },
+    { "Power Grid",         MAP_VIEW_POWER },
+    { "Transportation",     MAP_VIEW_TRANSPORT },
+    { "Population Density", MAP_VIEW_POP_DENSITY },
+    { "Traffic Density",    MAP_VIEW_TRAFFIC },
+    { "Pollution Map",      MAP_VIEW_POLLUTION },
+    { "Crime Map",          MAP_VIEW_CRIME },
+    { "Land Value",         MAP_VIEW_LAND_VALUE },
+    { "Police Protection",  MAP_VIEW_POLICE },
+    { "Fire Protection",    MAP_VIEW_FIRE },
+    { "Population Growth",  MAP_VIEW_POP_GROWTH }
+};
+
+    int i;
+
+    if (g_last_map_view_mode == g_map_view_mode)
+        return;
+    g_last_map_view_mode = g_map_view_mode;
+    for (i = 0; i < 11; i++)
+        if (g_map_view_mode == g_map_legends[i].view_mode) {
+            g_map3_index = i;
+            strcpy(g_map_win_title, g_map_legends[i].title);
+            wind_set(g_window_table[1].handle, WF_NAME, g_map_win_title, 0, 0);
+            return;
+        }
 }
 
 /* Redraw the minimap for the current view mode.  When called from the minimap window (win !=
@@ -173,35 +139,21 @@ WINDOW_ID win;
 
 /* Update the minimap window's title from the current view mode (looks the mode up in the
    legend table, remembers its index, and pushes the name to the window).  Frameless C. */
-void updat5_title()
+/* Click in the minimap: centre the editor view box on the clicked point. */
+void handl2_click()
 {
-    static MAP_VIEW_MODE g_last_map_view_mode;
-    static MAP_LEGEND g_map_legends[11] = {
-    { "City Form",          MAP_VIEW_CITY_FORM },
-    { "Power Grid",         MAP_VIEW_POWER },
-    { "Transportation",     MAP_VIEW_TRANSPORT },
-    { "Population Density", MAP_VIEW_POP_DENSITY },
-    { "Traffic Density",    MAP_VIEW_TRAFFIC },
-    { "Pollution Map",      MAP_VIEW_POLLUTION },
-    { "Crime Map",          MAP_VIEW_CRIME },
-    { "Land Value",         MAP_VIEW_LAND_VALUE },
-    { "Police Protection",  MAP_VIEW_POLICE },
-    { "Fire Protection",    MAP_VIEW_FIRE },
-    { "Population Growth",  MAP_VIEW_POP_GROWTH }
-};
+    short pt[2];                                          /* {x, y} in tiles */
 
-    int i;
+    pt[0] = (g_ev_mouse_x - g_win1_clip_rect.g_x) - (g_map_view_w >> 1);
+    if (pt[0] < 0) pt[0] = 0;
+    pt[1] = (g_mouse_y_ev - g_win1_clip_rect.g_y) - (g_map_view_h >> 1);
+    if (pt[1] < 0) pt[1] = 0;
 
-    if (g_last_map_view_mode == g_map_view_mode)
-        return;
-    g_last_map_view_mode = g_map_view_mode;
-    for (i = 0; i < 11; i++)
-        if (g_map_view_mode == g_map_legends[i].view_mode) {
-            g_map3_index = i;
-            strcpy(g_map_win_title, g_map_legends[i].title);
-            wind_set(g_window_table[1].handle, WF_NAME, g_map_win_title, 0, 0);
-            return;
-        }
+    obj_draw1(overview_tree_map, 0xb);
+    g_box_drawn_cursor = NO;
+    draw_editor_cursor_box(pt);
+    map_sliders_update(NO);
+    draw_window_object(0, 0x13);                          /* refresh the editor view */
 }
 
 void maps_window_loop()

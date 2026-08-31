@@ -18,18 +18,6 @@
 
 /* Yearly tax collection and service-funding settlement (skipped while a load/new-city
    is pending; deferred a cycle while the budget dialog is up). */
-void init_funding_levels()
-{
-    eval_init();
-    road_effect   = 0x20;
-    police_effect = 1000;
-    fire_effect   = 1000;
-    budget_pending = 0;
-    census_busy    = 0;
-    g_tax_fund     = 0;
-    if (g_game_level < GAME_LEVEL_EASY || g_game_level > GAME_LEVEL_HARD)
-        g_game_level = GAME_LEVEL_EASY;
-}
 
 /* alloc = cost * percent / 100 for one department. */
 #define FUND_ALLOC(cost, pct)  ((long)(cost) * (pct) / 100)
@@ -38,60 +26,6 @@ void init_funding_levels()
    the total, cut departments back in priority order road -> fire -> police, recomputing
    each percentage to exactly consume the cash that is left.  Then either open the budget
    dialog or (auto-budget) commit the spend against the treasury. */
-ulong collect_tax()
-{
-    static float road_cost_levels[3] = { 0.7, 0.9, 1.2 };
-    static float tax_income_levels[3] = { 1.4, 1.2, 0.8 };
-
-    short avg_tax;
-    long  income;
-
-    if ((sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) != SIM_NONE) {
-        budget_pending = 0;
-        return sim_reinit_request & 0xc;
-    }
-
-    g_cash_flow = 0;
-    if (budget_pending != 0)
-        return 0;                                    /* already settled this cycle */
-
-    avg_tax = g_tax_rate_accum / 48;                 /* mean tax rate over the 48-tick cycle */
-    g_tax_rate_accum = 0;
-
-    /* department costs */
-    fund_cost_police = (long)station_count_police * 100;
-    fire_fund_cost   = (long)fire_station_count   * 100;
-    road_fund_cost   = (long)((double)(road_total + rail_total * 2)
-                              * road_cost_levels[g_game_level]);   /* FFP difficulty factor */
-
-    /* tax income = pop * land-value / 120 * avg-tax-rate, scaled by difficulty */
-    income = (long)total_pop_census * g_landvalue_average / 120 * avg_tax;
-    g_tax_fund = (long)((double)income * tax_income_levels[g_game_level]);
-
-    if (total_pop_census == 0) {                     /* empty city: full service, no drain */
-        police_effect = 1000;
-        fire_effect   = 1000;
-        road_effect   = 32;
-        return g_tax_fund;
-    }
-
-    /* Let the budget be reviewed (auto or via the dialog), then settle. */
-    budget_pending = 1;
-    while (budget_pending != 0 && sim_reinit_request == SIM_NONE)
-        task_yield(10);
-
-    g_cash_flow = (short)(g_tax_fund - (road_fund_cost + fire_fund_cost + fund_cost_police));
-
-    /* service effectiveness = fraction of each department that got funded, scaled
-       (FFP: road x33 [fallback 32], police/fire x1000). */
-    road_effect   = road_fund_cost   == 0 ? 32
-                    : (short)((double)g_road_fund_spent   / road_fund_cost   * 33);
-    police_effect = fund_cost_police == 0 ? 1000
-                    : (short)((double)g_pol2_spent / fund_cost_police * 1000);
-    fire_effect   = fire_fund_cost   == 0 ? 1000
-                    : (short)((double)g_fund_spent_fire   / fire_fund_cost   * 1000);
-    return g_tax_fund;
-}
 
 /* Reset the budget to its new-city defaults: 7% tax and all three services fully funded.
    (Named for the RCI/budget bars it feeds; no LINK frame - void, no args.) */
@@ -106,6 +40,20 @@ void init_rci_demand()
 
 /* Convert the three service budgets (0..65500 money units) into funding percentages (0..100)
    for display; 655 = 65500 / 100. */
+/* Split a percentage into a 16.16 fixed-point fraction {integer, fraction}. */
+void calc_demand_fraction(percent, out)
+int percent;
+register short *out;
+{
+    if (percent == 100) {
+        out[0] = 1;                          /* exactly 1.0 */
+        out[1] = 0;
+    } else {
+        out[0] = 0;
+        out[1] = (short)((long)percent * 0x10000 / 100);
+    }
+}
+
 void calc_rci_percent()
 {
     row_police_budget.percent = (misc_state.police_fund / 655);
@@ -113,6 +61,11 @@ void calc_rci_percent()
     row_road_budget.percent   = (misc_state.road_fund / 655);
 }
 
+/* New-city funding/effect defaults: reset the service effect strengths and clamp the chosen
+   difficulty to a valid GAME_LEVEL. */
+
+/* Settle a pending budget once collect_tax has flagged one: silence sound, clear messages, run
+   the auto-budget allocation, and clear the flag.  Frameless C - no LINK frame. */
 /* Recompute each service's funded fraction (drives the budget-dialog bar graphics). */
 void rci_bar_fractions_calc()
 {
@@ -121,62 +74,7 @@ void rci_bar_fractions_calc()
     calc_demand_fraction(row_road_budget.percent,   (short *)&misc_state.road_fund);
 }
 
-/* New-city funding/effect defaults: reset the service effect strengths and clamp the chosen
-   difficulty to a valid GAME_LEVEL. */
-void calc_budget_funding(show_dialog, msg)
-int show_dialog;
-void *msg;
-{
 
-    short auto_ok = g_aut2_budget;
-    long  cash;
-
-    row_tax_budget.percent  = g_city_tax;
-    row_fire_budget.cost   = fire_fund_cost;
-    row_police_budget.cost = fund_cost_police;
-    row_road_budget.cost   = road_fund_cost;
-
-    g_fund_spent_fire   = row_fire_budget.alloc   = FUND_ALLOC(fire_fund_cost,   row_fire_budget.percent);
-    g_pol2_spent = row_police_budget.alloc = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
-    g_road_fund_spent   = row_road_budget.alloc   = FUND_ALLOC(road_fund_cost,   row_road_budget.percent);
-    g_funding_cost_total = row_road_budget.alloc + g_pol2_spent + g_fund_spent_fire;
-
-    cash = g_total_funds + g_tax_fund;
-    if (cash < g_funding_cost_total) {               /* short of cash: scale back */
-        auto_ok = NO;
-        if (cash < row_road_budget.alloc) {              /* roads take what's there, others zeroed */
-            if (road_fund_cost != 0)
-                row_road_budget.percent = (short)(cash * 100 / road_fund_cost);
-            g_road_fund_spent = FUND_ALLOC(road_fund_cost, row_road_budget.percent);
-            row_fire_budget.alloc = row_fire_budget.percent = g_fund_spent_fire = 0;
-            row_police_budget.alloc = row_police_budget.percent = g_pol2_spent = 0;
-        }
-        cash -= g_road_fund_spent;
-        row_road_budget.alloc = g_road_fund_spent;
-        if (cash < g_fund_spent_fire) {              /* then fire */
-            if (fire_fund_cost != 0)
-                row_fire_budget.percent = (short)(cash * 100 / fire_fund_cost);
-            g_fund_spent_fire = row_fire_budget.alloc = FUND_ALLOC(fire_fund_cost, row_fire_budget.percent);
-            row_police_budget.alloc = row_police_budget.percent = g_pol2_spent = 0;
-        }
-        if (fund_cost_police != 0)                   /* police get whatever remains */
-            row_police_budget.percent = (short)((cash - g_fund_spent_fire) * 100 / fund_cost_police);
-        g_pol2_spent = row_police_budget.alloc = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
-    }
-    g_funding_cost_total = g_road_fund_spent + g_pol2_spent + g_fund_spent_fire;
-
-    if (auto_ok == NO || show_dialog != 0) {
-        setup_budget_dialog(show_dialog, msg);
-        if (show_dialog == 0)                        /* auto-review path still commits */
-            g_total_funds += g_tax_fund - g_funding_cost_total;
-    } else {
-        g_total_funds += g_tax_fund - g_funding_cost_total;
-    }
-    updat4_title(WIN_MAPS);
-}
-
-/* Settle a pending budget once collect_tax has flagged one: silence sound, clear messages, run
-   the auto-budget allocation, and clear the flag.  Frameless C - no LINK frame. */
 void do_pending_budget()
 {
     if (budget_pending != 0) {

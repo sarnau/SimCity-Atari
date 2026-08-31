@@ -30,6 +30,44 @@ void ind_plop(value, grade)
 int value;
 int grade; { drop_service_effect((value + grade * 4) * 9 + IND_BUILD_BASE); }
 
+/* Dispatch one zone-centre tile to its handler, after updating the power counters. */
+void process_map_tile()
+{
+    short powered;              /* truthy power bit from check_power(), not 0/1 - test != 0 only */
+
+    g_tot2_count++;
+    powered = updat6_power();
+    if (powered != 0)
+        g_zone_count_powered++;
+
+    if (cur_tile <= PORTBASE) {
+        if      (cur_tile < HOSPITAL)  road_tile_do(powered);   /* residential (+ churches) */
+        else if (cur_tile < COMBASE) do_service_zone();       /* church / service zones     */
+        else if (cur_tile < INDBASE) do_commercial(powered);
+        else                         do_industrial(powered);
+    } else {
+        do_special_zone(powered);                             /* seaport/airport/power/etc. */
+    }
+}
+
+void do_service_zone()
+{
+    if (cur_tile == HOSPITAL) {
+        church_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
+        if (g_need_church == -1 && sim_rand(20) == 0)
+            drop_service_effect(RESBASE);
+    } else if (cur_tile == CHURCH) {
+        hospital_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
+        if (g_hospital_need == -1 && sim_rand(20) == 0)
+            drop_service_effect(RESBASE);
+    }
+}
+
+/* Grow a residential zone: on an empty zone place a lone house or a small building once
+   the neighbourhood is dense enough; on a developed one bump it a level.  Too much
+   pollution blocks all growth. */
 void draw_ind_smoke(powered)
 int powered;
 {
@@ -88,6 +126,127 @@ int powered;
     }
 }
 
+void do_industrial(powered)
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+{
+    short value, traffic;
+    int score;
+
+    ind_zone_count++;
+    draw_ind_smoke(powered);
+    value = ind_p2_level(cur_tile);
+    ind_pop += value;
+
+    traffic = (sim_rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
+    if (traffic == -1) {
+        do_ind_out(value, sim_rand(1));
+        return;
+    }
+    if ((mix_rand_sim() & 7) != 0) return;
+
+    score = g_ind_valve + industrial_eval(traffic);
+    if (powered == 0) score = -500;
+
+    if (score > -350 && mix_rand_sim() < score - 26380) {          /* grow */
+        plop_ind_zone(value, sim_rand(1));
+        return;
+    }
+    if (score < 350 && score + 26380 < mix_rand_sim())             /* shrink */
+        do_ind_out(value, sim_rand(1));
+}
+
+void do_commercial(powered)
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+{
+    short value = pop_level_com(cur_tile);
+    short traffic;
+    int score;
+
+    com_zone_count++;
+    com_pop += value;
+
+    traffic = (sim_rand(5) < value) ? make_traffic(1) : 1;  /* dest = commercial */
+    if (traffic == -1) {
+        do_com_out(value, eval_land_value());
+        return;
+    }
+    if ((mix_rand_sim() & 7) != 0) return;              /* 1-in-8 evaluate */
+
+    score = eval_commercial(traffic) + g_com_valve;
+    if (powered == 0) score = -500;
+
+    if (traffic != 0 && score > -350 && mix_rand_sim() < score - 26380) {  /* grow */
+        plop_com_zone(value, eval_land_value());
+        return;
+    }
+    if (score < 350 && score + 26380 < mix_rand_sim())                     /* shrink */
+        do_com_out(value, eval_land_value());
+}
+
+/* Decline a residential zone: big buildings drop to a smaller one; at the tipping point
+   (0x10) collapse to an empty zone ringed with houses; otherwise remove one house tile. */
+void road_tile_do(powered)
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+{
+    int pop, score;
+    short traffic;
+
+    zone_count_res++;
+    pop = (cur_tile == FREEZ) ? res_zone_pop()          /* empty zone: houses nearby */
+                              : res_tile_density(cur_tile);
+    res_pop += pop;
+
+    traffic = (sim_rand(35) < pop) ? make_traffic(0) : 1; /* commute (dest = residential) */
+    if (traffic == -1) {                                /* no road route -> decline */
+        build_zone(pop, eval_land_value());
+        return;
+    }
+    if (cur_tile != FREEZ && (mix_rand_sim() & 7) != 0) /* re-evaluate on centre, else 1-in-8 */
+        return;
+
+    score = eval_residential() + g_res_valve;
+    if (powered == 0) score = -500;                     /* unpowered zones decay */
+
+    if (score > -350 && mix_rand_sim() < score - 26380) {          /* grow */
+        if (pop == 0 && sim_rand(3) == 0) { set_road_traffic_tile(); return; }
+        grow_residential(pop, eval_land_value());
+        return;
+    }
+    if (score < 350 && score + 26380 < mix_rand_sim())             /* shrink */
+        build_zone(pop, eval_land_value());
+}
+
+/* Animate the industrial smokestacks (Micropolis SetSmoke - the binary misnames this
+   draw_road_traffic).  Each of the 8 industrial building variants may drive up to two
+   smoke cells: when powered they show the animated SMOKEBASE frames, and when the power
+   is cut they revert to their static tile.  (The smoke_* tables are the ex-"traffic_*"
+   tables, likewise renamed.) */
+void set_road_traffic_tile()
+{
+    if (g_need_church > 0) {
+        drop_service_effect(HOSPITAL - 4);             /* top-left of the 3x3 hospital */
+        g_need_church = 0;
+    } else if (g_hospital_need > 0) {
+        drop_service_effect(CHURCH - 4);           /* top-left of the 3x3 church */
+        g_hospital_need = 0;
+    }
+}
+
+/* Score a candidate lot tile (x,y): buildable (bare dirt or an empty residential slot)
+   scores 1 plus one for each of its 4 neighbours that offers road/rail access; an
+   already-built or blocked tile scores -1. */
+short eval_land_value()
+{
+    int v = land_value_ptrs[sim_x >> 1][sim_y >> 1] - pollution_ptrs[sim_x >> 1][sim_y >> 1];
+
+    if (v < 30)  return 0;
+    if (v < 80)  return 1;
+    if (v < 150) return 2;
+    return 3;
+}
+
+/* Try to grow an empty residential zone by one house: pick the best-scoring of the 8
+   surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
 void grow_residential(pop, grade)
 int pop;
 short grade;
@@ -109,9 +268,7 @@ short grade;
     }
 }
 
-/* Grow a residential zone: on an empty zone place a lone house or a small building once
-   the neighbourhood is dense enough; on a developed one bump it a level.  Too much
-   pollution blocks all growth. */
+
 /* Grow a commercial zone one level, capped by local land value (raw map value / 32). */
 void plop_com_zone(value, grade)
 short value;
@@ -132,6 +289,13 @@ short grade;
         ind_plop(value, grade);
         adjust_rog(8);
     }
+}
+
+/* Adjust the rate-of-growth overlay at the current tile's 8x8 block. */
+void adjust_rog(delta)
+int delta;
+{
+    g_rate_of_growth[sim_x >> 3][sim_y >> 3] += delta * 4;
 }
 
 void build_zone(value, grade)
@@ -179,8 +343,6 @@ int grade;
     }
 }
 
-/* Decline a residential zone: big buildings drop to a smaller one; at the tipping point
-   (0x10) collapse to an empty zone ringed with houses; otherwise remove one house tile. */
 /* Shrink a commercial zone: to the empty COMBASE tile at level 1, else down a building. */
 void do_com_out(value, grade)
 int value;
@@ -197,11 +359,6 @@ short grade;
     }
 }
 
-/* Animate the industrial smokestacks (Micropolis SetSmoke - the binary misnames this
-   draw_road_traffic).  Each of the 8 industrial building variants may drive up to two
-   smoke cells: when powered they show the animated SMOKEBASE frames, and when the power
-   is cut they revert to their static tile.  (The smoke_* tables are the ex-"traffic_*"
-   tables, likewise renamed.) */
 /* Shrink an industrial zone (mirrors do_com_out). */
 void do_ind_out(value, grade)
 int value;
@@ -218,9 +375,29 @@ short grade;
     }
 }
 
-/* Score a candidate lot tile (x,y): buildable (bare dirt or an empty residential slot)
-   scores 1 plus one for each of its 4 neighbours that offers road/rail access; an
-   already-built or blocked tile scores -1. */
+/* Population of a developed residential tile: 16, 24, 32 or 40. */
+short res_tile_density(tile)
+TILE_TYPE tile;
+{
+    return ((tile - RZB) / 9 & 3) * 8 + 0x10;
+}
+
+/* Population level (0..5) of a commercial tile by building size. */
+short pop_level_com(tile)
+TILE_TYPE tile;
+{
+    if (tile == COMCLR) return 0;             /* empty commercial zone */
+    return ((tile - CZB) / 9) % 5 + 1;
+}
+
+/* Population level (0..4) of an industrial tile by building size. */
+short ind_p2_level(tile)
+TILE_TYPE tile;
+{
+    if (tile == INDCLR) return 0;             /* empty industrial zone */
+    return ((tile - IZB) / 9 & 3) + 1;
+}
+
 void eval_lot(value)
 int value;
 {
@@ -248,8 +425,6 @@ int value;
     }
 }
 
-/* Try to grow an empty residential zone by one house: pick the best-scoring of the 8
-   surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
 short lot_tile_eval(x, y)
 int x;
 int y;
@@ -276,4 +451,78 @@ int y;
             score++;
     }
     return score;
+}
+
+short drop_service_effect(base_tile)
+int base_tile;
+{
+    static short zone3x3_dx[9] = {
+    -1, 0, 1, -1, 0, 1, -1, 0, 1
+};
+    static short zone3x3_dy[9] = {
+    -1, -1, -1, 0, 0, 0, 1, 1, 1
+};
+
+    int i;
+
+    for (i = 0; i < 9; i++) {                        /* abort over any disaster tile */
+        short t = map_col_ptrs[zone3x3_dx[i] + sim_x][zone3x3_dy[i] + sim_y] & TILE_TYPEMASK;
+        if (t >= FLOOD && t <= LASTFIRE)
+            return 0;
+    }
+    for (i = 0; i < 9; i++) {
+        int bx = zone3x3_dx[i] + sim_x, by = zone3x3_dy[i] + sim_y;
+        map_col_ptrs[bx][by] = get_power_bit(bx, by) | (base_tile + (TILE_CONDUCT | TILE_BURNABLE));
+        base_tile++;
+    }
+    g_cur_tile_raw = map_col_ptrs[sim_x][sim_y];
+    updat6_power();
+    map_col_ptrs[sim_x][sim_y] |= TILE_ZONE | TILE_BULLDOZABLE;
+    return sim_y * 2;                                /* nonzero = placed */
+}
+
+short eval_residential(traffic)
+short traffic;
+{
+    int v;
+    if (traffic < 0) return -3000;              /* no road access */
+    v = LAND(sim_x, sim_y) - POLL(sim_x, sim_y);
+    if (v < 0) v = 0;
+    else       v *= 0x20;
+    if (v > 6000) v = 6000;
+    return v - 3000;
+}
+
+short eval_commercial(traffic)
+int traffic;
+{
+    if (traffic < 0) return -3000;              /* no road access */
+    return g_com_rate_map[sim_x >> 3][sim_y >> 3];
+}
+
+short industrial_eval(traffic)
+int traffic;
+{
+    return (traffic < 0) ? -1000 : 0;
+}
+
+int res_zone_pop()
+{
+    int count = 0, x, y;
+
+    for (x = sim_x - 1; x <= sim_x + 1; x++)
+        for (y = sim_y - 1; y <= sim_y + 1; y++) {
+            short t = map_col_ptrs[x][y] & TILE_TYPEMASK;
+            if (t >= HOUSE && t <= HOUSE + 11)       /* the 12 populated house tiles */
+                count++;
+        }
+    return count;
+}
+
+short updat6_power()
+{
+    uint powered = check_power();
+    map_col_ptrs[sim_x][sim_y] = powered ? (g_cur_tile_raw | TILE_POWERED)
+                                          : (g_cur_tile_raw & ~TILE_POWERED);
+    return powered;
 }

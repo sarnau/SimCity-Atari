@@ -64,9 +64,16 @@ def parse_blocks(lines):
     blocks.append(('pin', None, cur))
     return blocks
 
+NAME_MAP = {}
+_nm = REPO + "/recon/name_map.json"
+if os.path.exists(_nm):
+    NAME_MAP = json.load(open(_nm))
+
 def resolve(name, module_names):
     if name in addr:
         return addr[name]
+    if name in NAME_MAP and NAME_MAP[name] in addr:
+        return addr[NAME_MAP[name]]
     cands = by_words.get(frozenset(name.split('_')), [])
     if len(cands) == 1:
         return addr[cands[0]]

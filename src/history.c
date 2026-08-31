@@ -16,83 +16,9 @@
 
 /* Scroll the 10-year window up one slot, tracking the R/C/I maxima, then sample the current
    census into slot 0 (crime/pollution exponentially smoothed, cash flow mapped to 0..255). */
-void history_10yr_update()
-{
-    int i;
-
-    g_res_10yr_max_hist = 0;
-    g_com_10yr_max_hist = 0;
-    g_ind_10yr_max_hist = 0;
-    for (i = 118; i >= 0; i--) {                      /* shift [0..118] up to [1..119] */
-        hist_res[i + 1] = hist_res[i];
-        if (hist_res[i] > g_res_10yr_max_hist) g_res_10yr_max_hist = hist_res[i];
-        hist_com[i + 1] = hist_com[i];
-        if (hist_com[i] > g_com_10yr_max_hist) g_com_10yr_max_hist = hist_com[i];
-        hist_ind[i + 1] = hist_ind[i];
-        if (hist_ind[i] > g_ind_10yr_max_hist) g_ind_10yr_max_hist = hist_ind[i];
-        hist_crime[i + 1]     = hist_crime[i];
-        hist_pollution[i + 1] = hist_pollution[i];
-        hist_money[i + 1]     = hist_money[i];
-    }
-    g_hist_10yr_max = g_res_10yr_max_hist;
-    if (g_com_10yr_max_hist > g_hist_10yr_max) g_hist_10yr_max = g_com_10yr_max_hist;
-    if (g_ind_10yr_max_hist > g_hist_10yr_max) g_hist_10yr_max = g_ind_10yr_max_hist;
-
-    hist_res[0]       = res_pop >> 3;
-    hist_com[0]       = com_pop;
-    hist_ind[0]       = ind_pop;
-    hist_crime[0]     = ((g_average_crime - g_crime_ramp) >> 2) + g_crime_ramp;   /* smooth /4 */
-    g_crime_ramp      = hist_crime[0];
-    hist_pollution[0] = ((g_pol3_average - g_pollution_ramp) >> 2) + g_pollution_ramp;
-    g_pollution_ramp  = hist_pollution[0];
-    hist_money[0]     = g_cash_flow / 20 + 128;       /* cash flow centred on 128 */
-    if (hist_money[0] < 0)       hist_money[0] = 0;
-    if (hist_money[0] > 255)     hist_money[0] = 255;
-    if (hist_crime[0] > 255)     hist_crime[0] = 255;
-    if (hist_pollution[0] > 255) hist_pollution[0] = 255;
-
-    g_changed_x74fe8_census = 1;
-    census_busy = 0;
-
-    /* church/hospital demand: +1 = want more, -1 = fewer, vs one per 256 residents */
-    i = res_pop >> 8;
-    g_need_church   = (church_count   < i) ? 1 : (church_count   > i) ? -1 : 0;
-    g_hospital_need = (hospital_count < i) ? 1 : (hospital_count > i) ? -1 : 0;
-}
 
 /* Scroll the 120-year window up one slot, tracking the R/C/I maxima, then copy the current
    census (and the latest smoothed crime/pollution/money) into the first yearly slot. */
-void histo_120yr_upd()
-{
-    int i;
-
-    g_res_hist_max_120yr = 0;
-    g_com_hist_max_120yr = 0;
-    g_ind_hist_max_120yr = 0;
-    for (i = 238; i >= 120; i--) {                    /* shift [120..238] up to [121..239] */
-        hist_res[i + 1] = hist_res[i];
-        if (hist_res[i] > g_res_hist_max_120yr) g_res_hist_max_120yr = hist_res[i];
-        hist_com[i + 1] = hist_com[i];
-        if (hist_com[i] > g_com_hist_max_120yr) g_com_hist_max_120yr = hist_com[i];
-        hist_ind[i + 1] = hist_ind[i];
-        if (hist_ind[i] > g_ind_hist_max_120yr) g_ind_hist_max_120yr = hist_ind[i];
-        hist_crime[i + 1]     = hist_crime[i];
-        hist_pollution[i + 1] = hist_pollution[i];
-        hist_money[i + 1]     = hist_money[i];
-    }
-    g_max_120yr_hist = g_res_hist_max_120yr;
-    if (g_com_hist_max_120yr > g_max_120yr_hist) g_max_120yr_hist = g_com_hist_max_120yr;
-    if (g_ind_hist_max_120yr > g_max_120yr_hist) g_max_120yr_hist = g_ind_hist_max_120yr;
-
-    hist_res[120]       = res_pop >> 3;
-    hist_com[120]       = com_pop;
-    hist_ind[120]       = ind_pop;
-    hist_crime[120]     = hist_crime[0];              /* carry the latest 10yr sample across */
-    hist_pollution[120] = hist_pollution[0];
-    hist_money[120]     = hist_money[0];
-    g_changed_x74fe8_census = 1;
-    census_busy = 0;
-}
 
 /* Rescan both windows (without scrolling) for the per-series and overall maxima, clamping any
    stray negative samples to 0.  Used after a load to re-scale the graphs. */
@@ -129,4 +55,41 @@ void compute_history_scale()
     g_max_120yr_hist = g_res_hist_max_120yr;
     if (g_com_hist_max_120yr > g_max_120yr_hist) g_max_120yr_hist = g_com_hist_max_120yr;
     if (g_ind_hist_max_120yr > g_max_120yr_hist) g_max_120yr_hist = g_ind_hist_max_120yr;
+}
+
+
+/* Reset all runtime simulation state and clear every overlay map (new game / load). */
+void reset_sim_state()
+{
+    static short g_sim_reset_flag;
+
+    g_sim_rng[1] = Random();                         /* reseed from the hardware RNG */
+    compute_history_scale();
+    road_effect = 0x20;
+    police_effect = 1000;
+    fire_effect = 1000;
+    city_score = 500;
+    g_dirty_city = NO;
+    g_sim_reset_flag = 0;
+    g_message = MSG_NONE;
+    road_fund_cost = 0;
+    fund_cost_police = 0;
+    fire_fund_cost = 0;
+    memsetw(g_frame_sprite, 0, 9);                   /* all sprites off */
+    g_event_disaster = SCENARIO_NONE;
+    budget_pending = 0;
+
+    memset((char *)pop_density_ptrs[0],     0, 3000);    /* the five 60x50 overlays */
+    memset((char *)densi_ptrs_tra[0], 0, 3000);
+    memset((char *)pollution_ptrs[0],       0, 3000);
+    memset((char *)land_value_ptrs[0],      0, 3000);
+    memset((char *)crime_ptrs[0],           0, 3000);
+    memset((char *)g_terrain_ptrs[0],       0, 750);     /* the 30x25 terrain map */
+
+    memsetw(g_rate_of_growth[0],  0, 195);               /* the six 15x13 coverage maps */
+    memsetw(g_fire_map[0],        0, 195);
+    memsetw(g_police_map[0],      0, 195);
+    memsetw(g_polmap_view[0], 0, 195);
+    memsetw(g_fir2_view[0],   0, 195);
+    memsetw(g_com_rate_map[0],    0, 195);
 }

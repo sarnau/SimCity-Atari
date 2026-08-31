@@ -10,6 +10,92 @@
  */
 #include "../include/simcity.h"
 
+void detect_city_problems()
+{
+    static short g_total_zone_count_x7593a;
+
+    uint tick;
+
+    if (g_scenario_id != SCENARIO_NONE && g_sce2_active != SCENARIO_NONE &&
+        g_score_wait != 0 && --g_score_wait == 0)
+        check_scenario_result(g_sce2_active);
+
+    announce_city_growth();
+    g_total_zone_count_x7593a = ind_zone_count + com_zone_count + zone_count_res;
+
+    tick = sim_clock & 0x3f;
+    for (;;) {
+        switch (tick) {
+        /* ---- growth advisories (the "tick 1" fall-back sweep) ---- */
+        case 1:
+            if (zone_count_res <= g_total_zone_count_x7593a >> 2) { send_message(MSG_MORE_RESIDENTIAL); return; }
+            /* fall through */
+        case 5:
+            if (com_zone_count <= g_total_zone_count_x7593a >> 3) { send_message(MSG_MORE_COMMERCIAL); return; }
+            /* fall through */
+        case 10:
+            if (ind_zone_count <= g_total_zone_count_x7593a >> 3) { send_message(MSG_MORE_INDUSTRIAL); return; }
+            /* fall through */
+        case 14:
+            if (g_total_zone_count_x7593a > 10 && road_total < g_total_zone_count_x7593a * 2) { send_message(MSG_MORE_ROADS); return; }
+            /* fall through */
+        case 18:
+            if (g_total_zone_count_x7593a > 50 && rail_total < g_total_zone_count_x7593a) { send_message(MSG_MORE_RAIL); return; }
+            /* fall through */
+        case 22:
+            if (g_total_zone_count_x7593a > 10 && coal_plant_count + nuclear_plant_count == 0) { send_message(MSG_NEED_POWER); return; }
+            /* fall through */
+        case 26:
+            if (res_pop > 500 && stadium_count == 0) { send_message(MSG_NEED_STADIUM); g_res_cap = YES; return; }
+            g_res_cap = NO;
+            /* fall through */
+        case 28:
+            if (ind_pop > 70 && seaport_count == 0) { send_message(MSG_NEED_SEAPORT); g_ind_cap = YES; return; }
+            g_ind_cap = NO;
+            /* fall through */
+        case 30:
+            if (com_pop > 100 && airport_count == 0) { send_message(MSG_NEED_AIRPORT); g_com_cap = YES; return; }
+            g_com_cap = NO;
+            return;
+
+        /* ---- service / funding / nuisance advisories ---- */
+        case 35:
+            if (g_pol3_average > 80) { messa_once_sen(MSG_NOTICE_POLLUTION); play_sfx(SND_POLLUTION_ALERT); return; }
+            /* fall through */
+        case 42:
+            if (g_average_crime > 100 && total_pop_census > 20) { messa_once_sen(MSG_NOTICE_CRIME); play_sfx(SND_CRIME_ALERT); return; }
+            /* fall through */
+        case 45:
+            if (total_pop_census > 60 && fire_station_count == 0) { send_message(MSG_NEED_FIRE_DEPT); return; }
+            /* fall through */
+        case 48:
+            if (total_pop_census > 60 && station_count_police == 0) { send_message(MSG_NEED_POLICE_DEPT); return; }
+            /* fall through */
+        case 51:
+            if (g_city_tax > 12) { send_message(MSG_TAX_TOO_HIGH); return; }
+            /* fall through */
+        case 54:
+            if (road_effect < 20 && road_total > 30) { send_message(MSG_ROADS_DETERIORATING); return; }
+            /* fall through */
+        case 57:
+            if (fire_effect < 700 && total_pop_census > 20) { send_message(MSG_FIRE_FUNDING); return; }
+            /* fall through */
+        case 60:
+            if (police_effect < 700 && total_pop_census > 20) { send_message(MSG_POLICE_FUNDING); return; }
+            /* fall through */
+        case 63:
+            if (average_traffic > 60) { messa_once_sen(MSG_NOTICE_TRAFFIC); play_sfx(SND_TRAFFIC_ALERT); return; }
+            /* fall through */
+        default:
+            /* tick==1 here is unreachable (case 1 catches it) - the dullsville branch
+               is vestigial in the binary; kept for fidelity. */
+            if (tick == 1) { send_message(MSG_SCENARIO_DULLSVILLE); return; }
+            tick = 1;
+            continue;
+        }
+    }
+}
+
 void announce_city_growth()
 {
     static long g_last_city_pop;
@@ -68,6 +154,31 @@ SCENARIO_ID scenario;
     flush_pending_message();
 }
 
+/* Post a message only if none is already pending; returns 1 if it took. */
+short send_message(msg)
+MSG msg;
+{
+    if (g_message == MSG_NONE) { g_message = msg; return 1; }
+    return 0;
+}
+
+/* At a scenario's deadline, decide win vs lose by that scenario's goal, announce it, and
+   play the matching jingle. */
+/* Post a message unless it's the same one we last posted (de-dupes repeats). */
+void messa_once_sen(msg)
+MSG msg;
+{
+    static MSG g_last_message;
+
+    if (msg != g_last_message) {
+        g_message = msg;
+        g_last_message = msg;
+    }
+}
+
+/* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the
+   scores; otherwise recompute assessed value, population/class, problems, score and approval,
+   then mark the evaluation valid.  Frameless C - no LINK frame. */
 void city_evaluation()
 {
     static BOOL g_eval_valid_b;
@@ -102,8 +213,6 @@ void eval_init()
     memsetw(g_problem_order, 0, 4);
 }
 
-/* At a scenario's deadline, decide win vs lose by that scenario's goal, announce it, and
-   play the matching jingle. */
 /* Assessed city value = (weighted infrastructure count) x 1000.  Frameless C. */
 void city_value_calc()
 {
@@ -115,9 +224,8 @@ void city_value_calc()
          (long)rail_total           * 10    + (long)road_total           * 5) * 1000;
 }
 
-/* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the
-   scores; otherwise recompute assessed value, population/class, problems, score and approval,
-   then mark the evaluation valid.  Frameless C - no LINK frame. */
+/* Every 4th tick, recompute total population and fire a one-time milestone notice the first
+   time it crosses 2k / 10k / 50k / 100k / 500k.  Frameless C - no LINK frame. */
 /* Total city population and its class (Village..Megalopolis) from the R/C/I census. */
 void calc_city_pop()
 {
@@ -131,6 +239,57 @@ void calc_city_pop()
     if (city_pop > 50000)  city_class++;
     if (city_pop > 100000) city_class++;
     if (city_pop > 500000) city_class++;
+}
+
+void eval_problems()
+{
+    static short g_problem_taken[7];
+
+    int i, j, best, best_idx = 0;
+
+    memsetw(g_table_problem, 0, 10);
+    g_table_problem[0] = g_average_crime;
+    g_table_problem[1] = g_pol3_average;
+    g_table_problem[2] = (short)(g_landvalue_average * 0.7);   /* FFP 0xB3333340 = 0.7 */
+    g_table_problem[3] = g_city_tax * 10;
+    g_table_problem[4] = calc_traffic_average();
+    g_table_problem[5] = calc_unemployment();
+    g_table_problem[6] = get_fire_rate();
+    vote_problems();
+
+    memsetw(g_problem_taken, 0, 10);
+    for (i = 0; i < 4; i++) {                         /* take the 4 highest vote counts */
+        best = 0;
+        for (j = 0; j < 7; j++)
+            if (g_votes_problem[j] > best && g_problem_taken[j] == 0) {
+                best = g_votes_problem[j];
+                best_idx = j;
+            }
+        if (best == 0) {                             /* fewer than 4 problems: pad with "none" */
+            g_problem_order[i] = 7;
+            g_table_problem[7] = 0;
+        } else {
+            g_problem_taken[best_idx] = 1;
+            g_problem_order[i] = best_idx;
+        }
+    }
+}
+
+
+
+void vote_problems()
+{
+    int idx = 0, votes = 0, round;
+
+    memsetw(g_votes_problem, 0, 10);
+    for (round = 0; votes < 100 && round < 600; round++) {
+        if (sim_rand(300) < g_table_problem[idx]) {
+            g_votes_problem[idx]++;
+            votes++;
+        }
+        if (++idx > 10)                              /* wrap round-robin over the slots */
+            idx = 0;
+    }
 }
 
 /* Average traffic density over developed land (Micropolis AverageTrf), scaled by 2.4. */
@@ -167,8 +326,6 @@ int calc_unemployment()
     return u;
 }
 
-/* Every 4th tick, recompute total population and fire a one-time milestone notice the first
-   time it crosses 2k / 10k / 50k / 100k / 500k.  Frameless C - no LINK frame. */
 /* Fire-incidence gauge 0..255 (fire tiles x5). */
 int get_fire_rate()
 {
@@ -176,6 +333,53 @@ int get_fire_rate()
     if (rate > 0xff)
         rate = 0xff;
     return rate;
+}
+
+void calc_2_score()
+{
+    short saved = city_score;
+    int score = 0, i;
+    register float growth;
+
+    for (i = 0; i < 7; i++)                          /* base from the mean problem level */
+        score += g_table_problem[i];
+    score /= 3;
+    if (score > 256) score = 256;
+    score = (256 - score) * 4;
+    if (score > 1000) score = 1000;
+    if (score < 0)    score = 0;
+
+    if (g_res_cap != NO) score = (int)(score * 0.85);   /* each capped sector: -15% */
+    if (g_com_cap != NO) score = (int)(score * 0.85);
+    if (g_ind_cap != NO) score = (int)(score * 0.85);
+
+    if (road_effect < 32)                            /* deteriorating roads: linear hit */
+        score -= 32 - road_effect;
+
+    if (police_effect < 1000)                        /* underfunded service: 0.9 .. 1.0 factor */
+        score = (int)(score * (police_effect / 10000.1 + 0.9));
+    if (fire_effect < 1000)
+        score = (int)(score * (fire_effect / 10000.1 + 0.9));
+
+    if (g_res_valve < -1000) score = (int)(score * 0.85);   /* severe unmet demand: -15% */
+    if (g_com_valve < -1000) score = (int)(score * 0.85);
+    if (g_ind_valve < -1000) score = (int)(score * 0.85);
+
+    /* population-growth factor (>1 growing, <1 shrinking) */
+    if (city_pop == 0 || pop_delta_city == 0 || pop_delta_city == city_pop)
+        growth = 1.0;
+    else if (pop_delta_city < 0)
+        growth = (float)pop_delta_city / (city_pop - pop_delta_city) + 1.0;
+    else
+        growth = (float)pop_delta_city / city_pop + 1.0;
+    score = (int)(score * growth);
+    if (score > 1000) score = 1000;
+    if (score < 0)    score = 0;
+
+    city_score = (short)((score + saved) >> 1);      /* smooth against last year */
+    if (g_tot2_count != 0)                     /* weight by the powered fraction */
+        city_score = (short)((long)city_score * g_zone_count_powered / g_tot2_count);
+    score_delta_city = city_score - saved;
 }
 
 /* Approval poll: 100 citizens each vote yes if a random 0..999 roll falls under the city score. */
@@ -190,18 +394,4 @@ void eval_vote()
     }
     votes_yes = yes;
     votes_no = no;
-}
-
-/* Split a percentage into a 16.16 fixed-point fraction {integer, fraction}. */
-void calc_demand_fraction(percent, out)
-int percent;
-register short *out;
-{
-    if (percent == 100) {
-        out[0] = 1;                          /* exactly 1.0 */
-        out[1] = 0;
-    } else {
-        out[0] = 0;
-        out[1] = (short)((long)percent * 0x10000 / 100);
-    }
 }

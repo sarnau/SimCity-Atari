@@ -10,43 +10,26 @@
 
 /* Run an RSC dialog `tree`, growing from `rect`.  flags: 1 = open (centre + grow + draw),
    2 = interact (form_do), 4 = close (shrink).  Returns the exited object. */
-short run_centered_dialog(tree, start_obj, rect, flags)
-register GRECT *rect;
-register OBJECT *tree;
-short start_obj;
-ushort flags;
-{
-    static short g_dialog_x;
-    static short g_dialog_y;
-    static short g_dialog_w;
-    static short g_dialog_h;
-    static short g_dialog_do_result;
-
-    g_dialog_do_result = 0;
-
-    if (flags & 1) {
-        form_center(tree, &g_dialog_x, &g_dialog_y, &g_dialog_w, &g_dialog_h);
-        form_dial(FMD_START, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-        form_dial(FMD_GROW, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-        objc_draw(tree, 0, 8, g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-    }
-    if (flags & 2)
-        g_dialog_do_result = form_do(tree, start_obj) & 0x7fff;
-    if (flags & 4) {
-        form_dial(FMD_SHRINK, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-        form_dial(FMD_FINISH, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-    }
-    return g_dialog_do_result;
-}
 
 /* Press object `start_obj` and wait: YES if the button is released with the pointer still
    inside it (a completed click), NO if the pointer leaves its rectangle first (cancel, with
    the object popped back up).  Yields to the sim on each timer tick so the city keeps running
    under the dialog. */
+void find_selected_radio(tree, obj)
+register OBJECT *tree;
+short obj;
+{
+    short parent = obj_get_next(tree, obj);
+    short cur;
+
+    for (cur = tree[parent].ob_head; cur != parent; cur = tree[cur].ob_next)
+        if (cur != obj)
+            check_deselected_obj(tree, cur);
+    obj_check_selected(tree, obj);
+}
+
+/* Process an interaction with form object *obj; returns YES if it should exit the dialog.
+   Disabled or non-interactive objects reset *obj to the root and return NO. */
 BOOL wait_event(form, start_obj)
 OBJECT *form;
 short start_obj;
@@ -74,8 +57,8 @@ short start_obj;
     }
 }
 
-/* Process an interaction with form object *obj; returns YES if it should exit the dialog.
-   Disabled or non-interactive objects reset *obj to the root and return NO. */
+/* Handle a keypress in a dialog: Enter triggers the default button; '0'..'3' pick a speed
+   in the speed dialog.  Returns 1 (with the object in *out_obj) if the key was consumed. */
 BOOL form_object_handle(tree, obj)
 int *obj;
 OBJECT *tree;
@@ -105,8 +88,11 @@ OBJECT *tree;
     return (flags & (OF_EXIT | OF_TOUCHEXIT)) ? YES : NO;
 }
 
-/* Handle a keypress in a dialog: Enter triggers the default button; '0'..'3' pick a speed
-   in the speed dialog.  Returns 1 (with the object in *out_obj) if the key was consumed. */
+/* Drive a modal dialog in the shared dialog window (WIN_BUDGET slot).  phase bits:
+   1 = open, 2 = run the event loop, 4 = close.  The loop auto-closes after timeout_sec
+   seconds of inactivity, and objects with a non-zero ob_type high byte auto-advance via
+   event2_wait.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
+   power-plant/notice/copy-protection dialogs. */
 short dialo_key_han(tree, out_obj)
 OBJECT *tree;
 short *out_obj;
@@ -132,11 +118,7 @@ short *out_obj;
     return 0;
 }
 
-/* Drive a modal dialog in the shared dialog window (WIN_BUDGET slot).  phase bits:
-   1 = open, 2 = run the event loop, 4 = close.  The loop auto-closes after timeout_sec
-   seconds of inactivity, and objects with a non-zero ob_type high byte auto-advance via
-   event2_wait.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
-   power-plant/notice/copy-protection dialogs. */
+
 short run_window_dialog(tree, timeout_sec, arg3, phase)
 register OBJECT *tree;
 short timeout_sec;

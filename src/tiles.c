@@ -21,35 +21,10 @@ short y;
     return ((uint)x < 120 && (uint)y < 100) ? YES : NO;
 }
 
-/* Tiles the auto-bulldozer is allowed to build over. */
-BOOL is_auto_bulldozable(tile)
-TILE_TYPE tile;
-{
-    if (tile >= FIRSTRIVEDGE && tile <= LASTRUBBLE)   return YES;   /* river edges .. rubble  */
-    if (tile >= LHPOWER && tile < RAILHPOWERV)        return YES;   /* power-line crossings   */
-    if (tile >= TINYEXP + 1 && tile <= TINYEXP + 9)   return YES;   /* tiny-explosion debris  */
-    return NO;
-}
 
-short updat6_power()
-{
-    uint powered = check_power();
-    map_col_ptrs[sim_x][sim_y] = powered ? (g_cur_tile_raw | TILE_POWERED)
-                                          : (g_cur_tile_raw & ~TILE_POWERED);
-    return powered;
-}
 
 /* Set or clear the TILE_POWERED bit on the current tile from check_power();
    returns the power state verbatim (the truthy power bit, not 0/1 - see check_power). */
-int get_t2_population(tile)
-TILE_TYPE tile;
-{
-    if (tile == FREEZ)      return res_zone_pop();
-    if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
-    if (tile < INDBASE)     return pop_level_com(tile) << 3; /* commercial  */
-    if (tile < PORTBASE)    return ind_p2_level(tile) << 3; /* industrial  */
-    return 0;
-}
 
 /* Zone-class predicates: is a tile in the residential / commercial / industrial range. */
 BOOL is_residential_tile(tile)
@@ -61,22 +36,7 @@ TILE_TYPE tile;  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
 
 /* Population contributed by a zone tile: empty residential counts nearby houses;
    developed residential uses tile density; commercial/industrial use their level x8. */
-/* True for rail tiles: the HRAIL..VRAILROAD group plus the two rail/power crossings. */
-BOOL is_rail_tile(tile)
-TILE_TYPE tile;
-{
-    if (tile >= HRAIL && tile <= VRAILROAD) return YES;
-    return (tile == RAILHPOWERV || tile == RAILVPOWERH) ? YES : NO;
-}
 
 /* True if tile (x,y) lies on the 120x100 map.  The unsigned comparisons also reject
    negative coordinates (they wrap to large values).  Leaf function - no LINK frame; it
    reads its arguments straight off the stack. */
-TILE_TYPE get_tile_at_pixel(x, y)
-unsigned int x;
-unsigned int y;
-{
-    if ((x >> 4) < 0x78 && (y >> 4) < 100)          /* 0x78 = 120 tiles wide */
-        return map_col_ptrs[x >> 4][y >> 4] & TILE_TYPEMASK;
-    return UNKNOWN;
-}

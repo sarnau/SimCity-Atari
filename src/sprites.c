@@ -15,47 +15,8 @@
 
 /* 8-way direction from (x1,y1) toward (x2,y2), mapped through sprite_dir_to_frame[].
    Also stores the Manhattan distance in g_dist_sprite. */
-/* Manhattan distance (in pixels) from the current scan tile to the ship sprite. */
-int to_sprite_dist()
-{
-    int dx = (sim_x * 16 < g_x_sprite[SPRITE_SHIP]) ? g_x_sprite[SPRITE_SHIP] - sim_x * 16
-                                                    : sim_x * 16 - g_x_sprite[SPRITE_SHIP];
-    int dy = (sim_y * 16 < g_y_sprite[SPRITE_SHIP]) ? g_y_sprite[SPRITE_SHIP] - sim_y * 16
-                                                    : sim_y * 16 - g_y_sprite[SPRITE_SHIP];
-    return dx + dy;
-}
 
-/* Airport per-tick: occasionally launch an airplane (1-in-5), else occasionally a helicopter. */
-void gen_airport_sprites()
-{
-    if (sim_rand(5) == 0)
-        airplane_generate(sim_x, sim_y);
-    else if (sim_rand(6) == 0)
-        helicopter_generate(sim_x, sim_y);
-}
 
-/* Stamp a minimap icon for every active sprite. */
-void sprit_map_marke_dra()
-{
-    if (g_frame_sprite[SPRITE_SHIP])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_SHIP, g_x_sprite[SPRITE_SHIP] >> 7, g_y_sprite[SPRITE_SHIP] >> 4);
-    if (g_frame_sprite[SPRITE_TRAIN])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TRAIN, g_x_sprite[SPRITE_TRAIN] >> 7, g_y_sprite[SPRITE_TRAIN] >> 4);
-    if (g_frame_sprite[SPRITE_EXPLOSION])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_EXPLOSION, g_x_sprite[SPRITE_EXPLOSION] >> 7, g_y_sprite[SPRITE_EXPLOSION] >> 4);
-    if (g_frame_sprite[SPRITE_MONSTER])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_MONSTER, g_x_sprite[SPRITE_MONSTER] >> 7, g_y_sprite[SPRITE_MONSTER] >> 4);
-    if (g_frame_sprite[SPRITE_TORNADO])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 7, g_y_sprite[SPRITE_TORNADO] >> 4);
-    if (g_frame_sprite[SPRITE_HELICOPTER])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_HELICOPTER, g_x_sprite[SPRITE_HELICOPTER] >> 7, g_y_sprite[SPRITE_HELICOPTER] >> 4);
-    if (g_frame_sprite[SPRITE_AIRPLANE])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_AIRPLANE, g_x_sprite[SPRITE_AIRPLANE] >> 7, g_y_sprite[SPRITE_AIRPLANE] >> 4);
-}
-
-/* Move the train along the rails.  Every 4th cycle it looks for a rail tile in a
-   random order (never straight back), turning onto it; if none is found it stops,
-   and despawns if it was already stopped. */
 void move_objects()
 {
 
@@ -71,8 +32,9 @@ void move_objects()
     if (g_frame_sprite[SPRITE_EXPLOSION])  do_explosion();
 }
 
-/* A vehicle sprite crashes: turn it off, drop an explosion in its place, announce the
-   wreck for its type, and play the blast. */
+/* Move the train along the rails.  Every 4th cycle it looks for a rail tile in a
+   random order (never straight back), turning onto it; if none is found it stops,
+   and despawns if it was already stopped. */
 void do_ship_sprite()
 {
     static short ship_dir_dx[9] = {
@@ -147,8 +109,8 @@ void do_ship_sprite()
     }
 }
 
-/* Spawn the monster (GodZilla) on a random water tile, heading in from the nearest
-   corner toward the most-polluted spot. */
+/* A vehicle sprite crashes: turn it off, drop an explosion in its place, announce the
+   wreck for its type, and play the blast. */
 BOOL ship_can_turn(tile, dir, new_dir)
 TILE_TYPE tile;
 SPRITE_DIR8 dir;
@@ -160,27 +122,8 @@ SPRITE_DIR8 new_dir;
     return (tile == HPOWER || tile == VPOWER || tile == HRAIL || tile == VRAIL) ? YES : NO;
 }
 
-/* Move the ship (DoShipSprite): sound the horn periodically, and every 10th cycle try
-   to steer into an adjacent water/channel/bridge tile (never reversing), otherwise
-   drift.  Leaving the water crashes it. */
-/* Place the ship sprite at tile (x,y) heading `dir`  (spawn_ship calls this per map edge). */
-void sprit_spa(x, y, dir)
-int x;
-int y;
-short dir;
-{
-    g_x_sprite[SPRITE_SHIP] = x << 4;
-    g_y_sprite[SPRITE_SHIP] = y << 4;
-    g_frame_sprite[SPRITE_SHIP] = dir;
-    g_new_dir_ship = dir;
-    g_shi2_count = 0;
-    g_avoid_dir_ship = 10;                           /* 10 = sentinel "none" (no reverse to avoid yet) */
-    g_ship_count = 1;
-}
-
-/* Composite one sprite frame into the map offscreen, clipped to the visible view
-   (masked blit when partly off-view, plain blit when fully inside).  Returns 1 if the
-   sprite was drawn, 0 if it had no frame or fell entirely outside the view. */
+/* Spawn the monster (GodZilla) on a random water tile, heading in from the nearest
+   corner toward the most-polluted spot. */
 void do_monster_sprite()
 {
     static BOOL g_monster_turn_flag;
@@ -267,49 +210,9 @@ void do_monster_sprite()
     destroy_tile_at(g_x_sprite[SPRITE_MONSTER], g_y_sprite[SPRITE_MONSTER] + 0x10);
 }
 
-/* ---------------------------------------------------------- geometry / collision helpers */
-
-void helic_upd()
-{
-    static short heli_dx[9] = {
-    0, 0, 3, 5, 3, 0, -3, -5, -3
-};
-    static short heli_dy[9] = {
-    0, -5, -3, 0, 3, 5, 3, 0, -3
-};
-
-    SPRITE_DIR8 target;
-
-    if (g_hel3_cooldown != 0) g_hel3_cooldown--;
-    if (g_heli_count != 0)            g_heli_count--;
-    if (g_heli_count == 0) {                          /* out of fuel: aim for home */
-        g_chopper_dest_x = g_hel2_x;
-        g_dest_y_chopper = g_home_y_heli;
-    }
-    if (g_dist_sprite < 0x1e && g_heli_count == 0) {  /* arrived home: land */
-        g_frame_sprite[SPRITE_HELICOPTER] = 0;
-        return;
-    }
-
-    if (g_hel3_cooldown == 0) {               /* look at the traffic under the chopper */
-        int tx = g_x_sprite[SPRITE_HELICOPTER] >> 5;
-        int ty = g_y_sprite[SPRITE_HELICOPTER] >> 5;
-        if (tx > 0x3b || tx < 0) tx = 0;
-        if (ty > 0x31 || ty < 0) ty = 0;
-        if (densi_ptrs_tra[tx][ty] > 0xa0) {
-            send_disaster_message(MSG_HEAVY_TRAFFIC, tx * 2, ty * 2);
-            g_hel3_cooldown = 400;
-        }
-    }
-    if ((g_cycle_sprite & 3) == 0) {                  /* steer toward the destination */
-        target = get_sprite_dir(g_x_sprite[SPRITE_HELICOPTER], g_y_sprite[SPRITE_HELICOPTER],
-                                g_chopper_dest_x, g_dest_y_chopper);
-        g_frame_sprite[SPRITE_HELICOPTER] = turn_toward_dir(g_frame_sprite[SPRITE_HELICOPTER], target);
-    }
-    g_x_sprite[SPRITE_HELICOPTER] += heli_dx[g_frame_sprite[SPRITE_HELICOPTER]];
-    g_y_sprite[SPRITE_HELICOPTER] += heli_dy[g_frame_sprite[SPRITE_HELICOPTER]];
-}
-
+/* Move the ship (DoShipSprite): sound the horn periodically, and every 10th cycle try
+   to steer into an adjacent water/channel/bridge tile (never reversing), otherwise
+   drift.  Leaving the water crashes it. */
 uint do_train_sprite()
 {
     static short train_probe_dx[4] = {
@@ -371,6 +274,9 @@ uint do_train_sprite()
     return result;
 }
 
+/* Composite one sprite frame into the map offscreen, clipped to the visible view
+   (masked blit when partly off-view, plain blit when fully inside).  Returns 1 if the
+   sprite was drawn, 0 if it had no frame or fell entirely outside the view. */
 void do_tornado_sprite()
 {
     static short tornado_dx[9] = {
@@ -401,16 +307,14 @@ void do_tornado_sprite()
     destroy_tile_at(g_x_sprite[SPRITE_TORNADO] - 0x1c, g_y_sprite[SPRITE_TORNADO] + 0x1c);
 }
 
-/* Gate on a ship reversing heading: a 180-degree turn is only allowed where the water runs
-   under a straight power line or rail (a bridge crossing). */
+/* ---------------------------------------------------------- geometry / collision helpers */
+
 /* True once a sprite has wandered off the map (the tile under it reads back as UNKNOWN). */
 BOOL is_sprite_off_map(sprite)
 SPRITE_TYPE sprite;
 {
     return get_tile_at_pixel(g_x_sprite[sprite], g_y_sprite[sprite]) == UNKNOWN ? YES : NO;
 }
-
-/* ------------------------------------------------------------------- spawn generators */
 
 void do_explosion()
 {
@@ -433,6 +337,49 @@ void do_explosion()
     }
 }
 
+void helic_upd()
+{
+    static short heli_dx[9] = {
+    0, 0, 3, 5, 3, 0, -3, -5, -3
+};
+    static short heli_dy[9] = {
+    0, -5, -3, 0, 3, 5, 3, 0, -3
+};
+
+    SPRITE_DIR8 target;
+
+    if (g_hel3_cooldown != 0) g_hel3_cooldown--;
+    if (g_heli_count != 0)            g_heli_count--;
+    if (g_heli_count == 0) {                          /* out of fuel: aim for home */
+        g_chopper_dest_x = g_hel2_x;
+        g_dest_y_chopper = g_home_y_heli;
+    }
+    if (g_dist_sprite < 0x1e && g_heli_count == 0) {  /* arrived home: land */
+        g_frame_sprite[SPRITE_HELICOPTER] = 0;
+        return;
+    }
+
+    if (g_hel3_cooldown == 0) {               /* look at the traffic under the chopper */
+        int tx = g_x_sprite[SPRITE_HELICOPTER] >> 5;
+        int ty = g_y_sprite[SPRITE_HELICOPTER] >> 5;
+        if (tx > 0x3b || tx < 0) tx = 0;
+        if (ty > 0x31 || ty < 0) ty = 0;
+        if (densi_ptrs_tra[tx][ty] > 0xa0) {
+            send_disaster_message(MSG_HEAVY_TRAFFIC, tx * 2, ty * 2);
+            g_hel3_cooldown = 400;
+        }
+    }
+    if ((g_cycle_sprite & 3) == 0) {                  /* steer toward the destination */
+        target = get_sprite_dir(g_x_sprite[SPRITE_HELICOPTER], g_y_sprite[SPRITE_HELICOPTER],
+                                g_chopper_dest_x, g_dest_y_chopper);
+        g_frame_sprite[SPRITE_HELICOPTER] = turn_toward_dir(g_frame_sprite[SPRITE_HELICOPTER], target);
+    }
+    g_x_sprite[SPRITE_HELICOPTER] += heli_dx[g_frame_sprite[SPRITE_HELICOPTER]];
+    g_y_sprite[SPRITE_HELICOPTER] += heli_dy[g_frame_sprite[SPRITE_HELICOPTER]];
+}
+
+/* Gate on a ship reversing heading: a 180-degree turn is only allowed where the water runs
+   under a straight power line or rail (a bridge crossing). */
 void update_airplane()
 {
     static short sprite_anim_tab_5fd78[3] = {
@@ -470,8 +417,8 @@ void update_airplane()
     }
 }
 
-/* Launch an airplane across the airport at tile (x,y); it enters from whichever side keeps
-   it on the map and flies toward the opposite edge. */
+/* ------------------------------------------------------------------- spawn generators */
+
 SPRITE_DIR8 get_sprite_dir(x1, y1, x2, y2)
 int x1;
 int y1;
@@ -499,12 +446,6 @@ int y2;
     return sprite_dir_to_frame[dir];
 }
 
-/* ------------------------------------------------------------------- fire / explosion */
-
-/* make_explosion (@0x34806) lives in disasters.c with the other make_* disaster spawners;
-   it was duplicated here, so both copies became one symbol at link time and one body was
-   dead.  explosion_at_make below (@0x417ec) is a genuinely different function. */
-
 void do_sprite_crash(sprite)
 SPRITE_TYPE sprite;
 {
@@ -521,6 +462,37 @@ SPRITE_TYPE sprite;
     if (sprite == SPRITE_TRAIN)      send_disaster_message(MSG_TRAIN_CRASH, x, y);
     if (sprite == SPRITE_HELICOPTER) send_disaster_message(MSG_HELICOPTER_CRASH, x, y);
     play_sfx(SND_EXPLOSION);
+}
+
+/* Launch an airplane across the airport at tile (x,y); it enters from whichever side keeps
+   it on the map and flies toward the opposite edge. */
+/* Manhattan distance between two points. */
+int sprit_dist_get(x1, y1, x2, y2)
+int x1;
+int y1;
+int x2;
+int y2;
+{
+    int dx = (x2 < x1) ? x1 - x2 : x2 - x1;
+    int dy = (y2 < y1) ? y1 - y2 : y2 - y1;
+    return dx + dy;
+}
+
+/* ------------------------------------------------------------------- fire / explosion */
+
+/* make_explosion (@0x34806) lives in disasters.c with the other make_* disaster spawners;
+   it was duplicated here, so both copies became one symbol at link time and one body was
+   dead.  explosion_at_make below (@0x417ec) is a genuinely different function. */
+
+/* True when both sprites are active and within 30 pixels of one another. */
+BOOL sprit_colli_che(a, b)
+SPRITE_TYPE a;
+SPRITE_TYPE b;
+{
+    if (g_frame_sprite[a] == 0 || g_frame_sprite[b] == 0)
+        return NO;                                   /* one of them isn't on screen */
+    return sprit_dist_get(g_x_sprite[a], g_y_sprite[a],
+                           g_x_sprite[b], g_y_sprite[b]) < 30 ? YES : NO;
 }
 
 /* Composite every active sprite into the map offscreen each frame, in back-to-front order
@@ -546,6 +518,52 @@ SPRITE_DIR8 target_dir;
 
 /* Explosion sprite: advance the animation every other cycle (announce + boom on the first
    frame); when it finishes, ignite fires at its centre and four diagonals. */
+void destroy_tile_at(x, y)
+uint x;
+uint y;
+{
+    uint tx = x >> 4, ty = y >> 4;
+    TILE_TYPE *p, raw, type;
+
+    if (tx >= 0x78 || ty >= 100)
+        return;
+    p = &map_col_ptrs[tx][ty];
+    raw = *p;
+    type = raw & TILE_TYPEMASK;
+    if (type <= LASTRIVEDGE)                         /* water / edges: nothing to destroy */
+        return;
+
+    if ((raw & TILE_BURNABLE) == 0) {                /* non-flammable */
+        if (type > LASTFIRE && type < 0x65)          /* a bridge/wire over water -> river */
+            *p = RIVER;
+    } else {                                         /* flammable */
+        if (raw & TILE_ZONE) {
+            fire_zone(tx, ty, raw);
+            if (type > RZB) {                        /* big building: throw an explosion */
+                g_frame_sprite[7] = 1;
+                g_x_sprite[7] = x;
+                g_y_sprite[7] = y;
+            }
+        }
+        *p = is_transit_tile(type) ? RIVER : (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP);
+    }
+}
+
+/* Tornado: cycle its frames, count down its life, crash any aircraft/ship/train it touches,
+   drift randomly, stomp a tile, and despawn off-map or when its time is up. */
+/* Tiles a road/rail/wire crossing can pass through (rail, power, bridge+wire). */
+BOOL is_transit_tile(tile)
+TILE_TYPE tile;
+{
+    return (tile == BRWH  || tile == BRWV  ||
+            tile == HPOWER || tile == VPOWER ||
+            tile == HRAIL  || tile == VRAIL) ? YES : NO;
+}
+
+/* Move the monster (GodZilla): step the 3-phase turn animation, home toward the pollution peak
+   then back to its start, occasionally turn (or lurch into an "attract" frame with a roar),
+   crash aircraft/ship/train, and stomp the tile under it.  Despawns off-map, or on water once
+   its timer expires. */
 /* Set the tile at pixel (x,y) on fire, if it is burnable or empty dirt and not a zone centre. */
 void explosion_at_make(x, y)
 int x;
@@ -560,8 +578,29 @@ int y;
         *t = (FIRE | TILE_ANIM) + sim_rand(3);           /* one of 3 fire animation frames */
 }
 
-/* Tornado: cycle its frames, count down its life, crash any aircraft/ship/train it touches,
-   drift randomly, stomp a tile, and despawn off-map or when its time is up. */
+/* Fly the helicopter: report heavy traffic under it (throttled), steer toward its destination
+   every 4th cycle, and head home / despawn when its fuel runs out near its base. */
+/* True for rail tiles: the HRAIL..VRAILROAD group plus the two rail/power crossings. */
+BOOL is_rail_tile(tile)
+TILE_TYPE tile;
+{
+    if (tile >= HRAIL && tile <= VRAILROAD) return YES;
+    return (tile == RAILHPOWERV || tile == RAILVPOWERH) ? YES : NO;
+}
+
+/* Fly the airplane: bank toward its destination (or fold up the take-off frames), pick a new
+   random destination when it arrives, crash into the helicopter, and despawn off-map. */
+TILE_TYPE get_tile_at_pixel(x, y)
+unsigned int x;
+unsigned int y;
+{
+    if ((x >> 4) < 0x78 && (y >> 4) < 100)          /* 0x78 = 120 tiles wide */
+        return map_col_ptrs[x >> 4][y >> 4] & TILE_TYPEMASK;
+    return UNKNOWN;
+}
+
+/* Try to launch the ship from a random map edge (1-in-3 chance per edge): scan that edge for an
+   open channel tile and place the ship there heading inward. */
 /* Spawn a train at tile (x,y) if the train slot is free and the city is big enough. */
 void generate_train(x, y)
 int x;
@@ -575,10 +614,6 @@ int y;
     }
 }
 
-/* Move the monster (GodZilla): step the 3-phase turn animation, home toward the pollution peak
-   then back to its start, occasionally turn (or lurch into an "attract" frame with a roar),
-   crash aircraft/ship/train, and stomp the tile under it.  Despawns off-map, or on water once
-   its timer expires. */
 /* Spawn a tornado at a random spot if none is active. */
 void make_tornado()
 {
@@ -592,8 +627,8 @@ void make_tornado()
     set_disaster_message(MSG_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 4, g_y_sprite[SPRITE_TORNADO] >> 4);
 }
 
-/* Fly the helicopter: report heavy traffic under it (throttled), steer toward its destination
-   every 4th cycle, and head home / despawn when its fuel runs out near its base. */
+/* Airplane crash disaster: if no plane is flying, drop an explosion at a random spot; otherwise
+   crash the current plane. */
 /* Launch a helicopter from the airport at tile (x,y) with a random first destination. */
 void helicopter_generate(x, y)
 int x;
@@ -611,8 +646,6 @@ int y;
     g_hel3_cooldown = 0;
 }
 
-/* Fly the airplane: bank toward its destination (or fold up the take-off frames), pick a new
-   random destination when it arrives, crash into the helicopter, and despawn off-map. */
 void airplane_generate(x, y)
 int x;
 int y;
@@ -631,8 +664,6 @@ int y;
     }
 }
 
-/* Try to launch the ship from a random map edge (1-in-3 chance per edge): scan that edge for an
-   open channel tile and place the ship there heading inward. */
 void spawn_monster()
 {
     int i;
@@ -678,8 +709,8 @@ void make_air_crash()
     }
 }
 
-/* Airplane crash disaster: if no plane is flying, drop an explosion at a random spot; otherwise
-   crash the current plane. */
+/* Advance every active sprite one animation step (unless the sim is paused).  Called from the
+   background refresh task.  Frameless C - no LINK frame. */
 void spawn_ship()
 {
     int i;
@@ -696,6 +727,22 @@ void spawn_ship()
     if (sim_rand(3) == 0)                                /* right edge -> heading west */
         for (i = 1; i < 0x62; i++)
             if (map_col_ptrs[0x77][i] == CHANNEL) { sprit_spa(0x77, i, DIR8_W); return; }
+}
+
+
+/* Place the ship sprite at tile (x,y) heading `dir`  (spawn_ship calls this per map edge). */
+void sprit_spa(x, y, dir)
+int x;
+int y;
+short dir;
+{
+    g_x_sprite[SPRITE_SHIP] = x << 4;
+    g_y_sprite[SPRITE_SHIP] = y << 4;
+    g_frame_sprite[SPRITE_SHIP] = dir;
+    g_new_dir_ship = dir;
+    g_shi2_count = 0;
+    g_avoid_dir_ship = 10;                           /* 10 = sentinel "none" (no reverse to avoid yet) */
+    g_ship_count = 1;
 }
 
 void draw_all_sprites()
@@ -719,6 +766,61 @@ void draw_all_sprites()
     }
     if (g_frame_sprite[SPRITE_AIRPLANE])
         draw_sprite(SPRITE_AIRPLANE, g_frame_sprite[SPRITE_AIRPLANE], g_x_sprite[SPRITE_AIRPLANE], g_y_sprite[SPRITE_AIRPLANE]);
+}
+
+/* Stamp a minimap icon for every active sprite. */
+void sprit_map_marke_dra()
+{
+    if (g_frame_sprite[SPRITE_SHIP])
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_SHIP, g_x_sprite[SPRITE_SHIP] >> 7, g_y_sprite[SPRITE_SHIP] >> 4);
+    if (g_frame_sprite[SPRITE_TRAIN])
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TRAIN, g_x_sprite[SPRITE_TRAIN] >> 7, g_y_sprite[SPRITE_TRAIN] >> 4);
+    if (g_frame_sprite[SPRITE_EXPLOSION])
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_EXPLOSION, g_x_sprite[SPRITE_EXPLOSION] >> 7, g_y_sprite[SPRITE_EXPLOSION] >> 4);
+    if (g_frame_sprite[SPRITE_MONSTER])
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_MONSTER, g_x_sprite[SPRITE_MONSTER] >> 7, g_y_sprite[SPRITE_MONSTER] >> 4);
+    if (g_frame_sprite[SPRITE_TORNADO])
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 7, g_y_sprite[SPRITE_TORNADO] >> 4);
+    if (g_frame_sprite[SPRITE_HELICOPTER])
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_HELICOPTER, g_x_sprite[SPRITE_HELICOPTER] >> 7, g_y_sprite[SPRITE_HELICOPTER] >> 4);
+    if (g_frame_sprite[SPRITE_AIRPLANE])
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_AIRPLANE, g_x_sprite[SPRITE_AIRPLANE] >> 7, g_y_sprite[SPRITE_AIRPLANE] >> 4);
+}
+
+/* Seed the RNG from the hardware random generator (twice, with a throwaway draw between). */
+void random_init()
+{
+    g_sim_rng[1] = Random();
+    sim_rand(10);
+    g_sim_rng[1] = Random();
+}
+
+/* Post a disaster message at (x,y) only if none pending (coords clamped to the map). */
+void send_disaster_message(msg, x, y)
+MSG msg;
+short x;
+short y;
+{
+    if (x > 119) x = 119;
+    if (y > 99)  y = 99;
+    if (g_message == MSG_NONE) {
+        g_message = msg;
+        g_x_message = x;
+        g_y_message = y;
+    }
+}
+
+/* Force a disaster message at (x,y), replacing any pending one. */
+void set_disaster_message(msg, x, y)
+MSG msg;
+short x;
+short y;
+{
+    if (x > 0x77) x = 0x77;
+    if (y > 99)   y = 99;
+    g_message = msg;
+    g_x_message = x;
+    g_y_message = y;
 }
 
 BOOL draw_sprite(type, frame, x, y)
@@ -1670,29 +1772,4 @@ short y;
         blit_offscreen(src, (ushort *)&spr);
     }
     return YES;
-}
-
-/* Manhattan distance between two points. */
-int sprit_dist_get(x1, y1, x2, y2)
-int x1;
-int y1;
-int x2;
-int y2;
-{
-    int dx = (x2 < x1) ? x1 - x2 : x2 - x1;
-    int dy = (y2 < y1) ? y1 - y2 : y2 - y1;
-    return dx + dy;
-}
-
-/* Advance every active sprite one animation step (unless the sim is paused).  Called from the
-   background refresh task.  Frameless C - no LINK frame. */
-/* True when both sprites are active and within 30 pixels of one another. */
-BOOL sprit_colli_che(a, b)
-SPRITE_TYPE a;
-SPRITE_TYPE b;
-{
-    if (g_frame_sprite[a] == 0 || g_frame_sprite[b] == 0)
-        return NO;                                   /* one of them isn't on screen */
-    return sprit_dist_get(g_x_sprite[a], g_y_sprite[a],
-                           g_x_sprite[b], g_y_sprite[b]) < 30 ? YES : NO;
 }

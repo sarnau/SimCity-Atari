@@ -166,6 +166,39 @@ short obj;
     return next;
 }
 
+short run_centered_dialog(tree, start_obj, rect, flags)
+register GRECT *rect;
+register OBJECT *tree;
+short start_obj;
+ushort flags;
+{
+    static short g_dialog_x;
+    static short g_dialog_y;
+    static short g_dialog_w;
+    static short g_dialog_h;
+    static short g_dialog_do_result;
+
+    g_dialog_do_result = 0;
+
+    if (flags & 1) {
+        form_center(tree, &g_dialog_x, &g_dialog_y, &g_dialog_w, &g_dialog_h);
+        form_dial(FMD_START, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
+                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
+        form_dial(FMD_GROW, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
+                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
+        objc_draw(tree, 0, 8, g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
+    }
+    if (flags & 2)
+        g_dialog_do_result = form_do(tree, start_obj) & 0x7fff;
+    if (flags & 4) {
+        form_dial(FMD_SHRINK, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
+                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
+        form_dial(FMD_FINISH, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
+                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
+    }
+    return g_dialog_do_result;
+}
+
 void xywh_to_corners(xywh, corners)
 register GRECT *xywh;
 register GRECT *corners;
@@ -176,6 +209,8 @@ register GRECT *corners;
     corners->g_h = xywh->g_y + xywh->g_h - 1;     /* y2 = bottom edge */
 }
 
+/* Convert an x/y/w/h GRECT to VDI corner coordinates: x1,y1 stay put while the w and h slots
+   are overwritten with the inclusive x2,y2 (x+w-1, y+h-1).  Used to feed vs_clip / v_pline. */
 /* Set the VDI clip rectangle from an x/y/w/h GRECT (converted to corner coords first). */
 void set_clip(clip_flag, rect_xywh)
 short clip_flag;
@@ -187,8 +222,6 @@ GRECT *rect_xywh;
     vs_clip(gl_vdi_handle, clip_flag, &corners);
 }
 
-/* Convert an x/y/w/h GRECT to VDI corner coordinates: x1,y1 stay put while the w and h slots
-   are overwritten with the inclusive x2,y2 (x+w-1, y+h-1).  Used to feed vs_clip / v_pline. */
 /* The free string `id` from the RSC (the address is a pointer to the string pointer). */
 char *rsc_string_get(id)
 RSC_STRING id;
@@ -196,6 +229,10 @@ RSC_STRING id;
     return *(char **)rsrc_addr(R_FRSTR, id);
 }
 
+/* ---- tree navigation, radio groups, rectangle clipping ---- */
+
+/* GEM ob_get_next: the object following `obj` in draw order - its ob_next sibling,
+   or (walking up the ob_next chain) the parent whose ob_tail is `obj`.  -1 at the root. */
 /* The text buffer (TEDINFO.te_ptext) behind object `obj`'s ob_spec. */
 void *get_spec_obj(tree, obj)
 OBJECT *tree;
@@ -204,10 +241,6 @@ short obj;
     return *(void **)tree[obj].ob_spec;
 }
 
-/* ---- tree navigation, radio groups, rectangle clipping ---- */
-
-/* GEM ob_get_next: the object following `obj` in draw order - its ob_next sibling,
-   or (walking up the ob_next chain) the parent whose ob_tail is `obj`.  -1 at the root. */
 /* The OBJECT tree for RSC tree index `tree`. */
 OBJECT *get_tree(tree)
 RSC_TREE tree;
@@ -215,6 +248,11 @@ RSC_TREE tree;
     return (OBJECT *)rsrc_addr(R_TREE, tree);
 }
 
+/* Radio behaviour: within `obj`'s parent, deselect every sibling except `obj`, then
+   make sure `obj` itself is selected. */
+
+/* GEM rc_intersect: clip rectangle `r2` in place to its overlap with `r1`; YES if they
+   overlap (r2 = the intersection), NO if disjoint. */
 /* The free image `id` from the RSC (the address is a pointer to the image pointer). */
 void *get_rsc_image(id)
 RSC_IMAGE id;
@@ -222,23 +260,25 @@ RSC_IMAGE id;
     return *(void **)rsrc_addr(R_FRIMG, id);
 }
 
-/* Radio behaviour: within `obj`'s parent, deselect every sibling except `obj`, then
-   make sure `obj` itself is selected. */
-void find_selected_radio(tree, obj)
-register OBJECT *tree;
+
+/* Post a WM_REDRAW for one object's rectangle (used to refresh a single control). */
+void draw_window_object(win, obj)
+int win;
 short obj;
 {
-    short parent = obj_get_next(tree, obj);
-    short cur;
+    register WINDOW *w = &g_window_table[win];
+    AES_MSG message;
 
-    for (cur = tree[parent].ob_head; cur != parent; cur = tree[cur].ob_next)
-        if (cur != obj)
-            check_deselected_obj(tree, cur);
-    obj_check_selected(tree, obj);
+    if (w->is_open != 0) {
+        obj_calc_offset(w->tree, obj, &message.rect);
+        message.msg_type = WM_REDRAW;
+        message.sender_apid = gl_apid;
+        message.extra_len = 0;
+        message.handle = w->handle;
+        appl_write(gl_apid, 0x10, &message);
+    }
 }
 
-/* GEM rc_intersect: clip rectangle `r2` in place to its overlap with `r1`; YES if they
-   overlap (r2 = the intersection), NO if disjoint. */
 BOOL rc_intersect(r1, r2)
 GRECT *r1;
 GRECT *r2;

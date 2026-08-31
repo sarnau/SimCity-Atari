@@ -16,25 +16,7 @@
 void set_message(msg)
 MSG msg; { g_message = msg; }
 
-/* Post a message only if none is already pending; returns 1 if it took. */
-short send_message(msg)
-MSG msg;
-{
-    if (g_message == MSG_NONE) { g_message = msg; return 1; }
-    return 0;
-}
 
-/* Post a message unless it's the same one we last posted (de-dupes repeats). */
-void messa_once_sen(msg)
-MSG msg;
-{
-    static MSG g_last_message;
-
-    if (msg != g_last_message) {
-        g_message = msg;
-        g_last_message = msg;
-    }
-}
 
 /* Post a message tied to a map location. */
 void messa_at_sen(msg, x, y)
@@ -48,17 +30,6 @@ short y;
     g_message = msg;
 }
 
-/* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
-void tick_status_messages()
-{
-    static short g_title_last_tick;
-
-    messa_sen();
-    if (sim_clock >> 2 != g_title_last_tick) {
-        g_title_last_tick = sim_clock >> 2;
-        updat4_title(WIN_EDIT);
-    }
-}
 
 void show_notice(msg_code)
 MSG msg_code;
@@ -100,6 +71,20 @@ MSG msg_code;
 
 /* True once more than `interval` VBL ticks have elapsed since *last_tick (which it then
    resets) - a periodic rate limiter on the frame counter. */
+void flush_pending_message()
+{
+    if (g_message == MSG_NONE)
+        return;
+    if (task_current_task_index() == g_main_task_id) {
+        messa_sen();
+    } else {
+        while (g_message != MSG_NONE && sim_reinit_request == SIM_NONE)
+            task_yield(2);
+    }
+}
+
+/* Pop the modal notice dialog whose RSC tree matches this notice code (impeachment ends
+   the game back to the title). */
 void messa_sen()
 {
     static short g_notice_queue[20];
@@ -199,20 +184,6 @@ void messa_sen()
     notice_window_refresh();
 }
 
-/* Pop the modal notice dialog whose RSC tree matches this notice code (impeachment ends
-   the game back to the title). */
-void flush_pending_message()
-{
-    if (g_message == MSG_NONE)
-        return;
-    if (task_current_task_index() == g_main_task_id) {
-        messa_sen();
-    } else {
-        while (g_message != MSG_NONE && sim_reinit_request == SIM_NONE)
-            task_yield(2);
-    }
-}
-
 /* ---------------------------------------------------- the per-frame dispatcher */
 
 /* Reset the whole message/notice system to empty (new city / load). */
@@ -251,6 +222,86 @@ void notice_window_refresh()
         bring_win_to_top();
 }
 
+void bring_win_to_top()
+{
+    WINDOW_ID top = get_top_window();
+    int idx;
+    short ntype;
+
+    if (g_cur2_notice == MSG_NONE || g_window_table[0].is_open == NO)
+        return;
+
+    if (g_cur_notice_code != g_cur2_notice)
+        g_prev_notice_code = g_cur_notice_code;
+    g_cur_notice_code = g_cur2_notice;
+    g_time_notice = g_vbl_ticks;
+
+    idx = g_cur2_notice + MSG_SCENARIO_DULLSVILLE;    /* table index = notice - 1 */
+    ntype = g_msg_table[idx + 1].priority;              /* type from the next slot (see header) */
+
+    if (ntype == 6 || ntype == 8) {                     /* a located notice: it has a map spot */
+        g_notice_x = g_x_message;
+        g_y_notice = g_y_message;
+        if (g_opt_auto_goto == NO) {                    /* manual: just light up the go-to button */
+            obj_clr_state(main_window_tree, 0x15, OS_SELECTED | OS_DISABLED);
+            if (top == WIN_EDIT) obj_draw1(main_window_tree, 0x15);
+            else                 draw_window_object(0, 0x15);
+        } else if (top == WIN_EDIT) {                   /* auto-goto: scroll straight to it */
+            recenter_map_view();
+        } else if (top == WIN_MAPS || top == WIN_GRAPHS) {
+            wind_set(g_window_table[0].handle, WF_TOP, 0, 0, 0, 0);
+            recenter_map_view();
+        } else if (top == WIN_BUDGET) {
+            obj_clr_state(main_window_tree, 0x15, OS_SELECTED | OS_DISABLED);
+            draw_window_object(0, 0x15);
+        }
+    } else {                                            /* non-located: grey the go-to button */
+        obj_set_state(main_window_tree, 0x15, OS_DISABLED);
+        if (top == WIN_EDIT) obj_draw1(main_window_tree, 0x15);
+        else                 draw_window_object(0, 0x15);
+    }
+
+    if (g_cur2_notice < 47) {                        /* a scrolling-ticker message */
+        int visible;
+        g_text_ptr_ticker = g_msg_table[idx].text;
+        g_ticker_len = strlen(g_text_ptr_ticker);
+        visible = (g_window_table[0].work.g_w - 0x38) >> 3;    /* chars that fit in the ticker */
+        if (g_ticker_len < visible) {                   /* fits: show it straight away */
+            strcpy(g_mes2_text, g_text_ptr_ticker);
+            if (top == WIN_EDIT) obj_draw1(main_window_tree, 0x14);
+            else                 draw_window_object(0, 0x14);
+            g_ticker_len = 0;
+            g_msg_table[0].priority = 1;                /* ticker scroll position */
+        } else {
+            g_msg_table[0].priority = 1 - visible;      /* too long: start off the right edge */
+        }
+    }
+    g_cur2_notice = MSG_NONE;
+}
+
+
+
+
+void recenter_map_view()
+{
+    short x = g_notice_x, y = g_y_notice;
+
+    g_notice_x = g_map_cursor + (g_map_view_w >> 1);
+    g_y_notice = g_map_view_y + (g_map_view_h >> 1);
+    set_map_view_pos(x, y);
+}
+
+/* Centre the editor view on tile (x,y). */
+void set_map_view_pos(x, y)
+int x;
+int y;
+{
+    g_map_cursor = x - (g_map_view_w >> 1);          /* view origin = centre - half the span */
+    g_map_view_y = y - (g_map_view_h >> 1);
+    map_sliders_update(NO);
+    draw_window_object(0, 0x13);
+}
+
 BOOL timer_expired(last_tick, interval)
 long *last_tick;
 ushort interval;
@@ -260,32 +311,4 @@ ushort interval;
         return YES;
     }
     return NO;
-}
-
-/* Post a disaster message at (x,y) only if none pending (coords clamped to the map). */
-void send_disaster_message(msg, x, y)
-MSG msg;
-short x;
-short y;
-{
-    if (x > 119) x = 119;
-    if (y > 99)  y = 99;
-    if (g_message == MSG_NONE) {
-        g_message = msg;
-        g_x_message = x;
-        g_y_message = y;
-    }
-}
-
-/* Force a disaster message at (x,y), replacing any pending one. */
-void set_disaster_message(msg, x, y)
-MSG msg;
-short x;
-short y;
-{
-    if (x > 0x77) x = 0x77;
-    if (y > 99)   y = 99;
-    g_message = msg;
-    g_x_message = x;
-    g_y_message = y;
 }

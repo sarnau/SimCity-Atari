@@ -14,6 +14,52 @@
  */
 #include "../include/simcity.h"
 
+void road_do()
+{
+    static TILE_TYPE road_tile_base_by_traffic[3] = {
+    HBRIDGE, LTRFBASE, HTRFBASE
+};
+
+    TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
+    uint density_level, traffic_level;
+    TILE_TYPE newtile;
+
+    road_total++;
+    /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
+       the road deteriorates */
+    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mix_rand_sim() & 0x3f)) {
+        if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
+            *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
+        else
+            *t = RIVER;                                   /* a bridge span washes out to water */
+        return;
+    }
+    /* bridges (not burnable) carry extra traffic weight and get the drawbridge animation */
+    if (!(g_cur_tile_raw & TILE_BURNABLE)) {
+        road_total += 4;
+        if (do_bridge() != 0)
+            return;
+    }
+    /* base traffic weight of this road tile */
+    if (cur_tile < LTRFBASE)      traffic_level = 0;
+    else if (cur_tile < HTRFBASE) traffic_level = 1;
+    else { road_total++; traffic_level = 2; }
+    /* local traffic density band (0..3 -> 0..2) */
+    density_level = densi_ptrs_tra[sim_x >> 1][sim_y >> 1] >> 6;
+    if (density_level > 1) density_level--;
+    /* repaint the tile for its congestion level if it changed */
+    if (traffic_level != density_level) {
+        newtile = (g_cur_tile_raw & 0xf400)              /* keep the flag bits */
+                  + road_tile_base_by_traffic[density_level]
+                  + ((cur_tile - HBRIDGE) & 0xf);        /* keep the orientation */
+        if (density_level != 0)
+            newtile += 0x800;                            /* heavy-traffic variant */
+        *t = newtile;
+    }
+}
+
+
 short do_bridge()
 {
     static short vbridge_dx[7] = {
@@ -98,4 +144,14 @@ short do_bridge()
         return 1;
     }
     return 0;
+}
+
+/* Manhattan distance (in pixels) from the current scan tile to the ship sprite. */
+int to_sprite_dist()
+{
+    int dx = (sim_x * 16 < g_x_sprite[SPRITE_SHIP]) ? g_x_sprite[SPRITE_SHIP] - sim_x * 16
+                                                    : sim_x * 16 - g_x_sprite[SPRITE_SHIP];
+    int dy = (sim_y * 16 < g_y_sprite[SPRITE_SHIP]) ? g_y_sprite[SPRITE_SHIP] - sim_y * 16
+                                                    : sim_y * 16 - g_y_sprite[SPRITE_SHIP];
+    return dx + dy;
 }

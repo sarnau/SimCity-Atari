@@ -11,104 +11,6 @@
 
 /* Refresh the graphs window: sync the title, pick the 10-year vs 120-year time scale
    from the active button, and redraw the history graph. */
-void updat3_window(redraw)
-short redraw;
-{
-    updat2_title();
-    if (g_active_obj_graph == 9)       g_timescale_graph = 0;   /* 10-year  */
-    else if (g_active_obj_graph == 10) g_timescale_graph = 1;   /* 120-year */
-    draw_history_graph(redraw);
-}
-
-/* Modal event loop for the graphs window: messages, menu keys, and the graph-select /
-   time-scale toggle buttons. */
-void draw_rci_graph(redraw)
-WINDOW_ID redraw;
-{
-    static COLOR rci_graph_color[3] = { 1, 2, 14 };
-    static short * rci_graph_valve_ptrs[3] = { &g_com_valve, &g_res_valve, &g_ind_valve };
-    static short rci_graph_bar_x[3] = {
-    11, 23, 35
-};
-    static short rci_graph_scale[3] = {
-    1500, 2000, 1500
-};
-
-    int i, row;
-
-    if (g_rci_valves_changed == 0)
-        return;
-
-    set_blit_source(rci_graph_param.mfdb.fd_addr, 5, 0x20);
-
-    for (row = 3; row < 13; row++) {                          /* two grey grid bands */
-        draw_line(11, row, 39, row, COLOR_LIGHT_GRAY);
-        draw_line(11, row + 18, 39, row + 18, COLOR_LIGHT_GRAY);
-    }
-
-    for (i = 0; i < 3; i++) {                                  /* R, C, I bars */
-        int val = *rci_graph_valve_ptrs[i];
-        int x = rci_graph_bar_x[i];
-        int y, dir, len;
-        COLOR color;
-
-        if (val < 0) { y = 21; val = -val; dir = 1; }        /* negative: grow downward */
-        else         { y = 12;  dir = -1; }                   /* positive: grow upward   */
-
-        len = (val * 10) / rci_graph_scale[i];
-        color = rci_graph_color[i];
-        while (len-- != 0) {
-            draw_line(x, y, x + 3, y, color);                  /* a 4px-wide bar segment */
-            y += dir;
-        }
-    }
-
-    if (redraw == WIN_EDIT) obj_draw1(main_window_tree, 0x11);
-    else                    draw_window_object(0, 0x11);
-    g_rci_valves_changed = 0;
-}
-
-/* Redraw the R/C/I demand bars on the main window when the valves change: a grey grid,
-   then one stacked bar per sector (up = positive demand, down = negative). */
-void draw_graph(graph_win, data, clip_rect)
-register short *data;
-register GRECT *clip_rect;
-short graph_win;
-{
-    short x = data[0], y = data[1], w = data[2], h = data[3];
-    short pts[20];                                    /* two 5-point polylines, back to back */
-    GRECT r;
-
-    pts[0]  = x;       pts[1]  = y;                   /* outer outline */
-    pts[2]  = x+w-1;   pts[3]  = y;
-    pts[4]  = x+w-1;   pts[5]  = y+h-1;
-    pts[6]  = x;       pts[7]  = y+h-1;
-    pts[8]  = x;       pts[9]  = y+1;
-    pts[10] = x+1;     pts[11] = y+1;                 /* inner outline, inset 1px */
-    pts[12] = x+w-2;   pts[13] = y+1;
-    pts[14] = x+w-2;   pts[15] = y+h-2;
-    pts[16] = x+1;     pts[17] = y+h-2;
-    pts[18] = x+1;     pts[19] = y+2;
-
-    hide_mouse();
-    wind_get(graph_win, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
-    while (r.g_w != 0 && r.g_h != 0) {
-        if (rc_intersect(&g_desk_area, &r) != NO && rc_intersect(clip_rect, &r) != NO) {
-            set_clip(1, &r);
-            v_pline(gl_vdi_handle, 5, pts);
-            v_pline(gl_vdi_handle, 5, &pts[10]);
-        }
-        wind_get(graph_win, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
-    }
-    set_clip(0, &r);
-    show_mouse();
-}
-
-/* Plot the enabled city-history series into the graph-window bitmap (128x80): a time
-   grid with year labels along the bottom, then one polyline per selected series over the
-   120-entry hist_* arrays.  Series 0..5 = res / crime / com / money / ind / pollution
-   (money uses a fixed centred scale).  The 10-year view reads hist offset 0, the
-   120-year view offset 120. */
 /* Refresh the graphs window: retitle it (10yr/120yr) and redraw the trend plot.  Frameless C. */
 void graphwin_refresh()
 {
@@ -116,8 +18,17 @@ void graphwin_refresh()
     draw_history_graph(0);
 }
 
-/* Draw the double-line border of a graph pane at data[]={x,y,w,h}: an outer rectangle outline
-   plus a 1px-inset inner one, clipped to `clip_rect` and to each of the window's update rects. */
+/* Modal event loop for the graphs window: messages, menu keys, and the graph-select /
+   time-scale toggle buttons. */
+
+/* Redraw the R/C/I demand bars on the main window when the valves change: a grey grid,
+   then one stacked bar per sector (up = positive demand, down = negative). */
+
+/* Plot the enabled city-history series into the graph-window bitmap (128x80): a time
+   grid with year labels along the bottom, then one polyline per selected series over the
+   120-entry hist_* arrays.  Series 0..5 = res / crime / com / money / ind / pollution
+   (money uses a fixed centred scale).  The 10-year view reads hist offset 0, the
+   120-year view offset 120. */
 void updat2_title()
 {
     static GRAPH_LABEL g_graph_labels[8] = {
@@ -143,6 +54,17 @@ void updat2_title()
             wind_set(g_window_table[2].handle, WF_NAME, g_win2_title, 0, 0);
             return;
         }
+}
+
+/* Draw the double-line border of a graph pane at data[]={x,y,w,h}: an outer rectangle outline
+   plus a 1px-inset inner one, clipped to `clip_rect` and to each of the window's update rects. */
+void updat3_window(redraw)
+short redraw;
+{
+    updat2_title();
+    if (g_active_obj_graph == 9)       g_timescale_graph = 0;   /* 10-year  */
+    else if (g_active_obj_graph == 10) g_timescale_graph = 1;   /* 120-year */
+    draw_history_graph(redraw);
 }
 
 void draw_history_graph(redraw)

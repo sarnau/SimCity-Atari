@@ -15,6 +15,25 @@
 /* Woods tiles carry both the burnable and bulldozable flags. */
 #define PARK_FLAGS  (TILE_BURNABLE | TILE_BULLDOZABLE)
 
+void terra_gen()
+{
+
+    g_mapgen_rng[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
+    if (mapgen_rand(10) == 0) {
+        make_island();
+    } else {
+        memsetw(map_col_ptrs[0], DIRT, 12000);       /* clear the whole map */
+        set_river_start();
+        do_rivers();
+        make_lakes();
+        river_smooth();
+        do_trees();
+    }
+}
+
+/* Convert raw river-fill markers (tile value 3) into the proper river-edge tile for
+   their neighbourhood: build a 4-bit mask of which neighbours are land, look it up in
+   river_edge_table, and dither non-solid edges for a natural shoreline. */
 void make_island()
 {
     TILE_TYPE *p;
@@ -44,25 +63,6 @@ void make_island()
     }
     river_smooth();
     do_trees();
-}
-
-/* Convert raw river-fill markers (tile value 3) into the proper river-edge tile for
-   their neighbourhood: build a 4-bit mask of which neighbours are land, look it up in
-   river_edge_table, and dither non-solid edges for a natural shoreline. */
-void terra_gen()
-{
-
-    g_mapgen_rng[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
-    if (mapgen_rand(10) == 0) {
-        make_island();
-    } else {
-        memsetw(map_col_ptrs[0], DIRT, 12000);       /* clear the whole map */
-        set_river_start();
-        do_rivers();
-        make_lakes();
-        river_smooth();
-        do_trees();
-    }
 }
 
 /* Same idea for forests: tidy each woods tile (PARK_FLAGS set) into the right tree-edge

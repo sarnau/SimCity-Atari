@@ -12,27 +12,6 @@
 
 /* Box-smooth the 15x13 police-coverage map in place: each cell becomes (self + neighbour
    average/4) / 2, computed into the city-file scratch buffer and copied back. */
-void polic_map_smo()
-{
-    register short *dst = (short *)&cityfile_buf;
-    int x, y;
-
-    for (x = 0; x < 15; x++) {
-        if ((x & 7) == 7) task_yield(0);
-        for (y = 0; y < 13; y++, dst++) {
-            int sum = 0;
-            if (x > 0)  sum += g_police_map[x - 1][y];
-            if (x < 14) sum += g_police_map[x + 1][y];
-            if (y > 0)  sum += g_police_map[x][y - 1];
-            if (y < 12) sum += g_police_map[x][y + 1];
-            *dst = (g_police_map[x][y] + (sum >> 2)) >> 1;
-        }
-    }
-    memcpy((char *)g_police_map, (char *)&cityfile_buf, 0x186);   /* 195 shorts */
-}
-
-/* Box-smooth the 30x25 terrain/pollution scratch map: each cell becomes (self + neighbour
-   average/4) / 2, reading terrain_mem_ptrs and writing g_terrain_ptrs. */
 void effect_smooth_police()
 {
     coverage_map_smooth();
@@ -42,10 +21,183 @@ void effect_smooth_police()
     g_new_map_flags[9] = 1;
 }
 
+/* Box-smooth the 30x25 terrain/pollution scratch map: each cell becomes (self + neighbour
+   average/4) / 2, reading terrain_mem_ptrs and writing g_terrain_ptrs. */
+void growth_rate_scan()
+{
+    register TILE_TYPE *tile = map_col_ptrs[0];
+    register byte *pop  = pop_density_ptrs[0];
+    register byte *tem2 = tem2_ptrs_map[0];
+    register long sum_x = 0, sum_y = 0, count = 0;
+    int x, y, i;
+
+    memset(map_tem_ptrs[0], 0, 3000);
+    task_yield(0);
+
+    for (x = 0; x < 120; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 100; y++, tile++) {
+            if (*tile & TILE_ZONE) {                          /* only zone-centre tiles */
+                int p;
+                sim_x = x;
+                sim_y = y;
+                p = get_t2_population(*tile & TILE_TYPEMASK) * 8;
+                if (p > 0xfe) p = 0xfe;
+                map_tem_ptrs[x >> 1][y >> 1] = (byte)p;        /* half-res scratch */
+                sum_x += x;
+                sum_y += y;
+                count++;
+            }
+        }
+    }
+
+    smooth_map();
+    map2_smooth();
+    smooth_map();                                             /* 3 passes spread it out */
+
+    for (i = 0; i < 3000; i++)
+        pop[i] = tem2[i] * 2;                                 /* g_pop_density = 2 x smoothed */
+
+    calc_com_rate();
+
+    if (count == 0) {                                         /* no development: map centre */
+        g_x_city_center = 60;
+        g_cit2_y = 50;
+    } else {
+        g_x_city_center = (short)(sum_x / count);            /* mean zone position */
+        g_cit2_y = (short)(sum_y / count);
+    }
+    g_center_x = g_x_city_center >> 1;
+    g_y_center = g_cit2_y >> 1;
+    g_new_map_flags[3] = 1;                                   /* pop-density minimap dirty */
+}
+
 /* Build the 60x50 crime overlay (Micropolis CrimeScan): spread police coverage (smooth x3),
    then per cell crime = pop_density + (128 - land_value) - police_coverage, clamped 0..250.
    Land with no value has no crime.  Also updates the city crime average and copies the police
    map to its view. */
+int get_t2_population(tile)
+TILE_TYPE tile;
+{
+    if (tile == FREEZ)      return res_zone_pop();
+    if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
+    if (tile < INDBASE)     return pop_level_com(tile) << 3; /* commercial  */
+    if (tile < PORTBASE)    return ind_p2_level(tile) << 3; /* industrial  */
+    return 0;
+}
+
+/* Box-smooth the 60x50 scratch map map_tem -> map_tem2: each cell becomes (4 neighbours +
+   self) / 4 (a slight amplification used by the pollution/land-value passes). */
+void landvalue_scan_pollution()
+{
+    int cx, cy;
+    register long lv_sum = 0;
+    int  lv_count = 0;
+
+    memset(terrain_mem_ptrs[0], 0, 0x2ee);                   /* 30x25 coarse terrain scratch */
+    task_yield(0);
+
+    for (cx = 0; cx < 60; cx++) {
+        if ((cx & 0x1f) == 0x1f) task_yield(0);
+        for (cy = 0; cy < 50; cy++) {
+            int pollution = 0, dev_count = 0;
+            int tx, ty;
+
+            for (tx = cx * 2; tx <= cx * 2 + 1; tx++)
+                for (ty = cy * 2; ty <= cy * 2 + 1; ty++) {
+                    uint type = map_col_ptrs[tx][ty] & TILE_TYPEMASK;
+                    if (type == 0) continue;
+                    if (type < RUBBLE) {                     /* trees/water/edges: natural land */
+                        terrain_mem_ptrs[cx >> 1][cy >> 1] += 15;
+                    } else {
+                        pollution += tile_pollution_get(type);
+                        if (type >= HBRIDGE) dev_count++;    /* road/rail/zone = development */
+                    }
+                }
+            if (pollution < 0) pollution = 0xfa;             /* radioactive reads as max pollution */
+            map_tem_ptrs[cx][cy] = (byte)pollution;          /* stash in scratch to be smoothed */
+
+            if (dev_count == 0) {
+                land_value_ptrs[cx][cy] = 0;                 /* undeveloped: no value */
+            } else {
+                int d  = dist_to_center(cx, cy);
+                int lv = (g_terrain_ptrs[cx >> 1][cy >> 1] + (0x22 - d) * 4)
+                         - pollution_ptrs[cx][cy];           /* last frame's pollution */
+                if (crime_ptrs[cx][cy] > 0xbe) lv -= 0x14;   /* high crime drags it down */
+                if (lv > 0xfa) lv = 0xfa;
+                if (lv < 1)    lv = 1;
+                land_value_ptrs[cx][cy] = (byte)lv;
+                lv_sum += lv;
+                lv_count++;
+            }
+        }
+    }
+    g_landvalue_average = lv_count ? (short)(lv_sum / lv_count) : 0;
+
+    smooth_map();
+    map2_smooth();                                           /* smooth the pollution scratch */
+
+    {   /* copy smoothed pollution out, and find its average + peak cell */
+        byte *tem = map_tem_ptrs[0], *poll = pollution_ptrs[0];
+        long poll_sum = 0;
+        int  poll_count = 0;
+        uint poll_max = 0;
+
+        for (cx = 0; cx < 60; cx++) {
+            if ((cx & 0x1f) == 0x1f) task_yield(0);
+            for (cy = 0; cy < 50; cy++, tem++, poll++) {
+                uint v = *tem;
+                *poll = (byte)v;
+                if (v != 0) {
+                    poll_count++;
+                    poll_sum += v;
+                    if (v > poll_max) {
+                        g_max_loc_pollution = ((long)(cx * 2) << 16) | (cy * 2);
+                        poll_max = v;
+                    }
+                }
+            }
+        }
+        g_pol3_average = poll_count ? (short)(poll_sum / poll_count) : 0;
+    }
+
+    map_smooth_pollution();                                  /* smooth terrain scratch -> g_terrain */
+    g_new_map_flags[5] = 1;                                  /* pollution + land-value minimaps dirty */
+    g_new_map_flags[7] = 1;
+}
+
+/* Box-smooth the 15x13 fire-coverage map in place: each cell becomes (self + neighbour
+   average/4) / 2, via the city-file scratch buffer.  (Same kernel as polic_map_smo.) */
+/* Per-tile pollution contribution (Micropolis GetPValue): +ve pollutes, -ve cleans. */
+short tile_pollution_get(tile)
+int tile;
+{
+    if (tile >= FIRESTBASE)  return 0;
+    if (tile >= PORTBASE)    return 60;       /* coal plant / heavy industry / seaport */
+    if (tile >= 0x26d)       return 50;       /* built-up industrial zone (no named tile) */
+    if (tile >= HPOWER)      return 0;        /* power / rail / res / com */
+    if (tile >= HTRFBASE)    return 25;       /* heavy traffic */
+    if (tile >= LTRFBASE)    return 10;       /* light traffic */
+    if (tile >= HBRIDGE)     return 0;        /* roads */
+    if (tile > FIRE)         return 60;       /* fire */
+    if (tile >= RADIOACTIVE) return -40;      /* radioactive */
+    return 0;
+}
+
+/* Clamped Manhattan distance from (x,y) to the city centre (capped at 32). */
+int dist_to_center(x, y)
+int x;
+int y;
+{
+    int dx = (x > g_center_x) ? x - g_center_x : g_center_x - x;
+    int dy = (y > g_y_center) ? y - g_y_center : g_y_center - y;
+    int d  = dx + dy;
+    return (d > 0x20) ? 0x20 : d;
+}
+
+/* Build the 15x13 commercial-desirability map: proximity to the city centre scaled by
+   residential population.  NB: the original computes the y-distance from centre too but then
+   discards it, so the falloff is along the x axis only. */
 void crime_scan()
 {
     register long sum = 0;
@@ -82,8 +234,8 @@ void crime_scan()
     g_new_map_flags[8] = 1;
 }
 
-/* Box-smooth the 60x50 scratch map map_tem -> map_tem2: each cell becomes (4 neighbours +
-   self) / 4 (a slight amplification used by the pollution/land-value passes). */
+/* Spread the fire coverage (coverage_map_smooth x3) into the fire-map view for the minimap.
+   (Named "police" but operates on the fire map - historical.) */
 void map_smooth_pollution()
 {
     register byte *src = terrain_mem_ptrs[0];
@@ -103,8 +255,7 @@ void map_smooth_pollution()
     }
 }
 
-/* Box-smooth the 15x13 fire-coverage map in place: each cell becomes (self + neighbour
-   average/4) / 2, via the city-file scratch buffer.  (Same kernel as polic_map_smo.) */
+
 void smooth_map()
 {
     register byte *src = map_tem_ptrs[0];
@@ -144,9 +295,6 @@ void map2_smooth()
     }
 }
 
-/* Build the 15x13 commercial-desirability map: proximity to the city centre scaled by
-   residential population.  NB: the original computes the y-distance from centre too but then
-   discards it, so the falloff is along the x axis only. */
 void coverage_map_smooth()
 {
     register short *dst = (short *)&cityfile_buf;
@@ -166,8 +314,25 @@ void coverage_map_smooth()
     memcpy((char *)g_fire_map, (char *)&cityfile_buf, 0x186);
 }
 
-/* Spread the fire coverage (coverage_map_smooth x3) into the fire-map view for the minimap.
-   (Named "police" but operates on the fire map - historical.) */
+void polic_map_smo()
+{
+    register short *dst = (short *)&cityfile_buf;
+    int x, y;
+
+    for (x = 0; x < 15; x++) {
+        if ((x & 7) == 7) task_yield(0);
+        for (y = 0; y < 13; y++, dst++) {
+            int sum = 0;
+            if (x > 0)  sum += g_police_map[x - 1][y];
+            if (x < 14) sum += g_police_map[x + 1][y];
+            if (y > 0)  sum += g_police_map[x][y - 1];
+            if (y < 12) sum += g_police_map[x][y + 1];
+            *dst = (g_police_map[x][y] + (sum >> 2)) >> 1;
+        }
+    }
+    memcpy((char *)g_police_map, (char *)&cityfile_buf, 0x186);   /* 195 shorts */
+}
+
 void calc_com_rate()
 {
     int x, y;

@@ -171,24 +171,6 @@ char *ext;
     strcat(path, ext);
 }
 
-void pack_misc_state()
-{
-    misc_state.ext_market   = (short)fp_ftoi(gfloat_ext_market);   /* FFP -> int */
-    misc_state.total_pop    = res_pop;
-    misc_state.res_pop      = com_pop;
-    misc_state.comind_pop   = ind_pop;
-    misc_state.res_valve    = g_res_valve;
-    misc_state.com_valve    = g_com_valve;
-    misc_state.ind_valve    = g_ind_valve;
-    misc_state.crime_ramp   = g_crime_ramp;
-    misc_state.pollution_ramp = g_pollution_ramp;
-    misc_state.landvalue_avg  = g_landvalue_average;
-    misc_state.crime_avg    = g_average_crime;
-    misc_state.pollution_avg = g_pol3_average;
-    misc_state.game_level   = g_game_level;
-    misc_state.city_class   = city_class;
-    misc_state.city_score   = city_score;
-}
 
 /* Save the current city.  With no name, prompt via the file selector (defaulting to the
    city name, spaces stripped, + ".CTY").  Returns 1 on success. */

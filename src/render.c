@@ -83,6 +83,80 @@ short y;
 /* Aim the raster helpers (draw_line, icon8_map_draw, ...) at a destination bitmap: its base
    address, the row stride as a shift (log2 of the bytes-per-row, for y<<row_shift address
    math) and that same stride in bytes.  E.g. the 128px 4-plane graph bitmap = (buf, 6, 64). */
+void do_special_zone(powered)
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+{
+    static short meltdown_chance_by_level[3] = {
+    30000, 15000, 9000
+};
+
+    short effect;
+
+    if (cur_tile == PORT) {
+        seaport_count++;
+        if ((sim_clock & 7) == 0) draw_zone_area(PORT, 4);
+        if (g_frame_sprite[4] == 0 && powered)          /* slot 4 = ship */
+            spawn_ship();
+
+    } else if (cur_tile == AIRPORT) {
+        airport_count++;
+        if ((sim_clock & 7) == 0) draw_zone_area(AIRPORT, 6);
+        if (powered == 0)
+            map_col_ptrs[sim_x + 1][sim_y - 1] = RADAR_STATIC;   /* radar dish idle */
+        else if ((map_col_ptrs[sim_x + 1][sim_y - 1] & TILE_TYPEMASK) == RADAR)
+            map_col_ptrs[sim_x + 1][sim_y - 1] = RADAR_ANIM;     /* start it spinning */
+        if (powered)
+            gen_airport_sprites();
+
+    } else if (cur_tile == POWERPLANT) {
+        coal_plant_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(POWERPLANT, 4);
+        stack_push_power();                              /* seed the power flood */
+        special_anim_tiles_draw(sim_x, sim_y);
+
+    } else if (cur_tile == FIRESTATION) {
+        fire_station_count++;
+        if ((sim_clock & 7) == 0) draw_zone_area(FIRESTATION, 3);
+        effect = powered ? fire_effect : fire_effect >> 1;   /* unpowered = half strength */
+        if (find_perimeter_road() == 0) effect >>= 1;        /* no road access = half again */
+        COVERAGE(g_fire_map, sim_x >> 3, sim_y >> 3) += effect;
+
+    } else if (cur_tile == POLICESTATION) {
+        station_count_police++;
+        if ((sim_clock & 7) == 0) draw_zone_area(POLICESTATION, 3);
+        effect = powered ? police_effect : police_effect >> 1;
+        if (find_perimeter_road() == 0) effect >>= 1;
+        COVERAGE(g_police_map, sim_x >> 3, sim_y >> 3) += effect;
+
+    } else if (cur_tile == STADIUM) {
+        stadium_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(STADIUM, 4);
+        if (powered && (sim_clock & 0x1f) == 0) {            /* kick off a football game */
+            draw_stadium_tiles(FULLSTADIUM);
+            map_col_ptrs[sim_x + 1][sim_y]     = FOOTBALL_TOP;     /* upper field cell */
+            map_col_ptrs[sim_x + 1][sim_y + 1] = FOOTBALL_BOTTOM;  /* lower field cell */
+        }
+
+    } else if (cur_tile == FULLSTADIUM) {
+        stadium_count++;
+        if ((sim_clock & 7) == 0) draw_stadium_tiles(STADIUM);   /* game over, back to empty */
+
+    } else if (cur_tile == NUCLEAR) {
+        /* random meltdown chance scaled by difficulty */
+        if (sim_rand(meltdown_chance_by_level[g_game_level]) == 0 && g_disabled_disasters == NO) {
+            do_meltdown(sim_x, sim_y);
+        } else {
+            nuclear_plant_count++;
+            if ((sim_clock & 7) == 0) draw_zone_area(NUCLEAR, 4);
+            stack_push_power();
+            map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
+        }
+    }
+}
+
+/* Wipe the 128x80 four-plane graph bitmap to its empty background.  Each 8-byte group is
+   one 16-pixel span across the 4 interleaved planes (planes 0,1,3 = 0xffff, plane 2 = 0),
+   i.e. a solid colour-11 fill; 640 groups cover all 5120 bytes. */
 void draw_stadium_tiles(base_tile)
 TILE_TYPE base_tile;
 {
@@ -96,9 +170,18 @@ TILE_TYPE base_tile;
     map_col_ptrs[sim_x][sim_y] |= TILE_POWERED | TILE_ZONE;   /* centre stays a powered zone */
 }
 
-/* Wipe the 128x80 four-plane graph bitmap to its empty background.  Each 8-byte group is
-   one 16-pixel span across the 4 interleaved planes (planes 0,1,3 = 0xffff, plane 2 = 0),
-   i.e. a solid colour-11 fill; 640 groups cover all 5120 bytes. */
+/* Set the rectangle that clip_draw_line / outcode clip against.  The original stores each
+   x/y pair with a single long move (g_xmin_clip+g_ymin_clip, then g_clip_xmax+g_ymax_clip);
+   the four short writes below are equivalent. */
+/* Airport per-tick: occasionally launch an airplane (1-in-5), else occasionally a helicopter. */
+void gen_airport_sprites()
+{
+    if (sim_rand(5) == 0)
+        airplane_generate(sim_x, sim_y);
+    else if (sim_rand(6) == 0)
+        helicopter_generate(sim_x, sim_y);
+}
+
 /* Update the four animated smoke/glow tiles around a power plant at (x,y). */
 void special_anim_tiles_draw(x, y)
 int x;
@@ -120,9 +203,39 @@ int y;
             powerplant_anim_tile[i] - 0x3800;            /* type + power/anim flags (16-bit wrap) */
 }
 
-/* Set the rectangle that clip_draw_line / outcode clip against.  The original stores each
-   x/y pair with a single long move (g_xmin_clip+g_ymin_clip, then g_clip_xmax+g_ymax_clip);
-   the four short writes below are equivalent. */
+/* Move/redraw the dashed rubber-band box that shows the current tool footprint on the
+   map, snapped to the 8px grid and clipped to the map view. */
+void do_meltdown(x, y)
+short x;
+short y;
+{
+    int i, dx, dy;
+
+    g_frame_sprite[7] = 1;
+    g_x_sprite[7] = x << 3;
+    g_y_sprite[7] = y << 3;
+    for (dx = 0; dx < 4; dx++)                           /* 4x4 fire core */
+        for (dy = 0; dy < 4; dy++)
+            map_col_ptrs[x - 1 + dx][y - 1 + dy] = FIRE_TILE(sim_rand(3));
+
+    for (i = 0; i < 200; i++) {                          /* scatter fallout */
+        int tx, ty;
+        if ((i & 0x1f) == 0x1f) task_yield(0);
+        tx = sim_rand(40) + x - 20;
+        ty = sim_rand(30) + y - 15;
+        if (tx >= 0 && tx < 0x77 && ty >= 0 && ty < 99) {
+            TILE_TYPE *t = &map_col_ptrs[tx][ty];
+            if (!(*t & TILE_ZONE) && ((*t & TILE_BURNABLE) || *t == DIRT))
+                *t = RADIATION_TILE;
+        }
+    }
+    g_x_message = x;
+    g_y_message = y;
+    set_message(MSG_NOTICE_MELTDOWN);
+}
+
+/* Flash the map at the current notice location for ~250 ticks (the "go-to" attention
+   blink), then restore the view. */
 void draw_zone_area(base_tile, size)
 TILE_TYPE base_tile;
 int size;
@@ -138,6 +251,8 @@ int size;
         }
 }
 
+/* Stamp a service/special zone's building tiles into the size x size block around the
+   zone centre, numbering them sequentially, over any empty tiles only. */
 void blink_map_cursor()
 {
     short saved = g_map_cursor;
@@ -168,8 +283,9 @@ void blink_map_cursor()
     draw_window_object(0, 0x13);
 }
 
-/* Move/redraw the dashed rubber-band box that shows the current tool footprint on the
-   map, snapped to the 8px grid and clipped to the map view. */
+/* Stamp the 4x4 stadium tiles (switching between the empty and match-in-progress
+   graphics) and mark the centre powered.  The per-tile word carries its animation/power
+   flags; the -0x2000 adjustment folds them in (16-bit wrap). */
 void box_map_view_draw(rect)
 register GRECT *rect;
 {
@@ -191,8 +307,6 @@ register GRECT *rect;
     }
 }
 
-/* Flash the map at the current notice location for ~250 ticks (the "go-to" attention
-   blink), then restore the view. */
 /* Erase the map-view outline in the editor window (XOR it away).  Frameless C - no LINK frame. */
 void erase_map_view_box()
 {
@@ -202,8 +316,8 @@ void erase_map_view_box()
     }
 }
 
-/* Stamp a service/special zone's building tiles into the size x size block around the
-   zone centre, numbering them sequentially, over any empty tiles only. */
+/* Draw the minimap's editor-view box at the given point, and (when it fits) scroll the
+   main map view to match - this is how clicking the minimap repositions the editor. */
 void draw_editor_cursor_box(pt)
 short *pt;
 {
@@ -222,9 +336,6 @@ short *pt;
     }
 }
 
-/* Stamp the 4x4 stadium tiles (switching between the empty and match-in-progress
-   graphics) and mark the centre powered.  The per-tile word carries its animation/power
-   flags; the -0x2000 adjustment folds them in (16-bit wrap). */
 /* Erase the cursor outline in the minimap window (XOR it away).  Frameless C. */
 void erase_editor_cursor_box()
 {
@@ -232,6 +343,56 @@ void erase_editor_cursor_box()
         draw_graph(g_window_table[1].handle, &g_box_rect_cursor.g_x, &g_win1_clip_rect);
         g_box_drawn_cursor = NO;
     }
+}
+
+BOOL rect_to_bounds_clip(rect, bounds)
+register short *rect;
+register short *bounds;
+{
+    GRECT clipped = *(GRECT *)rect;
+
+    if (rc_intersect((GRECT *)bounds, &clipped) == NO)
+        return NO;
+    if (rect_equal((GRECT *)rect, &clipped) == NO) {     /* partly outside: slide it inside */
+        rect[0] -= rect[2] - clipped.g_w;
+        rect[1] -= rect[3] - clipped.g_h;
+    }
+    return YES;
+}
+
+
+void draw_graph(graph_win, data, clip_rect)
+register short *data;
+register GRECT *clip_rect;
+short graph_win;
+{
+    short x = data[0], y = data[1], w = data[2], h = data[3];
+    short pts[20];                                    /* two 5-point polylines, back to back */
+    GRECT r;
+
+    pts[0]  = x;       pts[1]  = y;                   /* outer outline */
+    pts[2]  = x+w-1;   pts[3]  = y;
+    pts[4]  = x+w-1;   pts[5]  = y+h-1;
+    pts[6]  = x;       pts[7]  = y+h-1;
+    pts[8]  = x;       pts[9]  = y+1;
+    pts[10] = x+1;     pts[11] = y+1;                 /* inner outline, inset 1px */
+    pts[12] = x+w-2;   pts[13] = y+1;
+    pts[14] = x+w-2;   pts[15] = y+h-2;
+    pts[16] = x+1;     pts[17] = y+h-2;
+    pts[18] = x+1;     pts[19] = y+2;
+
+    hide_mouse();
+    wind_get(graph_win, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+    while (r.g_w != 0 && r.g_h != 0) {
+        if (rc_intersect(&g_desk_area, &r) != NO && rc_intersect(clip_rect, &r) != NO) {
+            set_clip(1, &r);
+            v_pline(gl_vdi_handle, 5, pts);
+            v_pline(gl_vdi_handle, 5, &pts[10]);
+        }
+        wind_get(graph_win, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+    }
+    set_clip(0, &r);
+    show_mouse();
 }
 
 void clear_graph_bitmap()
@@ -247,8 +408,6 @@ void clear_graph_bitmap()
     }
 }
 
-/* Draw the minimap's editor-view box at the given point, and (when it fits) scroll the
-   main map view to match - this is how clicking the minimap repositions the editor. */
 void set_blit_source(src, row_shift, row_bytes)
 register byte *src;
 short row_shift;

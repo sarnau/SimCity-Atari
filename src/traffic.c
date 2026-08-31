@@ -18,15 +18,6 @@
 
 /* ----------------------------------------------------------------- predicates */
 
-/* True if a tile can be damaged by a disaster (a developed, non-zone-centre tile). */
-BOOL is_vulnerable_tile(tile)
-TILE_TYPE tile;
-{
-    TILE_TYPE t = tile & TILE_TYPEMASK;
-    if (t < RESBASE)        return NO;        /* below the zone range        */
-    if (t >= LIGHTNINGBOLT) return NO;        /* above the damageable range  */
-    return (tile & TILE_ZONE) ? NO : YES;     /* zone-centre tiles are spared */
-}
 
 short make_traffic(dest_type)
 short dest_type;
@@ -222,43 +213,10 @@ short tile;
 
 /* Scan the 12 tiles bordering the current zone footprint for a road; on the first one found,
    move the cursor onto it and return 1.  Returns 0 if the zone has no adjacent road. */
-/* Per-tile pollution contribution (Micropolis GetPValue): +ve pollutes, -ve cleans. */
-short tile_pollution_get(tile)
-int tile;
-{
-    if (tile >= FIRESTBASE)  return 0;
-    if (tile >= PORTBASE)    return 60;       /* coal plant / heavy industry / seaport */
-    if (tile >= 0x26d)       return 50;       /* built-up industrial zone (no named tile) */
-    if (tile >= HPOWER)      return 0;        /* power / rail / res / com */
-    if (tile >= HTRFBASE)    return 25;       /* heavy traffic */
-    if (tile >= LTRFBASE)    return 10;       /* light traffic */
-    if (tile >= HBRIDGE)     return 0;        /* roads */
-    if (tile > FIRE)         return 60;       /* fire */
-    if (tile >= RADIOACTIVE) return -40;      /* radioactive */
-    return 0;
-}
 
 /* True once a destination-type zone borders the current tile: check the 4 neighbours against
    the [lo,hi] tile range for g_tra2_type. */
-/* Clamped Manhattan distance from (x,y) to the city centre (capped at 32). */
-int dist_to_center(x, y)
-int x;
-int y;
-{
-    int dx = (x > g_center_x) ? x - g_center_x : g_center_x - x;
-    int dy = (y > g_y_center) ? y - g_y_center : g_y_center - y;
-    int d  = dx + dy;
-    return (d > 0x20) ? 0x20 : d;
-}
 
 /* Lay traffic down along a driven route: walk back down the routing stack and bump the 2x
    traffic-density overlay (+50, capped 240) under each road tile; a maxed cell records the
    jam location for the traffic helicopter.  Frameless C - no LINK frame. */
-/* Tiles a road/rail/wire crossing can pass through (rail, power, bridge+wire). */
-BOOL is_transit_tile(tile)
-TILE_TYPE tile;
-{
-    return (tile == BRWH  || tile == BRWV  ||
-            tile == HPOWER || tile == VPOWER ||
-            tile == HRAIL  || tile == VRAIL) ? YES : NO;
-}

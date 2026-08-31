@@ -946,3 +946,14 @@ extern long g_row_bytes_draw;   /* referenced from hand-asm - must stay global *
 extern short g_row_shift_draw;   /* referenced from hand-asm - must stay global */
 extern short g_mapgen_rng[5];   /* referenced from hand-asm - must stay global */
 extern short g_sprite_rng[7];   /* referenced from hand-asm - must stay global */
+
+/* Full tile-words (flags | type) the zones write into the map. */
+#define RADAR_STATIC (TILE_CONDUCT | TILE_BURNABLE | RADAR)                            /* 0x62c7 */
+#define RADAR_ANIM   (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE | TILE_ANIM | RADAR0)/* 0xeb40 */
+#define FOOTBALL_TOP    (TILE_POWERED | TILE_ANIM | FOOTBALLGAME1)                     /* 0x8ba4 */
+#define FOOTBALL_BOTTOM (TILE_POWERED | TILE_ANIM | FOOTBALLGAME2)                     /* 0x8bac */
+#define NUKE_ANIM    (TILE_POWERED | TILE_CONDUCT | TILE_ANIM | NUCLEARSWIRL)          /* 0xcbb8 */
+
+/* One cell of an 8x8-tile coverage map (fire/police/rate-of-growth): indexed [block_x][block_y]. */
+#define COVERAGE(map, bx, by)  ((map)[bx][by])
+#define RADIATION_TILE (TILE_ANIM | RADIOACTIVE)         /* meltdown fallout      */

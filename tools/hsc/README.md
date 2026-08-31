@@ -52,6 +52,10 @@ over-promoting temps the era v123 left in the frame, plus annotation coverage;
 (3) name mapping - recon/name_map.json (curated, validated by the measurer)
 resolves the gen_unique_names 8-char renames (updat4_title etc.) to their
 export names; coverage is 325 of the mappable C functions, 12 byte-exact.
-Note: a few recon functions live in a different module than the original
-placed them (e.g. updat4_title/update_main_win_title belongs near the tiles/
-render region, not window.c) - harmless for measurement, noted for fidelity.
+Module membership now MATCHES the original: recon/fix_module_membership.py
+derives the original source-file partition from the binary itself (same-file
+calls assemble to bsr, cross-file to jsr, and files are contiguous - so merged
+bsr intervals ARE the original files; 43 segments over 0x30100..0x43122) and
+moves each function into its segment's owner module.  82 functions moved in
+two passes; the tool now reports 0 moves and our objects' same-file call count
+(454 bsr) matches the original's (448).
