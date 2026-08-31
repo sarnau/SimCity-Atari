@@ -184,7 +184,7 @@ void make_fire()
     for (tries = 0; tries <= 19; tries++) {
         short x = sim_rand(119), y = sim_rand(99);
         TILE_TYPE *t = &map_col_ptrs[x][y];
-        uint type = *t & TILE_TYPEMASK;
+        short type = *t & TILE_TYPEMASK;
         if (!(*t & TILE_ZONE) && type > HOUSE && type < LASTZONE) {
             *t = (FIRE | TILE_ANIM) + sim_rand(7);
             play_sfx(SND_FIRE);
@@ -205,7 +205,7 @@ void start_fire()
     for (tries = 0; tries <= 39; tries++) {
         short x = sim_rand(119), y = sim_rand(99);
         TILE_TYPE *t = &map_col_ptrs[x][y];
-        uint type = *t & TILE_TYPEMASK;
+        short type = *t & TILE_TYPEMASK;
         if (!(*t & TILE_ZONE) && (*t & TILE_BURNABLE) && type > TREEBASE && type < LASTZONE) {
             *t = (FIRE | TILE_ANIM) + sim_rand(7);
             play_sfx(SND_FIRE);
@@ -232,7 +232,7 @@ void make_flood()
     play_sfx(SND_FLOOD);
     for (tries = 0; tries < 300; tries++) {
         int sx, sy;
-        uint type;
+        short type;
         if ((tries & 0x1f) == 0x1f) task_yield(0);
         sx = sim_rand(119);
         sy = sim_rand(99);
@@ -278,7 +278,7 @@ void do_flood()
     for (i = 0; i < 4; i++) {
         int x, y;
         TILE_TYPE *t;
-        uint type;
+        short type;
 
         if ((mix_rand_sim() & 7) != 0)
             continue;

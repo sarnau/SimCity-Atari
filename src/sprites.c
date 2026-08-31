@@ -98,14 +98,14 @@ void do_ship_sprite()
     else                         g_shi2_count--;
 
     if (g_ship_count == 0) {
-        uint start = sprite_rand(7), k;
+        short start = sprite_rand(7), k;
         g_ship_count = 9;
         if (g_frame_sprite[SPRITE_SHIP] != g_new_dir_ship) {          /* still turning */
             g_frame_sprite[SPRITE_SHIP] = turn_toward_dir(g_frame_sprite[SPRITE_SHIP], g_new_dir_ship);
             return;
         }
         for (k = start; k < start + 8; k++) {                        /* try 8 dirs from a random start */
-            uint d = k & 7;
+            short d = k & 7;
             SPRITE_DIR8 dir = d + DIR8_N;
             int nx, ny;
             if (dir == g_avoid_dir_ship) continue;                   /* don't turn back */

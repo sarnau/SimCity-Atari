@@ -32,7 +32,7 @@ int base_tile;
     int i;
 
     for (i = 0; i < 9; i++) {                        /* abort over any disaster tile */
-        uint t = map_col_ptrs[zone3x3_dx[i] + sim_x][zone3x3_dy[i] + sim_y] & TILE_TYPEMASK;
+        short t = map_col_ptrs[zone3x3_dx[i] + sim_x][zone3x3_dy[i] + sim_y] & TILE_TYPEMASK;
         if (t >= FLOOD && t <= LASTFIRE)
             return 0;
     }
@@ -399,7 +399,7 @@ GRECT *rect;
     int    bulldoze_cost = 0;
     int    vx = (rect->g_x - g_win0_clip_rect.g_x) >> 3;       /* view (tile) coords */
     int    vy = (rect->g_y - g_win0_clip_rect.g_y) >> 3;
-    ushort x, y;
+    short  x, y;
     TILE_TYPE *tile, type;
     int    dx, dy;
 

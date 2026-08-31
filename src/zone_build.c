@@ -169,7 +169,7 @@ int grade;
         i = 0;
         for (dx = sim_x - 1; dx <= sim_x + 1; dx++)
             for (dy = sim_y - 1; dy <= sim_y + 1; dy++, i++) {
-                uint type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
+                short type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
                 if (type >= HOUSE && type < RES_BUILD_BASE) {  /* a house tile */
                     map_col_ptrs[dx][dy] =
                         ((ZONE_FLAGS | RESBASE) + zone_fill_tile_order[i]) | get_power_bit(dx, dy);

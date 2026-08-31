@@ -133,7 +133,7 @@ short find_perimeter_road()
    Returns 1 if it moved (Micropolis TryGo). */
 short try_drive()
 {
-    uint step = 0;
+    short step = 0;
     g_last_drive_dir = 5;                 /* 5 = "none" so the first step is free */
     for (;;) {
         if (step > 0x1d) return 0;        /* out of moves */
@@ -155,12 +155,12 @@ short try_drive()
    backtracking through the position stack on dead ends.  Returns 1 if a
    destination was reached - the core of traffic generation (Micropolis TryDrive). */
 short try_go(push)
-uint push;
+short push;
 {
-    uint start = sim_rand(3), i;
+    short start = sim_rand(3), i;
     for (i = start; i < start + 4; i++) {
-        uint dir = i & 3;
-        if (dir == (uint)g_last_drive_dir) continue;   /* don't reverse */
+        short dir = i & 3;
+        if (dir == g_last_drive_dir) continue;   /* don't reverse */
         if (road_test(get_from_map(dir))) {
             move_sim_pos(dir);
             g_last_drive_dir = (dir + 2) & 3;           /* remember the way back */
@@ -211,9 +211,9 @@ short drive_done()
 
 /* True if traffic can drive on a tile (road or rail, but NOT a power line). */
 short road_test(tile)
-uint tile;
+short tile;
 {
-    uint t = tile & TILE_TYPEMASK;
+    short t = tile & TILE_TYPEMASK;
     if (t < HBRIDGE)              return 0;   /* dirt/water/rubble/fire */
     if (t >= HPOWER && t < HRAIL) return 0;   /* power lines: conductive, not drivable */
     if (t > VRAILROAD)            return 0;   /* above the rail range   */

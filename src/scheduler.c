@@ -125,13 +125,13 @@ register long delay;
     if (delay == -1) {
         self->state = TASK_SUSPENDED;
     } else {
-        TASK_TIMER *t;
+        short i;
         self->state = TASK_SLEEPING;
-        for (t = task_timer_table; t < task_timer_table + 5 && t->task != NULL; t++)
+        for (i = 0; i < 5 && task_timer_table[i].task != NULL; i++)
             ;
-        t->task = self;
-        t->countdown = delay;
-        self->wait_obj = (void *)t;
+        task_timer_table[i].task = self;
+        task_timer_table[i].countdown = delay;
+        self->wait_obj = (void *)&task_timer_table[i];
     }
     self->retval = 0;
     task_tcb_array[0].state = TASK_RUNNING;                  /* the scheduler runs next */

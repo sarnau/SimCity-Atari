@@ -149,7 +149,7 @@ int res_zone_pop()
 
     for (x = sim_x - 1; x <= sim_x + 1; x++)
         for (y = sim_y - 1; y <= sim_y + 1; y++) {
-            uint t = map_col_ptrs[x][y] & TILE_TYPEMASK;
+            short t = map_col_ptrs[x][y] & TILE_TYPEMASK;
             if (t >= HOUSE && t <= HOUSE + 11)       /* the 12 populated house tiles */
                 count++;
         }

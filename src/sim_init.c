@@ -27,7 +27,7 @@ void sim_task()
     1, 1, 6, 20
 };
 
-    uint frame;
+    short frame;
     long ticks_slow, ticks_avg;
 
     if (g_is_pal == 0) { ticks_slow = 0x43; ticks_avg = 0x26; }   /* 60 Hz NTSC */

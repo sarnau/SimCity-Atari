@@ -19,11 +19,12 @@ void decay_traffic()
     int i;
 
     for (i = 0; i < 3000; i++, p++) {
+        short v = *p;
         if ((i & 0x7f) == 0x7f) task_yield(0);
-        if (*p != 0) {
-            if (*p < 25)       *p = 0;
-            else if (*p < 201) *p -= 24;
-            else               *p -= 34;
+        if (v != 0) {
+            if (v < 25)        *p = 0;
+            else if (v < 201)  *p = v - 24;
+            else               *p = v - 34;
         }
     }
 }
