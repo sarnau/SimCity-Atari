@@ -16,8 +16,13 @@ targets = json.load(open(sys.argv[1]))
 _by_words = {}
 for _n in list(targets):
     _by_words.setdefault(frozenset(_n.split('_')), []).append(_n)
+import os as _os
+NAME_MAP = {}
+if _os.path.exists(REPO + "/recon/name_map.json"):
+    NAME_MAP = json.load(open(REPO + "/recon/name_map.json"))
 def resolve_target(name):
     if name in targets: return targets[name]
+    if name in NAME_MAP and NAME_MAP[name] in targets: return targets[NAME_MAP[name]]
     c = _by_words.get(frozenset(name.split('_')), [])
     return targets[c[0]] if len(c) == 1 else None
 

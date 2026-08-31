@@ -31,7 +31,7 @@ short flags;
 }
 
 void money_commas_format(buf, amount, width, abbreviate)
-char *buf;
+register char *buf;
 register long amount;
 int width;
 int abbreviate;
@@ -70,7 +70,7 @@ int abbreviate;
 /* Format `value` as a plain base-10 number in a `width` field (leading '-' for
    negatives), compacted left.  Returns 0 (the exhausted value). */
 char *int_rjust_format(dest, value, width)
-char *dest;
+register char *dest;
 register long value;
 short width;
 {

@@ -14,7 +14,7 @@
    average/4) / 2, computed into the city-file scratch buffer and copied back. */
 void polic_map_smo()
 {
-    short *dst = (short *)&cityfile_buf;
+    register short *dst = (short *)&cityfile_buf;
     int x, y;
 
     for (x = 0; x < 15; x++) {
@@ -49,9 +49,9 @@ void effect_smooth_police()
 void crime_scan()
 {
     register long sum = 0;
-    register byte *crime = crime_ptrs[0];
+    register byte *pop   = pop_density_ptrs[0];
     register byte *lval  = land_value_ptrs[0];
-    byte *pop   = pop_density_ptrs[0];
+    byte *crime = crime_ptrs[0];
     int  count = 0, x, y;
 
     polic_map_smo();

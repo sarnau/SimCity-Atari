@@ -56,8 +56,12 @@ def orig_size(a):
 BY_WORDS = {}
 for n in ADDR:
     BY_WORDS.setdefault(frozenset(n.split('_')), []).append(n)
+NAME_MAP = {}
+if os.path.exists(REPO + "/recon/name_map.json"):
+    NAME_MAP = json.load(open(REPO + "/recon/name_map.json"))
 def resolve(name):
     if name in ADDR: return name
+    if name in NAME_MAP and NAME_MAP[name] in ADDR: return NAME_MAP[name]
     c = BY_WORDS.get(frozenset(name.split('_')), [])
     return c[0] if len(c) == 1 else None
 

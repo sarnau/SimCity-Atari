@@ -225,7 +225,7 @@ RSC_IMAGE id;
 /* Radio behaviour: within `obj`'s parent, deselect every sibling except `obj`, then
    make sure `obj` itself is selected. */
 void find_selected_radio(tree, obj)
-OBJECT *tree;
+register OBJECT *tree;
 short obj;
 {
     short parent = obj_get_next(tree, obj);

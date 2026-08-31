@@ -11,8 +11,8 @@
 /* Run an RSC dialog `tree`, growing from `rect`.  flags: 1 = open (centre + grow + draw),
    2 = interact (form_do), 4 = close (shrink).  Returns the exited object. */
 short run_centered_dialog(tree, start_obj, rect, flags)
-GRECT *rect;
-OBJECT *tree;
+register GRECT *rect;
+register OBJECT *tree;
 short start_obj;
 ushort flags;
 {

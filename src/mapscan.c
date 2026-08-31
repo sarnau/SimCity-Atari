@@ -347,7 +347,7 @@ void density_scan_pop()
 {
     int  sp = stack_num_power;
     register long budget = 0;
-    long capacity = (long)nuclear_plant_count * 2000 + (long)coal_plant_count * 700;
+    register long capacity = (long)nuclear_plant_count * 2000 + (long)coal_plant_count * 700;
 
     memsetw(g_power_map, 0, 800);
     task_yield(0);

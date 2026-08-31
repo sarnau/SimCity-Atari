@@ -48,5 +48,10 @@ encodings now line up - verified on try_go).  Remaining gaps, in order of yield:
 (1) prologue disagreement - 54 agree / 172 differ on link+movem even after the
 hill-climb, mostly top v140
 over-promoting temps the era v123 left in the frame, plus annotation coverage;
-(2) recon signedness diffs (ours 57 unsigned branches vs original 34);
-(3) ~20 fns still unmapped by name.
+(2) recon signedness diffs - FIXED, 30 sites, find_sign_sites.py reports 0;
+(3) name mapping - recon/name_map.json (curated, validated by the measurer)
+resolves the gen_unique_names 8-char renames (updat4_title etc.) to their
+export names; coverage is 325 of the mappable C functions, 12 byte-exact.
+Note: a few recon functions live in a different module than the original
+placed them (e.g. updat4_title/update_main_win_title belongs near the tiles/
+render region, not window.c) - harmless for measurement, noted for fidelity.

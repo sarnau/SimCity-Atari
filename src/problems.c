@@ -22,7 +22,7 @@ void calc_2_score()
 {
     short saved = city_score;
     int score = 0, i;
-    float growth;
+    register float growth;
 
     for (i = 0; i < 7; i++)                          /* base from the mean problem level */
         score += g_table_problem[i];

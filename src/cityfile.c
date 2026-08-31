@@ -507,7 +507,7 @@ long read_buffile(buf, len)
 register void *buf;
 register long len;
 {
-    long done = 0;
+    register long done = 0;
 
     if (g_avail_lzss > 0)                                /* decompress what is already staged */
         done = lzss_decompress(buf, (short)len);

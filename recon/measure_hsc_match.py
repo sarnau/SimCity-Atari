@@ -36,11 +36,17 @@ def orig_size(a):
     return (_sorted_addrs[i] - a) if i < len(_sorted_addrs) else 0
 sys.path.insert(0, REPO + "/recon")
 import mangle_syms, re
+NAME_MAP = {}
+if os.path.exists(REPO + "/recon/name_map.json"):
+    NAME_MAP = json.load(open(REPO + "/recon/name_map.json"))
 MMAP = mangle_syms.build_map()
 # reverse: 8-char DRI symbol -> candidate full function names
 REV = {}
 for n in addr:
     REV.setdefault(('_' + MMAP.get(n, n))[:8], []).append(n)
+for rn, en in NAME_MAP.items():
+    if en in addr:
+        REV.setdefault(('_' + MMAP.get(rn, rn))[:8], []).append(en)
 # fuzzy fallback: same word multiset (catches renames like int_rjust_format)
 _by_words = {}
 for n in addr:

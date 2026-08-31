@@ -171,7 +171,7 @@ void blink_map_cursor()
 /* Move/redraw the dashed rubber-band box that shows the current tool footprint on the
    map, snapped to the 8px grid and clipped to the map view. */
 void box_map_view_draw(rect)
-GRECT *rect;
+register GRECT *rect;
 {
     static short unused_conn_flags_table[17] = {
     8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,

@@ -389,7 +389,7 @@ BOOL ask_type;
 MSG do_tool(rect)
 GRECT *rect;
 {
-    TOOL_STRUCT *ti = &tool_table[g_tool];
+    register TOOL_STRUCT *ti = &tool_table[g_tool];
     int    size   = ti->size;
     ushort flags  = ti->flags;
     ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
