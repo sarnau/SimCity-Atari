@@ -98,6 +98,61 @@ end2:
 end3:
 
 	/*
+	 * v123 reconstruction: merge adjacent word pushes into one long push.
+	 * SIMCITY.PRG pushes constant word-argument pairs as a single move.l
+	 * (e.g. movew #320 + movew #200 => movel #0x14000C8) and adjacent
+	 * frame words as one move.l N(a6); paired clr.w -(sp) become clr.l.
+	 * The stack image is byte-identical in every case.
+	 */
+
+	/*
+	 *	move.w	#b, -(sp)		...deleted...
+	 *	move.w	#a, -(sp)	=>	move.l	#(a<<16)|b, -(sp)
+	 */
+	if (op1 == MOVE && i1->flags == LENW && sm1 == IMM &&
+	    dm1 == (REGI|DEC) && dr1 == SP &&
+	    op2 == MOVE && i2->flags == LENW && i2->src.amode == IMM &&
+	    i2->dst.amode == (REGI|DEC) && i2->dst.areg == SP) {
+		i2->src.disp = ((long)(i2->src.disp & 0xffff) << 16) |
+		               ((long)i1->src.disp & 0xffff);
+		i2->flags = LENL;
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 *	clr.w	-(sp)			...deleted...
+	 *	clr.w	-(sp)		=>	clr.l	-(sp)
+	 */
+	if (op1 == CLR && i1->flags == LENW &&
+	    i1->src.amode == (REGI|DEC) && i1->src.areg == SP &&
+	    op2 == CLR && i2->flags == LENW &&
+	    i2->src.amode == (REGI|DEC) && i2->src.areg == SP) {
+		i2->flags = LENL;
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 *	move.w	X+2(a6), -(sp)		...deleted...
+	 *	move.w	X(a6), -(sp)	=>	move.l	X(a6), -(sp)
+	 */
+	if (op1 == MOVE && i1->flags == LENW &&
+	    i1->src.amode == REGID && i1->src.areg == A6 &&
+	    dm1 == (REGI|DEC) && dr1 == SP &&
+	    op2 == MOVE && i2->flags == LENW &&
+	    i2->src.amode == REGID && i2->src.areg == A6 &&
+	    i2->src.disp + 2 == i1->src.disp &&
+	    i2->dst.amode == (REGI|DEC) && i2->dst.areg == SP) {
+		i2->flags = LENL;
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction:
 	 *
 	 *	subq.x	#n, An			...deleted...
