@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 char *mem_cstr(Machine *m, uint32_t addr, char *buf, size_t bufsz)
@@ -137,6 +138,10 @@ static int32_t gemdos_call(Machine *m, uint16_t fn, uint32_t a)
 
     switch (fn) {
 
+    case 0x02: /* Cconout */
+        con_out(m, (int)(argw(m, &a) & 0xFF));
+        return E_OK;
+
     case 0x09: { /* Cconws */
         uint32_t p = argl(m, &a);
         for (;;) {
@@ -163,6 +168,36 @@ static int32_t gemdos_call(Machine *m, uint16_t fn, uint32_t a)
 
     case 0x19: /* Dgetdrv */
         return m->cur_drive;
+
+    case 0x43: { /* Fattrib: get/set file attributes.  Get returns a plain
+                  * host-derived attribute byte; set is accepted and ignored. */
+        uint32_t p = argl(m, &a);
+        int wflag = (int16_t)argw(m, &a);
+        (void)argw(m, &a); /* attrib */
+        mem_cstr(m, p, buf, sizeof buf);
+        if (fs_resolve(m, buf, host, sizeof host, 0) != E_OK)
+            return EFILNF;
+        if (wflag)
+            return E_OK;
+        {
+            struct stat st;
+            if (stat(host, &st) != 0)
+                return EFILNF;
+            return S_ISDIR(st.st_mode) ? 0x10 : 0x20;
+        }
+    }
+
+    case 0x2A: { /* Tgetdate */
+        uint16_t tw, dw;
+        fs_now(&tw, &dw);
+        return (int32_t)dw;
+    }
+
+    case 0x2C: { /* Tgettime */
+        uint16_t tw, dw;
+        fs_now(&tw, &dw);
+        return (int32_t)tw;
+    }
 
     case 0x1A: /* Fsetdta */
         m->dta = argl(m, &a);
@@ -457,6 +492,16 @@ static int32_t bios_call(Machine *m, uint16_t fn, uint32_t a)
         con_out(m, (int)(argw(m, &a) & 0xFF));
         return 1;
     }
+    case 0x05: { /* Setexc: swap an exception vector.  stemu never raises
+                  * exceptions, so storing the vector in low RAM is enough
+                  * for the install/restore pairs the HSC tools do. */
+        uint16_t num = argw(m, &a);
+        uint32_t vec = argl(m, &a);
+        uint32_t old = m68k_rd32(&m->cpu, (uint32_t)num * 4);
+        if (vec != 0xFFFFFFFFu)
+            m68k_wr32(&m->cpu, (uint32_t)num * 4, vec);
+        return (int32_t)old;
+    }
     default:
         m68k_fatal(&m->cpu, "unimplemented BIOS call 0x%02x", fn);
     }
@@ -473,6 +518,18 @@ static int32_t xbios_call(Machine *m, uint16_t fn, uint32_t a)
         uint16_t tw, dw;
         fs_now(&tw, &dw);
         return (int32_t)(((uint32_t)dw << 16) | tw);
+    }
+    case 0x26: { /* Supexec: run the pointed-to routine (HSC's hcc uses this).
+                  * stemu has no user/supervisor distinction, so just call it:
+                  * push the post-trap PC as the return address and jump.  The
+                  * routine's rts resumes the dispatcher; its D0 becomes the
+                  * call's result (the handler's own D0 write happens before
+                  * the routine runs and is overwritten by it). */
+        uint32_t routine = argl(m, &a);
+        m->cpu.a[7] -= 4;
+        m68k_wr32(&m->cpu, m->cpu.a[7], m->cpu.pc);
+        m->cpu.pc = routine;
+        return 0;
     }
     default:
         m68k_fatal(&m->cpu, "unimplemented XBIOS call 0x%02x", fn);
@@ -550,6 +607,33 @@ static void trap_handler(M68K *cpu, int vec)
     case 1:  r = gemdos_call(m, fn, args); break;
     case 13: r = bios_call(m, fn, args); break;
     case 14: r = xbios_call(m, fn, args); break;
+    case 2: {
+        /* CP/M-68K BDOS: fn in D0.W, parameter in D1.L.  The Alcyon/DR
+         * toolchain binaries (CP68, C068, C168, AS68, ...) do their file I/O
+         * through GEMDOS but terminate and print via this older entry. */
+        uint16_t bfn = (uint16_t)cpu->d[0];
+        uint32_t parm = cpu->d[1];
+        switch (bfn) {
+        case 0: /* System Reset = terminate */
+            m->cur->exit_code = 0;
+            longjmp(m->cur->jb, 1);
+        case 2: /* console output */
+            con_putc(m, stdout, (int)(parm & 0xff));
+            r = 0;
+            break;
+        case 9: { /* print '$'-terminated string */
+            uint32_t p = parm;
+            while (p < m->ramsize && m->ram[p] != '$')
+                con_putc(m, stdout, m->ram[p++]);
+            r = 0;
+            break;
+        }
+        default:
+            m68k_fatal(cpu, "unexpected BDOS TRAP #2 (fn 0x%04x)", bfn);
+            return;
+        }
+        break;
+    }
     default:
         m68k_fatal(cpu, "unexpected TRAP #%d (fn 0x%04x)", vec, fn);
         return;
