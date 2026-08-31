@@ -1,0 +1,52 @@
+# tools/hsc - the ORIGINAL SimCity toolchain (HSC / "Heat-and-Serve C")
+
+HCC.TTP / TOP.TTP / JAS.TTP from HSC 1.40 (Ian Lepore's enhanced Sozobon fork,
+umich `Languages/hsc140.lzh`; freely distributable per its license).  SIMCITY.PRG
+(10 Jun 1990) was built with this lineage at its March-1990 generation
+(hcc v121 + top v123, then called "Sozobon C v1.33i") - see the memory note
+`simcity-compiler-identified` for the full evidence chain.  Only HSC's top
+produces the binary's `addq.l` cleanups, `(sp)` nested-call slot reuse and
+fused `-(aN)` stores; HSC's jas converts same-file jsr->bsr both directions.
+
+Usage (needs the stemu Supexec/Setexc/Fattrib shims, already in tools/stemu):
+
+    python3 recon/gen_atari_build.py /tmp/hsc_tree
+    mkdir -p /tmp/hsc_tree/SOZOBON/BIN && cp tools/hsc/*.TTP /tmp/hsc_tree/SOZOBON/BIN/
+    tools/hsc/compile.sh /tmp/hsc_tree            # hcc -> top -> jas per module
+    python3 recon/measure_hsc_match.py /tmp/hsc_tree   # vs SIMCITY.PRG, no Ghidra needed
+
+Byte-match status (reloc-masked; the compared set grew as name-mapping improved):
+  6.8% / 33.3% sim / 0 exact  - Sozobon-2005 hcc+jas, 252 fns (old baseline flow, no top)
+ 12.5% / 43.5% sim / 8 exact  - HSC hcc+top+jas, 250 fns
+ 13.1% / 44.3% sim / 8 exact  - + restored `register` declarations, 250 fns
+ 12.0% / 43.8% sim / 9 exact  - + functions reordered to original address order and
+                                fuzzy name-mapping, 303 fns (wider = harder set; on
+                                the previous 250-fn set this is a small net gain)
+ 12.8% / 43.5% sim / 9 exact  - + register-annotation hill-climb
+                                (recon/hillclimb_registers.py: per-function search
+                                over register toggles/orderings, scored by masked
+                                byte match; 40 improvements in 20 modules, e.g.
+                                timer_expired 24->95%, obj_toggle_redraw 18->45%)
+13.0% / 43.9% sim / 10 exact - + TOP123.TTP (patched top, see below) and the
+                                hill-climb re-run against it; register-mask
+                                agreement 133 -> 146 of 305 prologues
+
+TOP123.TTP is TOP.TTP with 4 two-byte patches in lassign() (REG.C): the
+registerization thresholds minlref/minpref are made a CONSTANT 4/6 instead of
+1/2-once-a-movem-exists (both the initial ternaries at text 0x4888/0x4898 and
+the post-assignment resets at 0x4902/0x4904; moveq immediates 1,2,1,2 -> 4,6,4,6).
+Stock 1.40 caches params in d6/d7 and promotes 1-reference temps; the original
+binary shows neither (money_commas keeps `width` framed, try_go keeps its
+3-reference temp framed) - constant 4/6 reproduces that behavior exactly on the
+probe functions.  Threshold sensitivity (3/6, 4/none) measured within noise;
+`top -r` (registerization off, undocumented flag) measures clearly worse (10.5%).
+The register-vars in the binary therefore come from: hcc (`register` pointers/
+longs) + a conservative v123-era top for many-referenced shorts.
+
+recon/reorder_functions.py did the reorder (245 fns across 32 files; bsr.s/bsr.w
+encodings now line up - verified on try_go).  Remaining gaps, in order of yield:
+(1) prologue disagreement - 54 agree / 172 differ on link+movem even after the
+hill-climb, mostly top v140
+over-promoting temps the era v123 left in the frame, plus annotation coverage;
+(2) recon signedness diffs (ours 57 unsigned branches vs original 34);
+(3) ~20 fns still unmapped by name.
