@@ -85,8 +85,11 @@ def action_newcity():
     if fd2 != form_do:
         sys.exit("gen_inject: run_centered_dialog jsr#4 (0x%x) != form_do (0x%x) - layout changed"
                  % (fd2, form_do))
-    acts = {'newcity1.act': "r d0=1\nr pc=$%x\n" % resume1,
-            'newcity2.act': "r d0=8\nr pc=$%x\n" % resume2}
+    # NOTE the trailing `c`: after running an action file Hatari stays in the debugger, halting
+    # emulation.  Without it the run stops at the first injected call and nothing downstream
+    # executes - which silently makes every later breakpoint look "not reached".
+    acts = {'newcity1.act': "r d0=1\nr pc=$%x\nc\n" % resume1,
+            'newcity2.act': "r d0=8\nr pc=$%x\nc\n" % resume2}
     # gate > VBL 0x28: past TOS boot (spurious pre-load hits on TPA addresses), before the title
     bp = ["b pc = $%x && ($466).l > $28 :once :quiet :file %s" % (call1, os.path.join(OUT, 'newcity1.act')),
           "b pc = $%x && ($466).l > $28 :once :quiet :file %s" % (call2, os.path.join(OUT, 'newcity2.act'))]
