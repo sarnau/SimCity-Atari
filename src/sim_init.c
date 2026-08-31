@@ -589,7 +589,7 @@ ulong collect_tax()
 
 void map_scan()
 {
-    register TILE_TYPE *p = map_col_ptrs[0];
+    TILE_TYPE *p = map_col_ptrs[0];
     int x, y;
 
     g_tot2_count = 0;

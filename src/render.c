@@ -287,7 +287,7 @@ void blink_map_cursor()
    graphics) and mark the centre powered.  The per-tile word carries its animation/power
    flags; the -0x2000 adjustment folds them in (16-bit wrap). */
 void box_map_view_draw(rect)
-register GRECT *rect;
+GRECT *rect;
 {
     static short unused_conn_flags_table[17] = {
     8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,

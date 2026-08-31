@@ -16,7 +16,7 @@
    the object popped back up).  Yields to the sim on each timer tick so the city keeps running
    under the dialog. */
 void find_selected_radio(tree, obj)
-register OBJECT *tree;
+OBJECT *tree;
 short obj;
 {
     short parent = obj_get_next(tree, obj);
@@ -60,7 +60,7 @@ short start_obj;
 /* Handle a keypress in a dialog: Enter triggers the default button; '0'..'3' pick a speed
    in the speed dialog.  Returns 1 (with the object in *out_obj) if the key was consumed. */
 BOOL form_object_handle(tree, obj)
-int *obj;
+register int *obj;
 OBJECT *tree;
 {
     ushort flags = tree[*obj].ob_flags;

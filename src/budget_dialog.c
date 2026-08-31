@@ -72,7 +72,7 @@ void *msg;
 {
 
     short auto_ok = g_aut2_budget;
-    long  cash;
+    register long  cash;
 
     row_tax_budget.percent  = g_city_tax;
     row_fire_budget.cost   = fire_fund_cost;

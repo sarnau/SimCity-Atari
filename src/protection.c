@@ -16,7 +16,7 @@
    string - the cipher and table are crafted so the tail comes out as ASCII. */
 void copy_protection_check_task()
 {
-    register OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
+    OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
     short challenge, coin;
     int tries;
 

@@ -249,8 +249,16 @@ def compile_and_score(drive, modshort, wanted):
     def run(tool, *args):
         return subprocess.run([STEMU, "-d", drive, "C:\\BIN\\%s.TTP" % tool] + list(args),
                               capture_output=True, timeout=60).returncode == 0
+    TOPHOST = REPO + "/tools/top123/top123"
     if not run("HCC", modshort + ".C"): return None
-    if not run("TOP", modshort + ".s", modshort + ".SO"): return None
+    if os.path.exists(TOPHOST):
+        # host-built v123 reconstruction of top (tools/top123)
+        r = subprocess.run([TOPHOST, os.path.join(drive, modshort + ".s"),
+                            os.path.join(drive, modshort + ".SO")],
+                           capture_output=True, timeout=60)
+        if r.returncode != 0: return None
+    else:
+        if not run("TOP", modshort + ".s", modshort + ".SO"): return None
     if not run("JAS", "-o", modshort + ".O", modshort + ".SO"): return None
     objf = obj_functions(os.path.join(drive, modshort + ".O"))
     res = {}
@@ -270,11 +278,6 @@ def climb_module(mod):
     os.makedirs(drive + "/BIN", exist_ok=True)
     shutil.copy(os.path.join(HSCBIN, "HCC.TTP"), drive + "/BIN/")
     shutil.copy(os.path.join(HSCBIN, "JAS.TTP"), drive + "/BIN/")
-    # prefer the v123-thresholds patched top (see tools/hsc/README.md)
-    topsrc = os.path.join(HSCBIN, "TOP123.TTP")
-    if not os.path.exists(topsrc):
-        topsrc = os.path.join(HSCBIN, "TOP.TTP")
-    shutil.copy(topsrc, drive + "/BIN/TOP.TTP")
     tmpl = os.path.join(REPO, "build", "stage_hdrs")
     for h in glob.glob(tmpl + "/*"):
         shutil.copy(h, drive)

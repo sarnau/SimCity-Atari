@@ -31,6 +31,10 @@ Byte-match status (reloc-masked; the compared set grew as name-mapping improved)
                                 hill-climb re-run against it; register-mask
                                 agreement 133 -> 146 of 305 prologues
 
+NOTE: tools/top123/ now carries a better `top` - the Sozobon 2.0 SOURCE with
+the v123 behaviors re-created (see its README).  The byte-match pipeline uses
+it (host-built) when present; TOP123.TTP below remains for all-Atari runs.
+
 TOP123.TTP is TOP.TTP with 4 two-byte patches in lassign() (REG.C): the
 registerization thresholds minlref/minpref are made a CONSTANT 4/6 instead of
 1/2-once-a-movem-exists (both the initial ternaries at text 0x4888/0x4898 and

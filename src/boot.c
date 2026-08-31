@@ -258,7 +258,7 @@ void new_city_dialog()
 void start_new_city(is_startup)
 BOOL is_startup;
 {
-    register OBJECT *tree;
+    OBJECT *tree;
 
     (void)is_startup;
     sound_stop();

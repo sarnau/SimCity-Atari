@@ -570,7 +570,7 @@ int x;
 int y;
 {
     int tx = x >> 4, ty = y >> 4;
-    TILE_TYPE *t;
+    register TILE_TYPE *t;
 
     if (tx < 0 || tx >= 120 || ty < 0 || ty >= 100) return;
     t = &map_col_ptrs[tx][ty];

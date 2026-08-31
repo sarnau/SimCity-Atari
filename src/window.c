@@ -44,9 +44,9 @@ GRECT *out;
 
 void calc_window_work_area(win, rect)
 WINDOW_ID win;
-GRECT *rect;
+register GRECT *rect;
 {
-    WINDOW *w = &g_window_table[win];
+    register WINDOW *w = &g_window_table[win];
     GRECT rr;
     short x;
 
@@ -180,7 +180,7 @@ void redraw_window(handle, clip)
 int handle;
 register GRECT *clip;
 {
-    OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
+    register OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
     GRECT rect;
 
     hide_mouse();
