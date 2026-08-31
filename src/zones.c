@@ -18,36 +18,63 @@
 
 /* --------------------------------------------------- per-tile population helpers */
 
-/* Population of a developed residential tile: 16, 24, 32 or 40. */
-short res_tile_density(tile)
-TILE_TYPE tile;
+void do_industrial(powered)
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
-    return ((tile - RZB) / 9 & 3) * 8 + 0x10;
+    short value, traffic;
+    int score;
+
+    ind_zone_count++;
+    draw_ind_smoke(powered);
+    value = ind_p2_level(cur_tile);
+    ind_pop += value;
+
+    traffic = (sim_rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
+    if (traffic == -1) {
+        do_ind_out(value, sim_rand(1));
+        return;
+    }
+    if ((mix_rand_sim() & 7) != 0) return;
+
+    score = g_ind_valve + industrial_eval(traffic);
+    if (powered == 0) score = -500;
+
+    if (score > -350 && mix_rand_sim() < score - 26380) {          /* grow */
+        plop_ind_zone(value, sim_rand(1));
+        return;
+    }
+    if (score < 350 && score + 26380 < mix_rand_sim())             /* shrink */
+        do_ind_out(value, sim_rand(1));
 }
 
-/* Population level (0..5) of a commercial tile by building size. */
-short pop_level_com(tile)
-TILE_TYPE tile;
+void do_commercial(powered)
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
-    if (tile == COMCLR) return 0;             /* empty commercial zone */
-    return ((tile - CZB) / 9) % 5 + 1;
+    short value = pop_level_com(cur_tile);
+    short traffic;
+    int score;
+
+    com_zone_count++;
+    com_pop += value;
+
+    traffic = (sim_rand(5) < value) ? make_traffic(1) : 1;  /* dest = commercial */
+    if (traffic == -1) {
+        do_com_out(value, eval_land_value());
+        return;
+    }
+    if ((mix_rand_sim() & 7) != 0) return;              /* 1-in-8 evaluate */
+
+    score = eval_commercial(traffic) + g_com_valve;
+    if (powered == 0) score = -500;
+
+    if (traffic != 0 && score > -350 && mix_rand_sim() < score - 26380) {  /* grow */
+        plop_com_zone(value, eval_land_value());
+        return;
+    }
+    if (score < 350 && score + 26380 < mix_rand_sim())                     /* shrink */
+        do_com_out(value, eval_land_value());
 }
 
-/* Population level (0..4) of an industrial tile by building size. */
-short ind_p2_level(tile)
-TILE_TYPE tile;
-{
-    if (tile == INDCLR) return 0;             /* empty industrial zone */
-    return ((tile - IZB) / 9 & 3) + 1;
-}
-
-/* NB: res_zone_pop (count houses in the 3x3 around an empty zone) was hand-written
-   in 68000 assembly and lives in asm/zones.s, not here. */
-
-/* ----------------------------------------------------------------- zone handlers */
-
-/* Residential zone (DoResidential; the misnamed road_tile_do - roads are handled by
-   road_do in map_scan).  Adds population, sends residents commuting, grows/shrinks. */
 void road_tile_do(powered)
 int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
@@ -79,65 +106,38 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
         build_zone(pop, eval_land_value());
 }
 
+/* NB: res_zone_pop (count houses in the 3x3 around an empty zone) was hand-written
+   in 68000 assembly and lives in asm/zones.s, not here. */
+
+/* ----------------------------------------------------------------- zone handlers */
+
+/* Residential zone (DoResidential; the misnamed road_tile_do - roads are handled by
+   road_do in map_scan).  Adds population, sends residents commuting, grows/shrinks. */
+/* Population of a developed residential tile: 16, 24, 32 or 40. */
+short res_tile_density(tile)
+TILE_TYPE tile;
+{
+    return ((tile - RZB) / 9 & 3) * 8 + 0x10;
+}
+
 /* Commercial zone (DoCommercial).  Adds population, generates shopper traffic,
    grows/shrinks on the commercial demand valve. */
-void do_commercial(powered)
-int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+/* Population level (0..5) of a commercial tile by building size. */
+short pop_level_com(tile)
+TILE_TYPE tile;
 {
-    short value = pop_level_com(cur_tile);
-    short traffic;
-    int score;
-
-    com_zone_count++;
-    com_pop += value;
-
-    traffic = (sim_rand(5) < value) ? make_traffic(1) : 1;  /* dest = commercial */
-    if (traffic == -1) {
-        do_com_out(value, eval_land_value());
-        return;
-    }
-    if ((mix_rand_sim() & 7) != 0) return;              /* 1-in-8 evaluate */
-
-    score = eval_commercial(traffic) + g_com_valve;
-    if (powered == 0) score = -500;
-
-    if (traffic != 0 && score > -350 && mix_rand_sim() < score - 26380) {  /* grow */
-        plop_com_zone(value, eval_land_value());
-        return;
-    }
-    if (score < 350 && score + 26380 < mix_rand_sim())                     /* shrink */
-        do_com_out(value, eval_land_value());
+    if (tile == COMCLR) return 0;             /* empty commercial zone */
+    return ((tile - CZB) / 9) % 5 + 1;
 }
 
 /* Industrial zone (DoIndustrial).  Animates the smokestacks, adds population, generates
    freight traffic, grows/shrinks on the industrial demand valve. */
-void do_industrial(powered)
-int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+/* Population level (0..4) of an industrial tile by building size. */
+short ind_p2_level(tile)
+TILE_TYPE tile;
 {
-    short value, traffic;
-    int score;
-
-    ind_zone_count++;
-    draw_ind_smoke(powered);
-    value = ind_p2_level(cur_tile);
-    ind_pop += value;
-
-    traffic = (sim_rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
-    if (traffic == -1) {
-        do_ind_out(value, sim_rand(1));
-        return;
-    }
-    if ((mix_rand_sim() & 7) != 0) return;
-
-    score = g_ind_valve + industrial_eval(traffic);
-    if (powered == 0) score = -500;
-
-    if (score > -350 && mix_rand_sim() < score - 26380) {          /* grow */
-        plop_ind_zone(value, sim_rand(1));
-        return;
-    }
-    if (score < 350 && score + 26380 < mix_rand_sim())             /* shrink */
-        do_ind_out(value, sim_rand(1));
+    if (tile == INDCLR) return 0;             /* empty industrial zone */
+    return ((tile - IZB) / 9 & 3) + 1;
 }
 
 /* Count the developed residential house tiles in the 3x3 around the current zone centre

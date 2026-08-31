@@ -9,47 +9,6 @@
  */
 #include "../include/simcity.h"
 
-/* Centre the editor view on tile (x,y). */
-void set_map_view_pos(x, y)
-int x;
-int y;
-{
-    g_map_cursor = x - (g_map_view_w >> 1);          /* view origin = centre - half the span */
-    g_map_view_y = y - (g_map_view_h >> 1);
-    map_sliders_update(NO);
-    draw_window_object(0, 0x13);
-}
-
-/* "Go to": centre the view on the pending notice location, stashing the old view centre back
-   into g_notice_x/y so a second call returns to where we were. */
-void recenter_map_view()
-{
-    short x = g_notice_x, y = g_y_notice;
-
-    g_notice_x = g_map_cursor + (g_map_view_w >> 1);
-    g_y_notice = g_map_view_y + (g_map_view_h >> 1);
-    set_map_view_pos(x, y);
-}
-
-/* Clip `rect` (x,y,w,h) against `bounds`.  Returns NO if they don't overlap; otherwise YES,
-   and if `rect` stuck out past `bounds` its origin is slid back so the whole rect fits. */
-BOOL rect_to_bounds_clip(rect, bounds)
-short *rect;
-short *bounds;
-{
-    GRECT clipped = *(GRECT *)rect;
-
-    if (rc_intersect((GRECT *)bounds, &clipped) == NO)
-        return NO;
-    if (rect_equal((GRECT *)rect, &clipped) == NO) {     /* partly outside: slide it inside */
-        rect[0] -= rect[2] - clipped.g_w;
-        rect[1] -= rect[3] - clipped.g_h;
-    }
-    return YES;
-}
-
-/* Step the simulation scan cursor one tile in `dir` (0=N,1=E,2=S,3=W,4=stay), clamped to the
-   map.  Returns 1 if it moved without hitting an edge, 0 if it was clamped (or dir invalid). */
 short move_sim_pos(dir)
 int dir;
 {
@@ -63,8 +22,8 @@ int dir;
     }
 }
 
-/* Recompute the view size from the window work area, clamp the view origin to the map, redraw
-   the tiles/sprites, and push the four scroll-bar positions/sizes (0..1000) to the window. */
+/* "Go to": centre the view on the pending notice location, stashing the old view centre back
+   into g_notice_x/y so a second call returns to where we were. */
 void map_sliders_update(redraw)
 BOOL redraw;
 {
@@ -98,6 +57,47 @@ BOOL redraw;
     if (v != g_last_vslsize) { g_last_vslsize = v; wind_set(handle, WF_VSLSIZE, v, 0, 0, 0); }
 
     if (redraw != NO) obj_draw1(main_window_tree, 0x13);
+}
+
+/* Clip `rect` (x,y,w,h) against `bounds`.  Returns NO if they don't overlap; otherwise YES,
+   and if `rect` stuck out past `bounds` its origin is slid back so the whole rect fits. */
+BOOL rect_to_bounds_clip(rect, bounds)
+register short *rect;
+register short *bounds;
+{
+    GRECT clipped = *(GRECT *)rect;
+
+    if (rc_intersect((GRECT *)bounds, &clipped) == NO)
+        return NO;
+    if (rect_equal((GRECT *)rect, &clipped) == NO) {     /* partly outside: slide it inside */
+        rect[0] -= rect[2] - clipped.g_w;
+        rect[1] -= rect[3] - clipped.g_h;
+    }
+    return YES;
+}
+
+/* Step the simulation scan cursor one tile in `dir` (0=N,1=E,2=S,3=W,4=stay), clamped to the
+   map.  Returns 1 if it moved without hitting an edge, 0 if it was clamped (or dir invalid). */
+void recenter_map_view()
+{
+    short x = g_notice_x, y = g_y_notice;
+
+    g_notice_x = g_map_cursor + (g_map_view_w >> 1);
+    g_y_notice = g_map_view_y + (g_map_view_h >> 1);
+    set_map_view_pos(x, y);
+}
+
+/* Recompute the view size from the window work area, clamp the view origin to the map, redraw
+   the tiles/sprites, and push the four scroll-bar positions/sizes (0..1000) to the window. */
+/* Centre the editor view on tile (x,y). */
+void set_map_view_pos(x, y)
+int x;
+int y;
+{
+    g_map_cursor = x - (g_map_view_w >> 1);          /* view origin = centre - half the span */
+    g_map_view_y = y - (g_map_view_h >> 1);
+    map_sliders_update(NO);
+    draw_window_object(0, 0x13);
 }
 
 /* tool_affordability_update (@0x3c308) lives in window.c - it greys the main window's tool

@@ -48,49 +48,18 @@ short y;
     g_message = msg;
 }
 
-/* Post a disaster message at (x,y) only if none pending (coords clamped to the map). */
-void send_disaster_message(msg, x, y)
-MSG msg;
-short x;
-short y;
+/* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
+void tick_status_messages()
 {
-    if (x > 119) x = 119;
-    if (y > 99)  y = 99;
-    if (g_message == MSG_NONE) {
-        g_message = msg;
-        g_x_message = x;
-        g_y_message = y;
+    static short g_title_last_tick;
+
+    messa_sen();
+    if (sim_clock >> 2 != g_title_last_tick) {
+        g_title_last_tick = sim_clock >> 2;
+        updat4_title(WIN_EDIT);
     }
 }
 
-/* Force a disaster message at (x,y), replacing any pending one. */
-void set_disaster_message(msg, x, y)
-MSG msg;
-short x;
-short y;
-{
-    if (x > 0x77) x = 0x77;
-    if (y > 99)   y = 99;
-    g_message = msg;
-    g_x_message = x;
-    g_y_message = y;
-}
-
-/* True once more than `interval` VBL ticks have elapsed since *last_tick (which it then
-   resets) - a periodic rate limiter on the frame counter. */
-BOOL timer_expired(last_tick, interval)
-long *last_tick;
-ushort interval;
-{
-    if ((ulong)(g_vbl_ticks - *last_tick) > (ulong)interval) {
-        *last_tick = g_vbl_ticks;
-        return YES;
-    }
-    return NO;
-}
-
-/* Pop the modal notice dialog whose RSC tree matches this notice code (impeachment ends
-   the game back to the title). */
 void show_notice(msg_code)
 MSG msg_code;
 {
@@ -129,8 +98,8 @@ MSG msg_code;
         g_return_to_title = YES;
 }
 
-/* ---------------------------------------------------- the per-frame dispatcher */
-
+/* True once more than `interval` VBL ticks have elapsed since *last_tick (which it then
+   resets) - a periodic rate limiter on the frame counter. */
 void messa_sen()
 {
     static short g_notice_queue[20];
@@ -230,10 +199,8 @@ void messa_sen()
     notice_window_refresh();
 }
 
-/* -------------------------------------------------- frameless C notice helpers (no LINK) */
-
-/* Flush any pending message now: from the main task run the dispatcher directly, otherwise
-   yield until the message has been consumed (or the sim is resetting). */
+/* Pop the modal notice dialog whose RSC tree matches this notice code (impeachment ends
+   the game back to the title). */
 void flush_pending_message()
 {
     if (g_message == MSG_NONE)
@@ -245,6 +212,8 @@ void flush_pending_message()
             task_yield(2);
     }
 }
+
+/* ---------------------------------------------------- the per-frame dispatcher */
 
 /* Reset the whole message/notice system to empty (new city / load). */
 void clear_messages()
@@ -262,6 +231,10 @@ void clear_messages()
     obj_set_state(main_window_tree, 0x15, OS_DISABLED);   /* grey out the ticker object */
 }
 
+/* -------------------------------------------------- frameless C notice helpers (no LINK) */
+
+/* Flush any pending message now: from the main task run the dispatcher directly, otherwise
+   yield until the message has been consumed (or the sim is resetting). */
 /* Re-show the previously dismissed notice, if any. */
 void restore_message()
 {
@@ -278,14 +251,41 @@ void notice_window_refresh()
         bring_win_to_top();
 }
 
-/* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
-void tick_status_messages()
+BOOL timer_expired(last_tick, interval)
+long *last_tick;
+ushort interval;
 {
-    static short g_title_last_tick;
-
-    messa_sen();
-    if (sim_clock >> 2 != g_title_last_tick) {
-        g_title_last_tick = sim_clock >> 2;
-        updat4_title(WIN_EDIT);
+    if ((ulong)(g_vbl_ticks - *last_tick) > (ulong)interval) {
+        *last_tick = g_vbl_ticks;
+        return YES;
     }
+    return NO;
+}
+
+/* Post a disaster message at (x,y) only if none pending (coords clamped to the map). */
+void send_disaster_message(msg, x, y)
+MSG msg;
+short x;
+short y;
+{
+    if (x > 119) x = 119;
+    if (y > 99)  y = 99;
+    if (g_message == MSG_NONE) {
+        g_message = msg;
+        g_x_message = x;
+        g_y_message = y;
+    }
+}
+
+/* Force a disaster message at (x,y), replacing any pending one. */
+void set_disaster_message(msg, x, y)
+MSG msg;
+short x;
+short y;
+{
+    if (x > 0x77) x = 0x77;
+    if (y > 99)   y = 99;
+    g_message = msg;
+    g_x_message = x;
+    g_y_message = y;
 }

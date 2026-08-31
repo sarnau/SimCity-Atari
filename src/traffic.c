@@ -18,26 +18,6 @@
 
 /* ----------------------------------------------------------------- predicates */
 
-/* Tiles a road/rail/wire crossing can pass through (rail, power, bridge+wire). */
-BOOL is_transit_tile(tile)
-TILE_TYPE tile;
-{
-    return (tile == BRWH  || tile == BRWV  ||
-            tile == HPOWER || tile == VPOWER ||
-            tile == HRAIL  || tile == VRAIL) ? YES : NO;
-}
-
-/* True if traffic can drive on a tile (road or rail, but NOT a power line). */
-short road_test(tile)
-uint tile;
-{
-    uint t = tile & TILE_TYPEMASK;
-    if (t < HBRIDGE)              return 0;   /* dirt/water/rubble/fire */
-    if (t >= HPOWER && t < HRAIL) return 0;   /* power lines: conductive, not drivable */
-    if (t > VRAILROAD)            return 0;   /* above the rail range   */
-    return 1;                                 /* road (HBRIDGE..) or rail (HRAIL..VRAILROAD) */
-}
-
 /* True if a tile can be damaged by a disaster (a developed, non-zone-centre tile). */
 BOOL is_vulnerable_tile(tile)
 TILE_TYPE tile;
@@ -48,102 +28,6 @@ TILE_TYPE tile;
     return (tile & TILE_ZONE) ? NO : YES;     /* zone-centre tiles are spared */
 }
 
-/* Per-tile pollution contribution (Micropolis GetPValue): +ve pollutes, -ve cleans. */
-short tile_pollution_get(tile)
-int tile;
-{
-    if (tile >= FIRESTBASE)  return 0;
-    if (tile >= PORTBASE)    return 60;       /* coal plant / heavy industry / seaport */
-    if (tile >= 0x26d)       return 50;       /* built-up industrial zone (no named tile) */
-    if (tile >= HPOWER)      return 0;        /* power / rail / res / com */
-    if (tile >= HTRFBASE)    return 25;       /* heavy traffic */
-    if (tile >= LTRFBASE)    return 10;       /* light traffic */
-    if (tile >= HBRIDGE)     return 0;        /* roads */
-    if (tile > FIRE)         return 60;       /* fire */
-    if (tile >= RADIOACTIVE) return -40;      /* radioactive */
-    return 0;
-}
-
-/* Clamped Manhattan distance from (x,y) to the city centre (capped at 32). */
-int dist_to_center(x, y)
-int x;
-int y;
-{
-    int dx = (x > g_center_x) ? x - g_center_x : g_center_x - x;
-    int dy = (y > g_y_center) ? y - g_y_center : g_y_center - y;
-    int d  = dx + dy;
-    return (d > 0x20) ? 0x20 : d;
-}
-
-/* --------------------------------------------------------- map / stack access */
-
-/* Tile type (& TILE_TYPEMASK) one step from (sim_x,sim_y); DIRT at the map edge.
-   dir: 0 = north, 1 = east, 2 = south, 3 = west. */
-TILE_TYPE get_from_map(dir)
-short dir;
-{
-    switch (dir) {
-    case 0: return (sim_y < 1)   ? DIRT : (map_col_ptrs[sim_x][sim_y - 1] & TILE_TYPEMASK);
-    case 1: return (sim_x < 119) ? (map_col_ptrs[sim_x + 1][sim_y] & TILE_TYPEMASK) : DIRT;
-    case 2: return (sim_y < 99)  ? (map_col_ptrs[sim_x][sim_y + 1] & TILE_TYPEMASK) : DIRT;
-    case 3: return (sim_x < 1)   ? DIRT : (map_col_ptrs[sim_x - 1][sim_y] & TILE_TYPEMASK);
-    }
-    return DIRT;
-}
-
-/* NB: push_pos / pull_pos (the backtrack stack) and find_perimeter_road (scan the
-   12 perimeter tiles of a zone for a road) are hand-written assembly - see
-   asm/traffic.s. */
-
-/* ---------------------------------------------------------------- the driver */
-
-/* Step the traffic cursor one tile in a random drivable direction (never straight
-   back the way we came).  `push & 1` records the new position on the stack.
-   Returns 1 if it moved (Micropolis TryGo). */
-short try_go(push)
-uint push;
-{
-    uint start = sim_rand(3), i;
-    for (i = start; i < start + 4; i++) {
-        uint dir = i & 3;
-        if (dir == (uint)g_last_drive_dir) continue;   /* don't reverse */
-        if (road_test(get_from_map(dir))) {
-            move_sim_pos(dir);
-            g_last_drive_dir = (dir + 2) & 3;           /* remember the way back */
-            if (push & 1) push_pos();
-            return 1;
-        }
-    }
-    return 0;
-}
-
-/* NB: drive_done (did the cursor reach a destination-zone tile?) is hand-written
-   assembly - see asm/traffic.s. */
-
-/* Random-walk up to ~30 steps from the current zone toward a destination zone,
-   backtracking through the position stack on dead ends.  Returns 1 if a
-   destination was reached - the core of traffic generation (Micropolis TryDrive). */
-short try_drive()
-{
-    uint step = 0;
-    g_last_drive_dir = 5;                 /* 5 = "none" so the first step is free */
-    for (;;) {
-        if (step > 0x1d) return 0;        /* out of moves */
-        if (try_go(step)) {               /* moved (pushes pos on odd steps) */
-            if (drive_done()) return 1;
-        } else {                          /* dead end: pop and take a penalty */
-            if (g_stack_ptr_traffic == 0) return 0;
-            g_stack_ptr_traffic--;
-            step += 3;
-        }
-        step++;
-    }
-}
-
-/* Route traffic from the current zone (sim_x,sim_y) to the nearest `dest_type` zone: find a
-   bordering road, then drive the road network toward the destination.  Returns 1 on a route
-   found (its roads' traffic bumped via scan_traffic), 0 if none reachable, -1 if no road at
-   all.  The scan cursor is saved and restored across the drive. */
 short make_traffic(dest_type)
 short dest_type;
 {
@@ -166,7 +50,30 @@ short dest_type;
     return result;
 }
 
-/* ---- traffic-routing helpers (frameless C: register-variable locals, no LINK frame) ---- */
+void scan_traffic()
+{
+    int n = g_stack_ptr_traffic;
+
+    while (n >= 1) {
+        uint type;
+
+        pull_pos();
+        if ((n & 0xf) == 0xf) task_yield(0);
+        if (in_map_bounds(sim_x, sim_y) == NO)
+            return;
+        type = map_col_ptrs[sim_x][sim_y] & TILE_TYPEMASK;
+        if (type > 0x3f && type < HPOWER) {          /* a road tile */
+            int d = densi_ptrs_tra[sim_x >> 1][sim_y >> 1] + 0x32;
+            if (d > 0xf0) {
+                d = 0xf0;
+                g_chopper_dest_x = sim_x << 4;       /* remember the worst jam */
+                g_dest_y_chopper = sim_y << 4;
+            }
+            densi_ptrs_tra[sim_x >> 1][sim_y >> 1] = (char)d;
+        }
+        n--;
+    }
+}
 
 /* Push the current scan position onto the route-backtrack stack. */
 void push_pos()
@@ -184,8 +91,10 @@ void pull_pos()
     g_stack_ptr_traffic--;
 }
 
-/* Scan the 12 tiles bordering the current zone footprint for a road; on the first one found,
-   move the cursor onto it and return 1.  Returns 0 if the zone has no adjacent road. */
+/* --------------------------------------------------------- map / stack access */
+
+/* Tile type (& TILE_TYPEMASK) one step from (sim_x,sim_y); DIRT at the map edge.
+   dir: 0 = north, 1 = east, 2 = south, 3 = west. */
 short find_perimeter_road()
 {
     static short perimeter_dx[12] = {
@@ -213,8 +122,73 @@ short find_perimeter_road()
     return 0;
 }
 
-/* True once a destination-type zone borders the current tile: check the 4 neighbours against
-   the [lo,hi] tile range for g_tra2_type. */
+/* NB: push_pos / pull_pos (the backtrack stack) and find_perimeter_road (scan the
+   12 perimeter tiles of a zone for a road) are hand-written assembly - see
+   asm/traffic.s. */
+
+/* ---------------------------------------------------------------- the driver */
+
+/* Step the traffic cursor one tile in a random drivable direction (never straight
+   back the way we came).  `push & 1` records the new position on the stack.
+   Returns 1 if it moved (Micropolis TryGo). */
+short try_drive()
+{
+    uint step = 0;
+    g_last_drive_dir = 5;                 /* 5 = "none" so the first step is free */
+    for (;;) {
+        if (step > 0x1d) return 0;        /* out of moves */
+        if (try_go(step)) {               /* moved (pushes pos on odd steps) */
+            if (drive_done()) return 1;
+        } else {                          /* dead end: pop and take a penalty */
+            if (g_stack_ptr_traffic == 0) return 0;
+            g_stack_ptr_traffic--;
+            step += 3;
+        }
+        step++;
+    }
+}
+
+/* NB: drive_done (did the cursor reach a destination-zone tile?) is hand-written
+   assembly - see asm/traffic.s. */
+
+/* Random-walk up to ~30 steps from the current zone toward a destination zone,
+   backtracking through the position stack on dead ends.  Returns 1 if a
+   destination was reached - the core of traffic generation (Micropolis TryDrive). */
+short try_go(push)
+uint push;
+{
+    uint start = sim_rand(3), i;
+    for (i = start; i < start + 4; i++) {
+        uint dir = i & 3;
+        if (dir == (uint)g_last_drive_dir) continue;   /* don't reverse */
+        if (road_test(get_from_map(dir))) {
+            move_sim_pos(dir);
+            g_last_drive_dir = (dir + 2) & 3;           /* remember the way back */
+            if (push & 1) push_pos();
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Route traffic from the current zone (sim_x,sim_y) to the nearest `dest_type` zone: find a
+   bordering road, then drive the road network toward the destination.  Returns 1 on a route
+   found (its roads' traffic bumped via scan_traffic), 0 if none reachable, -1 if no road at
+   all.  The scan cursor is saved and restored across the drive. */
+TILE_TYPE get_from_map(dir)
+short dir;
+{
+    switch (dir) {
+    case 0: return (sim_y < 1)   ? DIRT : (map_col_ptrs[sim_x][sim_y - 1] & TILE_TYPEMASK);
+    case 1: return (sim_x < 119) ? (map_col_ptrs[sim_x + 1][sim_y] & TILE_TYPEMASK) : DIRT;
+    case 2: return (sim_y < 99)  ? (map_col_ptrs[sim_x][sim_y + 1] & TILE_TYPEMASK) : DIRT;
+    case 3: return (sim_x < 1)   ? DIRT : (map_col_ptrs[sim_x - 1][sim_y] & TILE_TYPEMASK);
+    }
+    return DIRT;
+}
+
+/* ---- traffic-routing helpers (frameless C: register-variable locals, no LINK frame) ---- */
+
 short drive_done()
 {
     static TILE_TYPE drive_dest_tile_lo[3] = {
@@ -235,30 +209,56 @@ short drive_done()
     return 0;
 }
 
+/* True if traffic can drive on a tile (road or rail, but NOT a power line). */
+short road_test(tile)
+uint tile;
+{
+    uint t = tile & TILE_TYPEMASK;
+    if (t < HBRIDGE)              return 0;   /* dirt/water/rubble/fire */
+    if (t >= HPOWER && t < HRAIL) return 0;   /* power lines: conductive, not drivable */
+    if (t > VRAILROAD)            return 0;   /* above the rail range   */
+    return 1;                                 /* road (HBRIDGE..) or rail (HRAIL..VRAILROAD) */
+}
+
+/* Scan the 12 tiles bordering the current zone footprint for a road; on the first one found,
+   move the cursor onto it and return 1.  Returns 0 if the zone has no adjacent road. */
+/* Per-tile pollution contribution (Micropolis GetPValue): +ve pollutes, -ve cleans. */
+short tile_pollution_get(tile)
+int tile;
+{
+    if (tile >= FIRESTBASE)  return 0;
+    if (tile >= PORTBASE)    return 60;       /* coal plant / heavy industry / seaport */
+    if (tile >= 0x26d)       return 50;       /* built-up industrial zone (no named tile) */
+    if (tile >= HPOWER)      return 0;        /* power / rail / res / com */
+    if (tile >= HTRFBASE)    return 25;       /* heavy traffic */
+    if (tile >= LTRFBASE)    return 10;       /* light traffic */
+    if (tile >= HBRIDGE)     return 0;        /* roads */
+    if (tile > FIRE)         return 60;       /* fire */
+    if (tile >= RADIOACTIVE) return -40;      /* radioactive */
+    return 0;
+}
+
+/* True once a destination-type zone borders the current tile: check the 4 neighbours against
+   the [lo,hi] tile range for g_tra2_type. */
+/* Clamped Manhattan distance from (x,y) to the city centre (capped at 32). */
+int dist_to_center(x, y)
+int x;
+int y;
+{
+    int dx = (x > g_center_x) ? x - g_center_x : g_center_x - x;
+    int dy = (y > g_y_center) ? y - g_y_center : g_y_center - y;
+    int d  = dx + dy;
+    return (d > 0x20) ? 0x20 : d;
+}
+
 /* Lay traffic down along a driven route: walk back down the routing stack and bump the 2x
    traffic-density overlay (+50, capped 240) under each road tile; a maxed cell records the
    jam location for the traffic helicopter.  Frameless C - no LINK frame. */
-void scan_traffic()
+/* Tiles a road/rail/wire crossing can pass through (rail, power, bridge+wire). */
+BOOL is_transit_tile(tile)
+TILE_TYPE tile;
 {
-    int n = g_stack_ptr_traffic;
-
-    while (n >= 1) {
-        uint type;
-
-        pull_pos();
-        if ((n & 0xf) == 0xf) task_yield(0);
-        if (in_map_bounds(sim_x, sim_y) == NO)
-            return;
-        type = map_col_ptrs[sim_x][sim_y] & TILE_TYPEMASK;
-        if (type > 0x3f && type < HPOWER) {          /* a road tile */
-            int d = densi_ptrs_tra[sim_x >> 1][sim_y >> 1] + 0x32;
-            if (d > 0xf0) {
-                d = 0xf0;
-                g_chopper_dest_x = sim_x << 4;       /* remember the worst jam */
-                g_dest_y_chopper = sim_y << 4;
-            }
-            densi_ptrs_tra[sim_x >> 1][sim_y >> 1] = (char)d;
-        }
-        n--;
-    }
+    return (tile == BRWH  || tile == BRWV  ||
+            tile == HPOWER || tile == VPOWER ||
+            tile == HRAIL  || tile == VRAIL) ? YES : NO;
 }

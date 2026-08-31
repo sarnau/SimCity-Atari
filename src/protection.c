@@ -14,10 +14,77 @@
    block per iteration and keeping the (challenge+1)-th block.  Each block is 4 binary
    bytes (the value, little-endian) followed by the answer as a NUL-terminated decimal
    string - the cipher and table are crafted so the tail comes out as ASCII. */
+void copy_protection_check_task()
+{
+    register OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
+    short challenge, coin;
+    int tries;
+
+    task_yield(sim_rand(4000) + 1500);
+    while (g_window_table[WIN_BUDGET].is_open != NO)   /* don't interrupt the budget dialog */
+        task_yield(30);
+
+    challenge = sim_rand(351);              /* 0..351 = page*88 + row*12 + col */
+    coin = sim_rand(255);                    /* bit 7 selects number vs city-name answer */
+
+    for (tries = 0; tries < 3; tries++) {
+        char answer_str[40];
+        long answer_val;
+        char *input;
+
+        failed_flag_protect = PROTECT_FAILED;
+
+        strcpy(get_spec_obj(tree, 1), rsc_string_get((coin & 0x80) ? 9 : 10));   /* the city */
+        *(void **)tree[3].ob_spec = *(void **)image_table_protection[challenge / 88];        /* page */
+        *(void **)tree[4].ob_spec = *(void **)image_table_protection[(challenge % 88) / 12];  /* row  */
+        *(void **)tree[5].ob_spec = *(void **)image_table_protection[(challenge % 88) % 12];  /* col  */
+
+        input = (char *)get_spec_obj(tree, 6);
+        strcpy(input, "");               /* clear the answer field */
+        obj_deselect(tree, run_centered_dialog(tree, 6, &g_dialog_grow_rect, 7));
+        all_windows_redraw();
+
+        protection_answer(challenge, answer_str, (uint *)&answer_val);
+
+        if ((coin & 0x80) == 0) {        /* numeric: the population figure */
+            int j = 0, k;
+            for (k = 0; input[k] != '\0'; k++)
+                if (input[k] != ',' && input[k] != ' ')
+                    input[j++] = input[k];       /* strip separators */
+            input[j] = '\0';
+            if (answer_val == atol(input)) {
+                failed_flag_protect = PROTECT_PASSED;
+                break;
+            }
+        } else {                         /* text: the city name (accept two suffix variants) */
+            int variant = 0;
+            for (;;) {
+                if (strnicmp(input, answer_str, strlen(answer_str)) == 0) {
+                    failed_flag_protect = PROTECT_PASSED;
+                    break;
+                }
+                if (variant == 0)      { strcat(input, "n"); variant = 1; continue; }
+                else if (variant == 1) { input[strlen(input) - 1] = 'a'; variant = 2; continue; }
+                break;
+            }
+            if (failed_flag_protect == PROTECT_PASSED)
+                break;
+        }
+    }
+
+    run_window_dialog(get_tree(failed_flag_protect == PROTECT_FAILED ? TREE_PROTECT_FAILED
+                                                                     : TREE_PROTECT_PASSED),
+                      0x1e, &g_dialog_grow_rect, 7);
+    task_yield(-1);                       /* done: park this task forever */
+}
+
+/* Startup protection task: after a random delay (and once the budget window is closed),
+   ask for the population of a random city, giving up to three tries, then show the
+   pass/fail dialog and suspend.  challenge 0..351 decomposes into page/row/column. */
 void protection_answer(challenge, out_str, out_val)
 short challenge;
 char *out_str;
-uint *out_val;
+register uint *out_val;
 {
     static byte protection_seed_table[4397] = {
     0x67, 0x9D, 0x64, 0x34, 0x57, 0xC7, 0x7F, 0x5B, 0x55, 0x4E, 0x07, 0xA7, 0xD1, 0x75, 0x4B, 0x42,
@@ -317,71 +384,4 @@ uint *out_val;
 
     *out_val = buf[0] | (buf[1] << 8) | ((ulong)buf[2] << 16) | ((ulong)buf[3] << 24);
     strcpy(out_str, (char *)&buf[4]);
-}
-
-/* Startup protection task: after a random delay (and once the budget window is closed),
-   ask for the population of a random city, giving up to three tries, then show the
-   pass/fail dialog and suspend.  challenge 0..351 decomposes into page/row/column. */
-void copy_protection_check_task()
-{
-    OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
-    short challenge, coin;
-    int tries;
-
-    task_yield(sim_rand(4000) + 1500);
-    while (g_window_table[WIN_BUDGET].is_open != NO)   /* don't interrupt the budget dialog */
-        task_yield(30);
-
-    challenge = sim_rand(351);              /* 0..351 = page*88 + row*12 + col */
-    coin = sim_rand(255);                    /* bit 7 selects number vs city-name answer */
-
-    for (tries = 0; tries < 3; tries++) {
-        char answer_str[40];
-        long answer_val;
-        char *input;
-
-        failed_flag_protect = PROTECT_FAILED;
-
-        strcpy(get_spec_obj(tree, 1), rsc_string_get((coin & 0x80) ? 9 : 10));   /* the city */
-        *(void **)tree[3].ob_spec = *(void **)image_table_protection[challenge / 88];        /* page */
-        *(void **)tree[4].ob_spec = *(void **)image_table_protection[(challenge % 88) / 12];  /* row  */
-        *(void **)tree[5].ob_spec = *(void **)image_table_protection[(challenge % 88) % 12];  /* col  */
-
-        input = (char *)get_spec_obj(tree, 6);
-        strcpy(input, "");               /* clear the answer field */
-        obj_deselect(tree, run_centered_dialog(tree, 6, &g_dialog_grow_rect, 7));
-        all_windows_redraw();
-
-        protection_answer(challenge, answer_str, (uint *)&answer_val);
-
-        if ((coin & 0x80) == 0) {        /* numeric: the population figure */
-            int j = 0, k;
-            for (k = 0; input[k] != '\0'; k++)
-                if (input[k] != ',' && input[k] != ' ')
-                    input[j++] = input[k];       /* strip separators */
-            input[j] = '\0';
-            if (answer_val == atol(input)) {
-                failed_flag_protect = PROTECT_PASSED;
-                break;
-            }
-        } else {                         /* text: the city name (accept two suffix variants) */
-            int variant = 0;
-            for (;;) {
-                if (strnicmp(input, answer_str, strlen(answer_str)) == 0) {
-                    failed_flag_protect = PROTECT_PASSED;
-                    break;
-                }
-                if (variant == 0)      { strcat(input, "n"); variant = 1; continue; }
-                else if (variant == 1) { input[strlen(input) - 1] = 'a'; variant = 2; continue; }
-                break;
-            }
-            if (failed_flag_protect == PROTECT_PASSED)
-                break;
-        }
-    }
-
-    run_window_dialog(get_tree(failed_flag_protect == PROTECT_FAILED ? TREE_PROTECT_FAILED
-                                                                     : TREE_PROTECT_PASSED),
-                      0x1e, &g_dialog_grow_rect, 7);
-    task_yield(-1);                       /* done: park this task forever */
 }

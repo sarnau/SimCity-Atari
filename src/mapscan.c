@@ -13,35 +13,151 @@
  */
 #include "../include/simcity.h"
 
-/* Dispatch one zone-centre tile to its handler, after updating the power counters. */
-void process_map_tile()
+void decay_traffic()
 {
-    short powered;              /* truthy power bit from check_power(), not 0/1 - test != 0 only */
+    register byte *p = densi_ptrs_tra[0];
+    int i;
 
-    g_tot2_count++;
-    powered = updat6_power();
-    if (powered != 0)
-        g_zone_count_powered++;
-
-    if (cur_tile <= PORTBASE) {
-        if      (cur_tile < HOSPITAL)  road_tile_do(powered);   /* residential (+ churches) */
-        else if (cur_tile < COMBASE) do_service_zone();       /* church / service zones     */
-        else if (cur_tile < INDBASE) do_commercial(powered);
-        else                         do_industrial(powered);
-    } else {
-        do_special_zone(powered);                             /* seaport/airport/power/etc. */
+    for (i = 0; i < 3000; i++, p++) {
+        if ((i & 0x7f) == 0x7f) task_yield(0);
+        if (*p != 0) {
+            if (*p < 25)       *p = 0;
+            else if (*p < 201) *p -= 24;
+            else               *p -= 34;
+        }
     }
 }
 
 /* Rebuild the population-density overlay (Micropolis PopDenScan): stamp each zone's
    population into a half-res scratch map, smooth it, double it into g_pop_density, then
    recompute the commercial-rate map and the city centre (mean of all zone tiles). */
+void decay_rate_of_growth()
+{
+    register short *p = g_rate_of_growth[0];
+    int i;
+
+    for (i = 0; i < 15 * 13; i++, p++) {
+        short v;
+
+        if ((i & 0x1f) == 0x1f)
+            task_yield(0);
+        v = *p;
+        if (v > 0) {
+            *p = v - 1;
+            if (v > 200) *p = 200;
+        } else if (v < 0) {
+            *p = v + 1;
+            if (v < -200) *p = -200;
+        }
+    }
+}
+
+/* Rebuild the pollution and land-value overlays (Micropolis PTLScan).  For each 60x50
+   cell, aggregate the 2x2 tile block: natural terrain feeds the coarse terrain map,
+   everything else contributes traffic/industry pollution and counts as development.
+   Land value = terrain + closeness-to-centre - pollution - crime penalty. */
+/* Zero all the per-scan counters and clear the fire/police coverage maps before a census. */
+void sim_reset_counters()
+{
+    static short g_unpowered_zone_count;
+    static short g_powered_zone_count_x73588;
+
+    g_powered_zone_count_x73588 = 0;
+    g_unpowered_zone_count = 0;
+    fire_count = 0;
+    road_total = 0;
+    rail_total = 0;
+    res_pop = 0;
+    com_pop = 0;
+    ind_pop = 0;
+    zone_count_res = 0;
+    com_zone_count = 0;
+    ind_zone_count = 0;
+    church_count = 0;
+    hospital_count = 0;
+    station_count_police = 0;
+    fire_station_count = 0;
+    stadium_count = 0;
+    coal_plant_count = 0;
+    nuclear_plant_count = 0;
+    seaport_count = 0;
+    airport_count = 0;
+    census_busy = 0;
+    stack_num_power = 0;
+    task_yield(0);
+    memsetw(g_fire_map[0], 0, 195);
+    memsetw(g_police_map[0], 0, 195);
+}
+
+/* Per-frame decay of the rate-of-growth overlay: nudge every one of the 195 (15x13) cells one
+   step toward zero, clamped to the +-200 band (yields to the scheduler every 32 cells). */
+void map_scan()
+{
+    register TILE_TYPE *p = map_col_ptrs[0];
+    int x, y;
+
+    g_tot2_count = 0;
+    g_zone_count_powered = 0;
+    for (x = 0; x < 120; x++) {
+        if ((x & 0x1f) == 0x1f) task_yield(0);
+        for (y = 0; y < 100; y++, p++) {
+            TILE_TYPE raw = *p;
+            g_cur_tile_raw = raw;
+            if (raw == DIRT) continue;
+            sim_x = x;
+            sim_y = y;
+            if (raw & TILE_CONDUCT)                       /* conductive: refresh the power bit */
+                *p = check_power() ? (raw | TILE_POWERED) : (raw & ~TILE_POWERED);
+            cur_tile = raw & TILE_TYPEMASK;
+            if (cur_tile <= LASTRUBBLE) continue;
+
+            if (cur_tile < HBRIDGE) {                     /* flood / radioactive / fire */
+                if (cur_tile < FIRE) {
+                    if (cur_tile < RADIOACTIVE) do_flood();
+                    else                        do_rad_tile();
+                } else {
+                    fire_count++;
+                    if ((mix_rand_sim() & 3) == 0) do_fire();
+                }
+            } else if (cur_tile >= HPOWER) {              /* power lines / rail / zones / anim */
+                if (raw & TILE_ZONE) {
+                    process_map_tile();                   /* a zone centre */
+                } else if (cur_tile >= HRAIL && cur_tile < RESBASE) {
+                    do_rail();
+                } else if (cur_tile >= TINYEXP && cur_tile <= LASTTINYEXP) {
+                    *p = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* explosion debris -> rubble */
+                }
+            } else {                                      /* roads (HBRIDGE..HPOWER-1) */
+                road_do();
+            }
+        }
+    }
+}
+
+/* Per-tick road handler: count the tile, occasionally crumble it when funding is starved,
+   handle bridges, and repaint the road for its congestion level.  Frameless C - no LINK. */
+void do_rail()
+{
+    rail_total++;
+    if (g_frame_sprite[SPRITE_TRAIN] == 0)
+        generate_train(sim_x, sim_y);
+    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mix_rand_sim() & 0x1f)) {
+        if (cur_tile < LHRAIL)
+            map_col_ptrs[sim_x][sim_y] = RIVER;                       /* washes out to water */
+        else
+            map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
+    }
+}
+
+/* Per-tick rail handler: count the tile, spawn a train if none is running, and occasionally
+   let the rail wash out when funding is starved.  Frameless C. */
 void growth_rate_scan()
 {
-    TILE_TYPE *tile = map_col_ptrs[0];
-    byte *pop  = pop_density_ptrs[0];
-    byte *tem2 = tem2_ptrs_map[0];
-    long sum_x = 0, sum_y = 0, count = 0;
+    register TILE_TYPE *tile = map_col_ptrs[0];
+    register byte *pop  = pop_density_ptrs[0];
+    register byte *tem2 = tem2_ptrs_map[0];
+    register long sum_x = 0, sum_y = 0, count = 0;
     int x, y, i;
 
     memset(map_tem_ptrs[0], 0, 3000);
@@ -85,14 +201,10 @@ void growth_rate_scan()
     g_new_map_flags[3] = 1;                                   /* pop-density minimap dirty */
 }
 
-/* Rebuild the pollution and land-value overlays (Micropolis PTLScan).  For each 60x50
-   cell, aggregate the 2x2 tile block: natural terrain feeds the coarse terrain map,
-   everything else contributes traffic/industry pollution and counts as development.
-   Land value = terrain + closeness-to-centre - pollution - crime penalty. */
 void landvalue_scan_pollution()
 {
     int cx, cy;
-    long lv_sum = 0;
+    register long lv_sum = 0;
     int  lv_count = 0;
 
     memset(terrain_mem_ptrs[0], 0, 0x2ee);                   /* 30x25 coarse terrain scratch */
@@ -167,135 +279,73 @@ void landvalue_scan_pollution()
     g_new_map_flags[7] = 1;
 }
 
-/* Per-frame decay of the rate-of-growth overlay: nudge every one of the 195 (15x13) cells one
-   step toward zero, clamped to the +-200 band (yields to the scheduler every 32 cells). */
-void decay_rate_of_growth()
-{
-    short *p = g_rate_of_growth[0];
-    int i;
-
-    for (i = 0; i < 15 * 13; i++, p++) {
-        short v;
-
-        if ((i & 0x1f) == 0x1f)
-            task_yield(0);
-        v = *p;
-        if (v > 0) {
-            *p = v - 1;
-            if (v > 200) *p = 200;
-        } else if (v < 0) {
-            *p = v + 1;
-            if (v < -200) *p = -200;
-        }
-    }
-}
-
-/* Per-tick road handler: count the tile, occasionally crumble it when funding is starved,
-   handle bridges, and repaint the road for its congestion level.  Frameless C - no LINK. */
-void road_do()
-{
-    static TILE_TYPE road_tile_base_by_traffic[3] = {
-    HBRIDGE, LTRFBASE, HTRFBASE
-};
-
-    TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
-    uint density_level, traffic_level;
-    TILE_TYPE newtile;
-
-    road_total++;
-    /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
-       the road deteriorates */
-    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
-        road_effect < (mix_rand_sim() & 0x3f)) {
-        if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
-            *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
-        else
-            *t = RIVER;                                   /* a bridge span washes out to water */
-        return;
-    }
-    /* bridges (not burnable) carry extra traffic weight and get the drawbridge animation */
-    if (!(g_cur_tile_raw & TILE_BURNABLE)) {
-        road_total += 4;
-        if (do_bridge() != 0)
-            return;
-    }
-    /* base traffic weight of this road tile */
-    if (cur_tile < LTRFBASE)      traffic_level = 0;
-    else if (cur_tile < HTRFBASE) traffic_level = 1;
-    else { road_total++; traffic_level = 2; }
-    /* local traffic density band (0..3 -> 0..2) */
-    density_level = densi_ptrs_tra[sim_x >> 1][sim_y >> 1] >> 6;
-    if (density_level > 1) density_level--;
-    /* repaint the tile for its congestion level if it changed */
-    if (traffic_level != density_level) {
-        newtile = (g_cur_tile_raw & 0xf400)              /* keep the flag bits */
-                  + road_tile_base_by_traffic[density_level]
-                  + ((cur_tile - HBRIDGE) & 0xf);        /* keep the orientation */
-        if (density_level != 0)
-            newtile += 0x800;                            /* heavy-traffic variant */
-        *t = newtile;
-    }
-}
-
-/* Per-tick rail handler: count the tile, spawn a train if none is running, and occasionally
-   let the rail wash out when funding is starved.  Frameless C. */
-void do_rail()
-{
-    rail_total++;
-    if (g_frame_sprite[SPRITE_TRAIN] == 0)
-        generate_train(sim_x, sim_y);
-    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
-        road_effect < (mix_rand_sim() & 0x1f)) {
-        if (cur_tile < LHRAIL)
-            map_col_ptrs[sim_x][sim_y] = RIVER;                       /* washes out to water */
-        else
-            map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
-    }
-}
-
-/* Zero all the per-scan counters and clear the fire/police coverage maps before a census. */
-void sim_reset_counters()
-{
-    static short g_unpowered_zone_count;
-    static short g_powered_zone_count_x73588;
-
-    g_powered_zone_count_x73588 = 0;
-    g_unpowered_zone_count = 0;
-    fire_count = 0;
-    road_total = 0;
-    rail_total = 0;
-    res_pop = 0;
-    com_pop = 0;
-    ind_pop = 0;
-    zone_count_res = 0;
-    com_zone_count = 0;
-    ind_zone_count = 0;
-    church_count = 0;
-    hospital_count = 0;
-    station_count_police = 0;
-    fire_station_count = 0;
-    stadium_count = 0;
-    coal_plant_count = 0;
-    nuclear_plant_count = 0;
-    seaport_count = 0;
-    airport_count = 0;
-    census_busy = 0;
-    stack_num_power = 0;
-    task_yield(0);
-    memsetw(g_fire_map[0], 0, 195);
-    memsetw(g_police_map[0], 0, 195);
-}
-
 /* Distribute power over the conductive grid (Micropolis DoPowerScan; the name is historical).
    g_power_map is a 1-bit-per-tile bitmap (8 words x 100 rows).  Pop each plant/junction off the
    power stack and flood-fill along the wires: power the tile, look for unpowered conductive
    neighbours, walk to one and re-push the tile if it is a junction (>=2 such neighbours).  When
    more tiles are powered than the plants can supply (nuclear x2000 + coal x700) the city browns
    out.  Frameless C - no LINK frame. */
+void init_map_pointers()
+{
+    static byte g_traffic_density[3000];
+    static byte g_pollution[3000];
+    static byte g_land_value[3000];
+    static byte g_crime[3000];
+    static byte g_terrain_mem[750];
+    static byte g_map_tem[3000];
+    static byte g_map_tem2[3000];
+    static byte g_terrain_mem2[750];
+
+    int i, offs;
+
+    for (i = 0, offs = 0; i < 120; i++, offs += 100)     /* main map, 100 rows per column */
+        map_col_ptrs[i] = sim_map + offs;
+
+    for (i = 0, offs = 0; i < 60; i++, offs += 50) {     /* the 60x50 overlays + smooth scratch */
+        pop_density_ptrs[i]     = g_pop_density + offs;
+        densi_ptrs_tra[i] = g_traffic_density + offs;
+        pollution_ptrs[i]       = g_pollution + offs;
+        land_value_ptrs[i]      = g_land_value + offs;
+        crime_ptrs[i]           = g_crime + offs;
+        map_tem_ptrs[i]         = g_map_tem + offs;
+        tem2_ptrs_map[i]        = g_map_tem2 + offs;
+    }
+
+    for (i = 0, offs = 0; i < 30; i++, offs += 25) {     /* the 30x25 terrain maps */
+        g_terrain_ptrs[i]   = g_terrain_mem + offs;
+        terrain_mem_ptrs[i] = g_terrain_mem2 + offs;
+    }
+}
+
+/* Age the 60x50 traffic-density overlay each cycle: clear tiny values, else subtract 24
+   (or 34 for heavy traffic >= 201).  Frameless C - no LINK frame. */
+/* Dispatch one zone-centre tile to its handler, after updating the power counters. */
+void process_map_tile()
+{
+    short powered;              /* truthy power bit from check_power(), not 0/1 - test != 0 only */
+
+    g_tot2_count++;
+    powered = updat6_power();
+    if (powered != 0)
+        g_zone_count_powered++;
+
+    if (cur_tile <= PORTBASE) {
+        if      (cur_tile < HOSPITAL)  road_tile_do(powered);   /* residential (+ churches) */
+        else if (cur_tile < COMBASE) do_service_zone();       /* church / service zones     */
+        else if (cur_tile < INDBASE) do_commercial(powered);
+        else                         do_industrial(powered);
+    } else {
+        do_special_zone(powered);                             /* seaport/airport/power/etc. */
+    }
+}
+
+/* The per-tick full map sweep (Micropolis MapScan): for every non-empty tile, refresh its
+   power bit (if conductive) and dispatch by type - flood/radioactive/fire, roads, rail, zone
+   centres, or the tiny-explosion animation.  Frameless C - no LINK frame. */
 void density_scan_pop()
 {
     int  sp = stack_num_power;
-    long budget = 0;
+    register long budget = 0;
     long capacity = (long)nuclear_plant_count * 2000 + (long)coal_plant_count * 700;
 
     memsetw(g_power_map, 0, 800);
@@ -353,69 +403,6 @@ void density_scan_pop()
     stack_num_power = sp;
 }
 
-/* Age the 60x50 traffic-density overlay each cycle: clear tiny values, else subtract 24
-   (or 34 for heavy traffic >= 201).  Frameless C - no LINK frame. */
-void decay_traffic()
-{
-    byte *p = densi_ptrs_tra[0];
-    int i;
-
-    for (i = 0; i < 3000; i++, p++) {
-        if ((i & 0x7f) == 0x7f) task_yield(0);
-        if (*p != 0) {
-            if (*p < 25)       *p = 0;
-            else if (*p < 201) *p -= 24;
-            else               *p -= 34;
-        }
-    }
-}
-
-/* The per-tick full map sweep (Micropolis MapScan): for every non-empty tile, refresh its
-   power bit (if conductive) and dispatch by type - flood/radioactive/fire, roads, rail, zone
-   centres, or the tiny-explosion animation.  Frameless C - no LINK frame. */
-void map_scan()
-{
-    TILE_TYPE *p = map_col_ptrs[0];
-    int x, y;
-
-    g_tot2_count = 0;
-    g_zone_count_powered = 0;
-    for (x = 0; x < 120; x++) {
-        if ((x & 0x1f) == 0x1f) task_yield(0);
-        for (y = 0; y < 100; y++, p++) {
-            TILE_TYPE raw = *p;
-            g_cur_tile_raw = raw;
-            if (raw == DIRT) continue;
-            sim_x = x;
-            sim_y = y;
-            if (raw & TILE_CONDUCT)                       /* conductive: refresh the power bit */
-                *p = check_power() ? (raw | TILE_POWERED) : (raw & ~TILE_POWERED);
-            cur_tile = raw & TILE_TYPEMASK;
-            if (cur_tile <= LASTRUBBLE) continue;
-
-            if (cur_tile < HBRIDGE) {                     /* flood / radioactive / fire */
-                if (cur_tile < FIRE) {
-                    if (cur_tile < RADIOACTIVE) do_flood();
-                    else                        do_rad_tile();
-                } else {
-                    fire_count++;
-                    if ((mix_rand_sim() & 3) == 0) do_fire();
-                }
-            } else if (cur_tile >= HPOWER) {              /* power lines / rail / zones / anim */
-                if (raw & TILE_ZONE) {
-                    process_map_tile();                   /* a zone centre */
-                } else if (cur_tile >= HRAIL && cur_tile < RESBASE) {
-                    do_rail();
-                } else if (cur_tile >= TINYEXP && cur_tile <= LASTTINYEXP) {
-                    *p = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* explosion debris -> rubble */
-                }
-            } else {                                      /* roads (HBRIDGE..HPOWER-1) */
-                road_do();
-            }
-        }
-    }
-}
-
 /* Push the current scan position onto the power-flood stack (bounded). */
 void stack_push_power()
 {
@@ -466,34 +453,47 @@ int y;
 /* Build the column-pointer tables over the flat backing arrays: map_col_ptrs[x] = &sim_map[x*100]
    for the 120x100 map, plus the 60x50 half-overlays and the 30x25 terrain scratch maps.
    Frameless C - no LINK frame. */
-void init_map_pointers()
+void road_do()
 {
-    static byte g_traffic_density[3000];
-    static byte g_pollution[3000];
-    static byte g_land_value[3000];
-    static byte g_crime[3000];
-    static byte g_terrain_mem[750];
-    static byte g_map_tem[3000];
-    static byte g_map_tem2[3000];
-    static byte g_terrain_mem2[750];
+    static TILE_TYPE road_tile_base_by_traffic[3] = {
+    HBRIDGE, LTRFBASE, HTRFBASE
+};
 
-    int i, offs;
+    TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
+    uint density_level, traffic_level;
+    TILE_TYPE newtile;
 
-    for (i = 0, offs = 0; i < 120; i++, offs += 100)     /* main map, 100 rows per column */
-        map_col_ptrs[i] = sim_map + offs;
-
-    for (i = 0, offs = 0; i < 60; i++, offs += 50) {     /* the 60x50 overlays + smooth scratch */
-        pop_density_ptrs[i]     = g_pop_density + offs;
-        densi_ptrs_tra[i] = g_traffic_density + offs;
-        pollution_ptrs[i]       = g_pollution + offs;
-        land_value_ptrs[i]      = g_land_value + offs;
-        crime_ptrs[i]           = g_crime + offs;
-        map_tem_ptrs[i]         = g_map_tem + offs;
-        tem2_ptrs_map[i]        = g_map_tem2 + offs;
+    road_total++;
+    /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
+       the road deteriorates */
+    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+        road_effect < (mix_rand_sim() & 0x3f)) {
+        if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
+            *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
+        else
+            *t = RIVER;                                   /* a bridge span washes out to water */
+        return;
     }
-
-    for (i = 0, offs = 0; i < 30; i++, offs += 25) {     /* the 30x25 terrain maps */
-        g_terrain_ptrs[i]   = g_terrain_mem + offs;
-        terrain_mem_ptrs[i] = g_terrain_mem2 + offs;
+    /* bridges (not burnable) carry extra traffic weight and get the drawbridge animation */
+    if (!(g_cur_tile_raw & TILE_BURNABLE)) {
+        road_total += 4;
+        if (do_bridge() != 0)
+            return;
+    }
+    /* base traffic weight of this road tile */
+    if (cur_tile < LTRFBASE)      traffic_level = 0;
+    else if (cur_tile < HTRFBASE) traffic_level = 1;
+    else { road_total++; traffic_level = 2; }
+    /* local traffic density band (0..3 -> 0..2) */
+    density_level = densi_ptrs_tra[sim_x >> 1][sim_y >> 1] >> 6;
+    if (density_level > 1) density_level--;
+    /* repaint the tile for its congestion level if it changed */
+    if (traffic_level != density_level) {
+        newtile = (g_cur_tile_raw & 0xf400)              /* keep the flag bits */
+                  + road_tile_base_by_traffic[density_level]
+                  + ((cur_tile - HBRIDGE) & 0xf);        /* keep the orientation */
+        if (density_level != 0)
+            newtile += 0x800;                            /* heavy-traffic variant */
+        *t = newtile;
     }
 }

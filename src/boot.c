@@ -21,6 +21,40 @@ APP_INIT_STATE st;
 
 /* Open GEM, load the resource file, open a VDI workstation, and create the four windows.
    Returns GEM_INIT_OK, or the state marking how far it got (app_shutdown unwinds it). */
+short run_title_screen()
+{
+    static IMAGE_DRAW_PARAM title_screen_param = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK title_screen_userblk = { (void*)ud_draw_image, &title_screen_param };
+
+    static OBJECT dlg_title_screen[4] = {
+    { -1, 1, 3, 24, 0, 0, (void*)&title_screen_userblk, 0, 0, 320, 200 },
+    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },
+    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 64, 123, 87, 11 },
+    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 156, 123, 87, 11 }
+};
+    static short title_screen_palette[16] = {
+    0x000, 0x777, 0x222, 0x333, 0x444, 0x666, 0x136, 0x246, 0x010, 0x232, 0x421, 0x431, 0x443, 0x650, 0x700, 0x407
+};
+
+    uint sel;
+
+    Setpallete(title_screen_palette);
+    form_dial(FMD_START,  160, 100, 0, 0, 0, 0, 320, 200);
+    form_dial(FMD_GROW,   160, 100, 0, 0, 0, 0, 320, 200);
+    objc_draw(dlg_title_screen, 0, 8, 0, 0, 320, 200);
+    sel = form_do(dlg_title_screen, 0);
+    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
+    menu_bar(g_menu_tree, 1);                                     /* restore the game menu bar */
+    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
+    obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
+    Setpallete(game_palette);                                /* restore the in-game colours */
+    all_windows_redraw();
+    return sel & 0x7fff;
+}
+
+/* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
+   then shut down. */
 APP_INIT_STATE gem_init()
 {
     static OBJECT g_newdesk_object = { -1, -1, -1, 20, 0, 0, (void*)0xf8, 0, 0, 320, 200 };
@@ -98,29 +132,6 @@ APP_INIT_STATE gem_init()
     return GEM_INIT_OK;
 }
 
-/* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
-   then shut down. */
-void main()
-{
-    APP_INIT_STATE state = gem_init();
-
-    if (state == GEM_INIT_OK) {
-        init_map_pointers();
-        random_init();
-        get_cwd(g_cwd_path);
-        g_filename_city[0] = '\0';
-        task_init();
-        task_create(700, TASK_SCHEDULED,  2, main_task);              /* the UI / game task */
-        task_create(500, TASK_SCHEDULED,  2, sim_task);               /* the simulation task */
-        task_create(500, TASK_SCHEDULED,  2, window2_task_refresh);   /* background window refresh */
-        task_create(700, TASK_SCHEDULED, 20, copy_protection_check_task);
-        g_sim_task_id = -1;
-        g_main_task_id = -1;
-        task_scheduler();                                /* runs until quit */
-    }
-    app_shutdown(state);
-}
-
 /* Unwind whatever gem_init managed to set up (fall-through ladder). */
 void app_shutdown(state)
 APP_INIT_STATE state;
@@ -157,10 +168,71 @@ APP_INIT_STATE state;
 
 /* New-city flow: pick difficulty + name, reset the sim, generate fresh terrain (behind
    the "terraforming" progress dialog), and start the clock. */
+void mainloop()
+{
+    BOOL started = NO;
+
+    while (!started) {
+        switch (run_title_screen()) {
+        case 1:                                              /* New City */
+            start_new_city(YES);
+            started = YES;
+            break;
+        case 2:                                              /* Load City */
+            if (load_city(g_filename_city, SCENARIO_NONE) != 0)
+                started = YES;
+            break;
+        case 3:                                              /* Scenario */
+            if (load_scenario() != SCENARIO_NONE)
+                started = YES;
+            break;
+        }
+    }
+}
+
+/* Show the modal title-screen dialog (with its own palette) and return the button the user
+   picked (New City = 1 / Load City = 2 / Scenario = 3), with GEM's double-click bit masked. */
+void main_task()
+{
+    g_main_task_id = task_current_task_index();
+    while (g_sim_task_id == -1)
+        task_yield(2);
+    for (;;) {
+        g_return_to_title = NO;
+        mainloop();
+        win_event_loop();
+    }
+}
+
+/* The outer game-start loop: show the title screen and act on the chosen button, retrying
+   until a city is actually up (New always starts one; Load/Scenario must succeed). */
+void main()
+{
+    APP_INIT_STATE state = gem_init();
+
+    if (state == GEM_INIT_OK) {
+        init_map_pointers();
+        random_init();
+        get_cwd(g_cwd_path);
+        g_filename_city[0] = '\0';
+        task_init();
+        task_create(700, TASK_SCHEDULED,  2, main_task);              /* the UI / game task */
+        task_create(500, TASK_SCHEDULED,  2, sim_task);               /* the simulation task */
+        task_create(500, TASK_SCHEDULED,  2, window2_task_refresh);   /* background window refresh */
+        task_create(700, TASK_SCHEDULED, 20, copy_protection_check_task);
+        g_sim_task_id = -1;
+        g_main_task_id = -1;
+        task_scheduler();                                /* runs until quit */
+    }
+    app_shutdown(state);
+}
+
+/* The main game task: record its own task id, wait for the sim task to come up, then loop
+   forever running the title menu and the editor event loop.  Frameless C - no LINK frame. */
 void start_new_city(is_startup)
 BOOL is_startup;
 {
-    OBJECT *tree;
+    register OBJECT *tree;
 
     (void)is_startup;
     sound_stop();
@@ -190,78 +262,6 @@ BOOL is_startup;
     all_windows_redraw();
     graf_mouse(ARROW, NULL);
     menu_check_item();
-}
-
-/* Show the modal title-screen dialog (with its own palette) and return the button the user
-   picked (New City = 1 / Load City = 2 / Scenario = 3), with GEM's double-click bit masked. */
-short run_title_screen()
-{
-    static IMAGE_DRAW_PARAM title_screen_param = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
-
-    static IMAGE_USERBLK title_screen_userblk = { (void*)ud_draw_image, &title_screen_param };
-
-    static OBJECT dlg_title_screen[4] = {
-    { -1, 1, 3, 24, 0, 0, (void*)&title_screen_userblk, 0, 0, 320, 200 },
-    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },
-    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 64, 123, 87, 11 },
-    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 156, 123, 87, 11 }
-};
-    static short title_screen_palette[16] = {
-    0x000, 0x777, 0x222, 0x333, 0x444, 0x666, 0x136, 0x246, 0x010, 0x232, 0x421, 0x431, 0x443, 0x650, 0x700, 0x407
-};
-
-    uint sel;
-
-    Setpallete(title_screen_palette);
-    form_dial(FMD_START,  160, 100, 0, 0, 0, 0, 320, 200);
-    form_dial(FMD_GROW,   160, 100, 0, 0, 0, 0, 320, 200);
-    objc_draw(dlg_title_screen, 0, 8, 0, 0, 320, 200);
-    sel = form_do(dlg_title_screen, 0);
-    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
-    menu_bar(g_menu_tree, 1);                                     /* restore the game menu bar */
-    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
-    obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
-    Setpallete(game_palette);                                /* restore the in-game colours */
-    all_windows_redraw();
-    return sel & 0x7fff;
-}
-
-/* The outer game-start loop: show the title screen and act on the chosen button, retrying
-   until a city is actually up (New always starts one; Load/Scenario must succeed). */
-void mainloop()
-{
-    BOOL started = NO;
-
-    while (!started) {
-        switch (run_title_screen()) {
-        case 1:                                              /* New City */
-            start_new_city(YES);
-            started = YES;
-            break;
-        case 2:                                              /* Load City */
-            if (load_city(g_filename_city, SCENARIO_NONE) != 0)
-                started = YES;
-            break;
-        case 3:                                              /* Scenario */
-            if (load_scenario() != SCENARIO_NONE)
-                started = YES;
-            break;
-        }
-    }
-}
-
-/* The main game task: record its own task id, wait for the sim task to come up, then loop
-   forever running the title menu and the editor event loop.  Frameless C - no LINK frame. */
-void main_task()
-{
-    g_main_task_id = task_current_task_index();
-    while (g_sim_task_id == -1)
-        task_yield(2);
-    for (;;) {
-        g_return_to_title = NO;
-        mainloop();
-        win_event_loop();
-    }
 }
 
 /* Seed the RNG from the hardware random generator (twice, with a throwaway draw between). */

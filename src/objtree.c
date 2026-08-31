@@ -57,9 +57,9 @@ short obj;
 
 /* Fill `rect` with object `obj`'s absolute screen rectangle. */
 void obj_calc_offset(tree, obj, rect)
-OBJECT *tree;
+register OBJECT *tree;
+register GRECT *rect;
 short obj;
-GRECT *rect;
 {
     objc_offset(tree, obj, &rect->g_x, &rect->g_y);
     rect->g_w = tree[obj].ob_width;
@@ -77,17 +77,9 @@ short depth;
     objc_draw(tree, depth, 8, r.g_x, r.g_y, r.g_w, r.g_h);
 }
 
-/* The text buffer (TEDINFO.te_ptext) behind object `obj`'s ob_spec. */
-void *get_spec_obj(tree, obj)
-OBJECT *tree;
-short obj;
-{
-    return *(void **)tree[obj].ob_spec;
-}
-
 /* Flip the SELECTED bit and redraw the object. */
 void obj_toggle_redraw(tree, obj)
-OBJECT *tree;
+register OBJECT *tree;
 short obj;
 {
     tree[obj].ob_state ^= OS_SELECTED;
@@ -101,6 +93,22 @@ short obj;
 {
     if ((tree[obj].ob_state & OS_SELECTED) == 0)
         obj_toggle_redraw(tree, obj);
+}
+
+/* The original's AES binding for rsrc_gaddr RETURNED the resource address; the GEMFAST binding
+ * we link in the runnable build is the standard 3-arg AES form `rsrc_gaddr(type, index, &addr)`
+ * that returns a status and delivers the address through the pointer arg (see GEMFAST's own
+ * MEMFIND.C: `rsrc_gaddr(R_TREE, MAINTREE, &maintree)`).  Called the original 2-arg way it would
+ * hand back the status (1) instead of the address - which sent create_window() a bogus tree=1 and
+ * address-error'd it under Hatari.  This shim adapts GEMFAST to the address-returning convention
+ * the rest of the reconstruction expects. */
+static void *rsrc_addr(type, index)
+short type;
+short index;
+{
+    void *addr;
+    rsrc_gaddr(type, index, &addr);
+    return addr;
 }
 
 /* Walk the tree from `startob` down to `depth`, calling callback(tree, obj) on each
@@ -132,48 +140,35 @@ short (*callback)();
 
 /* ---- RSC resource + VDI clip helpers ---- */
 
-/* The original's AES binding for rsrc_gaddr RETURNED the resource address; the GEMFAST binding
- * we link in the runnable build is the standard 3-arg AES form `rsrc_gaddr(type, index, &addr)`
- * that returns a status and delivers the address through the pointer arg (see GEMFAST's own
- * MEMFIND.C: `rsrc_gaddr(R_TREE, MAINTREE, &maintree)`).  Called the original 2-arg way it would
- * hand back the status (1) instead of the address - which sent create_window() a bogus tree=1 and
- * address-error'd it under Hatari.  This shim adapts GEMFAST to the address-returning convention
- * the rest of the reconstruction expects. */
-static void *rsrc_addr(type, index)
-short type;
-short index;
+/* Deselect `obj` (with redraw) if it is currently selected. */
+void check_deselected_obj(tree, obj)
+OBJECT *tree;
+short obj;
 {
-    void *addr;
-    rsrc_gaddr(type, index, &addr);
-    return addr;
+    if (tree[obj].ob_state & OS_SELECTED)
+        obj_toggle_redraw(tree, obj);
 }
 
-/* The OBJECT tree for RSC tree index `tree`. */
-OBJECT *get_tree(tree)
-RSC_TREE tree;
+short obj_get_next(tree, obj)
+register OBJECT *tree;
+short obj;
 {
-    return (OBJECT *)rsrc_addr(R_TREE, tree);
+    short next;
+
+    if (obj == -1)
+        return -1;
+    next = tree[obj].ob_next;
+    if (next != -1)
+        while (tree[next].ob_tail != obj) {   /* not obj's parent yet: keep climbing */
+            obj = next;
+            next = tree[next].ob_next;
+        }
+    return next;
 }
 
-/* The free string `id` from the RSC (the address is a pointer to the string pointer). */
-char *rsc_string_get(id)
-RSC_STRING id;
-{
-    return *(char **)rsrc_addr(R_FRSTR, id);
-}
-
-/* The free image `id` from the RSC (the address is a pointer to the image pointer). */
-void *get_rsc_image(id)
-RSC_IMAGE id;
-{
-    return *(void **)rsrc_addr(R_FRIMG, id);
-}
-
-/* Convert an x/y/w/h GRECT to VDI corner coordinates: x1,y1 stay put while the w and h slots
-   are overwritten with the inclusive x2,y2 (x+w-1, y+h-1).  Used to feed vs_clip / v_pline. */
 void xywh_to_corners(xywh, corners)
-GRECT *xywh;
-GRECT *corners;
+register GRECT *xywh;
+register GRECT *corners;
 {
     corners->g_x = xywh->g_x;
     corners->g_y = xywh->g_y;
@@ -192,34 +187,39 @@ GRECT *rect_xywh;
     vs_clip(gl_vdi_handle, clip_flag, &corners);
 }
 
+/* Convert an x/y/w/h GRECT to VDI corner coordinates: x1,y1 stay put while the w and h slots
+   are overwritten with the inclusive x2,y2 (x+w-1, y+h-1).  Used to feed vs_clip / v_pline. */
+/* The free string `id` from the RSC (the address is a pointer to the string pointer). */
+char *rsc_string_get(id)
+RSC_STRING id;
+{
+    return *(char **)rsrc_addr(R_FRSTR, id);
+}
+
+/* The text buffer (TEDINFO.te_ptext) behind object `obj`'s ob_spec. */
+void *get_spec_obj(tree, obj)
+OBJECT *tree;
+short obj;
+{
+    return *(void **)tree[obj].ob_spec;
+}
+
 /* ---- tree navigation, radio groups, rectangle clipping ---- */
 
 /* GEM ob_get_next: the object following `obj` in draw order - its ob_next sibling,
    or (walking up the ob_next chain) the parent whose ob_tail is `obj`.  -1 at the root. */
-short obj_get_next(tree, obj)
-OBJECT *tree;
-short obj;
+/* The OBJECT tree for RSC tree index `tree`. */
+OBJECT *get_tree(tree)
+RSC_TREE tree;
 {
-    short next;
-
-    if (obj == -1)
-        return -1;
-    next = tree[obj].ob_next;
-    if (next != -1)
-        while (tree[next].ob_tail != obj) {   /* not obj's parent yet: keep climbing */
-            obj = next;
-            next = tree[next].ob_next;
-        }
-    return next;
+    return (OBJECT *)rsrc_addr(R_TREE, tree);
 }
 
-/* Deselect `obj` (with redraw) if it is currently selected. */
-void check_deselected_obj(tree, obj)
-OBJECT *tree;
-short obj;
+/* The free image `id` from the RSC (the address is a pointer to the image pointer). */
+void *get_rsc_image(id)
+RSC_IMAGE id;
 {
-    if (tree[obj].ob_state & OS_SELECTED)
-        obj_toggle_redraw(tree, obj);
+    return *(void **)rsrc_addr(R_FRIMG, id);
 }
 
 /* Radio behaviour: within `obj`'s parent, deselect every sibling except `obj`, then

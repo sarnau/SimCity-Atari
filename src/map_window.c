@@ -28,54 +28,8 @@ void handl2_click()
 
 /* Modal event loop for the minimap window: dispatch messages, menu keys, and clicks
    (on the map to reposition the view, or on a legend button to change the overlay). */
-void maps_window_loop()
-{
-    AES_MSG msg;
-
-    obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
-    draw_editor_cursor_box(&g_map_cursor);
-
-    while (get_top_window() == WIN_MAPS && g_return_to_title == NO) {
-        EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
-                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
-                                  &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
-        wind_update(BEG_UPDATE);
-
-        if (ev & MU_MESAG) {
-            if (msg.msg_type == WM_MOVED) {              /* moving repositions the clip rect */
-                erase_editor_cursor_box();
-                win_message_handle(&msg);
-                obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
-                draw_editor_cursor_box(&g_map_cursor);
-            } else {
-                win_message_handle(&msg);
-            }
-        }
-        if (ev & MU_KEYBD)
-            menu_title_normal(g_ev_key);
-        if (ev & MU_BUTTON) {
-            int obj = objc_find(overview_tree_map, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
-            if (obj != -1) {
-                if (obj == 0xb) {                        /* the map area itself */
-                    handl2_click();
-                } else if (form_object_handle(overview_tree_map, &obj) != NO) {
-                    g_map_view_mode = obj;               /* a legend button: switch overlay */
-                    setup_map_legends(WIN_MAPS);
-                }
-            }
-        }
-        wind_update(END_UPDATE);
-        if (ev == MU_TIMER)
-            task_yield(0);
-    }
-    erase_editor_cursor_box();
-}
-
-/* Scroll / slider / size messages for the main editor map (WIN_EDIT).  Anything the
-   generic handler doesn't take (topping/closing/moving) is a scroll operation here. */
 void map_scroll_message_handle(msg)
-AES_MSG *msg;
+register AES_MSG *msg;
 {
     WINDOW_ID win;
 
@@ -121,6 +75,16 @@ AES_MSG *msg;
         map_sliders_update(NO);
         break;
     }
+}
+
+/* Scroll / slider / size messages for the main editor map (WIN_EDIT).  Anything the
+   generic handler doesn't take (topping/closing/moving) is a scroll operation here. */
+/* Refresh the whole minimap window: retitle it, mark the current view dirty, and redraw. */
+void map_window_refresh()
+{
+    updat5_title();
+    g_new_map_flags[g_map3_index] = 1;
+    setup_map_legends(WIN_EDIT);
 }
 
 /* Redraw the minimap for the current view mode.  When called from the minimap window (win !=
@@ -240,10 +204,46 @@ void updat5_title()
         }
 }
 
-/* Refresh the whole minimap window: retitle it, mark the current view dirty, and redraw. */
-void map_window_refresh()
+void maps_window_loop()
 {
-    updat5_title();
-    g_new_map_flags[g_map3_index] = 1;
-    setup_map_legends(WIN_EDIT);
+    AES_MSG msg;
+
+    obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
+    draw_editor_cursor_box(&g_map_cursor);
+
+    while (get_top_window() == WIN_MAPS && g_return_to_title == NO) {
+        EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
+                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
+                                  &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
+                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
+        wind_update(BEG_UPDATE);
+
+        if (ev & MU_MESAG) {
+            if (msg.msg_type == WM_MOVED) {              /* moving repositions the clip rect */
+                erase_editor_cursor_box();
+                win_message_handle(&msg);
+                obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
+                draw_editor_cursor_box(&g_map_cursor);
+            } else {
+                win_message_handle(&msg);
+            }
+        }
+        if (ev & MU_KEYBD)
+            menu_title_normal(g_ev_key);
+        if (ev & MU_BUTTON) {
+            int obj = objc_find(overview_tree_map, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
+            if (obj != -1) {
+                if (obj == 0xb) {                        /* the map area itself */
+                    handl2_click();
+                } else if (form_object_handle(overview_tree_map, &obj) != NO) {
+                    g_map_view_mode = obj;               /* a legend button: switch overlay */
+                    setup_map_legends(WIN_MAPS);
+                }
+            }
+        }
+        wind_update(END_UPDATE);
+        if (ev == MU_TIMER)
+            task_yield(0);
+    }
+    erase_editor_cursor_box();
 }

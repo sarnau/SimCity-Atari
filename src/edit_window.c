@@ -9,6 +9,53 @@
  */
 #include "../include/simcity.h"
 
+void handle_edit_key(key)
+uint key;
+{
+    TOOL_TYPE saved_tool = g_tool;
+    TOOL_TYPE tool = TOOL_NONE;
+
+    if (menu_title_normal(key) != NO)                    /* menu shortcut / cheat consumed it */
+        return;
+
+    if ((key & 0xff) == 0) {                             /* extended (arrow) keys -> scroll */
+        AES_MSG msg;
+        int arrow;
+        switch (key) {
+        case 0x4800: arrow = 2; break;                   /* up    */
+        case 0x4b00: arrow = 6; break;                   /* left  */
+        case 0x4d00: arrow = 7; break;                   /* right */
+        case 0x5000: arrow = 3; break;                   /* down  */
+        default:     return;
+        }
+        msg.msg_type = WM_ARROWED;
+        msg.rect.g_x = arrow;
+        map_scroll_message_handle(&msg);
+        return;
+    }
+
+    switch (key & 0x7f) {                                /* tool shortcuts (over the map) */
+    case 'B': case 'b': if (g_map2_shown) tool = TOOL_BULLDOZER; break;
+    case 'P': case 'p': if (g_map2_shown) tool = TOOL_POWER; break;
+    case 'R': case 'r': if (g_map2_shown) tool = TOOL_ROAD; break;
+    case 'T': case 't': if (g_map2_shown) tool = TOOL_RAIL; break;
+    case 'Q': case 'q':
+        if (objc_find(main_window_tree, 0, 8, g_ev_mouse_x, g_mouse_y_ev) == 0x13)
+            run_zone_query_dialog(g_ev_mouse_x, g_mouse_y_ev);
+        break;
+    }
+
+    if (tool != TOOL_NONE) {                             /* apply the shortcut tool once */
+        ask_power_plant_type(tool, NO);
+        wind_update(BEG_MCTRL);
+        dialog_interact(2);
+        wind_update(END_MCTRL);
+        ask_power_plant_type(saved_tool, NO);
+    }
+}
+
+/* Keyboard handling for the editor window: menu shortcuts, arrow-key scrolling, and the
+   single-shot tool shortcuts (B/P/R/T over the map, Q to query the tile under the mouse). */
 /* Main editor window event loop: run while the map window is on top. */
 void edit_window_loop()
 {
@@ -79,53 +126,6 @@ void edit_window_loop()
             task_yield(0);
     }
     erase_map_view_box();
-}
-
-/* Keyboard handling for the editor window: menu shortcuts, arrow-key scrolling, and the
-   single-shot tool shortcuts (B/P/R/T over the map, Q to query the tile under the mouse). */
-void handle_edit_key(key)
-uint key;
-{
-    TOOL_TYPE saved_tool = g_tool;
-    TOOL_TYPE tool = TOOL_NONE;
-
-    if (menu_title_normal(key) != NO)                    /* menu shortcut / cheat consumed it */
-        return;
-
-    if ((key & 0xff) == 0) {                             /* extended (arrow) keys -> scroll */
-        AES_MSG msg;
-        int arrow;
-        switch (key) {
-        case 0x4800: arrow = 2; break;                   /* up    */
-        case 0x4b00: arrow = 6; break;                   /* left  */
-        case 0x4d00: arrow = 7; break;                   /* right */
-        case 0x5000: arrow = 3; break;                   /* down  */
-        default:     return;
-        }
-        msg.msg_type = WM_ARROWED;
-        msg.rect.g_x = arrow;
-        map_scroll_message_handle(&msg);
-        return;
-    }
-
-    switch (key & 0x7f) {                                /* tool shortcuts (over the map) */
-    case 'B': case 'b': if (g_map2_shown) tool = TOOL_BULLDOZER; break;
-    case 'P': case 'p': if (g_map2_shown) tool = TOOL_POWER; break;
-    case 'R': case 'r': if (g_map2_shown) tool = TOOL_ROAD; break;
-    case 'T': case 't': if (g_map2_shown) tool = TOOL_RAIL; break;
-    case 'Q': case 'q':
-        if (objc_find(main_window_tree, 0, 8, g_ev_mouse_x, g_mouse_y_ev) == 0x13)
-            run_zone_query_dialog(g_ev_mouse_x, g_mouse_y_ev);
-        break;
-    }
-
-    if (tool != TOOL_NONE) {                             /* apply the shortcut tool once */
-        ask_power_plant_type(tool, NO);
-        wind_update(BEG_MCTRL);
-        dialog_interact(2);
-        wind_update(END_MCTRL);
-        ask_power_plant_type(saved_tool, NO);
-    }
 }
 
 /* Apply the current tool at the mouse, with feedback and redraw; if the tool supports

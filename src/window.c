@@ -12,6 +12,85 @@
  */
 #include "../include/simcity.h"
 
+/* Post a WM_REDRAW for one object's rectangle (used to refresh a single control). */
+void draw_window_object(win, obj)
+int win;
+short obj;
+{
+    register WINDOW *w = &g_window_table[win];
+    AES_MSG message;
+
+    if (w->is_open != 0) {
+        obj_calc_offset(w->tree, obj, &message.rect);
+        message.msg_type = WM_REDRAW;
+        message.sender_apid = gl_apid;
+        message.extra_len = 0;
+        message.handle = w->handle;
+        appl_write(gl_apid, 0x10, &message);
+    }
+}
+
+/* wind_get for window `win` (via g_window_table), returning the field's rect in `out`. */
+void win_get(win, field, out)
+register GRECT *out;
+WINDOW_ID win;
+WIND_FIELD field;
+{
+    wind_get(g_window_table[win].handle, field, &out->g_x, &out->g_y, &out->g_w, &out->g_h);
+}
+
+/* wind_set for window `win` from the rect `vals`. */
+void win_set(win, field, vals)
+WINDOW_ID win;
+WIND_FIELD field;
+register GRECT *vals;
+{
+    wind_set(g_window_table[win].handle, field, vals->g_x, vals->g_y, vals->g_w, vals->g_h);
+}
+
+/* wind_calc wrapper: convert between border and work rectangles, rects passed as GRECTs. */
+short win_calc(type, kind, in, out)
+WIND_CALC type;
+WIND_ATTR kind;
+register GRECT *in;
+GRECT *out;
+{
+    return wind_calc(type, kind, in->g_x, in->g_y, in->g_w, in->g_h,
+                     &out->g_x, &out->g_y, &out->g_w, &out->g_h);
+}
+
+void calc_window_work_area(win, rect)
+WINDOW_ID win;
+GRECT *rect;
+{
+    WINDOW *w = &g_window_table[win];
+    GRECT rr;
+    short x;
+
+    win_calc(WC_WORK, w->kind, rect, &rr);
+
+    x = rr.g_x;                                      /* round work origin up to 16px */
+    rr.g_x &= 0xfff0;
+    if (x & 0xc) rr.g_x += 0x10;
+
+    if (win == WIN_EDIT) {                           /* the map: align to the tile grid */
+        short wd = rr.g_w;
+        rr.g_w &= 0xfff0;
+        if (wd & 0xc) rr.g_w += 0x10;
+        rr.g_y = ((rr.g_y + 10) & 0xfff8) - 10;
+        rr.g_h = ((rr.g_h - 10) & 0xfff8) + 10;
+        w->tree->ob_width  = rr.g_w;
+        w->tree->ob_height = rr.g_h;
+    }
+    w->tree->ob_x = rr.g_x;
+    w->tree->ob_y = rr.g_y;
+    w->work = rr;
+
+    win_calc(WC_BORDER, w->kind, &rr, rect);         /* work -> full border rect */
+}
+
+/* Create a window for `win`: record its tree/spec, size it to fit the dialog tree
+   (centred in the work area), create the AES window and set its title. */
 /* Linear search g_window_table[0..3] for the window with the given AES handle. */
 WINDOW_ID win_find_by_handle(handle)
 short handle;
@@ -24,35 +103,9 @@ short handle;
     return WIN_NONE;
 }
 
-/* wind_get for window `win` (via g_window_table), returning the field's rect in `out`. */
-void win_get(win, field, out)
-WINDOW_ID win;
-WIND_FIELD field;
-GRECT *out;
-{
-    wind_get(g_window_table[win].handle, field, &out->g_x, &out->g_y, &out->g_w, &out->g_h);
-}
-
-/* wind_set for window `win` from the rect `vals`. */
-void win_set(win, field, vals)
-WINDOW_ID win;
-WIND_FIELD field;
-GRECT *vals;
-{
-    wind_set(g_window_table[win].handle, field, vals->g_x, vals->g_y, vals->g_w, vals->g_h);
-}
-
-/* wind_calc wrapper: convert between border and work rectangles, rects passed as GRECTs. */
-short win_calc(type, kind, in, out)
-WIND_CALC type;
-WIND_ATTR kind;
-GRECT *in;
-GRECT *out;
-{
-    return wind_calc(type, kind, in->g_x, in->g_y, in->g_w, in->g_h,
-                     &out->g_x, &out->g_y, &out->g_w, &out->g_h);
-}
-
+/* Compute and align the work area, store it, and hand back the matching border rect.
+   The edit window (WIN_EDIT = 0, the map) is aligned to the 16px tile grid and its tree
+   is sized to the work area. */
 /* Which of our windows is currently on top. */
 WINDOW_ID get_top_window()
 {
@@ -61,12 +114,10 @@ WINDOW_ID get_top_window()
     return win_find_by_handle(handle);
 }
 
-/* Create a window for `win`: record its tree/spec, size it to fit the dialog tree
-   (centred in the work area), create the AES window and set its title. */
 int create_window(win, kind, tree, spec)
+register OBJECT *tree;
 WINDOW_ID win;
 WIND_ATTR kind;
-OBJECT *tree;
 void *spec;
 {
     WINDOW *w = &g_window_table[win];
@@ -98,45 +149,22 @@ void *spec;
     return 1;
 }
 
-/* Compute and align the work area, store it, and hand back the matching border rect.
-   The edit window (WIN_EDIT = 0, the map) is aligned to the 16px tile grid and its tree
-   is sized to the work area. */
-void calc_window_work_area(win, rect)
+/* Tear a window down (close it first if open). */
+void delete_window(win)
 WINDOW_ID win;
-GRECT *rect;
 {
-    WINDOW *w = &g_window_table[win];
-    GRECT rr;
-    short x;
-
-    win_calc(WC_WORK, w->kind, rect, &rr);
-
-    x = rr.g_x;                                      /* round work origin up to 16px */
-    rr.g_x &= 0xfff0;
-    if (x & 0xc) rr.g_x += 0x10;
-
-    if (win == WIN_EDIT) {                           /* the map: align to the tile grid */
-        short wd = rr.g_w;
-        rr.g_w &= 0xfff0;
-        if (wd & 0xc) rr.g_w += 0x10;
-        rr.g_y = ((rr.g_y + 10) & 0xfff8) - 10;
-        rr.g_h = ((rr.g_h - 10) & 0xfff8) + 10;
-        w->tree->ob_width  = rr.g_w;
-        w->tree->ob_height = rr.g_h;
+    if (g_window_table[win].handle > 0) {
+        close_window(win, &g_dialog_grow_rect);
+        wind_delete(g_window_table[win].handle);
     }
-    w->tree->ob_x = rr.g_x;
-    w->tree->ob_y = rr.g_y;
-    w->work = rr;
-
-    win_calc(WC_BORDER, w->kind, &rr, rect);         /* work -> full border rect */
 }
 
 /* Open the window with a grow-box animation from `xywh`; if already open, top it. */
 void open_window(win, xywh)
+register GRECT *xywh;
 WINDOW_ID win;
-GRECT *xywh;
 {
-    WINDOW *w = &g_window_table[win];
+    register WINDOW *w = &g_window_table[win];
 
     if (w->is_open == 0) {
         w->is_open = 1;
@@ -150,10 +178,10 @@ GRECT *xywh;
 
 /* Close the window with a shrink-box animation toward `xywh`, saving its position. */
 void close_window(win, xywh)
+register GRECT *xywh;
 WINDOW_ID win;
-GRECT *xywh;
 {
-    WINDOW *w = &g_window_table[win];
+    register WINDOW *w = &g_window_table[win];
 
     if (w->is_open != 0) {
         win_get(win, WF_CURRXYWH, &w->rect);
@@ -164,20 +192,10 @@ GRECT *xywh;
     }
 }
 
-/* Tear a window down (close it first if open). */
-void delete_window(win)
-WINDOW_ID win;
-{
-    if (g_window_table[win].handle > 0) {
-        close_window(win, &g_dialog_grow_rect);
-        wind_delete(g_window_table[win].handle);
-    }
-}
-
 /* Redraw a window's tree over each of its AES update rectangles, clipped to `clip`. */
 void redraw_window(handle, clip)
 int handle;
-GRECT *clip;
+register GRECT *clip;
 {
     OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
     GRECT rect;
@@ -192,35 +210,8 @@ GRECT *clip;
     show_mouse();
 }
 
-/* Post a WM_REDRAW for one object's rectangle (used to refresh a single control). */
-void draw_window_object(win, obj)
-int win;
-short obj;
-{
-    WINDOW *w = &g_window_table[win];
-    AES_MSG message;
-
-    if (w->is_open != 0) {
-        obj_calc_offset(w->tree, obj, &message.rect);
-        message.msg_type = WM_REDRAW;
-        message.sender_apid = gl_apid;
-        message.extra_len = 0;
-        message.handle = w->handle;
-        appl_write(gl_apid, 0x10, &message);
-    }
-}
-
 /* Reset the main editor window after a new city / load: force a title refresh, clear the
    message system, resync the scroll bars, and (re)open the editor window.  Frameless C. */
-void reset_main_window()
-{
-    g_title_last_funds = -1;                          /* force the fund display to repaint */
-    updat4_title(WIN_MAPS);
-    clear_messages();
-    map_sliders_update(NO);
-    open_window(WIN_EDIT, &g_dialog_grow_rect);
-}
-
 /* Redraw every open window (bracketed by a wind_update lock).  Frameless C - no LINK frame. */
 void all_windows_redraw()
 {
@@ -231,6 +222,15 @@ void all_windows_redraw()
         if (g_window_table[i].is_open != NO)
             redraw_window(g_window_table[i].handle, &g_window_table[i].work);
     wind_update(END_UPDATE);
+}
+
+void reset_main_window()
+{
+    g_title_last_funds = -1;                          /* force the fund display to repaint */
+    updat4_title(WIN_MAPS);
+    clear_messages();
+    map_sliders_update(NO);
+    open_window(WIN_EDIT, &g_dialog_grow_rect);
 }
 
 /* Grey out (OS_DISABLED) the palette tool buttons the player can't currently afford and

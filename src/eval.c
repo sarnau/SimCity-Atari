@@ -18,6 +18,18 @@
 
 /* Residential desirability, -3000..+3000 (EvalRes).  Unreachable (traffic<0)
    zones score the floor; otherwise (land_value - pollution)*32, capped, recentred. */
+short eval_land_value()
+{
+    int v = land_value_ptrs[sim_x >> 1][sim_y >> 1] - pollution_ptrs[sim_x >> 1][sim_y >> 1];
+
+    if (v < 30)  return 0;
+    if (v < 80)  return 1;
+    if (v < 150) return 2;
+    return 3;
+}
+
+/* Commercial desirability (EvalCom): the precomputed 15x13 commercial-rate map
+   (g_com_rate_map) sampled per 8x8-tile block. */
 short eval_residential(traffic)
 short traffic;
 {
@@ -30,8 +42,8 @@ short traffic;
     return v - 3000;
 }
 
-/* Commercial desirability (EvalCom): the precomputed 15x13 commercial-rate map
-   (g_com_rate_map) sampled per 8x8-tile block. */
+/* Industrial desirability (EvalInd): SimCity gives industry no positive pull -
+   only a penalty for having no road access. */
 short eval_commercial(traffic)
 int traffic;
 {
@@ -39,22 +51,10 @@ int traffic;
     return g_com_rate_map[sim_x >> 3][sim_y >> 3];
 }
 
-/* Industrial desirability (EvalInd): SimCity gives industry no positive pull -
-   only a penalty for having no road access. */
+/* Land-value class (0..3) at the current tile: land value minus pollution, banded.
+   Frameless C (one register variable, no LINK frame). */
 short industrial_eval(traffic)
 int traffic;
 {
     return (traffic < 0) ? -1000 : 0;
-}
-
-/* Land-value class (0..3) at the current tile: land value minus pollution, banded.
-   Frameless C (one register variable, no LINK frame). */
-short eval_land_value()
-{
-    int v = land_value_ptrs[sim_x >> 1][sim_y >> 1] - pollution_ptrs[sim_x >> 1][sim_y >> 1];
-
-    if (v < 30)  return 0;
-    if (v < 80)  return 1;
-    if (v < 150) return 2;
-    return 3;
 }

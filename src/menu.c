@@ -104,6 +104,18 @@ MENU_ITEM item;
 
 /* Keyboard shortcuts: Ctrl+letter menu commands, '0'..'3' sim speed, and the "MONEY"
    cheat-code state machine (spelling MONEY grants $10000).  Returns YES if consumed. */
+void menu_check_item()
+{
+    menu_icheck(g_menu_tree, 0x1c, g_auto_bulldoze);
+    menu_icheck(g_menu_tree, 0x1d, g_aut2_budget);
+    menu_icheck(g_menu_tree, 0x1e, g_opt_auto_goto);
+    menu_icheck(g_menu_tree, 0x1f, g_sound_enabled);
+    menu_icheck(g_menu_tree, 0x21, g_opt_bg_window_update);
+    menu_icheck(g_menu_tree, 0x2a, g_disabled_disasters);
+}
+
+/* Sync the six toggle-menu checkmarks to their option globals (auto-bulldoze, auto-budget,
+   auto-goto, sound, background window redraw, disasters). */
 BOOL menu_title_normal(key)
 uint key;
 {
@@ -155,16 +167,4 @@ uint key;
     }
     g_money_cheat_state = MONEY_CHEAT_NONE;                              /* any other key resets the cheat */
     return NO;
-}
-
-/* Sync the six toggle-menu checkmarks to their option globals (auto-bulldoze, auto-budget,
-   auto-goto, sound, background window redraw, disasters). */
-void menu_check_item()
-{
-    menu_icheck(g_menu_tree, 0x1c, g_auto_bulldoze);
-    menu_icheck(g_menu_tree, 0x1d, g_aut2_budget);
-    menu_icheck(g_menu_tree, 0x1e, g_opt_auto_goto);
-    menu_icheck(g_menu_tree, 0x1f, g_sound_enabled);
-    menu_icheck(g_menu_tree, 0x21, g_opt_bg_window_update);
-    menu_icheck(g_menu_tree, 0x2a, g_disabled_disasters);
 }

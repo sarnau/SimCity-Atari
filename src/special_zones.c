@@ -26,6 +26,36 @@
 
 /* Fire damage to the zone whose centre is (x,y): tank its growth rate, then flag every
    developed tile of the zone footprint bulldozable so the fire can reduce it to rubble. */
+void do_service_zone()
+{
+    if (cur_tile == HOSPITAL) {
+        church_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
+        if (g_need_church == -1 && sim_rand(20) == 0)
+            drop_service_effect(RESBASE);
+    } else if (cur_tile == CHURCH) {
+        hospital_count++;
+        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
+        if (g_hospital_need == -1 && sim_rand(20) == 0)
+            drop_service_effect(RESBASE);
+    }
+}
+
+/* Per-tick handler for the tile at the centre of a special zone (cur_tile is its type,
+   powered says whether it has power). */
+void set_road_traffic_tile()
+{
+    if (g_need_church > 0) {
+        drop_service_effect(HOSPITAL - 4);             /* top-left of the 3x3 hospital */
+        g_need_church = 0;
+    } else if (g_hospital_need > 0) {
+        drop_service_effect(CHURCH - 4);           /* top-left of the 3x3 church */
+        g_hospital_need = 0;
+    }
+}
+
+/* Per-tick handler for a church or hospital zone centre: count it, animate periodically, and -
+   once the city has outgrown its need for one - occasionally let it decay away.  Frameless C. */
 void fire_zone(x, y, tile)
 int x;
 int y;
@@ -47,8 +77,9 @@ TILE_TYPE tile;
         }
 }
 
-/* Per-tick handler for the tile at the centre of a special zone (cur_tile is its type,
-   powered says whether it has power). */
+/* Drop a needed church or hospital: when the city wants one (g_need_* > 0) stamp its 3x3
+   building over the current tile and clear the need.  (Ghidra misnamed this
+   set_road_traffic_tile; it has nothing to do with roads.)  Frameless C - no LINK frame. */
 void do_special_zone(powered)
 int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
@@ -117,36 +148,5 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
             stack_push_power();
             map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
         }
-    }
-}
-
-/* Per-tick handler for a church or hospital zone centre: count it, animate periodically, and -
-   once the city has outgrown its need for one - occasionally let it decay away.  Frameless C. */
-void do_service_zone()
-{
-    if (cur_tile == HOSPITAL) {
-        church_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
-        if (g_need_church == -1 && sim_rand(20) == 0)
-            drop_service_effect(RESBASE);
-    } else if (cur_tile == CHURCH) {
-        hospital_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
-        if (g_hospital_need == -1 && sim_rand(20) == 0)
-            drop_service_effect(RESBASE);
-    }
-}
-
-/* Drop a needed church or hospital: when the city wants one (g_need_* > 0) stamp its 3x3
-   building over the current tile and clear the need.  (Ghidra misnamed this
-   set_road_traffic_tile; it has nothing to do with roads.)  Frameless C - no LINK frame. */
-void set_road_traffic_tile()
-{
-    if (g_need_church > 0) {
-        drop_service_effect(HOSPITAL - 4);             /* top-left of the 3x3 hospital */
-        g_need_church = 0;
-    } else if (g_hospital_need > 0) {
-        drop_service_effect(CHURCH - 4);           /* top-left of the 3x3 church */
-        g_hospital_need = 0;
     }
 }

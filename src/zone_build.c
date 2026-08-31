@@ -30,136 +30,6 @@ void ind_plop(value, grade)
 int value;
 int grade; { drop_service_effect((value + grade * 4) * 9 + IND_BUILD_BASE); }
 
-/* Grow a commercial zone one level, capped by local land value (raw map value / 32). */
-void plop_com_zone(value, grade)
-short value;
-short grade;
-{
-    if (value <= (land_value_ptrs[sim_x >> 1][sim_y >> 1] >> 5) && value < 5) {
-        com_plop(value, grade);
-        adjust_rog(8);
-    }
-}
-
-/* Grow an industrial zone one level (max 4). */
-void plop_ind_zone(value, grade)
-short value;
-short grade;
-{
-    if (value < 4) {
-        ind_plop(value, grade);
-        adjust_rog(8);
-    }
-}
-
-/* Grow a residential zone: on an empty zone place a lone house or a small building once
-   the neighbourhood is dense enough; on a developed one bump it a level.  Too much
-   pollution blocks all growth. */
-void grow_residential(pop, grade)
-int pop;
-short grade;
-{
-    if (pollution_ptrs[sim_x >> 1][sim_y >> 1] >= 0x81)          /* too polluted */
-        return;
-
-    if (cur_tile == FREEZ) {                                     /* empty zone */
-        if (pop < 8) {
-            eval_lot(grade);                                    /* try a single house */
-            adjust_rog(1);
-        } else if (pop_density_ptrs[sim_x >> 1][sim_y >> 1] > 0x40) {
-            res_plop(0, grade);                                 /* dense: small apartment */
-            adjust_rog(8);
-        }
-    } else if (pop < 0x28) {                                     /* developed: grow a level */
-        res_plop((pop >> 3) - 1, grade);
-        adjust_rog(8);
-    }
-}
-
-/* Shrink a commercial zone: to the empty COMBASE tile at level 1, else down a building. */
-void do_com_out(value, grade)
-int value;
-short grade;
-{
-    if (value < 2) {
-        if (value == 1) {
-            drop_service_effect(COMBASE);
-            adjust_rog(-8);
-        }
-    } else {
-        com_plop(value - 2, grade);
-        adjust_rog(-8);
-    }
-}
-
-/* Shrink an industrial zone (mirrors do_com_out). */
-void do_ind_out(value, grade)
-int value;
-short grade;
-{
-    if (value < 2) {
-        if (value == 1) {
-            drop_service_effect(INDBASE);
-            adjust_rog(-8);
-        }
-    } else {
-        ind_plop(value - 2, grade);
-        adjust_rog(-8);
-    }
-}
-
-/* Decline a residential zone: big buildings drop to a smaller one; at the tipping point
-   (0x10) collapse to an empty zone ringed with houses; otherwise remove one house tile. */
-void build_zone(value, grade)
-int value;
-int grade;
-{
-    static short zone_fill_tile_order[9] = {
-    0, 3, 6, 1, 4, 7, 2, 5, 8
-};
-
-    int dx, dy, i;
-
-    if (value == 0)
-        return;
-
-    if (value >= 0x11) {                                        /* large building -> smaller one */
-        res_plop((value - 0x18) >> 3, grade);
-        adjust_rog(-8);
-        return;
-    }
-
-    if (value == 0x10) {                                       /* collapse to empty zone + houses */
-        adjust_rog(-8);
-        map_col_ptrs[sim_x][sim_y] =
-            (ZONE_FLAGS | TILE_ZONE | FREEZ) | get_power_bit(sim_x, sim_y);
-        for (dx = sim_x - 1; dx <= sim_x + 1; dx++)
-            for (dy = sim_y - 1; dy <= sim_y + 1; dy++)
-                if ((map_col_ptrs[dx][dy] & TILE_TYPEMASK) != FREEZ)
-                    map_col_ptrs[dx][dy] =
-                        ((ZONE_FLAGS | HOUSE) + grade + sim_rand(2)) | get_power_bit(dx, dy);
-    }
-
-    if (value < 0x10) {                                        /* remove a single house tile */
-        adjust_rog(-1);
-        i = 0;
-        for (dx = sim_x - 1; dx <= sim_x + 1; dx++)
-            for (dy = sim_y - 1; dy <= sim_y + 1; dy++, i++) {
-                uint type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
-                if (type >= HOUSE && type < RES_BUILD_BASE) {  /* a house tile */
-                    map_col_ptrs[dx][dy] =
-                        ((ZONE_FLAGS | RESBASE) + zone_fill_tile_order[i]) | get_power_bit(dx, dy);
-                    return;
-                }
-            }
-    }
-}
-
-/* Animate the industrial smokestacks (Micropolis SetSmoke - the binary misnames this
-   draw_road_traffic).  Each of the 8 industrial building variants may drive up to two
-   smoke cells: when powered they show the animated SMOKEBASE frames, and when the power
-   is cut they revert to their static tile.  (The smoke_* tables are the ex-"traffic_*"
-   tables, likewise renamed.) */
 void draw_ind_smoke(powered)
 int powered;
 {
@@ -218,9 +88,168 @@ int powered;
     }
 }
 
+void grow_residential(pop, grade)
+int pop;
+short grade;
+{
+    if (pollution_ptrs[sim_x >> 1][sim_y >> 1] >= 0x81)          /* too polluted */
+        return;
+
+    if (cur_tile == FREEZ) {                                     /* empty zone */
+        if (pop < 8) {
+            eval_lot(grade);                                    /* try a single house */
+            adjust_rog(1);
+        } else if (pop_density_ptrs[sim_x >> 1][sim_y >> 1] > 0x40) {
+            res_plop(0, grade);                                 /* dense: small apartment */
+            adjust_rog(8);
+        }
+    } else if (pop < 0x28) {                                     /* developed: grow a level */
+        res_plop((pop >> 3) - 1, grade);
+        adjust_rog(8);
+    }
+}
+
+/* Grow a residential zone: on an empty zone place a lone house or a small building once
+   the neighbourhood is dense enough; on a developed one bump it a level.  Too much
+   pollution blocks all growth. */
+/* Grow a commercial zone one level, capped by local land value (raw map value / 32). */
+void plop_com_zone(value, grade)
+short value;
+short grade;
+{
+    if (value <= (land_value_ptrs[sim_x >> 1][sim_y >> 1] >> 5) && value < 5) {
+        com_plop(value, grade);
+        adjust_rog(8);
+    }
+}
+
+/* Grow an industrial zone one level (max 4). */
+void plop_ind_zone(value, grade)
+short value;
+short grade;
+{
+    if (value < 4) {
+        ind_plop(value, grade);
+        adjust_rog(8);
+    }
+}
+
+void build_zone(value, grade)
+int value;
+int grade;
+{
+    static short zone_fill_tile_order[9] = {
+    0, 3, 6, 1, 4, 7, 2, 5, 8
+};
+
+    int dx, dy, i;
+
+    if (value == 0)
+        return;
+
+    if (value >= 0x11) {                                        /* large building -> smaller one */
+        res_plop((value - 0x18) >> 3, grade);
+        adjust_rog(-8);
+        return;
+    }
+
+    if (value == 0x10) {                                       /* collapse to empty zone + houses */
+        adjust_rog(-8);
+        map_col_ptrs[sim_x][sim_y] =
+            (ZONE_FLAGS | TILE_ZONE | FREEZ) | get_power_bit(sim_x, sim_y);
+        for (dx = sim_x - 1; dx <= sim_x + 1; dx++)
+            for (dy = sim_y - 1; dy <= sim_y + 1; dy++)
+                if ((map_col_ptrs[dx][dy] & TILE_TYPEMASK) != FREEZ)
+                    map_col_ptrs[dx][dy] =
+                        ((ZONE_FLAGS | HOUSE) + grade + sim_rand(2)) | get_power_bit(dx, dy);
+    }
+
+    if (value < 0x10) {                                        /* remove a single house tile */
+        adjust_rog(-1);
+        i = 0;
+        for (dx = sim_x - 1; dx <= sim_x + 1; dx++)
+            for (dy = sim_y - 1; dy <= sim_y + 1; dy++, i++) {
+                uint type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
+                if (type >= HOUSE && type < RES_BUILD_BASE) {  /* a house tile */
+                    map_col_ptrs[dx][dy] =
+                        ((ZONE_FLAGS | RESBASE) + zone_fill_tile_order[i]) | get_power_bit(dx, dy);
+                    return;
+                }
+            }
+    }
+}
+
+/* Decline a residential zone: big buildings drop to a smaller one; at the tipping point
+   (0x10) collapse to an empty zone ringed with houses; otherwise remove one house tile. */
+/* Shrink a commercial zone: to the empty COMBASE tile at level 1, else down a building. */
+void do_com_out(value, grade)
+int value;
+short grade;
+{
+    if (value < 2) {
+        if (value == 1) {
+            drop_service_effect(COMBASE);
+            adjust_rog(-8);
+        }
+    } else {
+        com_plop(value - 2, grade);
+        adjust_rog(-8);
+    }
+}
+
+/* Animate the industrial smokestacks (Micropolis SetSmoke - the binary misnames this
+   draw_road_traffic).  Each of the 8 industrial building variants may drive up to two
+   smoke cells: when powered they show the animated SMOKEBASE frames, and when the power
+   is cut they revert to their static tile.  (The smoke_* tables are the ex-"traffic_*"
+   tables, likewise renamed.) */
+/* Shrink an industrial zone (mirrors do_com_out). */
+void do_ind_out(value, grade)
+int value;
+short grade;
+{
+    if (value < 2) {
+        if (value == 1) {
+            drop_service_effect(INDBASE);
+            adjust_rog(-8);
+        }
+    } else {
+        ind_plop(value - 2, grade);
+        adjust_rog(-8);
+    }
+}
+
 /* Score a candidate lot tile (x,y): buildable (bare dirt or an empty residential slot)
    scores 1 plus one for each of its 4 neighbours that offers road/rail access; an
    already-built or blocked tile scores -1. */
+void eval_lot(value)
+int value;
+{
+    static short lot_scan_dx[8] = {
+    -1, 0, 1, -1, 1, -1, 0, 1
+};
+    static short lot_scan_dy[8] = {
+    -1, -1, -1, 0, 0, 1, 1, 1
+};
+
+    int best_score = 0, best_pos = 0, i;
+
+    for (i = 1; i < 9; i++) {
+        short s = lot_tile_eval(lot_scan_dx[i - 1] + sim_x, lot_scan_dy[i - 1] + sim_y);
+        if (s != 0) {
+            if (best_score < s) { best_score = s; best_pos = i; }
+            if (s == best_score && sim_rand(7) == 0) best_pos = i;   /* random tiebreak */
+        }
+    }
+    if (best_pos != 0) {
+        int px = lot_scan_dx[best_pos - 1] + sim_x;
+        int py = lot_scan_dy[best_pos - 1] + sim_y;
+        map_col_ptrs[px][py] =
+            ((ZONE_FLAGS | HOUSE) + value * 3 + sim_rand(2)) | get_power_bit(px, py);
+    }
+}
+
+/* Try to grow an empty residential zone by one house: pick the best-scoring of the 8
+   surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
 short lot_tile_eval(x, y)
 int x;
 int y;
@@ -247,33 +276,4 @@ int y;
             score++;
     }
     return score;
-}
-
-/* Try to grow an empty residential zone by one house: pick the best-scoring of the 8
-   surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
-void eval_lot(value)
-int value;
-{
-    static short lot_scan_dx[8] = {
-    -1, 0, 1, -1, 1, -1, 0, 1
-};
-    static short lot_scan_dy[8] = {
-    -1, -1, -1, 0, 0, 1, 1, 1
-};
-
-    int best_score = 0, best_pos = 0, i;
-
-    for (i = 1; i < 9; i++) {
-        short s = lot_tile_eval(lot_scan_dx[i - 1] + sim_x, lot_scan_dy[i - 1] + sim_y);
-        if (s != 0) {
-            if (best_score < s) { best_score = s; best_pos = i; }
-            if (s == best_score && sim_rand(7) == 0) best_pos = i;   /* random tiebreak */
-        }
-    }
-    if (best_pos != 0) {
-        int px = lot_scan_dx[best_pos - 1] + sim_x;
-        int py = lot_scan_dy[best_pos - 1] + sim_y;
-        map_col_ptrs[px][py] =
-            ((ZONE_FLAGS | HOUSE) + value * 3 + sim_rand(2)) | get_power_bit(px, py);
-    }
 }

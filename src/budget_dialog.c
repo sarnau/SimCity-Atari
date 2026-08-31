@@ -15,7 +15,7 @@ void row_update_budget(row, redraw)
 int row;
 BOOL redraw;
 {
-    BUDGET_ROW *r = row_ptrs_budget[row];
+    register BUDGET_ROW *r = row_ptrs_budget[row];
 
     if (row != 3) {                                  /* row 3 = tax rate: no dollar field */
         format_dollars(get_spec_obj(g_budget_tree, r->spend_obj), r->alloc, 10, 1);
@@ -43,8 +43,31 @@ BOOL redraw;
    and re-balancing on each step, until the pointer leaves the arrow or the button is
    released.  `arrow` encodes both which row and the direction: row = (arrow-1)/2, and an odd
    `arrow` means up (+1).  A funding step that would overspend the treasury is undone. */
+void setup_budget_dialog(mode, arg)
+short mode;
+void *arg;
+{
+    int row;
+
+    g_budget_tree = get_tree(TREE_BUDGET);
+    int_rjust_format(get_spec_obj(g_budget_tree, 0x07), sim_clock / 48 + 1900, 5);   /* current year */
+    format_dollars(get_spec_obj(g_budget_tree, 0x32), g_total_funds,      10, 1);     /* cash on hand   */
+    format_dollars(get_spec_obj(g_budget_tree, 0x0c), g_tax_fund,         10, 1);     /* taxes collected*/
+    format_dollars(get_spec_obj(g_budget_tree, 0x28), row_road_budget.cost,   10, 1);     /* road cost      */
+    format_dollars(get_spec_obj(g_budget_tree, 0x29), row_police_budget.cost, 10, 1);     /* police cost    */
+    format_dollars(get_spec_obj(g_budget_tree, 0x2a), row_fire_budget.cost,   10, 1);     /* fire cost      */
+    draw_budget_balance(0);
+    for (row = 0; row < 4; row++)
+        row_update_budget(row, 0);
+
+    run_window_dialog(g_budget_tree, 0x3c, arg, 7);         /* 60s auto-close timeout */
+    (void)mode;
+}
+
+/* Populate every field of the budget dialog from the current finances and open it.
+   (mode/arg are passed straight through to the dialog runner.) */
 void event2_wait(tree, obj, arrow)
-OBJECT *tree;
+register OBJECT *tree;
 short obj;
 short arrow;
 {
@@ -99,27 +122,4 @@ short arrow;
         task_yield(row == 3 ? 1 : 0);            /* tax row runs a touch slower */
     }
     check_deselected_obj(tree, obj);             /* pop the arrow back up */
-}
-
-/* Populate every field of the budget dialog from the current finances and open it.
-   (mode/arg are passed straight through to the dialog runner.) */
-void setup_budget_dialog(mode, arg)
-short mode;
-void *arg;
-{
-    int row;
-
-    g_budget_tree = get_tree(TREE_BUDGET);
-    int_rjust_format(get_spec_obj(g_budget_tree, 0x07), sim_clock / 48 + 1900, 5);   /* current year */
-    format_dollars(get_spec_obj(g_budget_tree, 0x32), g_total_funds,      10, 1);     /* cash on hand   */
-    format_dollars(get_spec_obj(g_budget_tree, 0x0c), g_tax_fund,         10, 1);     /* taxes collected*/
-    format_dollars(get_spec_obj(g_budget_tree, 0x28), row_road_budget.cost,   10, 1);     /* road cost      */
-    format_dollars(get_spec_obj(g_budget_tree, 0x29), row_police_budget.cost, 10, 1);     /* police cost    */
-    format_dollars(get_spec_obj(g_budget_tree, 0x2a), row_fire_budget.cost,   10, 1);     /* fire cost      */
-    draw_budget_balance(0);
-    for (row = 0; row < 4; row++)
-        row_update_budget(row, 0);
-
-    run_window_dialog(g_budget_tree, 0x3c, arg, 7);         /* 60s auto-close timeout */
-    (void)mode;
 }

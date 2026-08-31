@@ -18,11 +18,55 @@
 /* Spawn a green thread: carve its stack, plant the entry point so it starts there on its
    first resume, and either block it on a wait-queue, leave it suspended, or schedule it
    after start_delay VBL ticks.  Returns the new task id. */
+/* Request a city load and block until the sim task has acknowledged it. */
+short request_loadcity_sim()
+{
+    sim_reinit_request |= SIM_LOADCITY;
+    while (sim_reinit_request & SIM_LOADCITY)
+        task_yield(0);
+    return 0;
+}
+
+short sim_request_pause()
+{
+    SIM_SPEED saved = g_sim_speed;
+
+    g_sim_speed = SIM_SPEED_PAUSE;
+    sim_reinit_request |= SIM_PAUSE;
+    while (sim_reinit_request & SIM_PAUSE)
+        task_yield(0);
+    g_sim_speed = saved;
+    return 0;
+}
+
+/* Park the current task (sleep for `delay` VBLs, or suspend if delay == -1) and hand the
+   CPU back to the scheduler task (slot 0).  Returns the task that was parked. */
+/* Put `task` on the first free timer slot with a VBL countdown. */
+void sched_timer_task(task, ticks)
+register TASK *task;
+register long ticks;
+{
+    register TASK_TIMER *t;
+
+    for (t = task_timer_table; t->task != NULL; t++)
+        ;
+    t->countdown = ticks;
+    t->task = task;
+    task->state = TASK_SLEEPING;
+    task->wait_obj = (void *)t;
+}
+
+/* Sleep the caller for `ticks` VBL ticks (yield the CPU).
+   task_yield performs the coroutine stack-pointer swap - park self via task_park(), stash the
+   live SP in self->saved_sp, then load the scheduler's saved_sp and rts back to it.  The SP swap
+   has no portable C spelling, so the real routine is hand-asm in src/asm/sched.s (byte-exact).
+   void task_yield(long ticks); */
+
 short task_create(stack_size, queue_mode, start_delay, entry)
 short stack_size;
 TASK_QUEUE_MODE queue_mode;
 short start_delay;
-void *entry;
+register void *entry;
 {
     TASK *task = task_next_ptr;
     short id;
@@ -50,25 +94,31 @@ void *entry;
     return id;
 }
 
-/* Put `task` on the first free timer slot with a VBL countdown. */
-void sched_timer_task(task, ticks)
-TASK *task;
-long ticks;
-{
-    TASK_TIMER *t;
+/* Resume the task in slot `slot` (called from the scheduler); returns its retval.
+   task_resume is the other half of the coroutine swap - activate the slot's task via
+   task_activate(), stash the scheduler's live SP in task_tcb_array[0].saved_sp, then load
+   task->saved_sp and rts INTO the task (its entry, on the first resume).  Hand-asm, see
+   src/asm/sched.s (byte-exact).   short task_resume(short slot); */
 
-    for (t = task_timer_table; t->task != NULL; t++)
-        ;
-    t->countdown = ticks;
-    t->task = task;
-    task->state = TASK_SLEEPING;
-    task->wait_obj = (void *)t;
+/* Pause the simulation and block until the pause request is acknowledged, then restore the
+   previous speed.  Used to freeze the sim while a modal dialog is up. */
+/* Index of the task that is currently RUNNING. */
+short task_current_task_index()
+{
+    TASK *task = task_tcb_array;
+    short i = 0;
+
+    while (task->state != TASK_RUNNING) {
+        task++;
+        i++;
+    }
+    return i;
 }
 
-/* Park the current task (sleep for `delay` VBLs, or suspend if delay == -1) and hand the
-   CPU back to the scheduler task (slot 0).  Returns the task that was parked. */
+/* Approximate the current stack pointer as the address of a local frame buffer - used to
+   snapshot a task's SP for the cooperative context switch. */
 TASK *task_park(delay)
-long delay;
+register long delay;
 {
     TASK *self = g_current_task;
 
@@ -89,17 +139,15 @@ long delay;
     return self;
 }
 
-/* Sleep the caller for `ticks` VBL ticks (yield the CPU).
-   task_yield performs the coroutine stack-pointer swap - park self via task_park(), stash the
-   live SP in self->saved_sp, then load the scheduler's saved_sp and rts back to it.  The SP swap
-   has no portable C spelling, so the real routine is hand-asm in src/asm/sched.s (byte-exact).
-   void task_yield(long ticks); */
-
+/* Install or remove the game's VBL handler, saving/restoring the screen state around it.
+   do_save_state != 0: snapshot the palette + key-repeat rate, slow the repeat, disable the
+   key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
+   of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
 /* Make the task in timer slot `slot` current and free the slot; the scheduler sleeps. */
 TASK *task_activate(slot)
 short slot;
 {
-    TASK *task = task_timer_table[slot].task;
+    register TASK *task = task_timer_table[slot].task;
 
     g_current_task = task;
     task_timer_table[slot].task = NULL;
@@ -108,38 +156,20 @@ short slot;
     return task;
 }
 
-/* Resume the task in slot `slot` (called from the scheduler); returns its retval.
-   task_resume is the other half of the coroutine swap - activate the slot's task via
-   task_activate(), stash the scheduler's live SP in task_tcb_array[0].saved_sp, then load
-   task->saved_sp and rts INTO the task (its entry, on the first resume).  Hand-asm, see
-   src/asm/sched.s (byte-exact).   short task_resume(short slot); */
+/* ------------------------------------------------------------- scheduler management (C) */
 
-/* Pause the simulation and block until the pause request is acknowledged, then restore the
-   previous speed.  Used to freeze the sim while a modal dialog is up. */
-short sim_request_pause()
+void task_vbl_tick()
 {
-    SIM_SPEED saved = g_sim_speed;
+    int slot;
 
-    g_sim_speed = SIM_SPEED_PAUSE;
-    sim_reinit_request |= SIM_PAUSE;
-    while (sim_reinit_request & SIM_PAUSE)
-        task_yield(0);
-    g_sim_speed = saved;
-    return 0;
+    for (slot = 0; slot < 5; slot++)
+        task_timer_table[slot].countdown--;
+    g_vbl_ticks++;
+    sound_vbl();
 }
 
-/* Approximate the current stack pointer as the address of a local frame buffer - used to
-   snapshot a task's SP for the cooperative context switch. */
-void *task_get_stack_ptr()
-{
-    char frame[128];
-    return frame;
-}
-
-/* Install or remove the game's VBL handler, saving/restoring the screen state around it.
-   do_save_state != 0: snapshot the palette + key-repeat rate, slow the repeat, disable the
-   key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
-   of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
+/* VBL tick handler (installed as the VBL callback): age the five task timers, bump the global
+   tick counter, and pump the sound driver one frame. */
 void *vbl_install_task(old_handler, new_handler, do_save_state)
 void *old_handler;
 void *new_handler;
@@ -196,33 +226,6 @@ short do_save_state;
     return ret;
 }
 
-/* ------------------------------------------------------------- scheduler management (C) */
-
-/* Index of the task that is currently RUNNING. */
-short task_current_task_index()
-{
-    TASK *task = task_tcb_array;
-    short i = 0;
-
-    while (task->state != TASK_RUNNING) {
-        task++;
-        i++;
-    }
-    return i;
-}
-
-/* VBL tick handler (installed as the VBL callback): age the five task timers, bump the global
-   tick counter, and pump the sound driver one frame. */
-void task_vbl_tick()
-{
-    int slot;
-
-    for (slot = 0; slot < 5; slot++)
-        task_timer_table[slot].countdown--;
-    g_vbl_ticks++;
-    sound_vbl();
-}
-
 /* The scheduler loop: until asked to quit, resume any task whose timer has expired.  On exit,
    remove the VBL handler and restore the saved screen state. */
 void task_scheduler()
@@ -270,11 +273,8 @@ short reque_newci_sim()
     return 0;
 }
 
-/* Request a city load and block until the sim task has acknowledged it. */
-short request_loadcity_sim()
+void *task_get_stack_ptr()
 {
-    sim_reinit_request |= SIM_LOADCITY;
-    while (sim_reinit_request & SIM_LOADCITY)
-        task_yield(0);
-    return 0;
+    char frame[128];
+    return frame;
 }

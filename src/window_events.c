@@ -8,58 +8,6 @@
  */
 #include "../include/simcity.h"
 
-/* Dispatch one AES window/menu message; returns YES if we handled it. */
-BOOL win_message_handle(msg)
-AES_MSG *msg;
-{
-    WINDOW_ID win;
-
-    switch (msg->msg_type) {
-    case MN_SELECTED:                                       /* menu pick: title + item */
-        menu_select_handle(msg->handle, msg->rect.g_x);
-        break;
-    case WM_REDRAW:
-        redraw_window(msg->handle, &msg->rect);
-        break;
-    case WM_TOPPED:
-        wind_set(msg->handle, WF_TOP, 0, 0, 0, 0);
-        break;
-    case WM_CLOSED:
-        win = win_find_by_handle(msg->handle);
-        close_window(win, &g_dialog_grow_rect);
-        break;
-    case WM_MOVED:
-        win = win_find_by_handle(msg->handle);
-        calc_window_work_area(win, &msg->rect);             /* re-align, then reposition */
-        win_set(win, WF_CURRXYWH, &msg->rect);
-        break;
-    default:
-        return NO;
-    }
-    return YES;
-}
-
-/* Refresh after mouse interaction over the map.  A right-button drag (unless the tool is
-   the bulldozer) drags the map-view box; otherwise it's a normal tool interaction. */
-void refresh_window(rect)
-GRECT *rect;
-{
-    TOOL_TYPE tool = g_tool;
-
-    if ((g_ev_mbutton & 2) == 0 || g_tool == TOOL_BULLDOZER) {
-        wind_update(BEG_MCTRL);
-        dialog_interact(1);
-        wind_update(END_MCTRL);
-    } else {
-        ask_power_plant_type(TOOL_BULLDOZER, NO);           /* temporarily switch tool */
-        wind_update(BEG_MCTRL);
-        box_map_view_draw(rect);
-        dialog_interact(2);
-        wind_update(END_MCTRL);
-        ask_power_plant_type(tool, NO);                     /* restore it */
-    }
-}
-
 /* Toggle the map (edit) window between its current size and full-screen. */
 void zoom_window()
 {
@@ -88,13 +36,27 @@ void zoom_window()
     show_mouse();
 }
 
-/* Rebuild the main window's title ("<city> <Month> <year>  $<funds>") when the month,
-   year or treasury changes, then refresh tool affordability. */
+/* Refresh after mouse interaction over the map.  A right-button drag (unless the tool is
+   the bulldozer) drags the map-view box; otherwise it's a normal tool interaction. */
+void refresh_window(rect)
+GRECT *rect;
+{
+    TOOL_TYPE tool = g_tool;
 
-/* The background window-refresh task: an endless throttle-driven loop that ticks the status
-   ticker, animates + redraws the editor map, refreshes the minimap and graph windows when
-   their census/overlays change, blinks the map/cursor boxes, and services pending budget.
-   Update intervals run a touch faster on 60Hz NTSC than on 50Hz PAL. */
+    if ((g_ev_mbutton & 2) == 0 || g_tool == TOOL_BULLDOZER) {
+        wind_update(BEG_MCTRL);
+        dialog_interact(1);
+        wind_update(END_MCTRL);
+    } else {
+        ask_power_plant_type(TOOL_BULLDOZER, NO);           /* temporarily switch tool */
+        wind_update(BEG_MCTRL);
+        box_map_view_draw(rect);
+        dialog_interact(2);
+        wind_update(END_MCTRL);
+        ask_power_plant_type(tool, NO);                     /* restore it */
+    }
+}
+
 void window2_task_refresh()
 {
 
@@ -160,4 +122,42 @@ void window2_task_refresh()
         }
         wind_update(END_UPDATE);
     }
+}
+
+/* Rebuild the main window's title ("<city> <Month> <year>  $<funds>") when the month,
+   year or treasury changes, then refresh tool affordability. */
+
+/* The background window-refresh task: an endless throttle-driven loop that ticks the status
+   ticker, animates + redraws the editor map, refreshes the minimap and graph windows when
+   their census/overlays change, blinks the map/cursor boxes, and services pending budget.
+   Update intervals run a touch faster on 60Hz NTSC than on 50Hz PAL. */
+/* Dispatch one AES window/menu message; returns YES if we handled it. */
+BOOL win_message_handle(msg)
+AES_MSG *msg;
+{
+    WINDOW_ID win;
+
+    switch (msg->msg_type) {
+    case MN_SELECTED:                                       /* menu pick: title + item */
+        menu_select_handle(msg->handle, msg->rect.g_x);
+        break;
+    case WM_REDRAW:
+        redraw_window(msg->handle, &msg->rect);
+        break;
+    case WM_TOPPED:
+        wind_set(msg->handle, WF_TOP, 0, 0, 0, 0);
+        break;
+    case WM_CLOSED:
+        win = win_find_by_handle(msg->handle);
+        close_window(win, &g_dialog_grow_rect);
+        break;
+    case WM_MOVED:
+        win = win_find_by_handle(msg->handle);
+        calc_window_work_area(win, &msg->rect);             /* re-align, then reposition */
+        win_set(win, WF_CURRXYWH, &msg->rect);
+        break;
+    default:
+        return NO;
+    }
+    return YES;
 }

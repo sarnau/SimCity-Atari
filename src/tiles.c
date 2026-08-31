@@ -14,21 +14,11 @@
    off-map (negative) sprite coord like 0xfffe becomes 0x0fff > 0x77 and returns UNKNOWN.  With a
    signed int the >>4 is an arithmetic shift and the < 0x78 test is signed, so a negative coord
    slips through and indexes map_col_ptrs[negative] -> wild pointer -> bus error. */
-TILE_TYPE get_tile_at_pixel(x, y)
-unsigned int x;
-unsigned int y;
+BOOL in_map_bounds(x, y)
+short x;
+short y;
 {
-    if ((x >> 4) < 0x78 && (y >> 4) < 100)          /* 0x78 = 120 tiles wide */
-        return map_col_ptrs[x >> 4][y >> 4] & TILE_TYPEMASK;
-    return UNKNOWN;
-}
-
-/* True for rail tiles: the HRAIL..VRAILROAD group plus the two rail/power crossings. */
-BOOL is_rail_tile(tile)
-TILE_TYPE tile;
-{
-    if (tile >= HRAIL && tile <= VRAILROAD) return YES;
-    return (tile == RAILHPOWERV || tile == RAILVPOWERH) ? YES : NO;
+    return ((uint)x < 120 && (uint)y < 100) ? YES : NO;
 }
 
 /* Tiles the auto-bulldozer is allowed to build over. */
@@ -41,14 +31,24 @@ TILE_TYPE tile;
     return NO;
 }
 
-/* Set or clear the TILE_POWERED bit on the current tile from check_power();
-   returns the power state verbatim (the truthy power bit, not 0/1 - see check_power). */
 short updat6_power()
 {
     uint powered = check_power();
     map_col_ptrs[sim_x][sim_y] = powered ? (g_cur_tile_raw | TILE_POWERED)
                                           : (g_cur_tile_raw & ~TILE_POWERED);
     return powered;
+}
+
+/* Set or clear the TILE_POWERED bit on the current tile from check_power();
+   returns the power state verbatim (the truthy power bit, not 0/1 - see check_power). */
+int get_t2_population(tile)
+TILE_TYPE tile;
+{
+    if (tile == FREEZ)      return res_zone_pop();
+    if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
+    if (tile < INDBASE)     return pop_level_com(tile) << 3; /* commercial  */
+    if (tile < PORTBASE)    return ind_p2_level(tile) << 3; /* industrial  */
+    return 0;
 }
 
 /* Zone-class predicates: is a tile in the residential / commercial / industrial range. */
@@ -61,22 +61,22 @@ TILE_TYPE tile;  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
 
 /* Population contributed by a zone tile: empty residential counts nearby houses;
    developed residential uses tile density; commercial/industrial use their level x8. */
-int get_t2_population(tile)
+/* True for rail tiles: the HRAIL..VRAILROAD group plus the two rail/power crossings. */
+BOOL is_rail_tile(tile)
 TILE_TYPE tile;
 {
-    if (tile == FREEZ)      return res_zone_pop();
-    if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
-    if (tile < INDBASE)     return pop_level_com(tile) << 3; /* commercial  */
-    if (tile < PORTBASE)    return ind_p2_level(tile) << 3; /* industrial  */
-    return 0;
+    if (tile >= HRAIL && tile <= VRAILROAD) return YES;
+    return (tile == RAILHPOWERV || tile == RAILVPOWERH) ? YES : NO;
 }
 
 /* True if tile (x,y) lies on the 120x100 map.  The unsigned comparisons also reject
    negative coordinates (they wrap to large values).  Leaf function - no LINK frame; it
    reads its arguments straight off the stack. */
-BOOL in_map_bounds(x, y)
-short x;
-short y;
+TILE_TYPE get_tile_at_pixel(x, y)
+unsigned int x;
+unsigned int y;
 {
-    return ((uint)x < 120 && (uint)y < 100) ? YES : NO;
+    if ((x >> 4) < 0x78 && (y >> 4) < 100)          /* 0x78 = 120 tiles wide */
+        return map_col_ptrs[x >> 4][y >> 4] & TILE_TYPEMASK;
+    return UNKNOWN;
 }

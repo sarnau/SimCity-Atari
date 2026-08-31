@@ -11,9 +11,9 @@
 /* Run an RSC dialog `tree`, growing from `rect`.  flags: 1 = open (centre + grow + draw),
    2 = interact (form_do), 4 = close (shrink).  Returns the exited object. */
 short run_centered_dialog(tree, start_obj, rect, flags)
+GRECT *rect;
 OBJECT *tree;
 short start_obj;
-GRECT *rect;
 ushort flags;
 {
     static short g_dialog_x;
@@ -77,8 +77,8 @@ short start_obj;
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
 BOOL form_object_handle(tree, obj)
-OBJECT *tree;
 int *obj;
+OBJECT *tree;
 {
     ushort flags = tree[*obj].ob_flags;
 
@@ -138,13 +138,13 @@ short *out_obj;
    event2_wait.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
    power-plant/notice/copy-protection dialogs. */
 short run_window_dialog(tree, timeout_sec, arg3, phase)
-OBJECT *tree;
+register OBJECT *tree;
 short timeout_sec;
 void *arg3;
 ushort phase;
 {
-    WINDOW *w = &g_window_table[WIN_BUDGET];
-    long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
+    register WINDOW *w = &g_window_table[WIN_BUDGET];
+    register long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
     short obj = 0;
 
     if (phase & 1) {                                     /* open */

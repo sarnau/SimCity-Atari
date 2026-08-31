@@ -11,9 +11,28 @@
 
 /* Format `amount` into `buf` with thousands commas (and, when abbreviate is set, an "M"
    suffix for millions); negatives get a leading '-'. */
+/* Format `value` as "$<amount>" with commas (and a leading '-' for negatives). */
+void format_dollars(dest, value, width, flags)
+char *dest;
+long value;
+short width;
+short flags;
+{
+    register char *p = dest;
+
+    if (value < 0) {
+        value = -value;
+        *dest = '-';
+        p = dest + 1;
+        width--;
+    }
+    *p = '$';
+    money_commas_format(p + 1, value, width - 1, flags);
+}
+
 void money_commas_format(buf, amount, width, abbreviate)
 char *buf;
-long amount;
+register long amount;
 int width;
 int abbreviate;
 {
@@ -48,30 +67,11 @@ int abbreviate;
         ;
 }
 
-/* Format `value` as "$<amount>" with commas (and a leading '-' for negatives). */
-void format_dollars(dest, value, width, flags)
-char *dest;
-long value;
-short width;
-short flags;
-{
-    char *p = dest;
-
-    if (value < 0) {
-        value = -value;
-        *dest = '-';
-        p = dest + 1;
-        width--;
-    }
-    *p = '$';
-    money_commas_format(p + 1, value, width - 1, flags);
-}
-
 /* Format `value` as a plain base-10 number in a `width` field (leading '-' for
    negatives), compacted left.  Returns 0 (the exhausted value). */
 char *int_rjust_format(dest, value, width)
 char *dest;
-long value;
+register long value;
 short width;
 {
     char *start = dest, *p;

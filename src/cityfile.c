@@ -35,136 +35,223 @@
 #define LZSS_RING  ((byte *)g_minimap_bitmap)   /* 4 KB ring buffer @0x87138 (minimap scratch) */
 
 
-void decompress_init_lzss(src, nbytes)
-void *src;
-short nbytes;
+/* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
+SCENARIO_ID select_scenario()
 {
-    short i;
+    static IMAGE_DRAW_PARAM scenario_select_param = { { (void*)selec_pixel_sce, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
 
-    for (i = 0; i < 0xfee; i++)                  /* fill N - F = 4096 - 18 = 4078 bytes with ' ' */
-        LZSS_RING[i] = 0x20;
-    g_ring_pos_lzss  = 0xfee;
-    g_flags_lzss     = 0;
-    g_state_lzss     = 0;
-    g_lzss_src       = (byte *)src;
-    g_avail_lzss     = nbytes;
+    static IMAGE_USERBLK scenario_select_userblk = { (void*)ud_draw_image, &scenario_select_param };
+
+    static OBJECT dlg_scenario_select[9] = {
+    { -1, 1, 8, 24, 0, 0, (void*)&scenario_select_userblk, 0, 0, 320, 200 },
+    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 3, 36, 74, 77 },
+    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 83, 36, 74, 77 },
+    { 4, -1, -1, 25, 5, 0, (void*)0x1100, 163, 36, 74, 77 },
+    { 5, -1, -1, 25, 5, 0, (void*)0x1100, 243, 36, 74, 77 },
+    { 6, -1, -1, 25, 5, 0, (void*)0x1100, 3, 120, 74, 77 },
+    { 7, -1, -1, 25, 5, 0, (void*)0x1100, 83, 120, 74, 77 },
+    { 8, -1, -1, 25, 5, 0, (void*)0x1100, 163, 120, 74, 77 },
+    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 243, 120, 74, 77 }
+};
+    static short scenario_select_palette[16] = {
+    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x520, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
+};
+
+    SCENARIO_ID sel;
+
+    Setpallete(scenario_select_palette);
+    menu_bar(g_menu_tree, 0);
+    form_dial(FMD_START, 160, 100, 0, 0, 0, 0, 320, 200);
+    form_dial(FMD_GROW,  160, 100, 0, 0, 0, 0, 320, 200);
+    objc_draw(dlg_scenario_select, 0, 8, 0, 0, 320, 200);
+    sel = form_do(dlg_scenario_select, 0) & 0x7fff;
+    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
+    menu_bar(g_menu_tree, 1);
+    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
+    obj_deselect(dlg_scenario_select, sel);
+    Setpallete(game_palette);
+    all_windows_redraw();
+    return sel;
 }
 
-long lzss_decompress(dst, nbytes)
-byte *dst;
-int nbytes;
+/* Pick a scenario, load its bundled city file, and play its intro notice. */
+SCENARIO_ID load_scenario()
 {
-    static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
-    static short g_lzss_match_char;
-    static short g_lzss_match_len;
+    static char * scenario_file_table[8] = { "dullsvil.psn", "sanfran.psn", "hamburg.psn", "bern.psn", "tokyo.psn", "detroit.psn", "boston.psn", "rio.psn" };
 
-    long  count = 0;
-    uint  flags = (unsigned short)g_flags_lzss;  /* bit-buffer; the 0xFF00 high byte is the counter */
-    short r     = g_ring_pos_lzss;               /* ring write position */
-    short pos   = g_lzss_match_len;              /* match read position (see note above) */
-    short c     = g_lzss_match_char;             /* current byte */
-    short left  = lzss_match_left;               /* remaining match count */
-    byte *src   = g_lzss_src;
+    SCENARIO_ID scene = select_scenario();
 
-    switch (g_state_lzss) {                       /* resume where the previous call paused */
-    case 1: goto need_flag;
-    case 2: goto do_literal;
-    case 3: goto match_lo;
-    case 4: goto match_hi;
-    case 5: goto match_next;
-    }
+    if (load_city(scenario_file_table[scene - SCENARIO_DULLSVILLE], scene) == 0)
+        return SCENARIO_NONE;
 
-  next_bit:                                       /* consume one literal/back-reference flag bit */
-    flags = flags >> 1;
-    if ((flags & 0x100) == 0) {                   /* 8 bits used up: fetch a fresh flag byte */
-      need_flag:
-        if (--g_avail_lzss < 0) { g_state_lzss = 1; goto pause; }
-        flags = (*src++ & 0xff) | 0xff00;
-    }
-    if ((flags & 1) == 0) goto match_lo;          /* 1 = literal, 0 = back-reference */
-
-  do_literal:
-    if (--g_avail_lzss < 0) { g_state_lzss = 2; goto pause; }
-    c = *src++;
-    *dst++ = (byte)c;
-    LZSS_RING[r] = (byte)c;
-    r = (r + 1) & 0xfff;
-    count++;
-    if (--nbytes == 0) { g_state_lzss = 0; goto pause; }
-    goto next_bit;
-
-  match_lo:
-    if (--g_avail_lzss < 0) { g_state_lzss = 3; goto pause; }
-    pos = *src++ & 0xff;                          /* low 8 bits of the 12-bit position */
-  match_hi:
-    if (--g_avail_lzss < 0) { g_state_lzss = 4; goto pause; }
-    c = *src++ & 0xff;                            /* high nibble -> position, low nibble -> length */
-    pos = pos | ((c & 0xf0) << 4);
-    left = (c & 0x0f) + 2;                        /* copy left + 1 bytes total */
-  match_copy:                                     /* emit one byte from the ring back-reference */
-    c = LZSS_RING[pos];
-    pos = (pos + 1) & 0xfff;
-    *dst++ = (byte)c;
-    LZSS_RING[r] = (byte)c;
-    r = (r + 1) & 0xfff;
-    count++;
-    if (--nbytes == 0) { g_state_lzss = 5; goto pause; }
-  match_next:                                     /* the original's `dbf D5` point (state-5 resume) */
-    if (left-- != 0) goto match_copy;
-    goto next_bit;
-
-  pause:
-    g_flags_lzss      = (short)flags;
-    g_ring_pos_lzss   = r;
-    g_lzss_match_len  = pos;
-    g_lzss_match_char = c;
-    lzss_match_left   = left;
-    g_lzss_src        = src;
-    return count;
+    show_notice(-scene);                                 /* scenario intro (negative MSG) */
+    strcpy(g_filename_city + strlen(g_filename_city) - 3, "CTY");   /* save as .CTY, not the scenario */
+    g_aut2_budget = NO;
+    menu_check_item();
+    return scene;
 }
 
 /* Load a city (or, when scene != SCENARIO_NONE, a bundled scenario). Returns 1 on success. */
 /* Open `path` as a buffered, LZSS-decompressing input file (used for the bundled scenario
    files).  Returns 1 on success - the GEMDOS handle is kept in g_buffile_handle - else 0. */
-short buffile_open(path)
-char *path;
+BOOL file_selector(ext, path, title)
+register char *path;
+char *ext;
+char *title;
 {
-    g_buffile_handle = Fopen(path, 0);                   /* open for reading */
-    if (g_buffile_handle <= 0)
-        return 0;
-    decompress_init_lzss(g_graph_bitmap, 0);             /* stage compressed data in g_graph_bitmap */
-    return 1;
+    char  ffile[13];        /* selected name (8.3)                     */
+    char  fpath[64];        /* directory + "*.ext" wildcard            */
+    short fbutton;          /* selector exit button: 0 = cancel        */
+    short i, n;
+
+    ffile[0] = '\0';
+    fpath[0] = '\0';
+    if (path[0] != '\0') {                     /* seed the selector from the given path */
+        strupr(path);
+        split_path(path, fpath, ffile, ext);
+    }
+    if (fpath[0] == '\0')                       /* no directory yet: default for this ext */
+        build_fsel_path(fpath, ext);
+
+    fsel_exinput(fpath, ffile, &fbutton, title);
+    all_windows_redraw();                       /* the selector covered our windows */
+    if (fbutton == 0)
+        return NO;
+
+    strcpy(path, fpath);                        /* fpath looks like "A:\DIR\*.EXT" */
+    for (i = 0; path[i] != '\0' && path[i] != '*'; i++)
+        ;
+    path[i - 1] = '\0';                         /* drop "*.EXT" and its trailing '\' */
+    strcat(path, "\\");
+    strcat(path, ffile);                        /* append the chosen file name */
+
+    for (n = strlen(path); n != 0 && path[n - 1] != '.'; n--)   /* locate the extension dot */
+        ;
+    if (n == 0) {                               /* no '.' : add ".EXT" */
+        strcat(path, ".");
+        strcat(path, ext);
+    } else {
+        strcpy(path + n, ext);                  /* force the extension to <ext> */
+    }
+    return YES;
 }
 
 /* Read `len` decompressed bytes into `buf`, refilling the staging buffer (g_graph_bitmap, 5000
    bytes at a time via Fread) whenever the LZSS decompressor runs dry.  Returns the number of
    bytes produced (short of `len` only at end-of-file). */
-long read_buffile(buf, len)
-void *buf;
-long len;
+void split_path(path, dir, name, ext)
+register char *path;
+register char *dir;
+register char *name;
+char *ext;
 {
-    long done = 0;
+    short i, sep;
 
-    if (g_avail_lzss > 0)                                /* decompress what is already staged */
-        done = lzss_decompress(buf, (short)len);
-    while (done < len) {                                 /* ran dry: refill from the file */
-        g_lzss_src = g_graph_bitmap;
-        g_avail_lzss = Fread(g_buffile_handle, 0x1388L, g_graph_bitmap);   /* refill: 5000 bytes */
-        if (g_avail_lzss <= 0)
-            break;                                       /* end of file */
-        done += lzss_decompress((char *)buf + done, (short)(len - done));
+    for (i = strlen(path); i != 0 && path[i - 1] != '\\' && path[i - 1] != ':'; i--)
+        ;
+    if (i == 0) {                          /* no separator: the whole path is the name */
+        strcpy(name, path);
+        return;
     }
-    return done;
+    sep = i;                               /* i = index one past the '\' or ':' */
+    strcpy(name, path + sep);
+    for (i = 0; i < sep; i++)              /* dir = path up to and including the separator */
+        dir[i] = path[i];
+    strcpy(dir + sep, "*.");
+    strcat(dir, ext);
 }
 
-/* Close the buffered input file. */
-void close_buffile()
+/* Build a "<cwd>*.<ext>" wildcard path for the file selector. */
+void build_fsel_path(path, ext)
+char *path;
+char *ext;
 {
-    Fclose(g_buffile_handle);
+    get_cwd(path);
+    strcat(path, "*.");
+    strcat(path, ext);
 }
 
+void pack_misc_state()
+{
+    misc_state.ext_market   = (short)fp_ftoi(gfloat_ext_market);   /* FFP -> int */
+    misc_state.total_pop    = res_pop;
+    misc_state.res_pop      = com_pop;
+    misc_state.comind_pop   = ind_pop;
+    misc_state.res_valve    = g_res_valve;
+    misc_state.com_valve    = g_com_valve;
+    misc_state.ind_valve    = g_ind_valve;
+    misc_state.crime_ramp   = g_crime_ramp;
+    misc_state.pollution_ramp = g_pollution_ramp;
+    misc_state.landvalue_avg  = g_landvalue_average;
+    misc_state.crime_avg    = g_average_crime;
+    misc_state.pollution_avg = g_pol3_average;
+    misc_state.game_level   = g_game_level;
+    misc_state.city_class   = city_class;
+    misc_state.city_score   = city_score;
+}
+
+/* Save the current city.  With no name, prompt via the file selector (defaulting to the
+   city name, spaces stripped, + ".CTY").  Returns 1 on success. */
+void load_misc_state()
+{
+    g_total_funds       = misc_state.total_funds;
+    sim_clock           = misc_state.sim_clock;
+    g_fund_spent_fire   = fire_fund_cost;
+    g_pol2_spent = fund_cost_police;
+    g_road_fund_spent   = road_fund_cost;
+    g_auto_bulldoze     = misc_state.auto_bulldoze;
+    g_aut2_budget       = misc_state.auto_budget;
+    g_opt_auto_goto     = misc_state.auto_goto;
+    g_sound_enabled     = misc_state.sound_enabled;
+    g_city_tax          = misc_state.city_tax;
+    g_sim_speed         = misc_state.sim_speed;
+    calc_rci_percent();
+    if (sim_clock < 0) sim_clock = 0;
+    if (g_city_tax > 20 || g_city_tax < 0) g_city_tax = 7;
+    if (g_sim_speed < 0 || g_sim_speed > 3) g_sim_speed = SIM_SPEED_SLOW;
+    menu_check_item();
+}
+
+void save_misc_state()
+{
+    misc_state.total_funds   = g_total_funds;
+    misc_state.sim_clock     = sim_clock;
+    misc_state.auto_bulldoze = g_auto_bulldoze;
+    misc_state.auto_budget   = g_aut2_budget;
+    misc_state.auto_goto     = g_opt_auto_goto;
+    misc_state.sound_enabled = g_sound_enabled;
+    misc_state.city_tax      = g_city_tax;
+    misc_state.sim_speed     = g_sim_speed;
+    rci_bar_fractions_calc();
+}
+
+/* Split a full path "DRIVE:\DIR\NAME.EXT" into its filename (`name` = everything past the last
+   '\' or ':') and a directory wildcard (`dir` = the part up to and including that separator,
+   then "*.<ext>").  A path with no '\' or ':' is a bare filename: `name` = path, `dir` left as is. */
+BOOL confirm_save()
+{
+    BOOL result = YES;              /* the original leaves this uninitialised when not dirty */
+
+    if (g_dirty_city != NO) {
+        do {
+            short choice;
+            for (;;) {
+                choice = form_alert(1, rsc_string_get(RSTR_ABANDON_CITY));
+                if (choice == 1) break;         /* Save */
+                if (choice == 2) return YES;     /* Abandon (discard, proceed) */
+                if (choice == 3) return NO;      /* Cancel */
+            }
+        } while (save_city(g_filename_city) == 0);   /* re-prompt until the save succeeds */
+        result = YES;
+    }
+    return result;
+}
+
+/* Run the GEM file selector for "*.<ext>" files.  `path` is both the seed (an existing path,
+   or "") and the result.  Returns YES if the user picked a file - with `path` rebuilt as
+   <dir>\<name>.<ext> - or NO on cancel. */
 int load_city(src_name, scene)
-char *src_name;
+register char *src_name;
 SCENARIO_ID scene;
 {
     static byte city_file_buffer[27120];
@@ -243,14 +330,12 @@ SCENARIO_ID scene;
     return 1;
 }
 
-/* Save the current city.  With no name, prompt via the file selector (defaulting to the
-   city name, spaces stripped, + ".CTY").  Returns 1 on success. */
 short save_city(filename)
 char *filename;
 {
     char path[82];
     short fh;
-    long nwritten;
+    register long nwritten;
 
     sound_stop();
 
@@ -314,217 +399,132 @@ char *filename;
     return 1;
 }
 
-/* Build a "<cwd>*.<ext>" wildcard path for the file selector. */
-void build_fsel_path(path, ext)
-char *path;
-char *ext;
+void decompress_init_lzss(src, nbytes)
+void *src;
+short nbytes;
 {
-    get_cwd(path);
-    strcat(path, "*.");
-    strcat(path, ext);
-}
+    short i;
 
-/* Split a full path "DRIVE:\DIR\NAME.EXT" into its filename (`name` = everything past the last
-   '\' or ':') and a directory wildcard (`dir` = the part up to and including that separator,
-   then "*.<ext>").  A path with no '\' or ':' is a bare filename: `name` = path, `dir` left as is. */
-void split_path(path, dir, name, ext)
-char *path;
-char *dir;
-char *name;
-char *ext;
-{
-    short i, sep;
-
-    for (i = strlen(path); i != 0 && path[i - 1] != '\\' && path[i - 1] != ':'; i--)
-        ;
-    if (i == 0) {                          /* no separator: the whole path is the name */
-        strcpy(name, path);
-        return;
-    }
-    sep = i;                               /* i = index one past the '\' or ':' */
-    strcpy(name, path + sep);
-    for (i = 0; i < sep; i++)              /* dir = path up to and including the separator */
-        dir[i] = path[i];
-    strcpy(dir + sep, "*.");
-    strcat(dir, ext);
-}
-
-/* Run the GEM file selector for "*.<ext>" files.  `path` is both the seed (an existing path,
-   or "") and the result.  Returns YES if the user picked a file - with `path` rebuilt as
-   <dir>\<name>.<ext> - or NO on cancel. */
-BOOL file_selector(ext, path, title)
-char *ext;
-char *path;
-char *title;
-{
-    char  ffile[13];        /* selected name (8.3)                     */
-    char  fpath[64];        /* directory + "*.ext" wildcard            */
-    short fbutton;          /* selector exit button: 0 = cancel        */
-    short i, n;
-
-    ffile[0] = '\0';
-    fpath[0] = '\0';
-    if (path[0] != '\0') {                     /* seed the selector from the given path */
-        strupr(path);
-        split_path(path, fpath, ffile, ext);
-    }
-    if (fpath[0] == '\0')                       /* no directory yet: default for this ext */
-        build_fsel_path(fpath, ext);
-
-    fsel_exinput(fpath, ffile, &fbutton, title);
-    all_windows_redraw();                       /* the selector covered our windows */
-    if (fbutton == 0)
-        return NO;
-
-    strcpy(path, fpath);                        /* fpath looks like "A:\DIR\*.EXT" */
-    for (i = 0; path[i] != '\0' && path[i] != '*'; i++)
-        ;
-    path[i - 1] = '\0';                         /* drop "*.EXT" and its trailing '\' */
-    strcat(path, "\\");
-    strcat(path, ffile);                        /* append the chosen file name */
-
-    for (n = strlen(path); n != 0 && path[n - 1] != '.'; n--)   /* locate the extension dot */
-        ;
-    if (n == 0) {                               /* no '.' : add ".EXT" */
-        strcat(path, ".");
-        strcat(path, ext);
-    } else {
-        strcpy(path + n, ext);                  /* force the extension to <ext> */
-    }
-    return YES;
-}
-
-/* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
-SCENARIO_ID select_scenario()
-{
-    static IMAGE_DRAW_PARAM scenario_select_param = { { (void*)selec_pixel_sce, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
-
-    static IMAGE_USERBLK scenario_select_userblk = { (void*)ud_draw_image, &scenario_select_param };
-
-    static OBJECT dlg_scenario_select[9] = {
-    { -1, 1, 8, 24, 0, 0, (void*)&scenario_select_userblk, 0, 0, 320, 200 },
-    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 3, 36, 74, 77 },
-    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 83, 36, 74, 77 },
-    { 4, -1, -1, 25, 5, 0, (void*)0x1100, 163, 36, 74, 77 },
-    { 5, -1, -1, 25, 5, 0, (void*)0x1100, 243, 36, 74, 77 },
-    { 6, -1, -1, 25, 5, 0, (void*)0x1100, 3, 120, 74, 77 },
-    { 7, -1, -1, 25, 5, 0, (void*)0x1100, 83, 120, 74, 77 },
-    { 8, -1, -1, 25, 5, 0, (void*)0x1100, 163, 120, 74, 77 },
-    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 243, 120, 74, 77 }
-};
-    static short scenario_select_palette[16] = {
-    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x520, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
-};
-
-    SCENARIO_ID sel;
-
-    Setpallete(scenario_select_palette);
-    menu_bar(g_menu_tree, 0);
-    form_dial(FMD_START, 160, 100, 0, 0, 0, 0, 320, 200);
-    form_dial(FMD_GROW,  160, 100, 0, 0, 0, 0, 320, 200);
-    objc_draw(dlg_scenario_select, 0, 8, 0, 0, 320, 200);
-    sel = form_do(dlg_scenario_select, 0) & 0x7fff;
-    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
-    menu_bar(g_menu_tree, 1);
-    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
-    obj_deselect(dlg_scenario_select, sel);
-    Setpallete(game_palette);
-    all_windows_redraw();
-    return sel;
-}
-
-/* Pick a scenario, load its bundled city file, and play its intro notice. */
-SCENARIO_ID load_scenario()
-{
-    static char * scenario_file_table[8] = { "dullsvil.psn", "sanfran.psn", "hamburg.psn", "bern.psn", "tokyo.psn", "detroit.psn", "boston.psn", "rio.psn" };
-
-    SCENARIO_ID scene = select_scenario();
-
-    if (load_city(scenario_file_table[scene - SCENARIO_DULLSVILLE], scene) == 0)
-        return SCENARIO_NONE;
-
-    show_notice(-scene);                                 /* scenario intro (negative MSG) */
-    strcpy(g_filename_city + strlen(g_filename_city) - 3, "CTY");   /* save as .CTY, not the scenario */
-    g_aut2_budget = NO;
-    menu_check_item();
-    return scene;
+    for (i = 0; i < 0xfee; i++)                  /* fill N - F = 4096 - 18 = 4078 bytes with ' ' */
+        LZSS_RING[i] = 0x20;
+    g_ring_pos_lzss  = 0xfee;
+    g_flags_lzss     = 0;
+    g_state_lzss     = 0;
+    g_lzss_src       = (byte *)src;
+    g_avail_lzss     = nbytes;
 }
 
 /* Pack the live runtime state into misc_state ahead of a save.  (The pop fields are stored in a
    rotated order that init_loadcity_sim reads back the same way.)  Frameless C - no LINK frame. */
-void pack_misc_state()
+long lzss_decompress(dst, nbytes)
+register byte *dst;
+int nbytes;
 {
-    misc_state.ext_market   = (short)fp_ftoi(gfloat_ext_market);   /* FFP -> int */
-    misc_state.total_pop    = res_pop;
-    misc_state.res_pop      = com_pop;
-    misc_state.comind_pop   = ind_pop;
-    misc_state.res_valve    = g_res_valve;
-    misc_state.com_valve    = g_com_valve;
-    misc_state.ind_valve    = g_ind_valve;
-    misc_state.crime_ramp   = g_crime_ramp;
-    misc_state.pollution_ramp = g_pollution_ramp;
-    misc_state.landvalue_avg  = g_landvalue_average;
-    misc_state.crime_avg    = g_average_crime;
-    misc_state.pollution_avg = g_pol3_average;
-    misc_state.game_level   = g_game_level;
-    misc_state.city_class   = city_class;
-    misc_state.city_score   = city_score;
+    static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
+    static short g_lzss_match_char;
+    static short g_lzss_match_len;
+
+    long  count = 0;
+    uint  flags = (unsigned short)g_flags_lzss;  /* bit-buffer; the 0xFF00 high byte is the counter */
+    short r     = g_ring_pos_lzss;               /* ring write position */
+    short pos   = g_lzss_match_len;              /* match read position (see note above) */
+    short c     = g_lzss_match_char;             /* current byte */
+    short left  = lzss_match_left;               /* remaining match count */
+    byte *src   = g_lzss_src;
+
+    switch (g_state_lzss) {                       /* resume where the previous call paused */
+    case 1: goto need_flag;
+    case 2: goto do_literal;
+    case 3: goto match_lo;
+    case 4: goto match_hi;
+    case 5: goto match_next;
+    }
+
+  next_bit:                                       /* consume one literal/back-reference flag bit */
+    flags = flags >> 1;
+    if ((flags & 0x100) == 0) {                   /* 8 bits used up: fetch a fresh flag byte */
+      need_flag:
+        if (--g_avail_lzss < 0) { g_state_lzss = 1; goto pause; }
+        flags = (*src++ & 0xff) | 0xff00;
+    }
+    if ((flags & 1) == 0) goto match_lo;          /* 1 = literal, 0 = back-reference */
+
+  do_literal:
+    if (--g_avail_lzss < 0) { g_state_lzss = 2; goto pause; }
+    c = *src++;
+    *dst++ = (byte)c;
+    LZSS_RING[r] = (byte)c;
+    r = (r + 1) & 0xfff;
+    count++;
+    if (--nbytes == 0) { g_state_lzss = 0; goto pause; }
+    goto next_bit;
+
+  match_lo:
+    if (--g_avail_lzss < 0) { g_state_lzss = 3; goto pause; }
+    pos = *src++ & 0xff;                          /* low 8 bits of the 12-bit position */
+  match_hi:
+    if (--g_avail_lzss < 0) { g_state_lzss = 4; goto pause; }
+    c = *src++ & 0xff;                            /* high nibble -> position, low nibble -> length */
+    pos = pos | ((c & 0xf0) << 4);
+    left = (c & 0x0f) + 2;                        /* copy left + 1 bytes total */
+  match_copy:                                     /* emit one byte from the ring back-reference */
+    c = LZSS_RING[pos];
+    pos = (pos + 1) & 0xfff;
+    *dst++ = (byte)c;
+    LZSS_RING[r] = (byte)c;
+    r = (r + 1) & 0xfff;
+    count++;
+    if (--nbytes == 0) { g_state_lzss = 5; goto pause; }
+  match_next:                                     /* the original's `dbf D5` point (state-5 resume) */
+    if (left-- != 0) goto match_copy;
+    goto next_bit;
+
+  pause:
+    g_flags_lzss      = (short)flags;
+    g_ring_pos_lzss   = r;
+    g_lzss_match_len  = pos;
+    g_lzss_match_char = c;
+    lzss_match_left   = left;
+    g_lzss_src        = src;
+    return count;
 }
 
 /* Copy the live options/clock/funds into misc_state ahead of a save, and refresh the budget
    bar fractions.  Frameless C - no LINK frame. */
-void save_misc_state()
+short buffile_open(path)
+char *path;
 {
-    misc_state.total_funds   = g_total_funds;
-    misc_state.sim_clock     = sim_clock;
-    misc_state.auto_bulldoze = g_auto_bulldoze;
-    misc_state.auto_budget   = g_aut2_budget;
-    misc_state.auto_goto     = g_opt_auto_goto;
-    misc_state.sound_enabled = g_sound_enabled;
-    misc_state.city_tax      = g_city_tax;
-    misc_state.sim_speed     = g_sim_speed;
-    rci_bar_fractions_calc();
+    g_buffile_handle = Fopen(path, 0);                   /* open for reading */
+    if (g_buffile_handle <= 0)
+        return 0;
+    decompress_init_lzss(g_graph_bitmap, 0);             /* stage compressed data in g_graph_bitmap */
+    return 1;
 }
 
 /* Restore the options/clock/funds from misc_state after a load, sanitising the tax rate and
    sim speed, and rebuild the funding percentages. */
-void load_misc_state()
+long read_buffile(buf, len)
+register void *buf;
+register long len;
 {
-    g_total_funds       = misc_state.total_funds;
-    sim_clock           = misc_state.sim_clock;
-    g_fund_spent_fire   = fire_fund_cost;
-    g_pol2_spent = fund_cost_police;
-    g_road_fund_spent   = road_fund_cost;
-    g_auto_bulldoze     = misc_state.auto_bulldoze;
-    g_aut2_budget       = misc_state.auto_budget;
-    g_opt_auto_goto     = misc_state.auto_goto;
-    g_sound_enabled     = misc_state.sound_enabled;
-    g_city_tax          = misc_state.city_tax;
-    g_sim_speed         = misc_state.sim_speed;
-    calc_rci_percent();
-    if (sim_clock < 0) sim_clock = 0;
-    if (g_city_tax > 20 || g_city_tax < 0) g_city_tax = 7;
-    if (g_sim_speed < 0 || g_sim_speed > 3) g_sim_speed = SIM_SPEED_SLOW;
-    menu_check_item();
+    long done = 0;
+
+    if (g_avail_lzss > 0)                                /* decompress what is already staged */
+        done = lzss_decompress(buf, (short)len);
+    while (done < len) {                                 /* ran dry: refill from the file */
+        g_lzss_src = g_graph_bitmap;
+        g_avail_lzss = Fread(g_buffile_handle, 0x1388L, g_graph_bitmap);   /* refill: 5000 bytes */
+        if (g_avail_lzss <= 0)
+            break;                                       /* end of file */
+        done += lzss_decompress((char *)buf + done, (short)(len - done));
+    }
+    return done;
 }
 
 /* If the current city has unsaved changes, ask (Save / Abandon / Cancel) whether it is OK to
    discard it.  Returns YES to proceed (saved or abandoned), NO to cancel. */
-BOOL confirm_save()
+/* Close the buffered input file. */
+void close_buffile()
 {
-    BOOL result = YES;              /* the original leaves this uninitialised when not dirty */
-
-    if (g_dirty_city != NO) {
-        do {
-            short choice;
-            for (;;) {
-                choice = form_alert(1, rsc_string_get(RSTR_ABANDON_CITY));
-                if (choice == 1) break;         /* Save */
-                if (choice == 2) return YES;     /* Abandon (discard, proceed) */
-                if (choice == 3) return NO;      /* Cancel */
-            }
-        } while (save_city(g_filename_city) == 0);   /* re-prompt until the save succeeds */
-        result = YES;
-    }
-    return result;
+    Fclose(g_buffile_handle);
 }
