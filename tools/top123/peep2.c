@@ -265,6 +265,29 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: v121 pushes a frame address with pea -
+	 *
+	 *	lea	N(a6), Ax	=>	pea	N(a6)
+	 *	move.l	Ax, -(sp)
+	 *
+	 * (Ax dead after.)
+	 */
+	if (op1 == LEA && sm1 == REGID && i1->src.areg == A6 &&
+	    dm1 == REG && ISA(dr1) &&
+	    op2 == MOVE && i2->flags == LENL &&
+	    i2->src.amode == REG && i2->src.areg == dr1 &&
+	    i2->dst.amode == (REGI|DEC) && i2->dst.areg == SP &&
+	    (i2->live & RM(dr1)) == 0) {
+		i2->opcode = PEA;
+		freeop(&i2->src);
+		i2->src = dupop(&i1->src);
+		i2->dst.amode = NONE;
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: adjacent frame word clears merge -
 	 *
 	 *	clr.w	-N(a6)		=>	clr.l	-(N+2)(a6)

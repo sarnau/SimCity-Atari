@@ -207,6 +207,74 @@ void all_windows_redraw()
     wind_update(END_UPDATE);
 }
 
+short ud_draw_image(pb)
+register PARMBLK *pb;
+{
+    register IMAGE_DRAW_PARAM *img;
+    short bot, right, y, x, b, r, y0, x0;
+    GRECT clip, rect;
+
+    y0 = 0;
+    x0 = 0;
+    r = pb->pb_rect.g_w - 1;                         /* image-local right / bottom edges */
+    b = pb->pb_rect.g_h - 1;
+    x = pb->pb_rect.g_x;
+    y = pb->pb_rect.g_y;
+    right = x + r;
+    bot   = y + b;
+    img = pb->pb_parm;
+
+    if (pb->pb_rect.g_w > 0x10)                      /* 16px vs 8px source cell */
+        set_blit_source(img->mfdb.fd_addr, 4, 16L);
+    else
+        set_blit_source(img->mfdb.fd_addr, 3, 8L);
+
+    if (pb->pb_currstate & 1) {                      /* selected: flat coloured frame */
+        if (img->hasBorder == NO) {
+            draw_line(x0, y0, r,  y0, img->color);
+            draw_line(r,  y0, r,  b,  img->color);
+            draw_line(r,  b,  x0, b,  img->color);
+            draw_line(x0, b,  x0, y0, img->color);
+            if (pb->pb_rect.g_w > 0x10) {
+                draw_line(x0 + 1, y0 + 1, r - 1,  y0 + 1, img->color);
+                draw_line(r - 1,  y0 + 1, r - 1,  b - 1,  img->color);
+                draw_line(r - 1,  b - 1,  x0 + 1, b - 1,  img->color);
+                draw_line(x0 + 1, b - 1,  x0 + 1, y0 + 1, img->color);
+            }
+            img->hasBorder = YES;
+        }
+    } else {                                         /* normal: 3D "raised" bevel, once */
+        if (img->hasBorder != NO) {
+            draw_line(x0,     y0,     r,      y0,     COLOR_WHITE);
+            draw_line(x0 + 1, y0 + 1, r - 1,  y0 + 1, COLOR_WHITE);
+            draw_line(r,      y0 + 1, r,      b,      COLOR_BLACK);
+            draw_line(r - 1,  b,      x0 + 1, b,      COLOR_BLACK);
+            if (pb->pb_rect.g_w > 0x10) {            /* wide objects get a 2px bevel */
+                draw_line(x0,     y0 + 1, x0,     b,      COLOR_WHITE);
+                draw_line(x0 + 1, y0 + 2, x0 + 1, b - 1,  COLOR_WHITE);
+                draw_line(r - 1,  y0 + 2, r - 1,  b - 1,  COLOR_BLACK);
+                draw_line(r - 2,  b - 1,  x0 + 2, b - 1,  COLOR_BLACK);
+            }
+            img->hasBorder = NO;
+        }
+    }
+
+    clip = pb->pb_clip;
+    rect = pb->pb_rect;
+    if (rc_intersect(&g_rect_screen, &clip) != NO && rc_intersect(&rect, &clip) != NO) {
+        rect.g_x = clip.g_x - rect.g_x;              /* source offset into the image */
+        rect.g_y = clip.g_y - rect.g_y;
+        rect.g_w = clip.g_w;
+        rect.g_h = clip.g_h;
+        blit_bitmap(&img->mfdb, &rect, (ushort *)&clip);
+        return pb->pb_currstate & 8;                 /* report the selected bit */
+    }
+    return 0;                                        /* nothing visible */
+}
+
+/* Grey out (OS_DISABLED) the palette tool buttons the player can't currently afford and
+   un-grey the ones they can; redraw any button that changed while the edit window is on
+   top (skipped when the caller is itself about to redraw the edit window). */
 void updat4_title(win)
 WINDOW_ID win;
 {
@@ -235,9 +303,9 @@ WINDOW_ID win;
     tool_affordability_update(win);
 }
 
-/* Grey out (OS_DISABLED) the palette tool buttons the player can't currently afford and
-   un-grey the ones they can; redraw any button that changed while the edit window is on
-   top (skipped when the caller is itself about to redraw the edit window). */
+/* Rebuild the main window title ("CityName Mon YEAR  $funds") from the sim clock and
+   funds, but only when the month, year, or cash changed since the last redraw; then
+   refresh the palette's tool-affordability shading. */
 void reset_main_window()
 {
     g_title_last_funds = -1;                          /* force the fund display to repaint */
@@ -247,9 +315,13 @@ void reset_main_window()
     open_window(WIN_EDIT, &g_dialog_grow_rect);
 }
 
-/* Rebuild the main window title ("CityName Mon YEAR  $funds") from the sim clock and
-   funds, but only when the month, year, or cash changed since the last redraw; then
-   refresh the palette's tool-affordability shading. */
+/* The top-level window dispatcher (the game's main modal loop).  Until the player quits back
+   to the title screen, control is handed to whichever window is on top: the editor, maps and
+   graphs windows each run their own modal loop; the budget window just idles (its controls are
+   driven by event2_wait) until it is closed.  With no window on top, pump AES messages and
+   menu keystrokes here, yielding to the sim on each idle timer tick. */
+
+
 /* Toggle the map (edit) window between its current size and full-screen. */
 void zoom_window()
 {
@@ -277,13 +349,6 @@ void zoom_window()
     }
     show_mouse();
 }
-
-/* The top-level window dispatcher (the game's main modal loop).  Until the player quits back
-   to the title screen, control is handed to whichever window is on top: the editor, maps and
-   graphs windows each run their own modal loop; the budget window just idles (its controls are
-   driven by event2_wait) until it is closed.  With no window on top, pump AES messages and
-   menu keystrokes here, yielding to the sim on each idle timer tick. */
-
 
 void map_sliders_update(redraw)
 register BOOL redraw;
@@ -993,8 +1058,3 @@ void window2_task_refresh()
         wind_update(END_UPDATE);
     }
 }
-
-
-
-
-

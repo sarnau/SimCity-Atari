@@ -14,61 +14,9 @@
 /* GEM USERDEF callback (USERBLK.ub_code): draw a custom image object - a 3D (or, when
    selected, flat-coloured) bevel drawn into the image, then the image blitted to screen
    clipped to g_rect_screen.  Registered on the map/graph content and title objects. */
-short ud_draw_image(pb)
-register PARMBLK *pb;
-{
-    register IMAGE_DRAW_PARAM *img = pb->pb_parm;
-    short r = pb->pb_rect.g_w - 1;                   /* image-local right / bottom edges */
-    short b = pb->pb_rect.g_h - 1;
-    GRECT clip, rect;
-
-    set_blit_source(img->mfdb.fd_addr,
-                    pb->pb_rect.g_w < 17 ? 3 : 4,
-                    pb->pb_rect.g_w < 17 ? 8 : 16);  /* 8px vs 16px source cell */
-
-    if ((pb->pb_currstate & 1) == 0) {               /* normal: 3D "raised" bevel, once */
-        if (img->hasBorder != NO) {
-            draw_line(0,     0, r,     0, COLOR_WHITE);
-            draw_line(1,     1, r - 1, 1, COLOR_WHITE);
-            draw_line(r,     1, r,     b, COLOR_BLACK);
-            draw_line(r - 1, b, 1,     b, COLOR_BLACK);
-            if (pb->pb_rect.g_w > 0x10) {            /* wide objects get a 2px bevel */
-                draw_line(0,     1,     0,     b,     COLOR_WHITE);
-                draw_line(1,     2,     1,     b - 1, COLOR_WHITE);
-                draw_line(r - 1, 2,     r - 1, b - 1, COLOR_BLACK);
-                draw_line(r - 2, b - 1, 2,     b - 1, COLOR_BLACK);
-            }
-            img->hasBorder = NO;
-        }
-    } else if (img->hasBorder == NO) {               /* selected: flat coloured frame */
-        draw_line(0, 0, r, 0, img->color);
-        draw_line(r, 0, r, b, img->color);
-        draw_line(r, b, 0, b, img->color);
-        draw_line(0, b, 0, 0, img->color);
-        if (pb->pb_rect.g_w > 0x10) {
-            draw_line(1,     1,     r - 1, 1,     img->color);
-            draw_line(r - 1, 1,     r - 1, b - 1, img->color);
-            draw_line(r - 1, b - 1, 1,     b - 1, img->color);
-            draw_line(1,     b - 1, 1,     1,     img->color);
-        }
-        img->hasBorder = YES;
-    }
-
-    clip = pb->pb_clip;
-    rect = pb->pb_rect;
-    if (rc_intersect(&g_rect_screen, &clip) == NO || rc_intersect(&rect, &clip) == NO)
-        return 0;                                    /* nothing visible */
-
-    rect.g_x = clip.g_x - rect.g_x;                  /* source offset into the image */
-    rect.g_y = clip.g_y - rect.g_y;
-    rect.g_w = clip.g_w;
-    rect.g_h = clip.g_h;
-    blit_bitmap(&img->mfdb, &rect, (ushort *)&clip);
-    return pb->pb_currstate & 8;                     /* report the selected bit */
-}
 
 /* Cohen-Sutherland outcode against the current clip rectangle. */
-static int outcode(x, y)
+int outcode(x, y)
 short x;
 short y;
 {
