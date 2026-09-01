@@ -57,7 +57,6 @@ short dos_create(name) char *name; { return (short)gemdos(0x3C, name, 0); } /* F
 void get_cwd(buf) char *buf; { gemdos(0x47, buf, 0); }                      /* Dgetpath cur */
 
 /* ---- 2b. tiny libc helpers ------------------------------------------------------------ */
-short abs(x) short x; { return x < 0 ? -x : x; }
 
 /* memsetw(dst, val, nwords): fill nwords 16-bit words - the word analogue of memset. */
 void memsetw(dst, val, nwords) short *dst; short val; short nwords; {

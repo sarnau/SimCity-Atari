@@ -15,6 +15,8 @@
 
 
 
+short abs(x) short x; { return x < 0 ? -x : x; }
+
 /* Tiles the auto-bulldozer is allowed to build over. */
 BOOL is_auto_bulldozable(tile)
 TILE_TYPE tile;
@@ -142,83 +144,84 @@ GRECT *rect;
 void dialog_interact(btn_mask)
 short btn_mask;
 {
-    short lock_x = 0, lock_y = 0;                         /* held axis while constraining */
-    register short snap_x = g_ev_mouse_x & 0xfff8;                 /* mouse snapped to the tile grid */
-    short snap_y = g_mouse_y_ev & 0xfff8;
-    short drag = 0;                                       /* 0 on the first pass also lets a
-                                                            failure message through */
-    for (;;) {
-        short result = do_tool(&g_vie2_rect);
+    register GRECT *clip  = &g_win0_clip_rect;
+    register GRECT *vrect = &g_vie2_rect;
+    register short ev;
+    short snap_y, snap_x, lock_y, lock_x;
+    short evbuf[8];
+    short drag, result;
+    GRECT area;
 
-        if (result == 1) {                               /* 1 = tile(s) placed */
-            if (g_tool == TOOL_BULLDOZER)  play_bulldoze_sound();
-            else if (g_tool < TOOL_PARK)   play_sfx(SND_BUILD);        /* road/wire/rail */
-            else                                   play_sfx(SND_BUILD_ZONE);   /* zones/buildings */
+    drag = 0;
+    lock_y = 0;
+    lock_x = 0;
+    snap_x = g_ev_mouse_x & 0xfff8;                  /* mouse snapped to the tile grid */
+    snap_y = g_mouse_y_ev & 0xfff8;
+
+    for (;;) {
+        result = do_tool(vrect, drag);
+        if (result == 1) {                           /* 1 = tile(s) placed */
+            if (g_tool != TOOL_BULLDOZER) {
+                if (g_tool < TOOL_PARK)
+                    play_sfx(SND_BUILD);             /* road/wire/rail */
+                else
+                    play_sfx(SND_BUILD_ZONE);        /* zones/buildings */
+            } else
+                play_bulldoze_sound();
             erase_map_view_box();
 
-            {   /* redraw the affected tiles into the map view */
-                GRECT area;
-                area.g_w = (g_vie2_rect.g_w >> 3) + 2;
-                area.g_h = area.g_w;
-                area.g_x = g_tool_map_x;
-                area.g_y = g_map_y_tool;
-                if (rc_intersect(&g_mvrect, &area)) {    /* the map-view rect */
-                    draw_map_tile(&area.g_x, g_too2_x, g_too3_y);
-                    draw_all_sprites();
-                    area.g_x = g_vie2_rect.g_x - 8;
-                    area.g_y = g_vie2_rect.g_y - 8;
-                    area.g_w = (g_vie2_rect.g_w + 0x1f) & 0xfff0;
-                    area.g_h = g_vie2_rect.g_h + 0x10;
-                    if (rc_intersect(&g_window_table[0].work, &area))
-                        objc_draw(main_window_tree, 0x13, 1, area.g_x, area.g_y, area.g_w, area.g_h);
-                }
+            area.g_h = (vrect->g_w >> 3) + 2;        /* redraw the affected tiles */
+            area.g_w = area.g_h;
+            area.g_x = g_tool_map_x;
+            area.g_y = g_map_y_tool;
+            if (rc_intersect(&g_mvrect, &area)) {    /* the map-view rect */
+                draw_map_tile(&area.g_x, g_too2_x, g_too3_y);
+                draw_all_sprites();
+                area.g_x = vrect->g_x - 8;
+                area.g_y = vrect->g_y - 8;
+                area.g_w = (vrect->g_w + 0x1f) & 0xfff0;
+                area.g_h = vrect->g_h + 0x10;
+                if (rc_intersect(&g_window_table[0].work, &area))
+                    objc_draw(main_window_tree, 0x13, 1, area.g_x, area.g_y, area.g_w, area.g_h);
             }
             g_dirty_city = YES;
         } else {
             play_sfx(SND_BUILD_FAIL);
-            if (drag == 0)                               /* only report the first failure */
+            if (drag == 0)                           /* only report the first failure */
                 g_message = result;
         }
 
-        drag = tool_table[g_tool].drag;          /* continuous-drag tool? */
+        drag = tool_table[g_tool].drag;              /* continuous-drag tool? */
         if (drag == 0)
-            break;
+            return;
 
-        {   /* wait for the next drag position (M2 = keep dragging; M1/button = stop) */
-            short evbuf[8];
-            EVNT_MASK ev = evnt_multi(MU_M2 | MU_M1 | MU_BUTTON, 1, btn_mask, 0, 1,
-                                      g_win0_clip_rect.g_x, g_win0_clip_rect.g_y,
-                                      g_win0_clip_rect.g_w, g_win0_clip_rect.g_h, 1, snap_x, snap_y,
-                                      8, 8, evbuf, 0, 0, &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                      &g_ev_kstate, &g_ev_key, &g_ev_clicks);
-            if (ev & (MU_M1 | MU_BUTTON)) {
-                play_drag_tick_sound();
-                return;
-            }
+        ev = evnt_multi(MU_M2 | MU_M1 | MU_BUTTON, 1, btn_mask, 0, 1,
+                        clip->g_x, clip->g_y, clip->g_w, clip->g_h, 1, snap_x, snap_y,
+                        8, 8, evbuf, 0, 0, &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks);
+        if (ev & (MU_M1 | MU_BUTTON)) {
+            play_drag_tick_sound();
+            return;
         }
 
-        if ((g_ev_kstate & 3) == 0) {                    /* Shift released: free drag */
-            lock_x = lock_y = 0;
-        } else if (lock_x == 0) {
-            if (lock_y == 0) {                           /* first constrained step: choose axis */
-                if (abs(g_ev_mouse_x - snap_x) < abs(g_mouse_y_ev - snap_y))
-                    lock_x = snap_x;                     /* mostly vertical -> lock x */
-                else
-                    lock_y = snap_y;                     /* mostly horizontal -> lock y */
-            } else {
+        if ((g_ev_kstate & 3) != 0) {                /* Shift held: constrain the drag axis */
+            if (lock_x != 0) {
+                g_ev_mouse_x = lock_x;
+            } else if (lock_y != 0) {
                 g_mouse_y_ev = lock_y;
+            } else {                                 /* first constrained step: choose axis */
+                if (abs(g_ev_mouse_x - snap_x) >= abs(g_mouse_y_ev - snap_y))
+                    lock_y = snap_y;                 /* mostly horizontal -> lock y */
+                else
+                    lock_x = snap_x;                 /* mostly vertical -> lock x */
             }
-        } else {
-            g_ev_mouse_x = lock_x;
+        } else {                                     /* Shift released: free drag */
+            lock_y = 0;
+            lock_x = 0;
         }
         snap_x = g_ev_mouse_x & 0xfff8;
         snap_y = g_mouse_y_ev & 0xfff8;
-        {
-            GRECT vb;
-            vb.g_x = snap_x;
-            vb.g_y = snap_y;
-            box_map_view_draw(&vb);
-        }
+        box_map_view_draw(&snap_x);
     }
 }
 

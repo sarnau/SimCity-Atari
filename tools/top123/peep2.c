@@ -627,13 +627,18 @@ end3b:
 	 *	move.w	X(a6), -(sp)	=>	move.l	X(a6), -(sp)
 	 */
 	if (op1 == MOVE && i1->flags == LENW &&
-	    i1->src.amode == REGID && i1->src.areg == A6 &&
+	    (i1->src.amode == REGID || i1->src.amode == REGI) &&
+	    ISA(i1->src.areg) && i1->src.areg != SP &&
 	    dm1 == (REGI|DEC) && dr1 == SP &&
 	    op2 == MOVE && i2->flags == LENW &&
-	    i2->src.amode == REGID && i2->src.areg == A6 &&
-	    i2->src.disp + 2 == i1->src.disp &&
+	    (i2->src.amode == REGID || i2->src.amode == REGI) &&
+	    i2->src.areg == i1->src.areg &&
+	    (i2->src.amode == REGI ? 0 : i2->src.disp) + 2 ==
+	    (i1->src.amode == REGI ? 0 : i1->src.disp) &&
 	    i2->dst.amode == (REGI|DEC) && i2->dst.areg == SP) {
 		i2->flags = LENL;
+		if (i2->src.amode == REGI)
+			i2->src.disp = 0;
 		delinst(bp, i1);
 		DBG(printf("%d ", __LINE__))
 		return TRUE;
