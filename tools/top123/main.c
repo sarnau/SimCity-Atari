@@ -26,6 +26,7 @@ bool	do_regs = TRUE;		/* do "registerizing" */
 bool	do_lrot = TRUE;		/* do loop rotations */
 bool	gflag = FALSE;		/* don't do stuff that confuses the debugger */
 bool	f_sret = FALSE;		/* current fn returns void/short (;sret hint) */
+bool	f_voidfunc = FALSE;	/* current fn returns void (;voidfunc hint) */
 bool	verbose = FALSE;
 
 /*

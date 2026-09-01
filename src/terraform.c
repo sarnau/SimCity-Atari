@@ -311,7 +311,7 @@ void plot_small_river()
 
 /* Generate an island map: fill with water, carve a dirt interior, then ring the edges with big
    and small rivers before smoothing and planting trees. */
-void put_river_tile(tile, dx, dy)
+put_river_tile(tile, dx, dy)
 int tile;
 int dx;
 int dy;
@@ -324,11 +324,16 @@ int dy;
     x = g_gen_x + dx;
     y = g_gen_y + dy;
     if (in_map_bounds(x, y) == NO)
-        return;
+        return 0;
     cur = map_col_ptrs[x][y];
-    if (cur == 0 ||
-        (((cur & TILE_TYPEMASK) != RIVER || tile == CHANNEL) && (cur & TILE_TYPEMASK) != CHANNEL))
-        map_col_ptrs[x][y] = tile;
+    if (cur != 0) {
+        cur &= TILE_TYPEMASK;
+        if (cur == RIVER && tile != CHANNEL)     /* only a channel overwrites river */
+            return 0;
+        if (cur == CHANNEL)                      /* nothing overwrites a channel */
+            return 0;
+    }
+    map_col_ptrs[x][y] = tile;
 }
 
 /* Generate a fresh map: 1-in-10 it is an island, otherwise clear to dirt and lay a river

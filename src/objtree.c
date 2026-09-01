@@ -91,7 +91,7 @@ void obj_check_selected(tree, obj)
 OBJECT *tree;
 short obj;
 {
-    if ((tree[obj].ob_state & OS_SELECTED) == 0)
+    if (!(tree[obj].ob_state & OS_SELECTED))
         obj_toggle_redraw(tree, obj);
 }
 

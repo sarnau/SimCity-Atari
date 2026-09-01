@@ -54,12 +54,12 @@ void do_service_zone()
 {
     if (cur_tile == HOSPITAL) {
         church_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(HOSPITAL, 3);
+        if (!(sim_clock & 0xf)) draw_zone_area(HOSPITAL, 3);
         if (g_need_church == -1 && sim_rand(20) == 0)
             drop_service_effect(RESBASE);
     } else if (cur_tile == CHURCH) {
         hospital_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(CHURCH, 3);
+        if (!(sim_clock & 0xf)) draw_zone_area(CHURCH, 3);
         if (g_hospital_need == -1 && sim_rand(20) == 0)
             drop_service_effect(RESBASE);
     }
@@ -142,7 +142,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
         do_ind_out(value, sim_rand(1));
         return;
     }
-    if ((mix_rand_sim() & 7) != 0) return;
+    if (mix_rand_sim() & 7) return;
 
     score = g_ind_valve + industrial_eval(traffic);
     if (powered == 0) score = -500;
@@ -170,7 +170,7 @@ register int powered;    /* truthy power flag, not 0/1: test zero/non-zero only 
         do_com_out(value, eval_land_value());
         return;
     }
-    if ((mix_rand_sim() & 7) != 0) return;              /* 1-in-8 evaluate */
+    if (mix_rand_sim() & 7) return;              /* 1-in-8 evaluate */
 
     score = eval_commercial(traffic) + g_com_valve;
     if (powered == 0) score = -500;
@@ -201,7 +201,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
         build_zone(pop, eval_land_value());
         return;
     }
-    if (cur_tile != FREEZ && (mix_rand_sim() & 7) != 0) /* re-evaluate on centre, else 1-in-8 */
+    if (cur_tile != FREEZ && (mix_rand_sim() & 7)) /* re-evaluate on centre, else 1-in-8 */
         return;
 
     score = eval_residential() + g_res_valve;

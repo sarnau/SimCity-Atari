@@ -79,8 +79,12 @@ readline()
 			 * slots of register-declared shorts with ";rgs <off>". */
 			if (strcmp(t_lab, ";rgs") == 0)
 				markreg(atoi(t_op));
+			if (strcmp(t_lab, ";shf") == 0)
+				markshf(atoi(t_op));
 			if (strcmp(t_lab, ";sret") == 0)
 				f_sret = TRUE;
+			if (strcmp(t_lab, ";voidfunc") == 0)
+				f_voidfunc = TRUE;
 			continue;
 		}
 

@@ -104,6 +104,8 @@ extern	bool	do_regs;		/* enable "registerizing" */
 extern	bool	do_lrot;		/* enable loop rotations */
 extern	bool	gflag;			/* set when using the debugger */
 extern	bool	f_sret;			/* current fn returns void/short (;sret) */
+extern	bool	f_voidfunc;		/* current fn returns void (;voidfunc) */
+extern	int	shf_mask;		/* regs holding compound-shifted vars (;shf) */
 extern	bool	verbose;
 
 /*

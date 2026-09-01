@@ -315,7 +315,7 @@ void do_tornado_sprite()
 BOOL is_sprite_off_map(sprite)
 SPRITE_TYPE sprite;
 {
-    return get_tile_at_pixel(g_x_sprite[sprite], g_y_sprite[sprite]) == UNKNOWN ? YES : NO;
+    return get_tile_at_pixel(g_x_sprite[sprite], g_y_sprite[sprite]) < 0 ? YES : NO;
 }
 
 void do_explosion()
@@ -571,13 +571,19 @@ void explosion_at_make(x, y)
 int x;
 int y;
 {
-    int tx = x >> 4, ty = y >> 4;
-    register TILE_TYPE *t;
+    register short tx = x, ty = y;
+    short type, raw;
 
-    if (tx < 0 || tx >= 120 || ty < 0 || ty >= 100) return;
-    t = &map_col_ptrs[tx][ty];
-    if (((*t & TILE_BURNABLE) || (*t & TILE_TYPEMASK) == DIRT) && !(*t & TILE_ZONE))
-        *t = (FIRE | TILE_ANIM) + sim_rand(3);           /* one of 3 fire animation frames */
+    tx >>= 4;
+    ty >>= 4;
+    if (tx > 119 || ty > 99) return;
+    if (tx < 0) return;
+    if (ty < 0) return;
+    raw = map_col_ptrs[tx][ty];
+    type = raw & TILE_TYPEMASK;
+    if (!(raw & TILE_BURNABLE) && type != DIRT) return;  /* only flammables and bare dirt catch */
+    if (raw & TILE_ZONE) return;
+    map_col_ptrs[tx][ty] = (FIRE | TILE_ANIM) + sim_rand(3);   /* one of 3 fire animation frames */
 }
 
 /* Fly the helicopter: report heavy traffic under it (throttled), steer toward its destination

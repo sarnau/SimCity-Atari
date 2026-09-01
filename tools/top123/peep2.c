@@ -794,7 +794,12 @@ skip_stack_stuff:
 	 *	Where Y is not An, because "movea" doesn't set the
 	 *	zero flag.
 	 */
-	if (bp->last == i2 && (bp->bcode == BEQ || bp->bcode == BNE) &&
+	if (FALSE &&	/* v123 reconstruction: v121's top had no and+tst
+			 * rule - hcc emits the tst only for explicit ==0
+			 * comparisons and not for !(x & M) truthiness, in
+			 * v121 and 1.40 alike; the recon sources carry the
+			 * original's choice per site */
+	    bp->last == i2 && (bp->bcode == BEQ || bp->bcode == BNE) &&
 	    op1 == AND && op2 == TST &&
 	    i1->flags == i2->flags) {
 
@@ -1391,7 +1396,22 @@ end14:
 		     !(i3->dst.amode == REG && i3->dst.areg == dr1) : 1) &&
 		    ((i3->live & RM(dr1)) == 0 ||
 		     (sm1 == REG && i3->dst.amode == REG &&
-		      i3->dst.areg == dr1))) {
+		      i3->dst.areg == dr1) ||
+		     /* a MOVE store through Am only reads the index - v121
+		      * rewrites it even when d0 stays formally live (the
+		      * return-value convention at rts), but only when the
+		      * index was loaded from a data register (memory-loaded
+		      * indexes keep the arithmetic chain) */
+		     (i3->opcode == MOVE &&
+		      (M(i3->dst.amode) == REGI || M(i3->dst.amode) == REGID) &&
+		      (i3->dst.amode & (INC|DEC)) == 0 &&
+		      i3->dst.areg == am &&
+		      pv->prev != NULL && pv->prev->prev != NULL &&
+		      pv->prev->prev->opcode == MOVE &&
+		      pv->prev->prev->src.amode == REG &&
+		      ISD(pv->prev->prev->src.areg) &&
+		      pv->prev->prev->dst.amode == REG &&
+		      pv->prev->prev->dst.areg == dr1))) {
 
 			struct opnd *uop = NULL;
 

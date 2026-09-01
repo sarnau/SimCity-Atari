@@ -83,6 +83,7 @@ static	struct	linfo {
 #define	ALIASED		0x1	/* offset is aliased with another */
 #define	ADDR_TAKEN	0x2	/* address of the variable was taken */
 #define	REGDECL		0x4	/* declared 'register' in the source */
+#define	SHFDECL		0x8	/* compound-shifted in the source (;shf) */
 
 #define	IS_LOCAL(x)	(locals[(x)].offset < 0)
 #define	IS_PARM(x)	(locals[(x)].offset > 0)
@@ -92,6 +93,8 @@ static	int	lcnt;		/* number of local variables we've seen */
 static	int	rcnt;		/* number of locals that got registerized */
 
 static	int	omask, nmask;	/* old and new register masks */
+
+int	shf_mask;		/* regs holding compound-shifted vars */
 
 /*
  * addvar(size, off) - add a variable entry for the current function
@@ -138,6 +141,24 @@ int	off;
 		}
 }
 
+/*
+ * markshf(off) - the register local at 'off' is target of a compound
+ * shift in the source (";shf <off>"); hcc shifts such a variable in
+ * place, which the ;rgs staging cannot otherwise reproduce.
+ */
+void
+markshf(off)
+int	off;
+{
+	register int	i;
+
+	for (i = 0; i < lcnt; i++)
+		if (locals[i].offset == off) {
+			locals[i].flags |= SHFDECL;
+			return;
+		}
+}
+
 void
 clrvar()
 {
@@ -155,6 +176,7 @@ clrvar()
 	}
 	paddr = FALSE;
 	rcnt = lcnt = 0;
+	shf_mask = 0;
 }
 
 /*
@@ -164,8 +186,14 @@ void
 setreg(bp)
 BLOCK	*bp;
 {
+	register int	li;
+
 	lcheck(bp);
 	lassign();
+
+	for (li = 0; li < lcnt; li++)
+		if (locals[li].reg >= 0 && (locals[li].flags & SHFDECL))
+			shf_mask |= RM(locals[li].reg);
 
 #ifdef	DEBUG
 	if (debug)

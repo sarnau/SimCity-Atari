@@ -48,6 +48,25 @@ register BLOCK	*bp;
 }
 
 /*
+ * is_epilog(ip) - does 'ip' begin a function epilogue?
+ * (rts, unlk, or a register pop - movem or a single move from (sp)+)
+ */
+static	bool
+is_epilog(ip)
+register INST	*ip;
+{
+	if (ip->opcode == RTS || ip->opcode == UNLK)
+		return TRUE;
+	if (ip->opcode == MOVEM && ip->src.amode == (REGI|INC))
+		return TRUE;
+	if (ip->opcode == MOVE && ip->src.amode == (REGI|INC) &&
+	    ip->src.areg == SP &&
+	    ip->dst.amode == REG && ip->dst.areg >= D3)
+		return TRUE;
+	return FALSE;
+}
+
+/*
  * ipeep1(ip) - check for changes to the instruction 'ip'
  */
 static	bool
@@ -96,10 +115,13 @@ register INST	*ip;
 	if (ip->opcode == MOVEQ && f_sret &&
 	    ip->src.amode == IMM && ip->src.disp == 0 &&
 	    ip->dst.amode == REG && ip->dst.areg == D0 &&
-	    (ip->next == NULL ||
-	     ip->next->opcode == RTS || ip->next->opcode == UNLK ||
-	     (ip->next->opcode == MOVEM &&
-	      ip->next->src.amode == (REGI|INC)))) {
+	    (ip->next != NULL ?
+	     is_epilog(ip->next) :
+	     /* block-final: only when the block falls or branches
+	      * straight into the epilogue (a branch to a join like a
+	      * shared ext.w keeps v121's moveq) */
+	     (bp->bfall != NULL && bp->bfall->first != NULL &&
+	      is_epilog(bp->bfall->first)))) {
 		ip->opcode = CLR;
 		ip->flags = LENW;
 		ip->src = ip->dst;

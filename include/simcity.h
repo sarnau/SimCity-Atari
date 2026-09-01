@@ -571,7 +571,7 @@ void do_small_river();   /* 0x356d8 */
 void move_river_pos();   /* 0x35754 */
 void plot_big_river();   /* 0x35798 */
 void plot_small_river();   /* 0x357ca */
-void put_river_tile();   /* 0x357fc */
+int  put_river_tile();   /* 0x357fc */
 short rand_min2();   /* 0x35896 */
 void compute_history_scale();   /* 0x358ce */
 void reset_sim_state();   /* 0x35b3c */

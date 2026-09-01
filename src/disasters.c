@@ -136,7 +136,7 @@ void make_earthquake()
         int x = sim_rand(119), y = sim_rand(99);
         TILE_TYPE *p = &map_col_ptrs[x][y];
         if (is_vulnerable_tile(*p)) {
-            if ((i & 3) == 0)
+            if (!(i & 3))
                 *p = FIRE_TILE(sim_rand(7));                 /* 1-in-4: catch fire */
             else
                 *p = RUBBLE_TILE(sim_rand(3));               /* else: collapse */
@@ -216,10 +216,11 @@ void start_fire()
 BOOL is_vulnerable_tile(tile)
 TILE_TYPE tile;
 {
-    TILE_TYPE t = tile & TILE_TYPEMASK;
-    if (t < RESBASE)        return NO;        /* below the zone range        */
-    if (t >= LIGHTNINGBOLT) return NO;        /* above the damageable range  */
-    return (tile & TILE_ZONE) ? NO : YES;     /* zone-centre tiles are spared */
+    register TILE_TYPE t = tile & TILE_TYPEMASK;
+    if (t < RESBASE)      return NO;          /* below the zone range        */
+    if (t > LASTZONE)     return NO;          /* above the damageable range  */
+    if (tile & TILE_ZONE) return NO;          /* zone-centre tiles are spared */
+    return YES;
 }
 
 /* Per-tick disaster manager: honour the earthquake key-combo, age the flood timer, run any
@@ -274,7 +275,7 @@ void do_flood()
     int i;
 
     if (g_flood_timer == 0) {
-        if ((mix_rand_sim() & 7) == 0)
+        if (!(mix_rand_sim() & 7))
             map_col_ptrs[sim_x][sim_y] = DIRT;
         return;
     }
@@ -284,7 +285,7 @@ void do_flood()
         TILE_TYPE *t;
         short type;
 
-        if ((mix_rand_sim() & 7) != 0)
+        if (mix_rand_sim() & 7)
             continue;
         x = flood_spread_dx[i] + sim_x;
         y = flood_spread_dy[i] + sim_y;

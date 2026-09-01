@@ -33,6 +33,23 @@ def short_returners(text):
         if '*' in stars: continue
         if rtype in LONGISH: continue
         out.add(fn)
+    # type-less K&R definitions default to int (16-bit on Sozobon)
+    for m in re.finditer(r'^([A-Za-z_]\w*)\(([\w\s,]*)\)\s*$', text, re.M):
+        if m.group(1) not in ('if','while','for','switch','return'):
+            out.add(m.group(1))
+    return out
+
+def compound_shifts(text):
+    """{function: set(names with `x >>= k` / `x <<= k` statements)}"""
+    out = {}
+    cur = None
+    depth = 0
+    for line in text.split("\n"):
+        m = DEF_RE.match(line)
+        if m and not line.rstrip().endswith(';'):
+            cur = m.group(1); out.setdefault(cur, set())
+        for sm in re.finditer(r'\b(\w+)\s*(?:>>=|<<=)', line):
+            if cur: out[cur].add(sm.group(1))
     return out
 
 def register_shorts(text):
@@ -79,13 +96,16 @@ def register_shorts(text):
 _ctext = open(csrc, errors="replace").read()
 regs = register_shorts(_ctext)
 srets = short_returners(_ctext)
+shifts = compound_shifts(_ctext)
 
 out = []
 cur = set()
+curshf = set()
 for line in open(sfile, errors="replace").read().split("\n"):
     lm = re.match(r'^_(\w+):', line)
     if lm:
         cur = regs.get(lm.group(1), set())
+        curshf = shifts.get(lm.group(1), set())
     out.append(line)
     if lm and lm.group(1) in srets and (len(out) < 2 or out[-2] != ";sret"):
         out.append(";sret")
@@ -94,4 +114,6 @@ for line in open(sfile, errors="replace").read().split("\n"):
     vm = re.match(r';var\s+2\s+(-?\d+)\s+_(\w+)\s*$', line)
     if vm and vm.group(2) in cur:
         out.append(";rgs\t%s" % vm.group(1))
+        if vm.group(2) in curshf:
+            out.append(";shf\t%s" % vm.group(1))
 open(sfile, "w").write("\n".join(out))

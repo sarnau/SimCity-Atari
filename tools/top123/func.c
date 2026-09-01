@@ -24,6 +24,7 @@ dofunc()
 
 	clrvar();
 	f_sret = FALSE;
+	f_voidfunc = FALSE;
 
 #ifdef	DEBUG
 	if (debug)

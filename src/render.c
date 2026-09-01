@@ -44,14 +44,14 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 
     case PORT:
         seaport_count++;
-        if ((sim_clock & 7) == 0) draw_zone_area(PORT, 4);
+        if (!(sim_clock & 7)) draw_zone_area(PORT, 4);
         if (g_frame_sprite[4] == 0 && powered)          /* slot 4 = ship */
             spawn_ship();
         break;
 
     case AIRPORT:
         airport_count++;
-        if ((sim_clock & 7) == 0) draw_zone_area(AIRPORT, 6);
+        if (!(sim_clock & 7)) draw_zone_area(AIRPORT, 6);
         if (powered == 0)
             map_col_ptrs[sim_x + 1][sim_y - 1] = RADAR_STATIC;   /* radar dish idle */
         else if ((map_col_ptrs[sim_x + 1][sim_y - 1] & TILE_TYPEMASK) == RADAR)
@@ -62,14 +62,14 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 
     case POWERPLANT:
         coal_plant_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(POWERPLANT, 4);
+        if (!(sim_clock & 0xf)) draw_zone_area(POWERPLANT, 4);
         stack_push_power();                              /* seed the power flood */
         special_anim_tiles_draw(sim_x, sim_y);
         break;
 
     case FIRESTATION:
         fire_station_count++;
-        if ((sim_clock & 7) == 0) draw_zone_area(FIRESTATION, 3);
+        if (!(sim_clock & 7)) draw_zone_area(FIRESTATION, 3);
         effect = powered ? fire_effect : fire_effect >> 1;   /* unpowered = half strength */
         if (find_perimeter_road() == 0) effect >>= 1;        /* no road access = half again */
         COVERAGE(g_fire_map, sim_x >> 3, sim_y >> 3) += effect;
@@ -77,7 +77,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 
     case POLICESTATION:
         station_count_police++;
-        if ((sim_clock & 7) == 0) draw_zone_area(POLICESTATION, 3);
+        if (!(sim_clock & 7)) draw_zone_area(POLICESTATION, 3);
         effect = powered ? police_effect : police_effect >> 1;
         if (find_perimeter_road() == 0) effect >>= 1;
         COVERAGE(g_police_map, sim_x >> 3, sim_y >> 3) += effect;
@@ -85,8 +85,8 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 
     case STADIUM:
         stadium_count++;
-        if ((sim_clock & 0xf) == 0) draw_zone_area(STADIUM, 4);
-        if (powered && (sim_clock & 0x1f) == 0) {            /* kick off a football game */
+        if (!(sim_clock & 0xf)) draw_zone_area(STADIUM, 4);
+        if (powered && !(sim_clock & 0x1f)) {            /* kick off a football game */
             draw_stadium_tiles(FULLSTADIUM);
             map_col_ptrs[sim_x + 1][sim_y]     = FOOTBALL_TOP;     /* upper field cell */
             map_col_ptrs[sim_x + 1][sim_y + 1] = FOOTBALL_BOTTOM;  /* lower field cell */
@@ -95,7 +95,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 
     case FULLSTADIUM:
         stadium_count++;
-        if ((sim_clock & 7) == 0) draw_stadium_tiles(STADIUM);   /* game over, back to empty */
+        if (!(sim_clock & 7)) draw_stadium_tiles(STADIUM);   /* game over, back to empty */
         break;
 
     case NUCLEAR:
@@ -104,7 +104,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
             do_meltdown(sim_x, sim_y);
         } else {
             nuclear_plant_count++;
-            if ((sim_clock & 7) == 0) draw_zone_area(NUCLEAR, 4);
+            if (!(sim_clock & 7)) draw_zone_area(NUCLEAR, 4);
             stack_push_power();
             map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
         }
@@ -204,7 +204,7 @@ register int size;
     for (dy = 0; dy < size; dy++)
         for (dx = 0; dx < size; dx++, tile++) {
             TILE_TYPE *t = &map_col_ptrs[sim_x - 1 + dx][sim_y - 1 + dy];
-            if ((*t & TILE_TYPEMASK) == 0)           /* only fill empty ground */
+            if (!(*t & TILE_TYPEMASK))           /* only fill empty ground */
                 *t = tile + (TILE_CONDUCT | TILE_BURNABLE);
         }
 }

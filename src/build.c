@@ -204,7 +204,7 @@ short btn_mask;
             return;
         }
 
-        if ((g_ev_kstate & 3) != 0) {                /* Shift held: constrain the drag axis */
+        if (g_ev_kstate & 3) {                       /* Shift held: constrain the drag axis */
             if (lock_x != 0) {
                 g_ev_mouse_x = lock_x;
             } else if (lock_y != 0) {
@@ -257,7 +257,7 @@ int y;
     register TILE_TYPE *tile = &map_col_ptrs[x][y];
     register TILE_TYPE type = *tile & TILE_TYPEMASK;
 
-    if ((*tile & TILE_ZONE) == 0) {                  /* not a zone centre */
+    if (!(*tile & TILE_ZONE)) {                  /* not a zone centre */
         if (type == RIVER || type == RIVER_EDGE || type == CHANNEL) {
             if (g_total_funds > 5) {                 /* clearing water costs $5 */
                 result = connect_tile(x, y, tile, CONNECT_BULLDOZE);

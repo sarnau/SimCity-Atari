@@ -48,7 +48,7 @@ void sim_task()
             }
             sim_clock++;
             g_tax_rate_accum += g_city_tax;
-            if ((frame & 1) == 0) { sim_frame(); task_yield(0L); }
+            if (!(frame & 1)) { sim_frame(); task_yield(0L); }
         } while (sim_reinit_request != SIM_NONE);
 
         sim_reset_counters(); task_yield(0L);
@@ -603,7 +603,7 @@ void collect_tax()
 
     short avg_tax;
 
-    if ((sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) != SIM_NONE) {
+    if (sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) {
         budget_pending = 0;
         return;
     }
@@ -712,7 +712,7 @@ void do_rail()
     rail_total++;
     if (g_frame_sprite[SPRITE_TRAIN] == 0)
         generate_train(sim_x, sim_y);
-    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+    if (road_effect < 30 && !(mix_rand_sim() & 0x1ff) && !(g_cur_tile_raw & TILE_CONDUCT) &&
         road_effect < (mix_rand_sim() & 0x1f)) {
         if (cur_tile < LHRAIL)
             map_col_ptrs[sim_x][sim_y] = RIVER;                       /* washes out to water */

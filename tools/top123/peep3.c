@@ -33,6 +33,35 @@ register INST	*i1;
 	register int	op3 = i3->opcode;
 
 	/*
+	 * v123 reconstruction: shift a register variable in place -
+	 *
+	 *	move.x	Dv, d0
+	 *	op.x	#k, d0		=>	op.x	#k, Dv
+	 *	move.x	d0, Dv
+	 *
+	 * (op is a shift; d0 dead after the third instruction.)
+	 */
+	if ((op1 == MOVE) &&
+	    (i1->src.amode == REG) && ISD(i1->src.areg) &&
+	    (RM(i1->src.areg) & shf_mask) &&
+	    (i1->src.areg != D0) &&
+	    (i1->dst.amode == REG) && (i1->dst.areg == D0) &&
+	    (op2 == ASR || op2 == LSR || op2 == ASL || op2 == LSL) &&
+	    (i2->flags == i1->flags) &&
+	    (i2->src.amode == IMM) &&
+	    (i2->dst.amode == REG) && (i2->dst.areg == D0) &&
+	    (op3 == MOVE) && (i3->flags == i1->flags) &&
+	    (i3->src.amode == REG) && (i3->src.areg == D0) &&
+	    (i3->dst.amode == REG) && (i3->dst.areg == i1->src.areg) &&
+	    ((i3->live & RM(D0)) == 0)) {
+		i2->dst.areg = i1->src.areg;
+		delinst(bp, i1);
+		delinst(bp, i3);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 *	move.l	Am, Dn		=>	lea	N(Am), Ao
 	 *	add.l	#N, Dn
 	 *	move.l	Dn, Ao

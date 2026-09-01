@@ -27,7 +27,7 @@ void road_do()
     road_total++;
     /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
        the road deteriorates */
-    if (road_effect < 30 && (mix_rand_sim() & 0x1ff) == 0 && !(g_cur_tile_raw & TILE_CONDUCT) &&
+    if (road_effect < 30 && !(mix_rand_sim() & 0x1ff) && !(g_cur_tile_raw & TILE_CONDUCT) &&
         road_effect < (mix_rand_sim() & 0x3f)) {
         if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
             *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
@@ -93,7 +93,7 @@ short do_bridge()
     register short *vdx = vbridge_dx, *vdy = vbridge_dy, *hdx = hbridge_dx;
 
     if (cur_tile == BRWV) {                          /* open vertical drawbridge: lower it? */
-        if ((mix_rand_sim() & 3) == 0 && to_sprite_dist() > 0x154) {   /* 1-in-4 & ship far away */
+        if (!(mix_rand_sim() & 3) && to_sprite_dist() > 0x154) {   /* 1-in-4 & ship far away */
             for (i = 0; i < 7; i++) {
                 bx = x + hdx[i];
                 by = y + hbridge_dy[i];
@@ -104,7 +104,7 @@ short do_bridge()
         return 1;
     }
     if (cur_tile == BRWH) {                          /* open horizontal drawbridge: lower it? */
-        if ((mix_rand_sim() & 3) == 0 && to_sprite_dist() > 0x154) {
+        if (!(mix_rand_sim() & 3) && to_sprite_dist() > 0x154) {
             for (i = 0; i < 7; i++) {
                 bx = x + vdx[i];
                 by = y + vdy[i];
@@ -117,7 +117,7 @@ short do_bridge()
 
     /* a closed bridge-road tile: raise the span only if a ship is near, and not too often */
     if (to_sprite_dist() >= 300) {
-        if ((mix_rand_sim() & 7) == 0)
+        if (!(mix_rand_sim() & 7))
             ;                                        /* 1-in-8: raise anyway */
         else
             return 0;
