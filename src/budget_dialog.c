@@ -127,48 +127,55 @@ void *msg;
 }
 
 
-void event2_wait(tree, obj, arrow)
-OBJECT *tree;
+void event2_wait(tree, obj, row)
+register OBJECT *tree;
 short obj;
-short arrow;
+register short row;                              /* the arrow object, then the budget row */
 {
     static long * budget_fund_dest_ptrs[3] = { &g_road_fund_spent, &g_pol2_spent, &g_fund_spent_fire };
 
-    short       delta = (arrow & 1) ? 1 : -1;    /* odd arrow = up (+1), even = down (-1) */
-    short       row   = (arrow - 1) >> 1;        /* 0=road 1=police 2=fire 3=tax          */
-    BUDGET_ROW *r     = row_ptrs_budget[row];
-    short       limit = 20, ctr = 20;            /* apply a step, then shrink the delay    */
-    short       msg[8];
-    EVNT_MASK   ev;
-    GRECT       rect;
+    short     delta;
+    GRECT     rect;
+    EVNT_MASK ev;
+    short     msg[8];
+    register short ctr, limit;
+    register BUDGET_ROW *r;
 
     obj_calc_offset(tree, obj, &rect);
+    delta = (row & 1) ? 1 : -1;                  /* odd arrow = up (+1), even = down (-1) */
+    row = (row - 1) >> 1;                        /* 0=road 1=police 2=fire 3=tax          */
+    r = row_ptrs_budget[row];
+    limit = 20;                                  /* apply a step, then shrink the delay    */
+    ctr = 20;
     for (;;) {
         if (++ctr > limit) {                     /* time for the next step */
             ctr = 0;
             if ((limit -= 4) < 0)                /* accelerate (delay floors at 0) */
                 limit = 0;
 
-            if (row == 3) {                      /* tax rate: clamp 0..20% */
+            if (row != 3) {                      /* funding: clamp 0..100%, re-cost + afford check */
                 r->percent += delta;
-                if (r->percent < 0)        r->percent = 0;
-                else if (r->percent > 20)  r->percent = 20;
-                g_city_tax = r->percent;
-            } else {                             /* funding: clamp 0..100%, re-cost + afford check */
-                r->percent += delta;
-                if (r->percent < 0)        r->percent = 0;
-                else if (r->percent > 100) r->percent = 100;
+                if (r->percent < 0)
+                    r->percent = 0;
+                else if (r->percent > 100)
+                    r->percent = 100;
                 r->alloc = r->cost * (long)r->percent / 100L;
                 *budget_fund_dest_ptrs[row] = r->alloc;
                 g_funding_cost_total = g_pol2_spent + g_fund_spent_fire + g_road_fund_spent;
-                if (g_tax_fund + g_total_funds < g_funding_cost_total) {   /* over budget: undo */
+                if (g_funding_cost_total > g_tax_fund + g_total_funds) {   /* over budget: undo */
                     r->percent -= delta;
                     r->alloc = r->cost * (long)r->percent / 100L;
                     *budget_fund_dest_ptrs[row] = r->alloc;
                     g_funding_cost_total = g_pol2_spent + g_fund_spent_fire + g_road_fund_spent;
-                } else {
+                } else
                     draw_budget_balance(YES);
-                }
+            } else {                             /* tax rate: clamp 0..20% */
+                r->percent += delta;
+                if (r->percent < 0)
+                    r->percent = 0;
+                else if (r->percent > 20)
+                    r->percent = 20;
+                g_city_tax = r->percent;
             }
             row_update_budget(row, YES);
         }
@@ -180,7 +187,10 @@ short arrow;
                         &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         if (ev & (MU_M1 | MU_BUTTON))            /* pointer left or button released: stop */
             break;
-        task_yield(row == 3 ? 1 : 0);            /* tax row runs a touch slower */
+        if (row == 3)
+            task_yield(1L);                      /* tax row runs a touch slower */
+        else
+            task_yield(0L);
     }
     check_deselected_obj(tree, obj);             /* pop the arrow back up */
 }

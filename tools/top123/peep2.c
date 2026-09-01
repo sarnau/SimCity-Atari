@@ -500,6 +500,32 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: v121 compares a register variable in
+	 * place - the copy into the d0 temp is a staging artifact:
+	 *
+	 *	move.x	Dv, d0			...deleted...
+	 *	cmp.x	X, d0		=>	cmp.x	X, Dv
+	 *
+	 * (Dv a promoted register variable, d0 dead after the compare.)
+	 */
+	if (op1 == MOVE && sm1 == REG && ISD(i1->src.areg) &&
+	    i1->src.areg >= D3 &&
+	    dm1 == REG && dr1 == D0 &&
+	    op2 == CMP && i2->flags == i1->flags &&
+	    i2->dst.amode == REG && i2->dst.areg == D0 &&
+	    !(i2->src.amode == REG && i2->src.areg == D0) &&
+	    /* the d0 copy exists only to feed this compare, so the rts
+	     * return-value convention does not keep it alive - only an
+	     * immediate consumer does */
+	    (i2->next == NULL || (reg_ref(i2->next) & RM(D0)) == 0 ||
+	     (reg_set(i2->next) & RM(D0)))) {
+		i2->dst.areg = i1->src.areg;
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: v121 zero-extends a byte load with clr.w -
 	 *
 	 *	moveq	#0, Dn			clr.w	Dn

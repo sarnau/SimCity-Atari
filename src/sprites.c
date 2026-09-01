@@ -53,59 +53,69 @@ void do_ship_sprite()
     RIVER, CHANNEL, HPOWER, VPOWER, HRAIL, VRAIL, BRWH, BRWV
 };
 
-    TILE_TYPE tile;
-    int i;
+    short start, k;
+    register short nx, ny, dir, tile;
 
-    if (g_shi2_count == 0) { play_sfx(SND_SHIP_HORN); g_shi2_count = 400; }
-    else                         g_shi2_count--;
+    if (g_shi2_count == 0) {
+        play_sfx(SND_SHIP_HORN);
+        g_shi2_count = 400;
+    } else
+        g_shi2_count--;
 
     if (g_ship_count == 0) {
-        short start = sprite_rand(7), k;
         g_ship_count = 9;
         if (g_frame_sprite[SPRITE_SHIP] != g_new_dir_ship) {          /* still turning */
-            g_frame_sprite[SPRITE_SHIP] = turn_toward_dir(g_frame_sprite[SPRITE_SHIP], g_new_dir_ship);
+            g_frame_sprite[SPRITE_SHIP] =
+                turn_toward_dir(g_frame_sprite[SPRITE_SHIP], g_new_dir_ship);
             return;
         }
+        start = sprite_rand(7);
         for (k = start; k < start + 8; k++) {                        /* try 8 dirs from a random start */
-            short d = k & 7;
-            SPRITE_DIR8 dir = d + DIR8_N;
-            int nx, ny;
+            dir = (k & 7) + DIR8_N;
             if (dir == g_avoid_dir_ship) continue;                   /* don't turn back */
-            nx = ship_dir_dx[dir] + (g_x_sprite[SPRITE_SHIP] >> 4);
-            ny = ship_dir_dy[dir] + (g_y_sprite[SPRITE_SHIP] >> 4);
+            nx = (g_x_sprite[SPRITE_SHIP] >> 4) + ship_dir_dx[dir];
+            ny = (g_y_sprite[SPRITE_SHIP] >> 4) + ship_dir_dy[dir];
             if (in_map_bounds(nx, ny) == NO) continue;
             tile = map_col_ptrs[nx][ny] & TILE_TYPEMASK;
             if (tile == CHANNEL || tile == BRWH || tile == BRWV ||
                 ship_can_turn(tile, g_avoid_dir_ship, dir) != NO) {
                 g_new_dir_ship = dir;
-                g_frame_sprite[SPRITE_SHIP] = turn_toward_dir(g_frame_sprite[SPRITE_SHIP], dir);
-                g_avoid_dir_ship = d + DIR8_S;                        /* forbid the reverse next time */
-                if (g_avoid_dir_ship > DIR8_NW) g_avoid_dir_ship = d - DIR8_E;
+                g_frame_sprite[SPRITE_SHIP] =
+                    turn_toward_dir(g_frame_sprite[SPRITE_SHIP], g_new_dir_ship);
+                g_avoid_dir_ship = dir + 4;                          /* forbid the reverse next time */
+                if (g_avoid_dir_ship > 8) g_avoid_dir_ship -= 8;
                 break;
             }
         }
         if (k == start + 8) {                                        /* boxed in: pick a random heading */
-            g_avoid_dir_ship = DIR8_NW | DIR8_NE;                     /* 10 = avoid nothing */
+            g_avoid_dir_ship = 10;                                   /* 10 = avoid nothing */
             g_new_dir_ship = sprite_rand(7) + DIR8_N;
         }
     } else {
         g_ship_count--;
-        if (g_frame_sprite[SPRITE_SHIP] == g_new_dir_ship) {         /* drift straight ahead */
-            g_x_sprite[SPRITE_SHIP] += ship_move_dx[g_frame_sprite[SPRITE_SHIP]];
-            g_y_sprite[SPRITE_SHIP] += ship_move_dy[g_frame_sprite[SPRITE_SHIP]];
+        dir = g_frame_sprite[SPRITE_SHIP];
+        if (dir == g_new_dir_ship) {                                 /* drift straight ahead */
+            g_x_sprite[SPRITE_SHIP] += ship_move_dx[dir];
+            g_y_sprite[SPRITE_SHIP] += ship_move_dy[dir];
         }
     }
 
     tile = get_tile_at_pixel(g_x_sprite[SPRITE_SHIP], g_y_sprite[SPRITE_SHIP]);
-    if (tile == UNKNOWN) { g_frame_sprite[SPRITE_SHIP] = 0; return; }   /* off-map: vanish */
-    for (i = 0; i < 8; i++)
-        if (tile == ship_valid_tiles[i]) return;                    /* still on navigable water */
-
-    if (g_disabled_disasters == NO) {                               /* ran aground: wreck it */
-        do_sprite_crash(SPRITE_SHIP);
-        destroy_tile_at(g_x_sprite[SPRITE_SHIP], g_y_sprite[SPRITE_SHIP]);
-    } else {
+    if (tile == -1) {                                                /* off-map: vanish */
         g_frame_sprite[SPRITE_SHIP] = 0;
+        return;
+    }
+    for (dir = 0; dir < 8; dir++) {
+        if (tile == ship_valid_tiles[dir]) return;                   /* still on navigable water */
+        if (dir == 7) {                                              /* ran aground: wreck it */
+            if (g_disabled_disasters == NO) {
+                do_sprite_crash(SPRITE_SHIP);
+                destroy_tile_at(g_x_sprite[SPRITE_SHIP], g_y_sprite[SPRITE_SHIP]);
+            } else {
+                g_frame_sprite[SPRITE_SHIP] = 0;
+                continue;
+            }
+        }
     }
 }
 
