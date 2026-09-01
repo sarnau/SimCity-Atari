@@ -422,8 +422,8 @@ void update_airplane()
 SPRITE_DIR8 get_sprite_dir(x1, y1, x2, y2)
 int x1;
 int y1;
-int x2;
-int y2;
+register int x2;
+register int y2;
 {
     static SPRITE_DIR8 sprite_dir_to_frame[13] = { 0, 3, 2, 1, 3, 4, 5, 7, 6, 5, 7, 8, 1 };
 

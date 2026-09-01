@@ -16,7 +16,7 @@
    the object popped back up).  Yields to the sim on each timer tick so the city keeps running
    under the dialog. */
 void find_selected_radio(tree, obj)
-OBJECT *tree;
+register OBJECT *tree;
 short obj;
 {
     register short parent = obj_get_next(tree, obj);
@@ -31,12 +31,12 @@ short obj;
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
 BOOL wait_event(form, start_obj)
-register OBJECT *form;
-short start_obj;
+OBJECT *form;
+register short start_obj;
 {
-    short    msg[8];
-    EVNT_MASK ev;
     GRECT    rect;
+    EVNT_MASK ev;
+    short    msg[8];
 
     obj_calc_offset(form, start_obj, &rect);
     obj_toggle_redraw(form, start_obj);              /* push the button down */
@@ -46,7 +46,7 @@ short start_obj;
                         0, 0, 0, 0, 0,
                         msg, 0, 0,
                         &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                        &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg);
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         if (ev & MU_M1) {                            /* pointer left the button: cancel */
             obj_toggle_redraw(form, start_obj);      /* pop it back up */
             return NO;
@@ -123,11 +123,11 @@ short run_window_dialog(tree, timeout_sec, arg3, phase)
 register OBJECT *tree;
 short timeout_sec;
 void *arg3;
-register ushort phase;
+ushort phase;
 {
     register WINDOW *w = &g_window_table[WIN_BUDGET];
-    register long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
-    short obj = 0;
+    long  timeout = (long)timeout_sec * (g_is_pal ? 50L : 60L); /* seconds -> VBL ticks */
+    short obj;
 
     if (phase & 1) {                                     /* open */
         w->tree = tree;
@@ -148,7 +148,7 @@ register ushort phase;
                 ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, msg_buf, 0, 0,
                                 &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg_buf);
+                                &g_ev_kstate, &g_ev_key, &g_ev_clicks);
                 if (ev & MU_KEYBD) {
                     if (dialo_key_han(tree, &obj) != 0) break;
                     start = g_vbl_ticks;

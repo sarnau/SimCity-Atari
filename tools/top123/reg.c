@@ -56,9 +56,12 @@ static void fixref();
 static void addinits();
 static void addmovem();
 static INST *findlnk();
+static void droplink();
+static void shrinkframe();
 static void fixmove();
 static void lrewrite();
 static void do_sort();
+static long sortkey();
 static void sort_table();
 static bool overlaps();
 static bool ck_aref();
@@ -169,10 +172,127 @@ BLOCK	*bp;
 		dump_table();
 #endif
 
-	if (rcnt > 0)
+	if (rcnt > 0) {
 		lrewrite(bp);
+		shrinkframe(bp);
+	}
+	droplink(bp);
 
 	s_reg += rcnt;		/* keep totals for accounting */
+}
+
+/*
+ * droplink() - remove an empty stack frame
+ *
+ * v123 reconstruction: when registerization leaves no A6 references at
+ * all (every frame local promoted, no parameters), the original emits
+ * frameless code - delete the LINK and every UNLK.
+ */
+static void
+droplink(bp)
+BLOCK	*bp;
+{
+	register BLOCK	*cb;
+	register INST	*ci;
+	INST		*lnk;
+
+	lnk = findlnk(bp);
+	if (lnk == NULL)
+		return;
+
+	for (cb = bp; cb != NULL ;cb = cb->next) {
+		for (ci = cb->first; ci != NULL ;ci = ci->next) {
+			if (ci->opcode == LINK || ci->opcode == UNLK)
+				continue;
+			if (M(ci->src.amode) >= REGI && M(ci->src.amode) <= REGIDX &&
+			    ci->src.areg == A6) {
+				if (getenv("DLDBG")) fprintf(stderr, "droplink: src mem a6 op=%d amode=%d\n", ci->opcode, ci->src.amode);
+				return;
+			}
+			if (M(ci->dst.amode) >= REGI && M(ci->dst.amode) <= REGIDX &&
+			    ci->dst.areg == A6) {
+				if (getenv("DLDBG")) fprintf(stderr, "droplink: dst mem a6 op=%d amode=%d\n", ci->opcode, ci->dst.amode);
+				return;
+			}
+			if (M(ci->src.amode) == REG && ci->src.areg == A6) {
+				if (getenv("DLDBG")) fprintf(stderr, "droplink: src REG a6 op=%d\n", ci->opcode);
+				return;
+			}
+			if (M(ci->dst.amode) == REG && ci->dst.areg == A6) {
+				if (getenv("DLDBG")) fprintf(stderr, "droplink: dst REG a6 op=%d\n", ci->opcode);
+				return;
+			}
+		}
+	}
+
+	for (cb = bp; cb != NULL ;cb = cb->next) {
+		for (ci = cb->first; ci != NULL ;) {
+			INST *nx = ci->next;
+			if (ci->opcode == UNLK ||
+			    (ci->opcode == LINK && ci->src.areg == A6))
+				delinst(cb, ci);
+			ci = nx;
+		}
+	}
+}
+
+/*
+ * shrinkframe() - compact the frame after registerization
+ *
+ * v123 reconstruction: the original compiler never allocated frame
+ * slots for register-declared variables, so the remaining locals sit
+ * packed from -2.  Our hcc does allocate them; after promotion the
+ * holes are closed by shifting every remaining negative-offset A6
+ * reference (and the LINK size) up by the promoted bytes above it.
+ */
+static void
+shrinkframe(bp)
+BLOCK	*bp;
+{
+	register BLOCK	*cb;
+	register INST	*ci;
+	INST		*lnk;
+	long	shift;
+	int	i, npro;
+	long	proff[MAXLOCALS];
+
+	lnk = findlnk(bp);
+	if (lnk == NULL)
+		return;
+
+	npro = 0;
+	for (i=0; i < rcnt ;i++) {
+		if (IS_LOCAL(i) && locals[i].size == 2)
+			proff[npro++] = locals[i].offset;
+	}
+	if (npro == 0)
+		return;
+
+	for (cb = bp; cb != NULL ;cb = cb->next) {
+		for (ci = cb->first; ci != NULL ;ci = ci->next) {
+			if (ci->opcode == LINK)
+				continue;
+			if ((M(ci->src.amode) == REGID || M(ci->src.amode) == REGIDX) &&
+			    ci->src.areg == A6 && ci->src.disp < 0) {
+				shift = 0;
+				for (i=0; i < npro ;i++)
+					if (proff[i] > ci->src.disp)
+						shift += 2;
+				ci->src.disp += shift;
+			}
+			if ((M(ci->dst.amode) == REGID || M(ci->dst.amode) == REGIDX) &&
+			    ci->dst.areg == A6 && ci->dst.disp < 0) {
+				shift = 0;
+				for (i=0; i < npro ;i++)
+					if (proff[i] > ci->dst.disp)
+						shift += 2;
+				ci->dst.disp += shift;
+			}
+		}
+	}
+	lnk->dst.disp += 2 * npro;
+	if (lnk->dst.disp > 0)
+		lnk->dst.disp = 0;
 }
 
 /*
@@ -307,43 +427,27 @@ lassign()
 
 	nmask = omask;
 
-	for (i=0, r=D3; r <= D7 ;) {
+	/*
+	 * v123 reconstruction: sortkey() has placed every eligible
+	 * register-declared local at the front of the table in source
+	 * declaration order; assign registers to that prefix.  The first
+	 * ineligible entry ends the walk - no disqualify/re-sort dance.
+	 */
+	for (i=0, r=D3; r <= D7 && i < lcnt ;) {
 
-		/*
-		 * If the register is already in use, skip it.
-		 */
 		if (omask & RM(r)) {
 			r++;
 			continue;
 		}
 
-		/*
-		 * If no more eligible variables, then stop.
-		 */
-		if (locals[i].ref <= 0)
+		if (!((locals[i].flags & REGDECL) &&
+		      locals[i].ref >= 1))
 			break;
 
-		/*
-		 * If something meets the minimums, then assign it to
-		 * the current register, and adjust the minimums.
-		 */
-		if (IS_LOCAL(i) && (locals[i].flags & REGDECL) &&
-		    locals[i].ref >= 1) {
-			locals[i].reg = r;
-			nmask |= RM(r);
-			minlref = 4;	/* v123 reconstruction: no discount */
-			minpref = 6;
-			r++;
-			i++;
-		} else {
-			/*
-			 * If we run into something that isn't referenced
-			 * enough, disqualify it and re-sort. There might
-			 * still be something else worth doing.
-			 */
-			locals[i].ref = -locals[i].ref;
-			do_sort();
-		}
+		locals[i].reg = r;
+		nmask |= RM(r);
+		r++;
+		i++;
 	}
 	rcnt = i;
 }
@@ -444,6 +548,17 @@ sort_table()
 	do_sort();
 }
 
+static long
+sortkey(p)
+struct	linfo	*p;
+{
+	if (p->ref <= 0 || !(p->flags & REGDECL))
+		return -0x7fffffffL;
+	if (p->offset > 0)		/* parameter: 8(a6) declared first */
+		return 0x40000000L - p->offset;
+	return p->offset;	/* local: -2 (declared first) sorts ahead of -34 */
+}
+
 static void
 do_sort()
 {
@@ -452,9 +567,15 @@ do_sort()
 
 	/*
 	 * simple bubble sort
+	 *
+	 * v123 reconstruction: eligible register-declared locals are
+	 * assigned in DECLARATION order (hcc hands out frame offsets in
+	 * declaration order, so higher offset = declared earlier), not
+	 * by reference count - SIMCITY.PRG's register numbering follows
+	 * the source declaration sequence.
 	 */
 	for (i=0; i < (lcnt-1) ;) {
-		if (locals[i].ref < locals[i+1].ref) {
+		if (sortkey(&locals[i]) < sortkey(&locals[i+1])) {
 			l = locals[i];
 			locals[i] = locals[i+1];
 			locals[i+1] = l;
@@ -500,8 +621,24 @@ BLOCK	*bp;
 
 		/*
 		 * First, add the initialization instructions.
+		 *
+		 * v123 reconstruction: hcc loads its own register
+		 * parameters (movea N(a6),Am) right after the movem;
+		 * our inits go after those to match the original order.
 		 */
-		addinits(bp, bp->first->next);
+		{
+			register INST	*ai = bp->first->next;
+
+			while (ai->next != NULL &&
+			       ai->next->opcode == MOVE &&
+			       M(ai->next->src.amode) == REGID &&
+			       ai->next->src.areg == A6 &&
+			       ai->next->src.disp > 0 &&
+			       ai->next->dst.amode == REG &&
+			       !ISD(ai->next->dst.areg))
+				ai = ai->next;
+			addinits(bp, ai);
+		}
 
 		fixmove(&ci->src);
 

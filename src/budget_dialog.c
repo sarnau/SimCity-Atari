@@ -169,7 +169,7 @@ short arrow;
                         0, 0, 0, 0, 0,
                         msg, 0, 0,
                         &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                        &g_ev_kstate, &g_ev_key, &g_ev_clicks, msg);
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         if (ev & (MU_M1 | MU_BUTTON))            /* pointer left or button released: stop */
             break;
         task_yield(row == 3 ? 1 : 0);            /* tax row runs a touch slower */

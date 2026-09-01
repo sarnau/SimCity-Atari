@@ -69,7 +69,7 @@ register uint y;
         EVNT_MASK ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
                                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, evbuf, 0, 0,
                                   &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks, evbuf);
+                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         if (ev & (MU_BUTTON | MU_KEYBD))
             break;
         task_yield(0);

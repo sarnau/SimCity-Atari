@@ -335,50 +335,68 @@ int get_fire_rate()
     return rate;
 }
 
+/* FFP constants for the score factors (see sim_init.c for the convention). */
+#define FFP_1        0x80000041L        /* 1.0     */
+#define FFP_0_85     0xD9999A40L        /* 0.85    */
+#define FFP_0_9      0xE6666640L        /* 0.9     */
+#define FFP_10000_1  0x9C40664EL        /* 10000.1 */
+
 void calc_2_score()
 {
-    register short saved = city_score;
-    int score = 0, i;
-    register float growth;
+    short saved;
+    long growth;
+    register short sum, score;
 
-    for (i = 0; i < 7; i++)                          /* base from the mean problem level */
-        score += g_table_problem[i];
-    score /= 3;
-    if (score > 256) score = 256;
-    score = (256 - score) * 4;
+    saved = city_score;
+
+    sum = 0;
+    for (score = 0; score < 7; score++)              /* base from the mean problem level */
+        sum += g_table_problem[score];
+    sum /= 3;
+    if (sum > 256) sum = 256;
+    score = (256 - sum) << 2;
     if (score > 1000) score = 1000;
     if (score < 0)    score = 0;
 
-    if (g_res_cap != NO) score = (int)(score * 0.85);   /* each capped sector: -15% */
-    if (g_com_cap != NO) score = (int)(score * 0.85);
-    if (g_ind_cap != NO) score = (int)(score * 0.85);
+    /* each capped sector: -15% */
+    if (g_res_cap != NO) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
+    if (g_com_cap != NO) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
+    if (g_ind_cap != NO) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
 
     if (road_effect < 32)                            /* deteriorating roads: linear hit */
         score -= 32 - road_effect;
 
-    if (police_effect < 1000)                        /* underfunded service: 0.9 .. 1.0 factor */
-        score = (int)(score * (police_effect / 10000.1 + 0.9));
+    /* underfunded service: 0.9 .. 1.0 factor */
+    if (police_effect < 1000)
+        score = fp_ftoi(fp_mul(fp_itof((long)score),
+                    fp_add(fp_div(fp_itof((long)police_effect), FFP_10000_1), FFP_0_9)));
     if (fire_effect < 1000)
-        score = (int)(score * (fire_effect / 10000.1 + 0.9));
+        score = fp_ftoi(fp_mul(fp_itof((long)score),
+                    fp_add(fp_div(fp_itof((long)fire_effect), FFP_10000_1), FFP_0_9)));
 
-    if (g_res_valve < -1000) score = (int)(score * 0.85);   /* severe unmet demand: -15% */
-    if (g_com_valve < -1000) score = (int)(score * 0.85);
-    if (g_ind_valve < -1000) score = (int)(score * 0.85);
+    /* severe unmet demand: -15% */
+    if (g_res_valve < -1000) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
+    if (g_com_valve < -1000) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
+    if (g_ind_valve < -1000) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
 
     /* population-growth factor (>1 growing, <1 shrinking) */
-    if (city_pop == 0 || pop_delta_city == 0 || pop_delta_city == city_pop)
-        growth = 1.0;
+    if (city_pop == 0 || pop_delta_city == 0)
+        growth = FFP_1;
+    else if (pop_delta_city == city_pop)
+        growth = FFP_1;
+    else if (pop_delta_city > 0)
+        growth = fp_add(fp_div(fp_itof(pop_delta_city), fp_itof(city_pop)), FFP_1);
     else if (pop_delta_city < 0)
-        growth = (float)pop_delta_city / (city_pop - pop_delta_city) + 1.0;
-    else
-        growth = (float)pop_delta_city / city_pop + 1.0;
-    score = (int)(score * growth);
+        growth = fp_add(fp_div(fp_itof(pop_delta_city),
+                               fp_itof(city_pop - pop_delta_city)), FFP_1);
+
+    score = fp_ftoi(fp_mul(fp_itof((long)score), growth));
     if (score > 1000) score = 1000;
     if (score < 0)    score = 0;
 
-    city_score = (short)((score + saved) >> 1);      /* smooth against last year */
-    if (g_tot2_count != 0)                     /* weight by the powered fraction */
-        city_score = (short)((long)city_score * g_zone_count_powered / g_tot2_count);
+    city_score = (city_score + score) >> 1;          /* smooth against last year */
+    if (g_tot2_count != 0)                           /* weight by the powered fraction */
+        city_score = (long)city_score * g_zone_count_powered / g_tot2_count;
     score_delta_city = city_score - saved;
 }
 

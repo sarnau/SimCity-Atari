@@ -55,6 +55,13 @@ def register_shorts(text):
             i += 1; continue
         depth = 0
         names = set()
+        for pl in lines[i+1:j]:                 # K&R parameter declarations
+            dm = re.match(r'\s*register\s+((?:unsigned\s+)?\w+)\s+([^;]+);', pl)
+            if dm and dm.group(1) not in LONGISH:
+                for part in dm.group(2).split(','):
+                    pm = re.match(r'\s*(\**)\s*(\w+)', part)
+                    if pm and not pm.group(1):
+                        names.add(pm.group(2))
         for k in range(j, len(lines)):
             depth += lines[k].count('{') - lines[k].count('}')
             dm = re.match(r'\s*register\s+((?:unsigned\s+)?\w+)\s+([^;]+);', lines[k])
@@ -84,7 +91,7 @@ for line in open(sfile, errors="replace").read().split("\n"):
         out.append(";sret")
     if line.startswith(';rgs'):
         continue
-    vm = re.match(r';var\s+2\s+(-\d+)\s+_(\w+)\s*$', line)
+    vm = re.match(r';var\s+2\s+(-?\d+)\s+_(\w+)\s*$', line)
     if vm and vm.group(2) in cur:
         out.append(";rgs\t%s" % vm.group(1))
 open(sfile, "w").write("\n".join(out))

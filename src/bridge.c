@@ -89,13 +89,14 @@ short do_bridge()
     TILE_BULLDOZABLE | VBRIDGE, TILE_BULLDOZABLE | VBRIDGE, RIVER
 };
 
-    int x = sim_x, y = sim_y;
-    int i;
+    register int i, bx, by, x = sim_x, y = sim_y;
+    register short *vdx = vbridge_dx, *vdy = vbridge_dy, *hdx = hbridge_dx;
 
     if (cur_tile == BRWV) {                          /* open vertical drawbridge: lower it? */
         if ((mix_rand_sim() & 3) == 0 && to_sprite_dist() > 0x154) {   /* 1-in-4 & ship far away */
             for (i = 0; i < 7; i++) {
-                int bx = hbridge_dx[i] + x, by = hbridge_dy[i] + y;
+                bx = x + hdx[i];
+                by = y + hbridge_dy[i];
                 if (in_map_bounds(bx, by) && map_col_ptrs[bx][by] == hbridge_match_tile[i])
                     map_col_ptrs[bx][by] = hbridge_new_tile[i];
             }
@@ -105,7 +106,8 @@ short do_bridge()
     if (cur_tile == BRWH) {                          /* open horizontal drawbridge: lower it? */
         if ((mix_rand_sim() & 3) == 0 && to_sprite_dist() > 0x154) {
             for (i = 0; i < 7; i++) {
-                int bx = vbridge_dx[i] + x, by = vbridge_dy[i] + y;
+                bx = x + vdx[i];
+                by = y + vdy[i];
                 if (in_map_bounds(bx, by) && map_col_ptrs[bx][by] == vbridge_match_tile[i])
                     map_col_ptrs[bx][by] = vbridge_new_tile[i];
             }
@@ -114,31 +116,34 @@ short do_bridge()
     }
 
     /* a closed bridge-road tile: raise the span only if a ship is near, and not too often */
-    if (to_sprite_dist() > 299 && (mix_rand_sim() & 7) != 0)
+    if (to_sprite_dist() >= 300 && (mix_rand_sim() & 7) != 0)
         return 0;
 
-    if ((cur_tile & 1) == 0) {                        /* even tile = vertical-road span */
-        if (y == 0 || map_col_ptrs[x][y - 1] != CHANNEL)
-            return 0;                                /* no channel just above: nothing to raise */
+    if (cur_tile & 1) {                              /* odd tile = horizontal-road span */
+        if (x < 0x77 && map_col_ptrs[x + 1][y] == CHANNEL) {
+            for (i = 0; i < 7; i++) {
+                bx = x + hdx[i];
+                by = y + hbridge_dy[i];
+                if (in_map_bounds(bx, by)) {
+                    uint t = map_col_ptrs[bx][by];
+                    if ((t & 0xf) == (hbridge_new_tile[i] & 0xf) || t == CHANNEL)
+                        map_col_ptrs[bx][by] = hbridge_match_tile[i];
+                }
+            }
+            return 1;
+        }
+        return 0;
+    }
+
+    /* even tile = vertical-road span: raise it if a channel lies just above */
+    if (y != 0 && map_col_ptrs[x][y - 1] == CHANNEL) {
         for (i = 0; i < 7; i++) {
-            int bx = vbridge_dx[i] + x, by = vbridge_dy[i] + y;
+            bx = x + vdx[i];
+            by = y + vdy[i];
             if (in_map_bounds(bx, by)) {
                 uint t = map_col_ptrs[bx][by];
                 if ((t & 0xf) == (vbridge_new_tile[i] & 0xf) || t == CHANNEL)
                     map_col_ptrs[bx][by] = vbridge_match_tile[i];
-            }
-        }
-        return 1;
-    }
-
-    /* odd tile = horizontal-road span: raise it if a channel lies just to the right */
-    if (x < 0x77 && map_col_ptrs[x + 1][y] == CHANNEL) {
-        for (i = 0; i < 7; i++) {
-            int bx = hbridge_dx[i] + x, by = hbridge_dy[i] + y;
-            if (in_map_bounds(bx, by)) {
-                uint t = map_col_ptrs[bx][by];
-                if ((t & 0xf) == (hbridge_new_tile[i] & 0xf) || t == CHANNEL)
-                    map_col_ptrs[bx][by] = hbridge_match_tile[i];
             }
         }
         return 1;

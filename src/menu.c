@@ -214,7 +214,7 @@ void win_event_loop()
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                             (short *)&msg, 0, 0,
                             &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                            &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
+                            &g_ev_kstate, &g_ev_key, &g_ev_clicks);
             wind_update(BEG_UPDATE);
             if (ev & MU_MESAG)
                 win_message_handle(&msg);

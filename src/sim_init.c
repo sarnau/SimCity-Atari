@@ -27,20 +27,18 @@ void sim_task()
     1, 1, 6, 20
 };
 
-    short frame;
-    long ticks_slow, ticks_avg;
+    register long ticks_slow, ticks_avg;
+    register short frame, speed;
 
-    if (g_is_pal == 0) { ticks_slow = 0x43; ticks_avg = 0x26; }   /* 60 Hz NTSC */
-    else               { ticks_slow = 0x38; ticks_avg = 0x20; }   /* 50 Hz PAL  */
+    if (g_is_pal != 0) { ticks_slow = 0x38; ticks_avg = 0x20; }   /* 50 Hz PAL  */
+    else               { ticks_slow = 0x43; ticks_avg = 0x26; }   /* 60 Hz NTSC */
 
     g_sim_task_id = task_current_task_index();
     while (g_main_task_id == -1)
-        task_yield(2);
+        task_yield(2L);
 
     frame = 0x401;
     for (;;) {
-        SIM_SPEED speed;
-
         do {                                             /* clock tick + reinit handling */
             if (++frame > 0x3ff) frame = 0;
             if (sim_reinit_request != SIM_NONE) {
@@ -50,61 +48,66 @@ void sim_task()
             }
             sim_clock++;
             g_tax_rate_accum += g_city_tax;
-            if ((frame & 1) == 0) { sim_frame(); task_yield(0); }
+            if ((frame & 1) == 0) { sim_frame(); task_yield(0L); }
         } while (sim_reinit_request != SIM_NONE);
 
-        sim_reset_counters(); task_yield(0);
-        map_scan();           task_yield(0);
+        sim_reset_counters(); task_yield(0L);
+        map_scan();           task_yield(0L);
         if (sim_reinit_request != SIM_NONE) continue;
 
-        if (sim_clock % 4 == 0) { history_10yr_update(); city_evaluation(); task_yield(0); }
+        if (sim_clock % 4 == 0) { history_10yr_update(); city_evaluation(); task_yield(0L); }
         if (sim_reinit_request != SIM_NONE) continue;
 
-        if (sim_clock % 0x30 == 0) { histo_120yr_upd(); task_yield(0); }
+        if (sim_clock % 0x30 == 0) { histo_120yr_upd(); task_yield(0L); }
         if (sim_reinit_request != SIM_NONE) continue;
 
         if (sim_clock % 0x30 == 0) {                      /* yearly: collect tax */
             if (sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) continue;
-            collect_tax(); task_yield(0);
+            collect_tax(); task_yield(0L);
         }
         if (sim_reinit_request != SIM_NONE) continue;
 
-        if (frame % 5 == 0) { decay_rate_of_growth(); task_yield(0); }
+        if (frame % 5 == 0) { decay_rate_of_growth(); task_yield(0L); }
         if (sim_reinit_request != SIM_NONE) continue;
 
-        decay_traffic(); task_yield(0);
+        decay_traffic(); task_yield(0L);
         g_new_map_flags[4] = 1; g_new_map_flags[0] = 1;
         g_new_map_flags[2] = 1; g_new_map_flags[10] = 1;
         if (sim_reinit_request != SIM_NONE) continue;
 
         detect_city_problems();
         g_census_changed = 0;
-        speed = g_sim_speed & SIM_SPEED_FAST;            /* 0..3 index into the *_scan_period tables */
+        speed = g_sim_speed & 3;                         /* 0..3 index into the *_scan_period tables */
         if (frame % pop_density_scan_period[speed] == 0) {
-            density_scan_pop(); g_new_map_flags[1] = 1; g_census_changed = 1; task_yield(0);
+            density_scan_pop(); g_new_map_flags[1] = 1; g_census_changed = 1; task_yield(0L);
         }
         if (sim_reinit_request != SIM_NONE) continue;
-        if (frame % pollution_scan_period[speed] == 0) { landvalue_scan_pollution(); task_yield(0); }
+        if (frame % pollution_scan_period[speed] == 0) { landvalue_scan_pollution(); task_yield(0L); }
         if (sim_reinit_request != SIM_NONE) continue;
-        if (frame % crime_scan_period[speed] == 0) { crime_scan(); task_yield(0); }
+        if (frame % crime_scan_period[speed] == 0) { crime_scan(); task_yield(0L); }
         if (sim_reinit_request != SIM_NONE) continue;
-        if (frame % growth_scan_period[speed] == 0) { growth_rate_scan(); task_yield(0); }
+        if (frame % growth_scan_period[speed] == 0) { growth_rate_scan(); task_yield(0L); }
         if (sim_reinit_request != SIM_NONE) continue;
-        if (frame % police_scan_period[speed] == 0) { effect_smooth_police(); task_yield(0); }
+        if (frame % police_scan_period[speed] == 0) { effect_smooth_police(); task_yield(0L); }
         if (sim_reinit_request != SIM_NONE) continue;
 
         do_disasters();
         if (sim_reinit_request != SIM_NONE) continue;
 
-        if (g_sim_speed == SIM_SPEED_PAUSE) {            /* throttle to the selected speed */
+        switch (g_sim_speed) {                           /* throttle to the selected speed */
+        case SIM_SPEED_PAUSE:
             while (g_sim_speed == SIM_SPEED_PAUSE && sim_reinit_request == SIM_NONE)
-                task_yield(10);
-        } else if (g_sim_speed == SIM_SPEED_SLOW) {
+                task_yield(10L);
+            break;
+        case SIM_SPEED_SLOW:
             task_yield(ticks_slow);
-        } else if (g_sim_speed == SIM_SPEED_AVERAGE) {
+            break;
+        case SIM_SPEED_AVERAGE:
             task_yield(ticks_avg);
+            break;
+        case SIM_SPEED_FAST:                             /* no delay - run flat out */
+            break;
         }
-        /* SIM_SPEED_FAST: no delay - run flat out */
     }
 }
 
@@ -152,7 +155,7 @@ void init_power_scan()
     int y;
 
     for (x = 0; x < 120; x++) {
-        if ((x & 0x3f) == 0x3f) task_yield(0);
+        if ((x & 0x3f) == 0x3f) task_yield(0L);
         for (y = 0; y < 100; y++, p++)
             if (*p & TILE_ZONE) {
                 sim_x = x;
@@ -170,7 +173,7 @@ void decay_traffic()
 
     for (i = 0; i < 3000; i++, p++) {
         short v = *p;
-        if ((i & 0x7f) == 0x7f) task_yield(0);
+        if ((i & 0x7f) == 0x7f) task_yield(0L);
         if (v != 0) {
             if (v < 25)        *p = 0;
             else if (v < 201)  *p = v - 24;
@@ -190,7 +193,7 @@ void decay_rate_of_growth()
         short v;
 
         if ((i & 0x1f) == 0x1f)
-            task_yield(0);
+            task_yield(0L);
         v = *p;
         if (v > 0) {
             *p = v - 1;
@@ -208,7 +211,7 @@ void decay_rate_of_growth()
 void sim_init_newcity()
 {
     sim_reinit_request &= ~SIM_NEWCITY;
-    task_yield(0);
+    task_yield(0L);
     init_funding_levels();
 
     memsetw(hist_res, 0, 240);
@@ -246,7 +249,7 @@ void sim_init_newcity()
 void init_loadcity_sim()
 {
     sim_reinit_request &= ~SIM_LOADCITY;
-    task_yield(0);
+    task_yield(0L);
 
     gfloat_ext_market = fp_itof((long)misc_state.ext_market);
     res_pop = misc_state.total_pop;
@@ -512,25 +515,23 @@ void sim_reset_counters()
     airport_count = 0;
     census_busy = 0;
     stack_num_power = 0;
-    task_yield(0);
+    task_yield(0L);
     memsetw(g_fire_map[0], 0, 195);
     memsetw(g_police_map[0], 0, 195);
 }
 
 void history_10yr_update()
 {
-    int i;
+    register int i;
 
+    census_busy = 1;
     g_res_10yr_max_hist = 0;
     g_com_10yr_max_hist = 0;
     g_ind_10yr_max_hist = 0;
     for (i = 118; i >= 0; i--) {                      /* shift [0..118] up to [1..119] */
-        hist_res[i + 1] = hist_res[i];
-        if (hist_res[i] > g_res_10yr_max_hist) g_res_10yr_max_hist = hist_res[i];
-        hist_com[i + 1] = hist_com[i];
-        if (hist_com[i] > g_com_10yr_max_hist) g_com_10yr_max_hist = hist_com[i];
-        hist_ind[i + 1] = hist_ind[i];
-        if (hist_ind[i] > g_ind_10yr_max_hist) g_ind_10yr_max_hist = hist_ind[i];
+        if ((hist_res[i + 1] = hist_res[i]) > g_res_10yr_max_hist) g_res_10yr_max_hist = hist_res[i];
+        if ((hist_com[i + 1] = hist_com[i]) > g_com_10yr_max_hist) g_com_10yr_max_hist = hist_com[i];
+        if ((hist_ind[i + 1] = hist_ind[i]) > g_ind_10yr_max_hist) g_ind_10yr_max_hist = hist_ind[i];
         hist_crime[i + 1]     = hist_crime[i];
         hist_pollution[i + 1] = hist_pollution[i];
         hist_money[i + 1]     = hist_money[i];
@@ -542,13 +543,14 @@ void history_10yr_update()
     hist_res[0]       = res_pop >> 3;
     hist_com[0]       = com_pop;
     hist_ind[0]       = ind_pop;
-    hist_crime[0]     = ((g_average_crime - g_crime_ramp) >> 2) + g_crime_ramp;   /* smooth /4 */
-    g_crime_ramp      = hist_crime[0];
-    hist_pollution[0] = ((g_pol3_average - g_pollution_ramp) >> 2) + g_pollution_ramp;
-    g_pollution_ramp  = hist_pollution[0];
-    hist_money[0]     = g_cash_flow / 20 + 128;       /* cash flow centred on 128 */
-    if (hist_money[0] < 0)       hist_money[0] = 0;
-    if (hist_money[0] > 255)     hist_money[0] = 255;
+    g_crime_ramp     += (g_average_crime - g_crime_ramp) >> 2;     /* smooth /4 */
+    hist_crime[0]     = g_crime_ramp;
+    g_pollution_ramp += (g_pol3_average - g_pollution_ramp) >> 2;
+    hist_pollution[0] = g_pollution_ramp;
+    i = g_cash_flow / 20 + 128;                       /* cash flow centred on 128 */
+    if (i < 0)   i = 0;
+    if (i > 255) i = 255;
+    hist_money[0] = i;
     if (hist_crime[0] > 255)     hist_crime[0] = 255;
     if (hist_pollution[0] > 255) hist_pollution[0] = 255;
 
@@ -556,25 +558,26 @@ void history_10yr_update()
     census_busy = 0;
 
     /* church/hospital demand: +1 = want more, -1 = fewer, vs one per 256 residents */
-    i = res_pop >> 8;
-    g_need_church   = (church_count   < i) ? 1 : (church_count   > i) ? -1 : 0;
-    g_hospital_need = (hospital_count < i) ? 1 : (hospital_count > i) ? -1 : 0;
+    if (church_count < (res_pop >> 8))    g_need_church = 1;
+    if (church_count > (res_pop >> 8))    g_need_church = -1;
+    if (church_count == (res_pop >> 8))   g_need_church = 0;
+    if (hospital_count < (res_pop >> 8))  g_hospital_need = 1;
+    if (hospital_count > (res_pop >> 8))  g_hospital_need = -1;
+    if (hospital_count == (res_pop >> 8)) g_hospital_need = 0;
 }
 
 void histo_120yr_upd()
 {
-    int i;
+    register int i;
 
+    census_busy = 1;
     g_res_hist_max_120yr = 0;
     g_com_hist_max_120yr = 0;
     g_ind_hist_max_120yr = 0;
     for (i = 238; i >= 120; i--) {                    /* shift [120..238] up to [121..239] */
-        hist_res[i + 1] = hist_res[i];
-        if (hist_res[i] > g_res_hist_max_120yr) g_res_hist_max_120yr = hist_res[i];
-        hist_com[i + 1] = hist_com[i];
-        if (hist_com[i] > g_com_hist_max_120yr) g_com_hist_max_120yr = hist_com[i];
-        hist_ind[i + 1] = hist_ind[i];
-        if (hist_ind[i] > g_ind_hist_max_120yr) g_ind_hist_max_120yr = hist_ind[i];
+        if ((hist_res[i + 1] = hist_res[i]) > g_res_hist_max_120yr) g_res_hist_max_120yr = hist_res[i];
+        if ((hist_com[i + 1] = hist_com[i]) > g_com_hist_max_120yr) g_com_hist_max_120yr = hist_com[i];
+        if ((hist_ind[i + 1] = hist_ind[i]) > g_ind_hist_max_120yr) g_ind_hist_max_120yr = hist_ind[i];
         hist_crime[i + 1]     = hist_crime[i];
         hist_pollution[i + 1] = hist_pollution[i];
         hist_money[i + 1]     = hist_money[i];
@@ -656,7 +659,7 @@ void map_scan()
     g_tot2_count = 0;
     g_zone_count_powered = 0;
     for (x = 0; x < 120; x++) {
-        if ((x & 0x1f) == 0x1f) task_yield(0);
+        if ((x & 0x1f) == 0x1f) task_yield(0L);
         for (y = 0; y < 100; y++, p++) {
             TILE_TYPE raw = *p;
             g_cur_tile_raw = raw;

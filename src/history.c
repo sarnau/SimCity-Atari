@@ -24,7 +24,7 @@
    stray negative samples to 0.  Used after a load to re-scale the graphs. */
 void compute_history_scale()
 {
-    int i;
+    register int i;
 
     g_res_10yr_max_hist = 0;
     g_com_10yr_max_hist = 0;

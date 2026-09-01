@@ -873,7 +873,7 @@ void edit_window_loop()
                                   g_map2_shown, g_win0_clip_rect.g_x, g_win0_clip_rect.g_y,
                                   g_win0_clip_rect.g_w, g_win0_clip_rect.g_h, 1, box.g_x, box.g_y,
                                   8, 8, (short *)&msg, 0, 0, &g_ev_mouse_x, &g_mouse_y_ev,
-                                  &g_ev_mbutton, &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
+                                  &g_ev_mbutton, &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         graf_mkstate(&dummy, &dummy, &g_ev_mbutton, &g_ev_kstate);
         box.g_x = g_ev_mouse_x & 0xfff8;                 /* snap to the tile grid */
         box.g_y = g_mouse_y_ev & 0xfff8;

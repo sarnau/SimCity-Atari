@@ -72,78 +72,76 @@ int redraw;
 {
     static short * hist_series_ptrs[6] = { hist_res, hist_crime, hist_com, hist_money, hist_ind, hist_pollution };
 
-    int year, time_ctr, max, arr_off;
-    int major, minor, year_step, label_step, label_year;
-    int series, x, prev_x = 0, prev_y = 0;
+    int arr_off, max;
+    long scale;
+    int year, year_step, major, minor, label_step, prev_x, prev_y;
+    register int x, y, series, cx, time_ctr;
+    register short *data;
+    register char *p;
 
     clear_graph_bitmap();
-    set_blit_source(g_graph_bitmap, 6, 0x40);
+    set_blit_source(g_graph_bitmap, 6, 0x40L);
     set_graph_clip_rect(0, 0, 127, 63);
 
-    year = (int)(sim_clock / 48) + 1900;
+    year = sim_clock / 48 + 1900;
 
-    if (g_timescale_graph == 0) {                        /* 10-year (monthly) view */
-        major = 12; minor = 3; year_step = 1; label_step = 5;
-        label_year = year;
-        time_ctr = (int)((sim_clock % 48) >> 2);
-        max = 0;
-        if (g_res_10yr_max_hist > 0)    max = g_res_10yr_max_hist;
-        if (max < g_com_10yr_max_hist)  max = g_com_10yr_max_hist;
-        if (max < g_ind_10yr_max_hist)  max = g_ind_10yr_max_hist;
-        arr_off = 0;
-    } else {                                             /* 120-year (yearly) view */
+    if (g_timescale_graph != 0) {                        /* 120-year (yearly) view */
         major = 10; minor = 5; year_step = 10; label_step = 50;
-        label_year = (year / 10) * 10;
         time_ctr = year;
+        year = year / major * major;                     /* round down to a labelled decade */
         max = 0;
-        if (g_res_hist_max_120yr > 0)   max = g_res_hist_max_120yr;
-        if (max < g_com_hist_max_120yr) max = g_com_hist_max_120yr;
-        if (max < g_ind_hist_max_120yr) max = g_ind_hist_max_120yr;
+        if (g_res_hist_max_120yr > max) max = g_res_hist_max_120yr;
+        if (g_com_hist_max_120yr > max) max = g_com_hist_max_120yr;
+        if (g_ind_hist_max_120yr > max) max = g_ind_hist_max_120yr;
         arr_off = 120;
+    } else {                                             /* 10-year (monthly) view */
+        major = 12; minor = 3; year_step = 1; label_step = 5;
+        time_ctr = (sim_clock % 48) >> 2;
+        max = 0;
+        if (g_res_10yr_max_hist > max)  max = g_res_10yr_max_hist;
+        if (g_com_10yr_max_hist > max)  max = g_com_10yr_max_hist;
+        if (g_ind_10yr_max_hist > max)  max = g_ind_10yr_max_hist;
+        arr_off = 0;
     }
 
-    for (series = -1; series <= 5; series++) {
-        long   scale = (max < 0x81) ? 0x4000 : ((long)max << 7);
-        short *data  = NULL;
-
+    for (series = -1; series < 6; series++) {
+        if (max <= 0x80) scale = 0x4000;
+        else             scale = (long)max << 7;
         if (series == 3) scale = 0x8000;                 /* money: fixed centred scale */
-        if (series != -1) data = hist_series_ptrs[series] + arr_off;
+        if (series != -1)
+            data = hist_series_ptrs[series] + arr_off;
 
-        for (x = 119; x >= 0; x--) {
+        for (x = 119; x >= 0; x--, time_ctr--) {
             if (series == -1) {                          /* ---- time grid + year labels ---- */
                 if (time_ctr % major == 0) {             /* a year boundary */
-                    if (label_year % label_step == 0) {  /* a labelled year */
-                        int  row = (label_year % (label_step * 2) == 0) ? 67 : 71;  /* stagger rows */
-                        int  cx = (x >> 3) - 2;
-                        char buf[10], *p;
-                        int_rjust_format(buf, (long)label_year, 5);   /* K&R: no prototype coercion - the cast is required */
-                        for (p = buf; *p != '\0'; p++, cx++)
-                            if ((uint)cx < 0x10)
-                                icon8_map_draw(g_graph_bitmap, *p - MAP_ICON_EXPLOSION, cx, row);
+                    if (year % label_step == 0) {        /* a labelled year */
+                        char buf[10];
+                        int_rjust_format(buf, (long)year, 5);   /* K&R: no prototype coercion - the cast is required */
+                        y = (year % (label_step * 2) != 0) ? 71 : 67;  /* label row (y reused) */
+                        cx = (x >> 3) - 2;
+                        for (p = buf; *p != '\0'; cx++, p++)
+                            if ((cx >= 0) & (cx < 16))
+                                icon8_map_draw(g_graph_bitmap, *p - '0' + 18, cx, y);
                         draw_line(x, 0, x, 66, COLOR_BLUE);
                     } else {
                         draw_line(x, 0, x, 63, COLOR_BLUE);
                     }
-                    label_year -= year_step;
+                    year -= year_step;
                 } else if (time_ctr % minor == 0) {      /* minor tick top & bottom */
                     draw_line(x, 0, x, 4, COLOR_BLUE);
                     draw_line(x, 63, x, 59, COLOR_BLUE);
                 }
             } else {                                     /* ---- one series polyline ---- */
-                int y;
                 if (is_selected_obj(window_tree_graph, series + 2) == NO)
                     break;                               /* series not shown */
-                y = 63 - (int)((long)*data * 0x2000) / (scale);
-                data++;
+                y = 63 - ((long)*data++ * 0x2000) / scale;
                 if (x != 119) {                          /* skip the first point (no segment yet) */
-                    COLOR color = COLOR_ARRAY[series];
-                    clip_draw_line(prev_x, prev_y,     x, y,     color);
-                    clip_draw_line(prev_x, prev_y - 1, x, y - 1, color);   /* 2px thick */
+                    clip_draw_line(prev_x, prev_y,     x, y,     COLOR_ARRAY[series]);
+                    clip_draw_line(prev_x, prev_y - 1, x, y - 1, COLOR_ARRAY[series]);   /* 2px thick */
                 }
                 prev_x = x;
                 prev_y = y;
             }
-            time_ctr--;
         }
     }
 
@@ -163,7 +161,7 @@ void graphs_window_loop()
         EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
                                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
                                   &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks, (short *)&msg);
+                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         wind_update(BEG_UPDATE);
 
         if (ev & MU_MESAG) {

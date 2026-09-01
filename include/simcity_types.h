@@ -848,8 +848,8 @@ typedef struct MINIMAP_ROW {
 } MINIMAP_ROW;   /* 64B */
 
 typedef struct MSG_INFO {
-    short priority;   /* +0x00 */
-    char * text;   /* +0x02 */
+    char * text;   /* +0x00 */
+    short priority;   /* +0x04 */
 } MSG_INFO;   /* 6B */
 
 typedef struct MSG_TREE_ENTRY {

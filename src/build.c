@@ -167,7 +167,7 @@ short btn_mask;
                                       g_win0_clip_rect.g_x, g_win0_clip_rect.g_y,
                                       g_win0_clip_rect.g_w, g_win0_clip_rect.g_h, 1, snap_x, snap_y,
                                       8, 8, evbuf, 0, 0, &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                      &g_ev_kstate, &g_ev_key, &g_ev_clicks, evbuf);
+                                      &g_ev_kstate, &g_ev_key, &g_ev_clicks);
             if (ev & (MU_M1 | MU_BUTTON)) {
                 play_drag_tick_sound();
                 return;
@@ -206,7 +206,7 @@ short btn_mask;
 void zone_borders_connect(x, y, size)
 short x;
 short y;
-int size;
+register int size;
 {
     register int i;
 

@@ -242,7 +242,7 @@ short do_save_state;
    scheduler task itself. */
 void task_scheduler()
 {
-    register int slot;
+    int slot;
 
     while (g_task_quit == NO) {
         for (slot = 0; slot < 5; slot++)

@@ -249,7 +249,7 @@ short eval_land_value()
    surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
 void grow_residential(pop, grade)
 int pop;
-register short grade;
+short grade;
 {
     if (pollution_ptrs[sim_x >> 1][sim_y >> 1] >= 0x81)          /* too polluted */
         return;
@@ -293,7 +293,7 @@ short grade;
 
 /* Adjust the rate-of-growth overlay at the current tile's 8x8 block. */
 void adjust_rog(delta)
-int delta;
+register int delta;
 {
     g_rate_of_growth[sim_x >> 3][sim_y >> 3] += delta * 4;
 }
@@ -399,7 +399,7 @@ TILE_TYPE tile;
 }
 
 void eval_lot(value)
-register int value;
+int value;
 {
     static short lot_scan_dx[8] = {
     -1, 0, 1, -1, 1, -1, 0, 1

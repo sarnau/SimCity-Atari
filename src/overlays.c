@@ -90,8 +90,8 @@ TILE_TYPE tile;
    self) / 4 (a slight amplification used by the pollution/land-value passes). */
 void landvalue_scan_pollution()
 {
-    register long lv_sum = 0;
-    register int  lv_count = 0;
+    long lv_sum = 0;
+    int  lv_count = 0;
     register int cx, cy;
 
     memset(terrain_mem_ptrs[0], 0, 0x2ee);                   /* 30x25 coarse terrain scratch */

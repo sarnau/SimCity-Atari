@@ -6,6 +6,7 @@
  "handl2_click": "handle_map_overview_click",
  "helic_upd": "update_helicopter",
  "histo_120yr_upd": "update_history_120yr",
+ "history_10yr_update": "update_history_10yr",
  "ind_p2_level": "ind_pop_level",
  "messa_at_sen": "send_message_at",
  "messa_once_sen": "send_message_once",

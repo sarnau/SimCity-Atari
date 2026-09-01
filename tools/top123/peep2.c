@@ -98,6 +98,49 @@ end2:
 end3:
 
 	/*
+	 * v123 reconstruction: fold a larger stack pop into the next push -
+	 *
+	 *	addq	#N,sp / lea N(sp),sp
+	 *	... stuff that doesn't use SP ...
+	 *	move.x	?,-(sp)		=>	addq #N-s,sp ... move.x ?,(sp)
+	 *
+	 * ONLY when the pop needed a lea (N > 8): the addq+store pair is
+	 * cheaper than lea+push.  addq-sized pops are never folded - that
+	 * would break the word-pair push merges the original relies on.
+	 * SIMCITY.PRG pops 10-byte arg frames as addq #8 with the first
+	 * word push of the next call fused into a (sp) store.
+	 */
+	if (op1 == LEA && sm1 == REGID && i1->src.areg == SP &&
+	    i1->dst.areg == SP && i1->src.disp > 8) {
+		long	popn, pushs, rem;
+
+		popn = i1->src.disp;
+		ti2 = i2;
+		while (!uses(ti2, SP)) {
+			if (ti2->next == NULL)
+				goto end3b;
+			ti2 = ti2->next;
+		}
+		if (ti2->opcode == MOVE && ti2->flags == LENW &&
+		    ti2->dst.amode == (REGI|DEC) && ti2->dst.areg == SP) {
+			pushs = 2;
+			rem = popn - pushs;
+			if (rem > 0 && rem <= 8) {
+				ti2->dst.amode = REGI;
+				i1->opcode = ADDQ;
+				i1->flags = LENL;
+				i1->src.amode = IMM;
+				i1->src.disp = rem;
+				i1->dst.amode = REG;
+				i1->dst.areg = SP;
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
+	}
+end3b:
+
+	/*
 	 * v123 reconstruction: merge adjacent word pushes into one long push.
 	 * SIMCITY.PRG pushes constant word-argument pairs as a single move.l
 	 * (e.g. movew #320 + movew #200 => movel #0x14000C8) and adjacent
@@ -491,7 +534,10 @@ skip_stack_stuff:
 	 *
 	 * Where 'x' is the same, and 'X' has no side-effects.
 	 */
-	if ((op1 == MOVE) && (op2 == MOVE) &&
+	if (FALSE &&	/* v123 reconstruction: v121 never propagated the
+			 * copy source - SIMCITY.PRG re-reads the register
+			 * variable (move d0,d5 + move d5,-(sp)) */
+	    (op1 == MOVE) && (op2 == MOVE) &&
 	    (sm1 == REG) && ISD(i1->src.areg) &&
 	    (i1->flags == i2->flags) && opeq(&i1->dst, &i2->src) &&
 	    ((dm1 & (DEC|INC)) == 0)) {
@@ -665,6 +711,7 @@ end14:
 	 *	where Am is dead
 	 */
 	if ((op1 == LEA) && (op2 == CLR) && i2->src.amode == REGI &&
+	    M(i1->src.amode) != REGIDX &&	/* v123: indexed lea's stay */
 	    (i1->dst.areg == i2->src.areg)) {
 
 		if ((i2->live & RM(i2->src.areg)) == 0) {
@@ -683,6 +730,7 @@ end14:
 	 *	where Am is dead
 	 */
 	if ((op1 == LEA) && (op2 == MOVE) && i2->dst.amode == REGI &&
+	    M(i1->src.amode) != REGIDX &&	/* v123: indexed lea's stay */
 	    (i1->dst.areg == i2->dst.areg)) {
 
 		if ((i2->live & RM(i2->dst.areg)) == 0) {
@@ -701,6 +749,7 @@ end14:
 	 *	where Am is dead
 	 */
 	if ((op1 == LEA) && (op2 == MOVE) && i2->src.amode == REGI &&
+	    M(i1->src.amode) != REGIDX &&	/* v123: indexed lea's stay */
 	    (i1->dst.areg == i2->src.areg)) {
 
 		if ((i2->live & RM(i2->src.areg)) == 0) {
@@ -739,6 +788,64 @@ end14:
 	 * Try to use register indirect w/ displacement and/or index
 	 */
 
+	/* (feeds_addr() lives at file scope below) */
+
+	/*
+	 * v123 reconstruction: registerized word index -
+	 *
+	 *	ext.l	Dm			move.w	Dm, Dn
+	 *	move.l	Dm, Dn		=>	asl.l	#k, Dn
+	 *	asl.l	#k, Dn
+	 *
+	 * hcc extends a register variable in place before scaling a copy;
+	 * the original works on the word and drops the ext (the register
+	 * variable keeps its word value, later uses re-extend).  The asl
+	 * then feeds the asl.w/ext.l swap and the indexed rewrite below.
+	 */
+	if ((op1 == EXT) && (i1->flags & LENL) &&
+	    i1->src.amode == REG && ISD(i1->src.areg) &&
+	    (op2 == MOVE) && (i2->flags == LENL) &&
+	    i2->src.amode == REG && i2->src.areg == i1->src.areg &&
+	    i2->dst.amode == REG && ISD(i2->dst.areg) &&
+	    i2->dst.areg != i1->src.areg &&
+	    i2->next != NULL && i2->next->opcode == ASL &&
+	    (i2->next->flags & LENL) &&
+	    i2->next->src.amode == IMM &&
+	    i2->next->src.disp >= 1 && i2->next->src.disp <= 8 &&
+	    i2->next->dst.amode == REG &&
+	    i2->next->dst.areg == i2->dst.areg &&
+	    feeds_addr(i2->next)) {
+
+		{
+			register INST	*i3 = i2->next;
+			int	dm = i1->src.areg;
+			int	dn = i2->dst.areg;
+			long	k = i3->src.disp;
+
+			i1->opcode = MOVE;	/* move.w Dm,Dn */
+			i1->flags = LENW;
+			i1->src.amode = REG;
+			i1->src.areg = dm;
+			i1->dst.amode = REG;
+			i1->dst.areg = dn;
+
+			i2->opcode = ASL;	/* asl.w #k,Dn */
+			i2->flags = LENW;
+			i2->src.amode = IMM;
+			i2->src.disp = k;
+			i2->dst.amode = REG;
+			i2->dst.areg = dn;
+
+			i3->opcode = EXT;	/* ext.l Dn */
+			i3->flags = LENL;
+			i3->src.amode = REG;
+			i3->src.areg = dn;
+			i3->dst.amode = NONE;
+		}
+	    	DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
 	/*
 	 * v123 reconstruction:
 	 *
@@ -746,16 +853,19 @@ end14:
 	 *	asl.l	#k, Dn		=>	ext.l	Dn
 	 *
 	 * The original compiler scaled word indexes before extending (the
-	 * word shift is faster); SIMCITY.PRG has asl.w #2/#3 + ext.l
-	 * throughout and no asl.l on index registers.  Valid while the
-	 * shifted word cannot overflow 15 bits - true for every map/table
-	 * index in this program, as the original build itself relied on.
+	 * word shift is faster); SIMCITY.PRG has asl.w #2/#3/#5 + ext.l
+	 * on every shift that feeds address arithmetic (add.l #base
+	 * follows) and keeps asl.l for value computations (e.g. a long
+	 * scale factor stored to a local).  Valid while the shifted word
+	 * cannot overflow 15 bits - true for every table index in this
+	 * program, as the original build itself relied on.
 	 */
 	if ((op1 == EXT) && (i1->flags & LENL) &&
 	    i1->src.amode == REG && ISD(i1->src.areg) &&
 	    (op2 == ASL) && (i2->flags & LENL) &&
 	    i2->src.amode == IMM && i2->src.disp >= 1 && i2->src.disp <= 8 &&
-	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg) {
+	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg &&
+	    feeds_addr(i2)) {
 
 		i1->opcode = ASL;
 		i1->flags = LENW;
@@ -782,12 +892,17 @@ end14:
 	 *	move.l	Dn, Am		=>	move.l	#base, Am
 	 *	???	N(Am) or (Am)		???	N(Am,Dn.w)
 	 *
+	 * The base may also be a memory long - add.l (Ax),Dn (the
+	 * map_col_ptrs column-pointer idiom) becomes move.l (Ax),Am.
+	 *
 	 * SIMCITY.PRG uses the indexed form throughout (261 sites).  The
 	 * word index is exactly what the deleted ext.l proved; both Am and
 	 * Dn must be dead after the reference.
 	 */
 	if ((op1 == ADD) && (i1->flags & LENL) &&
-	    (sm1 == IMM || sm1 == (IMM|SYMB)) &&
+	    (sm1 == IMM || sm1 == (IMM|SYMB) ||
+	     sm1 == REGI || sm1 == REGID ||
+	     (sm1 == REG && ISA(i1->src.areg))) &&
 	    (dm1 == REG) && ISD(dr1) &&
 	    (op2 == MOVE) && (i2->flags & LENL) &&
 	    (i2->src.amode == REG) && (i2->src.areg == dr1) &&
@@ -802,6 +917,8 @@ end14:
 		if (i3 != NULL &&
 		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
 		    pv->src.amode == REG && pv->src.areg == dr1 &&
+		    /* muls-scaled indexes stay arithmetic chains in v123 */
+		    !(pv->prev != NULL && pv->prev->opcode == MULS) &&
 		    (i3->live & RM(am)) == 0 &&
 		    (i3->live & RM(dr1)) == 0 &&
 		    !(i3->dst.amode == REG && i3->dst.areg == dr1)) {
@@ -831,6 +948,37 @@ end14:
 			    i3->src.areg == am)
 				uop = NULL;
 
+			/* register base: only plain reg/immediate other
+			 * operands (v121 keeps the chain when the element
+			 * feeds arithmetic on the index register itself or
+			 * pairs with another memory operand) */
+			if (uop != NULL && sm1 == REG) {
+				struct opnd *oth =
+				    (uop == &i3->src) ? &i3->dst : &i3->src;
+				if ((M(oth->amode) >= REGI &&
+				     M(oth->amode) <= REGIDX) ||
+				    (oth->amode == REG && ISD(oth->areg) &&
+				     oth->areg == dr1 && i3->opcode != MOVE))
+					uop = NULL;
+			}
+
+			if (uop != NULL && sm1 == REG) {
+				/* base already in a register: use it as
+				 * the index base and drop all three
+				 * address-computation instructions */
+				if (uop->amode == REGI)
+					uop->disp = 0;
+				uop->amode = REGIDX;
+				uop->areg = i1->src.areg;
+				uop->ireg = dr1;
+
+				delinst(bp, i2);
+				delinst(bp, i1);
+				delinst(bp, pv);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+
 			if (uop != NULL) {
 				if (uop->amode == REGI)
 					uop->disp = 0;
@@ -850,7 +998,73 @@ end14:
 				DBG(printf("%d ", __LINE__))
 				return TRUE;
 			}
+
+			/* v123: when the element move pairs two memory
+			 * operands, hcc used indexed lea's for the
+			 * addresses - ext.l Dn / add.l Am,Dn /
+			 * move.l Dn,Ak => lea 0(Am,Dn.w),Ak */
+			if (sm1 == REG) {
+				register INST *fu;
+				for (fu = i2->next; fu != NULL ;fu = fu->next) {
+					if (uses(fu, i2->dst.areg))
+						break;
+				}
+				if (fu != NULL && fu->opcode == MOVE &&
+				    M(fu->src.amode) >= REGI &&
+				    M(fu->src.amode) <= REGIDX &&
+				    M(fu->dst.amode) >= REGI &&
+				    M(fu->dst.amode) <= REGIDX) {
+					i2->opcode = LEA;
+					i2->flags = 0;
+					i2->src.amode = REGIDX;
+					i2->src.disp = 0;
+					i2->src.areg = i1->src.areg;
+					i2->src.ireg = dr1;
+					delinst(bp, i1);
+					delinst(bp, pv);
+					DBG(printf("%d ", __LINE__))
+					return TRUE;
+				}
+			}
 		}
+	}
+
+	/*
+	 * v123 reconstruction: v121 treats a muls.w result as an int and
+	 * re-extends it before long address arithmetic -
+	 *
+	 *	muls.w	#k, Dn			muls.w	#k, Dn
+	 *	add.l	#base, Dn	=>	ext.l	Dn
+	 *					add.l	#base, Dn
+	 */
+	if ((op1 == MULS) &&
+	    (op2 == ADD) && (i2->flags & LENL) &&
+	    (i2->src.amode == IMM || i2->src.amode == (IMM|SYMB)) &&
+	    (i2->dst.amode == REG) && ISD(i2->dst.areg) &&
+	    (dm1 == REG) && (dr1 == i2->dst.areg)) {
+
+		register INST	*ni;
+
+		ni = (INST *) alloc(sizeof(INST));
+		ni->flags = LENL;
+		ni->opcode = EXT;
+		ni->live = i1->live;
+		ni->rref = ni->rset = 0;
+		ni->src.amode = REG;
+		ni->src.areg = dr1;
+		ni->src.ireg = 0;
+		ni->src.disp = 0;
+		ni->dst.amode = NONE;
+		ni->dst.areg = 0;
+		ni->dst.ireg = 0;
+		ni->dst.disp = 0;
+		ni->next = i2;
+		ni->prev = i1;
+		i1->next = ni;
+		i2->prev = ni;
+
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
 	}
 
 
@@ -860,7 +1074,9 @@ end14:
 	 *
 	 *	where Dn is dead
 	 */
-	if ((op1 == ADD) && (op2 == MOVE) &&
+	if (FALSE &&	/* v123 reconstruction: v121 never fused this -
+			 * SIMCITY.PRG keeps add.l Am,Dn + movea.l Dn,Ao */
+	    (op1 == ADD) && (op2 == MOVE) &&
 	    (sm1 == REG) && ISA(i1->src.areg) &&
 	    (dm1 == REG) && ISD(dr1) &&
 	    (i2->src.amode == REG) && ISD(i2->src.areg) &&
@@ -1170,4 +1386,35 @@ register BLOCK	*bp;
 	}
 	DBG(printf("\n"); fflush(stdout))
 	return changed;
+}
+
+/*
+ * feeds_addr(ip) - does the shift at 'ip' feed address arithmetic?
+ *
+ * True when the next instruction adds an immediate/symbolic base to the
+ * shifted register (the array-indexing idiom).  The asl.w/ext.l swap and
+ * the ext-motion rewrite apply only in that case.
+ */
+int
+feeds_addr(ip)
+INST	*ip;
+{
+	register INST	*ni = ip->next;
+
+	if (ni == NULL || ip->dst.amode != REG)
+		return FALSE;
+
+	/* skip an ext.l of the same register (pre-swap shape) */
+	if (ni->opcode == EXT && (ni->flags & LENL) &&
+	    ni->src.amode == REG && ni->src.areg == ip->dst.areg)
+		ni = ni->next;
+
+	if (ni == NULL)
+		return FALSE;
+
+	return ni->opcode == ADD && (ni->flags & LENL) &&
+	       (ni->src.amode == IMM || ni->src.amode == (IMM|SYMB) ||
+	        (ni->src.amode == REG && ISA(ni->src.areg)) ||
+	        M(ni->src.amode) == REGI || M(ni->src.amode) == REGID) &&
+	       ni->dst.amode == REG && ni->dst.areg == ip->dst.areg;
 }

@@ -141,7 +141,7 @@ char *title;
    bytes produced (short of `len` only at end-of-file). */
 void split_path(path, dir, name, ext)
 register char *path;
-register char *dir;
+char *dir;
 register char *name;
 char *ext;
 {

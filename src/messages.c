@@ -92,51 +92,55 @@ void messa_sen()
     static long g_notice_redraw_timer;
     static long g_disaster_notice_timer;
 
-    WINDOW_ID top = get_top_window();
-    int   prio = 0;
-    MSG   msg;
+    register short *queue = g_notice_queue;
+    register char *dst = g_mes2_text;
+    register char *src;
+    register int i, j, prio = 0, top = get_top_window(), msg;
+    short dup;
+    short spare;                                      /* second frame slot in the original */
 
     /* --- scroll the status ticker one character every 3 ticks --- */
     if (timer_expired(&g_ticker_timer, 3) != NO && g_window_table[0].is_open != NO &&
         g_msg_table[0].priority <= g_ticker_len) {
-        char *dst = g_mes2_text;
-        char *src = g_text_ptr_ticker;
-        int   width = (g_window_table[0].work.g_w - 0x38) >> 3;   /* ticker width in chars */
-        int   off = g_msg_table[0].priority;
-
-        if (off < -width)
-            off = g_msg_table[0].priority = 1 - width;
-        if (off < 0) {                               /* scrolling in from the right: pad spaces */
-            int i = off;
-            while (++i < 0) { *dst++ = ' '; width--; }
-            for (; i < width; i++) *dst++ = *src++;
+        j = (g_window_table[0].work.g_w - 0x38) >> 3;    /* ticker width in chars */
+        if (g_msg_table[0].priority < -j)
+            g_msg_table[0].priority = 1 - j;
+        if (g_msg_table[0].priority < 0) {           /* scrolling in from the right: pad spaces */
+            src = g_text_ptr_ticker;
+            i = g_msg_table[0].priority + 1;
+            while (i < 0) { *dst++ = ' '; i++; j--; }
+            while (i < j) { *dst++ = *src++; i++; }
             *dst = '\0';
         } else {
-            strcpy(g_mes2_text, g_text_ptr_ticker + off);
+            strcpy(dst, g_text_ptr_ticker + g_msg_table[0].priority);
         }
         g_msg_table[0].priority++;
-        if (top == WIN_EDIT)                          obj_draw1(main_window_tree, 0x14);
-        else if (timer_expired(&g_notice_redraw_timer, 3) != NO) draw_window_object(0, 0x14);
+        if (top == WIN_EDIT) {
+            obj_draw1(main_window_tree, 0x14);
+        } else {
+            if (timer_expired(&g_notice_redraw_timer, 3) != NO)
+                draw_window_object(0, 0x14);
+        }
     }
 
     /* --- dispatch the pending message --- */
-    msg = g_message;
-    if (msg != MSG_NONE) {
-        if (msg < MSG_NONE) {                         /* negative code = a modal notice */
+    if (g_message != MSG_NONE) {
+        msg = g_message;
+        if (msg < 0) {                                /* negative code = a modal notice */
             if (g_window_table[WIN_BUDGET].is_open != NO)
                 return;                               /* budget dialog up: try again next frame */
-            if (msg < MSG_NOTICE_TRAFFIC || msg > MSG_NOTICE_POLLUTION) {
-                if (msg > MSG_NOTICE_WINNER) {        /* has a map location */
-                    g_cur2_notice = -msg;
-                    bring_win_to_top();
-                }
-                show_notice(msg);
-            } else {                                  /* pollution/crime/traffic: throttle ~5s */
+            if (msg >= -12 && msg <= -10) {           /* pollution/crime/traffic: throttle ~5s */
                 if (timer_expired(&g_disaster_notice_timer, 300) != NO) {
                     g_cur2_notice = -msg;
-                    bring_win_to_top();
+                    bring_win_to_top(1);
                     show_notice(msg);
                 }
+            } else {
+                if (msg > -100) {                     /* has a map location */
+                    g_cur2_notice = -msg;
+                    bring_win_to_top(1);
+                }
+                show_notice(msg);
             }
             g_message = MSG_NONE;
             return;
@@ -144,23 +148,20 @@ void messa_sen()
 
         /* positive code = ticker advice: insert into the priority-ordered notice queue */
         g_message = MSG_NONE;
-        prio = g_msg_table[msg].priority;
-        {
-            int dup = 0, i;
-            if (prio < 6 || prio > 8)                 /* de-dupe non-located notices */
-                for (i = 0; i < g_queue_len_notice; i++)
-                    if (g_notice_queue[i] == msg) dup = 1;
-            if (!dup) {
-                i = 0;
-                while (i < g_queue_len_notice && prio <= g_msg_table[g_notice_queue[i]].priority)
-                    i++;
-                if (i != 20) {                        /* not past the end of the queue */
-                    int n = g_queue_len_notice, j;
-                    if (g_queue_len_notice != 20) n = ++g_queue_len_notice;
-                    for (j = n - 1; j > i; j--)
-                        g_notice_queue[j] = g_notice_queue[j - 1];
-                    g_notice_queue[i] = msg;
-                }
+        prio = g_msg_table[msg - 1].priority;
+        dup = 0;
+        if (prio < 6 || prio > 8)                     /* de-dupe non-located notices */
+            for (i = 0; i < g_queue_len_notice; i++)
+                if (queue[i] == msg) dup = 1;
+        if (dup == 0) {
+            for (i = 0; i < g_queue_len_notice; i++)
+                if (prio > g_msg_table[queue[i] - 1].priority) break;
+            if (i != 20) {                            /* not past the end of the queue */
+                if (g_queue_len_notice != 20)
+                    g_queue_len_notice++;
+                for (j = g_queue_len_notice - 1; j > i; j--)
+                    queue[j] = queue[j - 1];
+                queue[j] = msg;
             }
         }
     }
@@ -170,13 +171,12 @@ void messa_sen()
         if (g_queue_len_notice == 0) {
             g_cur2_notice = MSG_NONE;
         } else {
-            int i;
             g_queue_len_notice--;
-            g_cur2_notice = g_notice_queue[0];
+            g_cur2_notice = queue[0];
             for (i = 0; i < g_queue_len_notice; i++)
-                g_notice_queue[i] = g_notice_queue[i + 1];
+                queue[i] = queue[i + 1];
             if (g_msg_table[g_cur2_notice].priority > 5) {
-                bring_win_to_top();
+                bring_win_to_top(1);
                 return;
             }
         }
