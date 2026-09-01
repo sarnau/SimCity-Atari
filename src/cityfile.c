@@ -236,8 +236,8 @@ int load_city(src_name, scene)
 char *src_name;
 SCENARIO_ID scene;
 {
-    register short fh;
-    register CITY_SECTION *cp;
+    short fh;
+    CITY_SECTION *cp;
     char filename[82];
     char alert[80];
     short nread;
@@ -249,9 +249,7 @@ SCENARIO_ID scene;
     if (scene != SCENARIO_NONE) {                        /* a bundled scenario file */
         strcpy(filename, g_cwd_path);
         strcat(filename, src_name);
-        for (;;) {
-            fh = buffile_open(filename);
-            if (fh > 0) break;
+        while ((fh = buffile_open(filename)) <= 0) {
             strcpy(alert, "[3][Cannot find scenario file.|Insert master disk in drive ");
             n = strlen(alert);
             alert[n]     = g_cwd_path[0];                /* the drive letter */
@@ -274,10 +272,9 @@ SCENARIO_ID scene;
     graf_mouse(BUSY_BEE, 0L);
     sim_request_pause();
 
-    if (scene != SCENARIO_NONE)
-        nread = read_buffile(&cityfile_buf, 0x6a70L);    /* the full 27248-byte record */
-    else
-        nread = gemdos(0x3F, fh, 0x6a70L, &cityfile_buf);            /* Fread */
+    nread = scene != SCENARIO_NONE
+            ? read_buffile(&cityfile_buf, 0x6a70L)       /* the full 27248-byte record */
+            : gemdos(0x3F, fh, 0x6a70L, &cityfile_buf);              /* Fread */
     if (scene != SCENARIO_NONE)
         close_buffile();
     else
@@ -381,132 +378,15 @@ register char *filename;
     return 1;
 }
 
-void decompress_init_lzss(src, nbytes)
-register void *src;
-short nbytes;
-{
-    short i;
-
-    for (i = 0; i < 0xfee; i++)                  /* fill N - F = 4096 - 18 = 4078 bytes with ' ' */
-        LZSS_RING[i] = 0x20;
-    g_ring_pos_lzss  = 0xfee;
-    g_flags_lzss     = 0;
-    g_state_lzss     = 0;
-    g_lzss_src       = (byte *)src;
-    g_avail_lzss     = nbytes;
-}
 
 /* Pack the live runtime state into misc_state ahead of a save.  (The pop fields are stored in a
    rotated order that init_loadcity_sim reads back the same way.)  Frameless C - no LINK frame. */
-long lzss_decompress(dst, nbytes)
-register byte *dst;
-register int nbytes;
-{
-    static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
-    static short g_lzss_match_char;
-    static short g_lzss_match_len;
-
-    long  count = 0;
-    uint  flags = (unsigned short)g_flags_lzss;  /* bit-buffer; the 0xFF00 high byte is the counter */
-    short r     = g_ring_pos_lzss;               /* ring write position */
-    short pos   = g_lzss_match_len;              /* match read position (see note above) */
-    short c     = g_lzss_match_char;             /* current byte */
-    short left  = lzss_match_left;               /* remaining match count */
-    byte *src   = g_lzss_src;
-
-    switch (g_state_lzss) {                       /* resume where the previous call paused */
-    case 1: goto need_flag;
-    case 2: goto do_literal;
-    case 3: goto match_lo;
-    case 4: goto match_hi;
-    case 5: goto match_next;
-    }
-
-  next_bit:                                       /* consume one literal/back-reference flag bit */
-    flags = flags >> 1;
-    if ((flags & 0x100) == 0) {                   /* 8 bits used up: fetch a fresh flag byte */
-      need_flag:
-        if (--g_avail_lzss < 0) { g_state_lzss = 1; goto pause; }
-        flags = (*src++ & 0xff) | 0xff00;
-    }
-    if ((flags & 1) == 0) goto match_lo;          /* 1 = literal, 0 = back-reference */
-
-  do_literal:
-    if (--g_avail_lzss < 0) { g_state_lzss = 2; goto pause; }
-    c = *src++;
-    *dst++ = (byte)c;
-    LZSS_RING[r] = (byte)c;
-    r = (r + 1) & 0xfff;
-    count++;
-    if (--nbytes == 0) { g_state_lzss = 0; goto pause; }
-    goto next_bit;
-
-  match_lo:
-    if (--g_avail_lzss < 0) { g_state_lzss = 3; goto pause; }
-    pos = *src++ & 0xff;                          /* low 8 bits of the 12-bit position */
-  match_hi:
-    if (--g_avail_lzss < 0) { g_state_lzss = 4; goto pause; }
-    c = *src++ & 0xff;                            /* high nibble -> position, low nibble -> length */
-    pos = pos | ((c & 0xf0) << 4);
-    left = (c & 0x0f) + 2;                        /* copy left + 1 bytes total */
-  match_copy:                                     /* emit one byte from the ring back-reference */
-    c = LZSS_RING[pos];
-    pos = (pos + 1) & 0xfff;
-    *dst++ = (byte)c;
-    LZSS_RING[r] = (byte)c;
-    r = (r + 1) & 0xfff;
-    count++;
-    if (--nbytes == 0) { g_state_lzss = 5; goto pause; }
-  match_next:                                     /* the original's `dbf D5` point (state-5 resume) */
-    if (left-- != 0) goto match_copy;
-    goto next_bit;
-
-  pause:
-    g_flags_lzss      = (short)flags;
-    g_ring_pos_lzss   = r;
-    g_lzss_match_len  = pos;
-    g_lzss_match_char = c;
-    lzss_match_left   = left;
-    g_lzss_src        = src;
-    return count;
-}
 
 /* Copy the live options/clock/funds into misc_state ahead of a save, and refresh the budget
    bar fractions.  Frameless C - no LINK frame. */
-short buffile_open(path)
-char *path;
-{
-    g_buffile_handle = Fopen(path, 0);                   /* open for reading */
-    if (g_buffile_handle <= 0)
-        return 0;
-    decompress_init_lzss(g_graph_bitmap, 0);             /* stage compressed data in g_graph_bitmap */
-    return 1;
-}
 
 /* Restore the options/clock/funds from misc_state after a load, sanitising the tax rate and
    sim speed, and rebuild the funding percentages. */
-long read_buffile(buf, len)
-register void *buf;
-register long len;
-{
-    long done = 0;
-
-    if (g_avail_lzss > 0)                                /* decompress what is already staged */
-        done = lzss_decompress(buf, (short)len);
-    while (done < len) {                                 /* ran dry: refill from the file */
-        g_lzss_src = g_graph_bitmap;
-        g_avail_lzss = Fread(g_buffile_handle, 0x1388L, g_graph_bitmap);   /* refill: 5000 bytes */
-        if (g_avail_lzss <= 0)
-            break;                                       /* end of file */
-        done += lzss_decompress((char *)buf + done, (short)(len - done));
-    }
-    return done;
-}
 
 /* If the current city has unsaved changes, ask (Save / Abandon / Cancel) whether it is OK to
    discard it.  Returns YES to proceed (saved or abandoned), NO to cancel. */
-/* Close the buffered input file. */
-void close_buffile()
-{
-    Fclose(g_buffile_handle);
-}

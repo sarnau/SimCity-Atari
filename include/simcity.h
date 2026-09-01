@@ -792,7 +792,7 @@ void set_graph_clip_rect();   /* 0x40650 */
 void decompress_init_lzss();   /* 0x40662 */
 long lzss_decompress();   /* 0x406a2 */
 short buffile_open();   /* 0x407c6 */
-long read_buffile();   /* 0x407f4 */
+short read_buffile();   /* 0x407f4 */
 void close_buffile();   /* 0x4085c */
 void move_objects();   /* 0x4086c */
 void do_ship_sprite();   /* 0x408da */
