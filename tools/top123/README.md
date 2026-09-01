@@ -20,6 +20,16 @@ plus the three behaviors SIMCITY.PRG proves v123 had and stock top lacks:
    move.l X(a6)).  The stack image is byte-identical; SIMCITY.PRG is
    full of the merged forms.
 
+Validation against the newly-surfaced Sozobon 1.0 (Oct 1988, user's
+collection): behaviors 1 and 2 plus jas's same-file jsr->bsr conversion are
+STOCK 1.0 FEATURES that the 1.2/2.0 releases dropped - Ian's v123 lineage
+preserved them rather than inventing them.  1.0's hcc codegen is identical to
+1.2's (minus the ;var/;reg optimizer hints, which 1.2 introduced and which
+the hint-based short registerization - present in the binary - depends on).
+So the original's top = 1.2's registerization + 1.0's retained peepholes +
+the addq.l/push-merge/indexed extras: exactly a v123.  This reconstruction is
+a strict superset of stock 1.0's top on the probe battery.
+
 Host-portability fixes: block-scope `static` declarations hoisted to file
 scope, tokenizer accepts CR (the hcc-under-stemu input is CRLF).  `make` here
 builds `top123`; the compile pipeline and recon/hillclimb_registers.py use it
