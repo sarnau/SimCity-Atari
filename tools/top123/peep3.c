@@ -53,7 +53,13 @@ register INST	*i1;
 	    (op3 == MOVE) && (i3->flags == i1->flags) &&
 	    (i3->src.amode == REG) && (i3->src.areg == D0) &&
 	    (i3->dst.amode == REG) && (i3->dst.areg == i1->src.areg) &&
-	    ((i3->live & RM(D0)) == 0)) {
+	    /* the d0 temp is an artifact of the frame staging (a compound
+	     * shift statement ends at the store-back; hcc reloads for the
+	     * next statement), so formal liveness via the rts return-value
+	     * convention doesn't block the collapse - only an immediate
+	     * consumer does */
+	    (i3->next == NULL || (reg_ref(i3->next) & RM(D0)) == 0 ||
+	     (reg_set(i3->next) & RM(D0)))) {
 		i2->dst.areg = i1->src.areg;
 		delinst(bp, i1);
 		delinst(bp, i3);

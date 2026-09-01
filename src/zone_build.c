@@ -69,7 +69,7 @@ void do_service_zone()
    the neighbourhood is dense enough; on a developed one bump it a level.  Too much
    pollution blocks all growth. */
 void draw_ind_smoke(powered)
-register int powered;
+int powered;
 {
     static BOOL smoke_valid[8] = {
     1, 0, 1, 1, 0, 0, 1, 1
@@ -99,29 +99,32 @@ register int powered;
     621, DIRT, 644, 650, DIRT, DIRT, 677, 689
 };
 
-    uint v;
-    int c1x, c1y, c2x, c2y;
+    register int v;
 
     if (cur_tile < IZB)                              /* only industrial building tiles */
         return;
-    v = ((cur_tile - IZB) >> 3) & 7;                /* which of the 8 building variants */
+    v = (cur_tile - IZB) >> 3;                       /* which of the 8 building variants */
+    v &= 7;
     if (smoke_valid[v] == 0)                         /* this one has no smokestack */
         return;
 
-    c1x = smoke_cell1_dx[v] + sim_x;  c1y = smoke_cell1_dy[v] + sim_y;
-    c2x = smoke_cell2_dx[v] + sim_x;  c2y = smoke_cell2_dy[v] + sim_y;
-
-    if (powered == 0) {
-        /* powered off: if a cell is currently animated (a higher tile), reset to static */
-        if (smoke_cell1_base[v] < (map_col_ptrs[c1x][c1y] & TILE_TYPEMASK)) {
-            map_col_ptrs[c1x][c1y] = smoke_cell1_base[v] | SMOKE_STATIC_FLAGS;
-            map_col_ptrs[c2x][c2y] = smoke_cell2_base[v] | SMOKE_STATIC_FLAGS;
+    if (powered) {
+        /* powered on: if cell 1 is currently the static tile, start both cells smoking */
+        if ((map_col_ptrs[sim_x + smoke_cell1_dx[v]][sim_y + smoke_cell1_dy[v]] & TILE_TYPEMASK)
+                == smoke_cell1_base[v]) {
+            map_col_ptrs[sim_x + smoke_cell1_dx[v]][sim_y + smoke_cell1_dy[v]] =
+                (smoke_cell1_anim[v] + (SMOKEBASE + SMOKE_STATIC_FLAGS + TILE_ANIM)) | TILE_POWERED;
+            map_col_ptrs[sim_x + smoke_cell2_dx[v]][sim_y + smoke_cell2_dy[v]] =
+                (smoke_cell2_anim[v] + (SMOKEBASE + SMOKE_STATIC_FLAGS + TILE_ANIM)) | TILE_POWERED;
         }
     } else {
-        /* powered on: if a cell is currently the static tile, start it smoking */
-        if ((map_col_ptrs[c1x][c1y] & TILE_TYPEMASK) == smoke_cell1_base[v]) {
-            map_col_ptrs[c1x][c1y] = (SMOKEBASE + smoke_cell1_anim[v]) | SMOKE_ANIM_FLAGS;
-            map_col_ptrs[c2x][c2y] = (SMOKEBASE + smoke_cell2_anim[v]) | SMOKE_ANIM_FLAGS;
+        /* powered off: if cell 1 is currently animated (a higher tile), reset both to static */
+        if ((map_col_ptrs[sim_x + smoke_cell1_dx[v]][sim_y + smoke_cell1_dy[v]] & TILE_TYPEMASK)
+                > smoke_cell1_base[v]) {
+            map_col_ptrs[sim_x + smoke_cell1_dx[v]][sim_y + smoke_cell1_dy[v]] =
+                smoke_cell1_base[v] + SMOKE_STATIC_FLAGS;
+            map_col_ptrs[sim_x + smoke_cell2_dx[v]][sim_y + smoke_cell2_dy[v]] =
+                smoke_cell2_base[v] + SMOKE_STATIC_FLAGS;
         }
     }
 }

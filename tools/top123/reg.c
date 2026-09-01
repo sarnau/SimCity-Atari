@@ -95,6 +95,7 @@ static	int	rcnt;		/* number of locals that got registerized */
 static	int	omask, nmask;	/* old and new register masks */
 
 int	shf_mask;		/* regs holding compound-shifted vars */
+bool	f_framed;		/* fn still has its LINK after droplink */
 
 /*
  * addvar(size, off) - add a variable entry for the current function
@@ -224,9 +225,11 @@ BLOCK	*bp;
 	register INST	*ci;
 	INST		*lnk;
 
+	f_framed = FALSE;
 	lnk = findlnk(bp);
 	if (lnk == NULL)
 		return;
+	f_framed = TRUE;
 
 	for (cb = bp; cb != NULL ;cb = cb->next) {
 		for (ci = cb->first; ci != NULL ;ci = ci->next) {
@@ -262,6 +265,7 @@ BLOCK	*bp;
 			ci = nx;
 		}
 	}
+	f_framed = FALSE;
 }
 
 /*
@@ -284,9 +288,11 @@ BLOCK	*bp;
 	int	i, npro;
 	long	proff[MAXLOCALS];
 
+	f_framed = FALSE;
 	lnk = findlnk(bp);
 	if (lnk == NULL)
 		return;
+	f_framed = TRUE;
 
 	npro = 0;
 	for (i=0; i < rcnt ;i++) {

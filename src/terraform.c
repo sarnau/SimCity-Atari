@@ -116,12 +116,13 @@ short x;
 short y;
 {
     register int steps = mapgen_rand(150) + 50;
-    register int i;
+    register int dir, unused1, unused2, i;
 
     g_gen_x = x;
     g_gen_y = y;
     for (i = 0; i < steps; i++) {
-        move_river_pos(mapgen_rand(7));                 /* step the pen a random direction */
+        dir = mapgen_rand(7);                            /* step the pen a random direction */
+        move_river_pos(dir);
         if (in_map_bounds(g_gen_x, g_gen_y) == NO)
             return;
         if (map_col_ptrs[g_gen_x][g_gen_y] == DIRT)

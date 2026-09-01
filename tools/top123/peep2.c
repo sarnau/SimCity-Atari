@@ -1397,21 +1397,26 @@ end14:
 		    ((i3->live & RM(dr1)) == 0 ||
 		     (sm1 == REG && i3->dst.amode == REG &&
 		      i3->dst.areg == dr1) ||
-		     /* a MOVE store through Am only reads the index - v121
-		      * rewrites it even when d0 stays formally live (the
-		      * return-value convention at rts), but only when the
-		      * index was loaded from a data register (memory-loaded
-		      * indexes keep the arithmetic chain) */
-		     (i3->opcode == MOVE &&
-		      (M(i3->dst.amode) == REGI || M(i3->dst.amode) == REGID) &&
-		      (i3->dst.amode & (INC|DEC)) == 0 &&
-		      i3->dst.areg == am &&
-		      pv->prev != NULL && pv->prev->prev != NULL &&
-		      pv->prev->prev->opcode == MOVE &&
-		      pv->prev->prev->src.amode == REG &&
-		      ISD(pv->prev->prev->src.areg) &&
-		      pv->prev->prev->dst.amode == REG &&
-		      pv->prev->prev->dst.areg == dr1))) {
+		     /* a store or test through Am only reads the index - the
+		      * original rewrites it even when d0 stays formally live
+		      * (the return-value convention at rts), but only in
+		      * functions that kept their frame (frameless do_rail /
+		      * do_rad_tile keep the arithmetic chain), and only for
+		      * the word-element idiom whose index was doubled with
+		      * add.w (wider scales - delete_window's *32 - keep it) */
+		     (f_framed &&
+		      pv->prev != NULL && pv->prev->opcode == ADD &&
+		      (pv->prev->flags & LENW) &&
+		      pv->prev->src.amode == REG && pv->prev->src.areg == dr1 &&
+		      pv->prev->dst.amode == REG && pv->prev->dst.areg == dr1 &&
+		      ((i3->opcode == MOVE &&
+		        (M(i3->dst.amode) == REGI || M(i3->dst.amode) == REGID) &&
+		        (i3->dst.amode & (INC|DEC)) == 0 &&
+		        i3->dst.areg == am) ||
+		       ((i3->opcode == TST || i3->opcode == CMP) &&
+		        (M(i3->src.amode) == REGI || M(i3->src.amode) == REGID) &&
+		        (i3->src.amode & (INC|DEC)) == 0 &&
+		        i3->src.areg == am))))) {
 
 			struct opnd *uop = NULL;
 
