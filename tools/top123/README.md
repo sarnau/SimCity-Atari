@@ -19,6 +19,16 @@ plus the three behaviors SIMCITY.PRG proves v123 had and stock top lacks:
    (-> clr.l -(sp)) and adjacent frame words (X+2(a6) + X(a6) ->
    move.l X(a6)).  The stack image is byte-identical; SIMCITY.PRG is
    full of the merged forms.
+5. The indexed-addressing rewrite (peep2.c) - independently described in
+   Tohru Nisimura's contemporaneous "top v1.2x" change notes (Usenet,
+   Oct 1990): [ext.l Dn +] add.l #base,Dn + move.l Dn,Am + use of (Am)
+   becomes move.l #base,Am + use of 0(Am,Dn.w).  Plus asl.w #1,Dn ->
+   add.w Dn,Dn (peep1.c; the original has 397 add-doubles and zero
+   asl.w #1) and ext.l Dn + asl.l #k,Dn -> asl.w #k,Dn + ext.l Dn
+   (word-shift-first, as v121's hcc emitted; valid while the shifted
+   word fits 15 bits, an assumption the original build itself made).
+   Takes our objects from 13 to 207 indexed-mode uses vs the
+   original's 261.
 
 Validation against the newly-surfaced Sozobon 1.0 (Oct 1988, user's
 collection): behaviors 1 and 2 plus jas's same-file jsr->bsr conversion are
@@ -36,7 +46,8 @@ builds `top123`; the compile pipeline and recon/hillclimb_registers.py use it
 automatically when present.  Unmodified-behavior check: with the three change
 sites reverted, output is byte-identical to ST-run stock 2.0 TOP.TTP.
 
-Byte-match status with this top (325 mapped fns): 14.5% strict / 46.6%
-similarity / 12 byte-exact / 23 over 90% / 44 over 50%.  (History: 6.8% old
-no-top flow, 12.5% stock HSC 1.40, 13.0% patched TOP123.TTP, 13.9% before
-the push-merge rules.)  recon/analyze_divergence.py categorizes what remains.
+Byte-match status with this top (325 mapped fns): 15.2% strict / 48.1%
+similarity / 12 byte-exact / 24 over 90% / 47 over 50%.  (History: 6.8% old
+no-top flow, 12.5% stock HSC 1.40, 13.0% patched TOP123.TTP, 13.9% + push
+merge -> 14.5%, + indexed rewrite -> 15.2%.)  recon/analyze_divergence.py
+categorizes what remains.

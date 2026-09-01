@@ -656,6 +656,122 @@ end14:
 	 */
 
 	/*
+	 * v123 reconstruction:
+	 *
+	 *	ext.l	Dn			asl.w	#k, Dn
+	 *	asl.l	#k, Dn		=>	ext.l	Dn
+	 *
+	 * The original compiler scaled word indexes before extending (the
+	 * word shift is faster); SIMCITY.PRG has asl.w #2/#3 + ext.l
+	 * throughout and no asl.l on index registers.  Valid while the
+	 * shifted word cannot overflow 15 bits - true for every map/table
+	 * index in this program, as the original build itself relied on.
+	 */
+	if ((op1 == EXT) && (i1->flags & LENL) &&
+	    i1->src.amode == REG && ISD(i1->src.areg) &&
+	    (op2 == ASL) && (i2->flags & LENL) &&
+	    i2->src.amode == IMM && i2->src.disp >= 1 && i2->src.disp <= 8 &&
+	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg) {
+
+		i1->opcode = ASL;
+		i1->flags = LENW;
+		i1->dst.amode = REG;
+		i1->dst.areg = i2->dst.areg;
+		i1->src.amode = IMM;
+		i1->src.disp = i2->src.disp;
+
+		i2->opcode = EXT;
+		i2->flags = LENL;
+		i2->src.amode = REG;
+		i2->src.areg = i1->dst.areg;
+		i2->dst.amode = 0;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction (the Nisimura/Lepore rewrite): hcc computes a
+	 * constant-base array reference arithmetically -
+	 *
+	 *	[ext.l	Dn]			...deleted...
+	 *	add.l	#base, Dn		...deleted...
+	 *	move.l	Dn, Am		=>	move.l	#base, Am
+	 *	???	N(Am) or (Am)		???	N(Am,Dn.w)
+	 *
+	 * SIMCITY.PRG uses the indexed form throughout (261 sites).  The
+	 * word index is exactly what the deleted ext.l proved; both Am and
+	 * Dn must be dead after the reference.
+	 */
+	if ((op1 == ADD) && (i1->flags & LENL) &&
+	    (sm1 == IMM || sm1 == (IMM|SYMB)) &&
+	    (dm1 == REG) && ISD(dr1) &&
+	    (op2 == MOVE) && (i2->flags & LENL) &&
+	    (i2->src.amode == REG) && (i2->src.areg == dr1) &&
+	    (i2->dst.amode == REG) && ISA(i2->dst.areg)) {
+
+		register INST *pv = i1->prev;
+		register INST *i3 = i2->next;
+		int am = i2->dst.areg;
+
+		/* the old (extended) index value is gone after i3 either
+		 * when Dn is dead or when i3 itself overwrites Dn */
+		if (i3 != NULL &&
+		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
+		    pv->src.amode == REG && pv->src.areg == dr1 &&
+		    (i3->live & RM(am)) == 0 &&
+		    ((i3->live & RM(dr1)) == 0 ||
+		     (i3->opcode == MOVE && i3->dst.amode == REG &&
+		      i3->dst.areg == dr1))) {
+
+			struct opnd *uop = NULL;
+
+			if (i3->src.amode == REGI && i3->src.areg == am)
+				uop = &i3->src;
+			else if (i3->src.amode == REGID && i3->src.areg == am &&
+			    D8OK(i3->src.disp))
+				uop = &i3->src;
+			else if (i3->dst.amode == REGI && i3->dst.areg == am)
+				uop = &i3->dst;
+			else if (i3->dst.amode == REGID && i3->dst.areg == am &&
+			    D8OK(i3->dst.disp))
+				uop = &i3->dst;
+
+			/* the other operand must not also reference Am */
+			if (uop == &i3->src &&
+			    (i3->dst.amode & MMASK) >= REGI &&
+			    (i3->dst.amode & MMASK) <= REGIDX &&
+			    i3->dst.areg == am)
+				uop = NULL;
+			if (uop == &i3->dst &&
+			    (i3->src.amode & MMASK) >= REGI &&
+			    (i3->src.amode & MMASK) <= REGIDX &&
+			    i3->src.areg == am)
+				uop = NULL;
+
+			if (uop != NULL) {
+				if (uop->amode == REGI)
+					uop->disp = 0;
+				uop->amode = REGIDX;
+				uop->ireg = dr1;
+
+				i2->src = i1->src;	/* move.l #base, Am */
+				i2->live |= RM(dr1);
+
+				/* ownership of any symbol string moved to
+				 * i2; keep delinst from freeing it */
+				i1->src.amode = REG;
+				i1->src.areg = 0;
+
+				delinst(bp, i1);
+				delinst(bp, pv);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
+	}
+
+
+	/*
 	 *	add.l	Am, Dn		=>	lea	0(Am,Dn.l), Ao
 	 *	move.l	Dn, Ao
 	 *

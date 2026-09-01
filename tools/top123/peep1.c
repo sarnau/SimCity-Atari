@@ -84,6 +84,25 @@ register INST	*ip;
 	}
 
 	/*
+	 * v123 reconstruction:
+	 *
+	 * asl.w  #1, Dn		=> add.w  Dn, Dn
+	 *
+	 * SIMCITY.PRG doubles word indexes with add (397 sites) and never
+	 * uses asl.w #1 (0 sites; asl.w #2/#3 stay).  Same size, cycles and
+	 * condition codes (for a 1-bit shift V and C agree with add).
+	 */
+	if (ip->opcode == ASL && ip->flags == LENW &&
+	    ip->src.amode == IMM && ip->src.disp == 1 &&
+	    ip->dst.amode == REG && ISD(ip->dst.areg)) {
+		ip->opcode = ADD;
+		ip->src.amode = REG;
+		ip->src.areg = ip->dst.areg;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * add.x  #n, X 		=> addq.x  #n, X
 	 *
 	 * where 1 <= n <= 8
