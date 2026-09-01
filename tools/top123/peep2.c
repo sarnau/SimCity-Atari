@@ -1466,8 +1466,12 @@ end14:
 		if (i3 != NULL &&
 		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
 		    pv->src.amode == REG && pv->src.areg == dr1 &&
-		    /* muls-scaled indexes stay arithmetic chains in v123 */
-		    !(pv->prev != NULL && pv->prev->opcode == MULS) &&
+		    /* muls-scaled indexes fold too when the element move is
+		     * a plain load or store through (Am); a muls feeding
+		     * further arithmetic keeps its chain */
+		    !(pv->prev != NULL && pv->prev->opcode == MULS &&
+		      !(i3->opcode == MOVE &&
+		        (M(i3->src.amode) == REGI || M(i3->dst.amode) == REGI))) &&
 		    ((i3->live & RM(am)) == 0 ||
 		     (sm1 == REG && i3->dst.amode == REG &&
 		      i3->dst.areg == am)) &&

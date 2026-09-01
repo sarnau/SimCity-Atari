@@ -43,17 +43,17 @@ void updat2_title()
 };
     static short g_graph_title_obj = -1;
 
-    int i;
+    register short i;
 
-    if (g_graph_title_obj == g_active_obj_graph)
-        return;
-    g_graph_title_obj = g_active_obj_graph;
-    for (i = 0; i < 11; i++)
-        if (g_active_obj_graph == g_graph_labels[i].obj) {
-            strcpy(g_win2_title, g_graph_labels[i].text);
-            wind_set(g_window_table[2].handle, WF_NAME, g_win2_title, 0, 0);
-            return;
-        }
+    if (g_graph_title_obj != g_active_obj_graph) {
+        g_graph_title_obj = g_active_obj_graph;
+        for (i = 0; i < 11; i++)
+            if (g_active_obj_graph == g_graph_labels[i].obj) {
+                strcpy(g_win2_title, g_graph_labels[i].text);
+                wind_set(g_window_table[2].handle, WF_NAME, g_win2_title, 0, 0);
+                return;
+            }
+    }
 }
 
 /* Draw the double-line border of a graph pane at data[]={x,y,w,h}: an outer rectangle outline

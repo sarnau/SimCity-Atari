@@ -224,11 +224,14 @@ void notice_window_refresh()
 
 void bring_win_to_top()
 {
-    WINDOW_ID top = get_top_window();
-    int idx;
     short ntype;
+    WINDOW_ID top;
+    short visible;
 
-    if (g_cur2_notice == MSG_NONE || g_window_table[0].is_open == NO)
+    top = get_top_window();
+    if (g_cur2_notice == MSG_NONE)
+        return;
+    if (g_window_table[0].is_open == NO)
         return;
 
     if (g_cur_notice_code != g_cur2_notice)
@@ -236,45 +239,54 @@ void bring_win_to_top()
     g_cur_notice_code = g_cur2_notice;
     g_time_notice = g_vbl_ticks;
 
-    idx = g_cur2_notice + MSG_SCENARIO_DULLSVILLE;    /* table index = notice - 1 */
-    ntype = g_msg_table[idx + 1].priority;              /* type from the next slot (see header) */
-
+    ntype = (&g_msg_table[1])[g_cur2_notice - 1].priority;   /* type from the next slot */
     if (ntype == 6 || ntype == 8) {                     /* a located notice: it has a map spot */
         g_notice_x = g_x_message;
         g_y_notice = g_y_message;
-        if (g_opt_auto_goto == NO) {                    /* manual: just light up the go-to button */
+        if (g_opt_auto_goto != NO) {
+            switch (top) {
+            case WIN_EDIT:                              /* auto-goto: scroll straight to it */
+                recenter_map_view();
+                break;
+            case WIN_MAPS:
+            case WIN_GRAPHS:
+                wind_set(g_window_table[0].handle, WF_TOP, 0, 0, 0, 0);
+                recenter_map_view();
+                break;
+            case WIN_BUDGET:
+                obj_clr_state(main_window_tree, 0x15, OS_SELECTED | OS_DISABLED);
+                draw_window_object(0, 0x15);
+                break;
+            }
+        } else {                                        /* manual: just light the go-to button */
             obj_clr_state(main_window_tree, 0x15, OS_SELECTED | OS_DISABLED);
-            if (top == WIN_EDIT) obj_draw1(main_window_tree, 0x15);
-            else                 draw_window_object(0, 0x15);
-        } else if (top == WIN_EDIT) {                   /* auto-goto: scroll straight to it */
-            recenter_map_view();
-        } else if (top == WIN_MAPS || top == WIN_GRAPHS) {
-            wind_set(g_window_table[0].handle, WF_TOP, 0, 0, 0, 0);
-            recenter_map_view();
-        } else if (top == WIN_BUDGET) {
-            obj_clr_state(main_window_tree, 0x15, OS_SELECTED | OS_DISABLED);
-            draw_window_object(0, 0x15);
+            if (top == WIN_EDIT)
+                obj_draw1(main_window_tree, 0x15);
+            else
+                draw_window_object(0, 0x15);
         }
     } else {                                            /* non-located: grey the go-to button */
         obj_set_state(main_window_tree, 0x15, OS_DISABLED);
-        if (top == WIN_EDIT) obj_draw1(main_window_tree, 0x15);
-        else                 draw_window_object(0, 0x15);
+        if (top == WIN_EDIT)
+            obj_draw1(main_window_tree, 0x15);
+        else
+            draw_window_object(0, 0x15);
     }
 
-    if (g_cur2_notice < 47) {                        /* a scrolling-ticker message */
-        int visible;
-        g_text_ptr_ticker = g_msg_table[idx].text;
+    if (g_cur2_notice < 47) {                           /* a scrolling-ticker message */
+        g_text_ptr_ticker = g_msg_table[g_cur2_notice - 1].text;
         g_ticker_len = strlen(g_text_ptr_ticker);
-        visible = (g_window_table[0].work.g_w - 0x38) >> 3;    /* chars that fit in the ticker */
-        if (g_ticker_len < visible) {                   /* fits: show it straight away */
+        visible = (g_window_table[0].work.g_w - 0x38) >> 3;   /* chars that fit in the ticker */
+        if (visible > g_ticker_len) {                   /* fits: show it straight away */
             strcpy(g_mes2_text, g_text_ptr_ticker);
-            if (top == WIN_EDIT) obj_draw1(main_window_tree, 0x14);
-            else                 draw_window_object(0, 0x14);
+            if (top == WIN_EDIT)
+                obj_draw1(main_window_tree, 0x14);
+            else
+                draw_window_object(0, 0x14);
             g_ticker_len = 0;
             g_msg_table[0].priority = 1;                /* ticker scroll position */
-        } else {
+        } else
             g_msg_table[0].priority = 1 - visible;      /* too long: start off the right edge */
-        }
     }
     g_cur2_notice = MSG_NONE;
 }
