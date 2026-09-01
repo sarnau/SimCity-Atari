@@ -17,6 +17,7 @@
 struct opnd dupop();
 
 static bool ipeep2();
+static bool widened();
 
 
 /*
@@ -1688,6 +1689,11 @@ end14:
 	 */
 	if ((op1 == LEA) && (op2 == ADD) &&
 	    (sm1 == REGID) &&
+	    /* v123 reconstruction: a frame array indexed by a genuine
+	     * long (no ext.l ahead of it - save_city's register long)
+	     * stays lea + adda; a word index (ext.l-widened, gem_init's
+	     * loop counter) goes on to the frame-indexed form below */
+	    !(i1->src.areg == A6 && !widened(i1, i2->src.areg)) &&
 	    (i2->src.amode == REG) && ISD(i2->src.areg) &&
 	    (i2->dst.amode == REG) && ISA(i2->dst.areg) &&
 	    (dr1 == i2->dst.areg) && D8OK(i1->src.disp)) {
@@ -1942,6 +1948,25 @@ register BLOCK	*bp;
 	}
 	DBG(printf("\n"); fflush(stdout))
 	return changed;
+}
+
+/*
+ * widened(ip, dn) - was the index in 'dn' widened from a word by an
+ * ext.l in the few instructions before 'ip'?  A genuine long index
+ * (a register long) has no such ext.
+ */
+static bool
+widened(ip, dn)
+register INST	*ip;
+int		dn;
+{
+	register INST	*p;
+	register int	n = 5;
+
+	for (p = ip->prev; p != NULL && n-- > 0 ;p = p->prev)
+		if (p->opcode == EXT && (p->flags & LENL))
+			return TRUE;
+	return FALSE;
 }
 
 /*

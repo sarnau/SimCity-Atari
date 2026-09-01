@@ -94,86 +94,6 @@ SCENARIO_ID load_scenario()
 /* Load a city (or, when scene != SCENARIO_NONE, a bundled scenario). Returns 1 on success. */
 /* Open `path` as a buffered, LZSS-decompressing input file (used for the bundled scenario
    files).  Returns 1 on success - the GEMDOS handle is kept in g_buffile_handle - else 0. */
-BOOL file_selector(ext, path, title)
-register char *path;
-register char *ext;
-char *title;
-{
-    char  ffile[13];        /* selected name (8.3)                     */
-    char  fpath[64];        /* directory + "*.ext" wildcard            */
-    short fbutton;          /* selector exit button: 0 = cancel        */
-    short i, n;
-
-    ffile[0] = '\0';
-    fpath[0] = '\0';
-    if (path[0] != '\0') {                     /* seed the selector from the given path */
-        strupr(path);
-        split_path(path, fpath, ffile, ext);
-    }
-    if (fpath[0] == '\0')                       /* no directory yet: default for this ext */
-        build_fsel_path(fpath, ext);
-
-    fsel_exinput(fpath, ffile, &fbutton, title);
-    all_windows_redraw();                       /* the selector covered our windows */
-    if (fbutton == 0)
-        return NO;
-
-    strcpy(path, fpath);                        /* fpath looks like "A:\DIR\*.EXT" */
-    for (i = 0; path[i] != '\0' && path[i] != '*'; i++)
-        ;
-    path[i - 1] = '\0';                         /* drop "*.EXT" and its trailing '\' */
-    strcat(path, "\\");
-    strcat(path, ffile);                        /* append the chosen file name */
-
-    for (n = strlen(path); n != 0 && path[n - 1] != '.'; n--)   /* locate the extension dot */
-        ;
-    if (n == 0) {                               /* no '.' : add ".EXT" */
-        strcat(path, ".");
-        strcat(path, ext);
-    } else {
-        strcpy(path + n, ext);                  /* force the extension to <ext> */
-    }
-    return YES;
-}
-
-/* Read `len` decompressed bytes into `buf`, refilling the staging buffer (g_graph_bitmap, 5000
-   bytes at a time via Fread) whenever the LZSS decompressor runs dry.  Returns the number of
-   bytes produced (short of `len` only at end-of-file). */
-void split_path(path, dir, name, ext)
-register char *path;
-char *dir;
-register char *name;
-char *ext;
-{
-    register short i, sep;
-
-    for (i = strlen(path); i != 0 && path[i - 1] != '\\' && path[i - 1] != ':'; i--)
-        ;
-    if (i == 0) {                          /* no separator: the whole path is the name */
-        strcpy(name, path);
-        return;
-    }
-    sep = i;                               /* i = index one past the '\' or ':' */
-    strcpy(name, path + sep);
-    for (i = 0; i < sep; i++)              /* dir = path up to and including the separator */
-        dir[i] = path[i];
-    strcpy(dir + sep, "*.");
-    strcat(dir, ext);
-}
-
-/* Build a "<cwd>*.<ext>" wildcard path for the file selector. */
-void build_fsel_path(path, ext)
-char *path;
-char *ext;
-{
-    get_cwd(path);
-    strcat(path, "*.");
-    strcat(path, ext);
-}
-
-
-/* Save the current city.  With no name, prompt via the file selector (defaulting to the
-   city name, spaces stripped, + ".CTY").  Returns 1 on success. */
 void load_misc_state()
 {
     g_total_funds       = misc_state.total_funds;
@@ -310,72 +230,73 @@ SCENARIO_ID scene;
 }
 
 short save_city(filename)
-register char *filename;
+char *filename;
 {
-    char path[82];
     short fh;
-    register long nwritten;
+    char path[82];
+    register CITY_SECTION *cp;
+    register char *p;
+    register long n;                 /* the write count, reused as the name-pack index */
 
     sound_stop();
 
-    if (filename == NULL || *filename == '\0') {
-        if (g_filename_city[0] != '\0') {
-            strcpy(path, g_filename_city);
-        } else {
-            if (city_name[0] == '\0') {
-                path[0] = '\0';
-            } else {                                     /* pack the name to <=8 chars, no spaces */
-                int j = 0;
-                char *p;
-                for (p = city_name; j < 8 && *p != '\0'; p++) {
-                    if (*p == ' ') j--;                  /* drop spaces */
-                    else           path[j] = *p;
-                    j++;
-                }
-            }
-            strcat(path, ".CTY");
-        }
-        if (file_selector("CTY", path, rsc_string_get(RSTR_SAVE_FSEL_TITLE)) == NO)
-            return 0;
-        {   /* adopt the chosen filename (minus path and extension) as the city name */
-            char *base = strrchr(path, '\\');
-            strcpy(city_name, base + 1);
-            *strrchr(city_name, '.') = '\0';
-        }
-        reset_main_window();
-    } else {
+    if (filename != NULL && *filename != '\0') {
         strcpy(path, filename);
-    }
-
-    fh = dos_create(path);
-    if (fh < 0) {
-        form_alert(1, rsc_string_get(RSTR_SAVE_FAILED));
-        return 0;
-    }
-
-    graf_mouse(BUSY_BEE, NULL);
-    strncpy(header_cityfile.name, city_name, 0x14);
-    save_misc_state();
-    {   /* gather every section (incl. header) into the staging buffer */
-        char *dest = (char *)&cityfile_buf;
-        CITY_SECTION *cp;
-        for (cp = table_cityfile; cp->nbytes != 0; cp++) {
-            memcpy(dest, cp->data, cp->nbytes);
-            dest += cp->nbytes;
+create:
+        fh = dos_create(path);
+        if (fh < 0) {
+            form_alert(1, rsc_string_get(RSTR_SAVE_FAILED));
+            return 0;
         }
-    }
-    nwritten = Fwrite(fh, 0x6a70, &cityfile_buf);
-    Fclose(fh);
-    graf_mouse(ARROW, NULL);
 
-    if (nwritten != 0x6a70) {
-        form_alert(1, rsc_string_get(RSTR_SAVE_FAILED));
-        return 0;
+        graf_mouse(BUSY_BEE, 0L);
+        strncpy(header_cityfile.name, city_name, 0x14);
+        save_misc_state();
+
+        p = (char *)&cityfile_buf;   /* gather every section (incl. header) into the buffer */
+        for (cp = table_cityfile; cp->nbytes != 0; cp++) {
+            memcpy(p, cp->data, cp->nbytes);
+            p += cp->nbytes;
+        }
+
+        n = gemdos(0x40, fh, 27248L, &cityfile_buf);
+        gemdos(62, fh);
+        graf_mouse(ARROW, 0L);
+
+        if (n != 27248L) {
+            form_alert(1, rsc_string_get(RSTR_SAVE_FAILED));
+            return 0;
+        }
+        g_dirty_city = NO;
+        strcpy(g_filename_city, path);
+        menu_enable_item(MENU_SAVE);
+        return 1;
     }
-    g_dirty_city = NO;
-    strcpy(g_filename_city, path);
-    menu_enable_item(MENU_SAVE);
-    return 1;
+
+    if (g_filename_city[0] == '\0') {
+        if (city_name[0] != '\0') {
+            n = 0;                                       /* pack the name to <=8, no spaces */
+            p = city_name;
+            while (n < 8 && *p != '\0') {
+                if (*p == ' ')
+                    n--;                                 /* drop spaces */
+                else
+                    path[n] = *p;
+                n++;
+                p++;
+            }
+        } else
+            path[0] = '\0';
+        strcat(path, ".CTY");
+    } else
+        strcpy(path, g_filename_city);                   /* keep the name we already have */
+    if (file_selector("CTY", path, rsc_string_get(RSTR_SAVE_FSEL_TITLE)) == NO)
+        return 0;
+    /* adopt the chosen filename (minus path and extension) as the city name */
+    strcpy(city_name, strrchr(path, '\\') + 1);
+    *strrchr(city_name, '.') = '\0';
+    reset_main_window();
+    goto create;
 }
 
 
