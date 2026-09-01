@@ -92,7 +92,8 @@ static	bool	paddr;		/* address of a parameter was taken */
 static	int	lcnt;		/* number of local variables we've seen */
 static	int	rcnt;		/* number of locals that got registerized */
 
-static	int	omask, nmask;	/* old and new register masks */
+static	int	omask;		/* old register mask */
+int	nmask;			/* new register mask (promoted vars) */
 
 int	shf_mask;		/* regs holding compound-shifted vars */
 bool	f_framed;		/* fn still has its LINK after droplink */
@@ -474,8 +475,7 @@ lassign()
 			continue;
 		}
 
-		if (!((locals[i].flags & REGDECL) &&
-		      locals[i].ref >= 1))
+		if (!(locals[i].flags & REGDECL))
 			break;
 
 		locals[i].reg = r;
@@ -586,7 +586,10 @@ static long
 sortkey(p)
 struct	linfo	*p;
 {
-	if (p->ref <= 0 || !(p->flags & REGDECL))
+	/* v123 reconstruction: a register declaration gets its slot even
+	 * when the variable is never referenced (unused decls still shift
+	 * the register row and the movem mask in SIMCITY.PRG) */
+	if (!(p->flags & REGDECL))
 		return -0x7fffffffL;
 	if (p->offset > 0)		/* parameter: 8(a6) declared first */
 		return 0x40000000L - p->offset;

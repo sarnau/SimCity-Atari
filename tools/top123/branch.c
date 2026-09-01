@@ -330,6 +330,76 @@ register BLOCK	*p;
 	return NULL;
 }
 
+/*
+ * has_ret(b) - does block 'b' carry the function epilogue inline?
+ */
+static bool
+has_ret(b)
+register BLOCK	*b;
+{
+	register INST	*ip;
+
+	for (ip = b->first; ip != NULL ;ip = ip->next)
+		if (ip->opcode == RTS || ip->opcode == UNLK)
+			return TRUE;
+	return FALSE;
+}
+
+/*
+ * blkdist(p, t) - how many chain blocks from 'p' to 't' (large if not
+ * reachable forward)
+ */
+static int
+blkdist(p, t)
+register BLOCK	*p;
+register BLOCK	*t;
+{
+	register BLOCK	*c;
+	register int	n = 0;
+
+	for (c = p->chain; c != NULL ;c = c->chain) {
+		n++;
+		if (c == t)
+			return n;
+	}
+	return 9999;
+}
+
+/*
+ * falls_fwd(p, t) - does block 't' come after 'p' in chain order?
+ */
+static bool
+falls_fwd(p, t)
+register BLOCK	*p;
+register BLOCK	*t;
+{
+	register BLOCK	*c;
+
+	for (c = p->chain; c != NULL ;c = c->chain)
+		if (c == t)
+			return TRUE;
+	return FALSE;
+}
+
+/*
+ * falls_past(p) - is p's fall-through target textually after its cond
+ * target (i.e. the fall jumps forward over the branch target)?
+ */
+static bool
+falls_past(p)
+register BLOCK	*p;
+{
+	register BLOCK	*c;
+
+	for (c = p->chain; c != NULL ;c = c->chain) {
+		if (c == p->bfall)
+			return FALSE;	/* fall target comes first */
+		if (c == p->bcond)
+			return TRUE;	/* cond target first: fall is beyond */
+	}
+	return FALSE;			/* fall target is backward */
+}
+
 static	bwalk(p)
 register BLOCK	*p;
 {

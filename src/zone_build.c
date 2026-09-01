@@ -191,32 +191,46 @@ register int powered;    /* truthy power flag, not 0/1: test zero/non-zero only 
 void road_tile_do(powered)
 int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
-    int pop, score;
-    short traffic;
+    short pop, score, base, value, traffic;
 
     zone_count_res++;
-    pop = (cur_tile == FREEZ) ? res_zone_pop()          /* empty zone: houses nearby */
-                              : res_tile_density(cur_tile);
+    if (cur_tile == FREEZ)
+        pop = res_zone_pop();                            /* empty zone: houses nearby */
+    else
+        pop = res_tile_density(cur_tile);
     res_pop += pop;
 
-    traffic = (sim_rand(35) < pop) ? make_traffic(0) : 1; /* commute (dest = residential) */
-    if (traffic == -1) {                                /* no road route -> decline */
-        build_zone(pop, eval_land_value());
+    if (pop > sim_rand(35))
+        traffic = make_traffic(0);                       /* commute (dest = residential) */
+    else
+        traffic = 1;
+
+    if (traffic == -1) {                                 /* no road route -> decline */
+        value = eval_land_value();
+        build_zone(pop, value);
         return;
     }
-    if (cur_tile != FREEZ && (mix_rand_sim() & 7)) /* re-evaluate on centre, else 1-in-8 */
+    if (cur_tile != FREEZ && (mix_rand_sim() & 7))       /* re-evaluate on centre, else 1-in-8 */
         return;
 
-    score = eval_residential() + g_res_valve;
-    if (powered == 0) score = -500;                     /* unpowered zones decay */
+    base = eval_residential(traffic);
+    score = g_res_valve + base;
+    if (powered == 0)
+        score = -500;                                    /* unpowered zones decay */
 
-    if (score > -350 && mix_rand_sim() < score - 26380) {          /* grow */
-        if (pop == 0 && sim_rand(3) == 0) { set_road_traffic_tile(); return; }
-        grow_residential(pop, eval_land_value());
+    if (score > -350 && score - 26380 > mix_rand_sim()) {          /* grow */
+        if (pop == 0 && sim_rand(3) == 0) {
+            set_road_traffic_tile();
+            return;
+        }
+        value = eval_land_value();
+        grow_residential(pop, value);
         return;
     }
-    if (score < 350 && score + 26380 < mix_rand_sim())             /* shrink */
-        build_zone(pop, eval_land_value());
+    if (score < 350 && score + 26380 < mix_rand_sim()) {           /* shrink */
+        value = eval_land_value();
+        build_zone(pop, value);
+    }
 }
 
 /* Animate the industrial smokestacks (Micropolis SetSmoke - the binary misnames this

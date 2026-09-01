@@ -9,6 +9,56 @@
  */
 #include "../include/simcity.h"
 
+/* The protection unit carries its own little libc tail: toupper (which the original
+   actually wrote as an A-Z -> a-z fold), atol, and a counted case-insensitive compare.
+   copy_protection_check_task reaches all three with short bsr's - same translation unit. */
+
+uint toupper(c)
+short c;
+{
+    if (c >= 'A' && c <= 'Z')
+        return c ^ 32;
+    return c;
+}
+
+long atol(s)
+register char *s;
+{
+    register long val = 0;
+    register long neg = 0;
+
+    while (*s == ' ')
+        s++;
+    if (*s == '-') {
+        neg = 1;
+        s++;
+    } else if (*s == '+')
+        s++;
+    while (*s >= '0' && *s <= '9')
+        val = val * 10 + (long)(*s++ - '0');
+    if (neg)
+        return -val;
+    return val;
+}
+
+short strnicmp(s1, s2, n)
+register char *s1;
+register char *s2;
+register short n;
+{
+    register short c1, c2;
+
+    do {
+        c1 = toupper(*s1++);
+        c2 = toupper(*s2++);
+        if (c1 != c2 || --n == 0)
+            goto diff;
+    } while (c1 != 0);
+    return 0;
+diff:
+    return c1 - c2;
+}
+
 /* Regenerate the answer for challenge index `challenge`: run the additive keystream
    cipher b = (prev2 + prev + 0x55) ^ seed over protection_seed_table, advancing it one
    block per iteration and keeping the (challenge+1)-th block.  Each block is 4 binary
@@ -16,26 +66,27 @@
    string - the cipher and table are crafted so the tail comes out as ASCII. */
 void copy_protection_check_task()
 {
-    register OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
-    register short challenge, coin;
-    int tries;
+    register OBJECT *tree;
+    register char *input;
+    register short tries, j, unused1, unused2, k;
+    long answer_val;
+    char answer_str[40];
+    short challenge, coin;
+    short variant;
 
-    task_yield(sim_rand(4000) + 1500);
+    tree = get_tree(TREE_PROTECT_QUERY);
+    task_yield((long)sim_rand(4000) + 1500);
     while (g_window_table[WIN_BUDGET].is_open != NO)   /* don't interrupt the budget dialog */
         task_yield(30);
 
-    challenge = sim_rand(351);              /* 0..351 = page*88 + row*12 + col */
-    coin = sim_rand(255);                    /* bit 7 selects number vs city-name answer */
+    challenge = sim_rand(351);               /* 0..351 = page*88 + row*12 + col */
+    coin = sim_rand(255) & 0x80;             /* bit 7 selects number vs city-name answer */
 
-    for (tries = 0; tries < 3; tries++) {
-        char answer_str[40];
-        long answer_val;
-        char *input;
-
+    for (tries = 5; tries < 8; tries++) {
         failed_flag_protect = PROTECT_FAILED;
 
-        strcpy(get_spec_obj(tree, 1), rsc_string_get((coin & 0x80) ? 9 : 10));   /* the city */
-        *(void **)tree[3].ob_spec = *(void **)image_table_protection[challenge / 88];        /* page */
+        strcpy(get_spec_obj(tree, 1), rsc_string_get(coin ? 9 : 10));            /* the city */
+        *(void **)tree[3].ob_spec = *(void **)image_table_protection[challenge / 88];         /* page */
         *(void **)tree[4].ob_spec = *(void **)image_table_protection[(challenge % 88) / 12];  /* row  */
         *(void **)tree[5].ob_spec = *(void **)image_table_protection[(challenge % 88) % 12];  /* col  */
 
@@ -46,29 +97,34 @@ void copy_protection_check_task()
 
         protection_answer(challenge, answer_str, (uint *)&answer_val);
 
-        if ((coin & 0x80) == 0) {        /* numeric: the population figure */
-            int j = 0, k;
-            for (k = 0; input[k] != '\0'; k++)
+        if (coin == 0) {                 /* numeric: the population figure */
+            k = 0;
+            j = 0;
+            while (input[k] != '\0') {
                 if (input[k] != ',' && input[k] != ' ')
                     input[j++] = input[k];       /* strip separators */
+                k++;
+            }
             input[j] = '\0';
             if (answer_val == atol(input)) {
                 failed_flag_protect = PROTECT_PASSED;
                 break;
             }
         } else {                         /* text: the city name (accept two suffix variants) */
-            int variant = 0;
-            for (;;) {
-                if (strnicmp(input, answer_str, strlen(answer_str)) == 0) {
-                    failed_flag_protect = PROTECT_PASSED;
-                    break;
-                }
-                if (variant == 0)      { strcat(input, "n"); variant = 1; continue; }
-                else if (variant == 1) { input[strlen(input) - 1] = 'a'; variant = 2; continue; }
+            variant = 0;
+check:
+            if (strnicmp(input, answer_str, strlen(answer_str)) == 0) {
+                failed_flag_protect = PROTECT_PASSED;
                 break;
             }
-            if (failed_flag_protect == PROTECT_PASSED)
-                break;
+            switch (variant++) {
+            case 1:
+                input[strlen(input) - 1] = 'a';  /* ...then the -a variant */
+                goto check;
+            case 0:
+                strcat(input, "n");              /* first retry: append an -n */
+                goto check;
+            }
         }
     }
 

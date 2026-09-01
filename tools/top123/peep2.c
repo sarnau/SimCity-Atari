@@ -43,6 +43,43 @@ register INST	*i1;
 	dr1 = i1->dst.areg;
 
 	/*
+	 * v123 reconstruction: a register variable indexes a byte/word
+	 * element directly - the via-d0 copy is a staging artifact:
+	 *
+	 *	move.w	Dv, d0
+	 *	op	...0(Am,d0.w)...	=>	op ...0(Am,Dv.w)...
+	 *
+	 * Dv is a promoted register variable (d3-d7); the op must not
+	 * write d0 itself and must not use d0 outside the indexed EA.
+	 */
+	if (op1 == MOVE && i1->flags == LENW &&
+	    sm1 == REG && ISD(i1->src.areg) && i1->src.areg >= D3 &&
+	    (nmask & RM(i1->src.areg)) &&
+	    dm1 == REG && dr1 == D0 &&
+	    !(i2->src.amode == REG && i2->src.areg == D0) &&
+	    !(i2->dst.amode == REG && i2->dst.areg == D0)) {
+		struct opnd *uop = NULL;
+
+		if (M(i2->src.amode) == REGIDX &&
+		    !(i2->src.amode & XLONG) && i2->src.ireg == D0)
+			uop = &i2->src;
+		else if (M(i2->dst.amode) == REGIDX &&
+		    !(i2->dst.amode & XLONG) && i2->dst.ireg == D0)
+			uop = &i2->dst;
+
+		if (uop != NULL &&
+		    !(M(i2->src.amode) == REGIDX && i2->src.ireg == D0 &&
+		      uop != &i2->src) &&
+		    !(M(i2->dst.amode) == REGIDX && i2->dst.ireg == D0 &&
+		      uop != &i2->dst)) {
+			uop->ireg = i1->src.areg;
+			delinst(bp, i1);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * Avoid stack fix-ups after a call if possible.
 	 */
 
@@ -475,6 +512,24 @@ end3:
 		i1->flags = LENW;
 		i1->src = i1->dst;
 		i1->dst.amode = NONE;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: an arithmetic op on a register already set
+	 * NZ - the tst hcc adds for the `--n == 0` style compare is
+	 * redundant (strnicmp's counted loop):
+	 *
+	 *	subq.x	#n, Dr			subq.x	#n, Dr
+	 *	tst.x	Dr		=>	...deleted...
+	 */
+	if ((op1 == SUBQ || op1 == ADDQ || op1 == SUB || op1 == ADD) &&
+	    (op2 == TST) && (i1->flags == i2->flags) &&
+	    i1->dst.amode == REG && ISD(i1->dst.areg) &&
+	    i2->src.amode == REG && i2->src.areg == i1->dst.areg &&
+	    bp->last == i2 && (bp->bcode == BEQ || bp->bcode == BNE)) {
+		delinst(bp, i2);
 		DBG(printf("%d ", __LINE__))
 		return TRUE;
 	}

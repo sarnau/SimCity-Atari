@@ -25,5 +25,6 @@
  "updat4_title": "update_main_win_title",
  "updat5_title": "update_map_win_title",
  "updat6_power": "update_tile_power",
- "explosion_at_make": "make_explosion_at"
+ "explosion_at_make": "make_explosion_at",
+ "road_tile_do": "do_road_tile"
 }
