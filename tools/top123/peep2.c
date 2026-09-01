@@ -226,6 +226,45 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: v121 extends a register variable in place
+	 * for a (long) argument push -
+	 *
+	 *	move.w	Dv, d0			ext.l	Dv
+	 *	ext.l	d0		=>	move.l	Dv, -(sp)
+	 *	move.l	d0, -(sp)
+	 */
+	if (op1 == MOVE && i1->flags == LENW &&
+	    sm1 == REG && ISD(i1->src.areg) && i1->src.areg >= D3 &&
+	    dm1 == REG && dr1 == D0 &&
+	    op2 == EXT && (i2->flags & LENL) &&
+	    i2->src.amode == REG && i2->src.areg == D0 &&
+	    i2->next != NULL && i2->next->opcode == MOVE &&
+	    i2->next->flags == LENL &&
+	    i2->next->src.amode == REG && i2->next->src.areg == D0 &&
+	    i2->next->dst.amode == (REGI|DEC) && i2->next->dst.areg == SP) {
+
+		register INST	*i3 = i2->next;
+		int	dv = i1->src.areg;
+
+		i1->opcode = EXT;	/* ext.l Dv */
+		i1->flags = LENL;
+		i1->src.amode = REG;
+		i1->src.areg = dv;
+		i1->dst.amode = NONE;
+
+		i2->opcode = MOVE;	/* move.l Dv,-(sp) */
+		i2->flags = LENL;
+		i2->src.amode = REG;
+		i2->src.areg = dv;
+		i2->dst.amode = REGI|DEC;
+		i2->dst.areg = SP;
+
+		delinst(bp, i3);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: adjacent frame word clears merge -
 	 *
 	 *	clr.w	-N(a6)		=>	clr.l	-(N+2)(a6)

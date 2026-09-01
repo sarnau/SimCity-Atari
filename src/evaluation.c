@@ -341,8 +341,8 @@ int get_fire_rate()
 
 /* FFP constants for the score factors (see sim_init.c for the convention). */
 #define FFP_1        0x80000041L        /* 1.0     */
-#define FFP_0_85     0xD9999A40L        /* 0.85    */
-#define FFP_0_9      0xE6666640L        /* 0.9     */
+#define FFP_0_85     (-644244928L)      /* 0.85 = FFP 0xD99999C0 */
+#define FFP_0_9      (-429496768L)      /* 0.9  = FFP 0xE66665C0 */
 #define FFP_10000_1  0x9C40664EL        /* 10000.1 */
 
 void calc_2_score()
