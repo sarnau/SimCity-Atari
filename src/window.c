@@ -147,7 +147,7 @@ void open_window(win, xywh)
 register GRECT *xywh;
 WINDOW_ID win;
 {
-    register WINDOW *w = &g_window_table[win];
+    WINDOW *w = &g_window_table[win];
 
     if (w->is_open == 0) {
         w->is_open = 1;
@@ -178,9 +178,9 @@ WINDOW_ID win;
 /* Redraw a window's tree over each of its AES update rectangles, clipped to `clip`. */
 void redraw_window(handle, clip)
 int handle;
-register GRECT *clip;
+GRECT *clip;
 {
-    register OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
+    OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
     GRECT rect;
 
     hide_mouse();

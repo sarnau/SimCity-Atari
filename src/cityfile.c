@@ -313,7 +313,7 @@ SCENARIO_ID scene;
 }
 
 short save_city(filename)
-char *filename;
+register char *filename;
 {
     char path[82];
     short fh;

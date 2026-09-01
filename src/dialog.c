@@ -31,7 +31,7 @@ short obj;
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
 BOOL wait_event(form, start_obj)
-OBJECT *form;
+register OBJECT *form;
 short start_obj;
 {
     short    msg[8];
@@ -126,7 +126,7 @@ void *arg3;
 ushort phase;
 {
     register WINDOW *w = &g_window_table[WIN_BUDGET];
-    register long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
+    long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
     short obj = 0;
 
     if (phase & 1) {                                     /* open */
