@@ -120,7 +120,7 @@ void *msg;
 
 
 void event2_wait(tree, obj, arrow)
-register OBJECT *tree;
+OBJECT *tree;
 short obj;
 short arrow;
 {

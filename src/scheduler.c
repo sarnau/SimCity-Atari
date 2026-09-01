@@ -131,9 +131,9 @@ short task_current_task_index()
    key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
    of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
 TASK *task_park(delay)
-register long delay;
+long delay;
 {
-    TASK *self = g_current_task;
+    register TASK *self = g_current_task;
 
     if (delay == -1) {
         self->state = TASK_SUSPENDED;
@@ -183,7 +183,7 @@ void task_vbl_tick()
    remove the VBL handler and restore the saved screen state. */
 void *vbl_install_task(old_handler, new_handler, do_save_state)
 void *old_handler;
-void *new_handler;
+register void *new_handler;
 short do_save_state;
 {
     static byte g_task_old_conterm;

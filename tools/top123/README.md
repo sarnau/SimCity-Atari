@@ -46,7 +46,20 @@ builds `top123`; the compile pipeline and recon/hillclimb_registers.py use it
 automatically when present.  Unmodified-behavior check: with the three change
 sites reverted, output is byte-identical to ST-run stock 2.0 TOP.TTP.
 
-Byte-match status with this top (325 mapped fns): 15.2% strict / 48.1%
+Since then: the ";rgs"/";sret" hint channel (recon/tag_register_hints.py
+reads the C source and tags register-declared word locals and short/void
+return types into the hcc output), the REGDECL registerization model
+(markreg/reg.c: register-declared shorts always promote; others still by
+the 4/6 thresholds - the pure v123 model promotes ONLY declared ones, but
+needs the sources seeded with the original's register declarations first),
+moveq #0 -> clr.w d0 before epilogues in ;sret functions, the frame-array
+variant of the indexed rewrite (ext.l+lea+adda+use -> lea + 0(Am,Dn.w)),
+and the loop-preserving block layout: bwalk now reverses a conditional
+whose target is the textually-next block, so loop bodies stay inline
+(SIMCITY.PRG never rotates them) while if/else keeps the stock
+depth-first shape.  15.0% strict / 47.9% / 15 byte-exact / 45 over 50%.
+
+Earlier status (before this round): 15.2% strict / 48.1%
 similarity / 12 byte-exact / 24 over 90% / 47 over 50%.  (History: 6.8% old
 no-top flow, 12.5% stock HSC 1.40, 13.0% patched TOP123.TTP, 13.9% + push
 merge -> 14.5%, + indexed rewrite -> 15.2%.)  recon/analyze_divergence.py

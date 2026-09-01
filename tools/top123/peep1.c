@@ -86,6 +86,31 @@ register INST	*ip;
 	/*
 	 * v123 reconstruction:
 	 *
+	 * moveq  #0, d0		=> clr.w  d0
+	 *
+	 * only immediately before the function epilogue, and only in
+	 * functions the ";sret" hint marks as returning void or a word
+	 * (v121 wrote clr.w for a word return-0; a long return keeps
+	 * moveq so the high word stays defined).
+	 */
+	if (ip->opcode == MOVEQ && f_sret &&
+	    ip->src.amode == IMM && ip->src.disp == 0 &&
+	    ip->dst.amode == REG && ip->dst.areg == D0 &&
+	    (ip->next == NULL ||
+	     ip->next->opcode == RTS || ip->next->opcode == UNLK ||
+	     (ip->next->opcode == MOVEM &&
+	      ip->next->src.amode == (REGI|INC)))) {
+		ip->opcode = CLR;
+		ip->flags = LENW;
+		ip->src = ip->dst;
+		ip->dst.amode = 0;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction:
+	 *
 	 * asl.w  #1, Dn		=> add.w  Dn, Dn
 	 *
 	 * SIMCITY.PRG doubles word indexes with add (397 sites) and never

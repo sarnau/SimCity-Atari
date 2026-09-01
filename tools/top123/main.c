@@ -25,6 +25,7 @@ bool	do_peep = TRUE;		/* peephole optimizations enabled */
 bool	do_regs = TRUE;		/* do "registerizing" */
 bool	do_lrot = TRUE;		/* do loop rotations */
 bool	gflag = FALSE;		/* don't do stuff that confuses the debugger */
+bool	f_sret = FALSE;		/* current fn returns void/short (;sret hint) */
 bool	verbose = FALSE;
 
 /*

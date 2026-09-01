@@ -23,6 +23,7 @@ dofunc()
 	BLOCK	*getfunc();
 
 	clrvar();
+	f_sret = FALSE;
 
 #ifdef	DEBUG
 	if (debug)

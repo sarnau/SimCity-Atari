@@ -317,6 +317,19 @@ register BLOCK	*p1, *p2;
  */
 static	BLOCK	*lp;	/* pointer to the next block in the file */
 
+/*
+ * nextreal() - next non-empty block in original chain order
+ */
+static BLOCK *
+nextreal(p)
+register BLOCK	*p;
+{
+	for (p = p->chain; p != NULL ;p = p->chain)
+		if (p->first != NULL)
+			return p;
+	return NULL;
+}
+
 static	bwalk(p)
 register BLOCK	*p;
 {
@@ -354,6 +367,30 @@ register BLOCK	*p;
 	p->flags |= B_TOUCHED;
 	lp->next = p;
 	lp = lp->next;
+
+	/*
+	 * v123 reconstruction: prefer the textually-next block as the
+	 * fall-through.  When the conditional branch targets the next
+	 * block in the file and the fall-through is elsewhere (hcc's
+	 * loop heads: "ble Lbody; bra Lexit"), reverse the branch before
+	 * traversing so the loop body stays in place and the exit becomes
+	 * a single forward branch - SIMCITY.PRG keeps every loop body
+	 * inline.  Plain if/else keeps the stock depth-first layout.
+	 */
+	if (p->bfall != NULL && p->bcond != NULL && p->bcode >= 0 &&
+	    do_brev && p->bcond == p->chain && p->bfall != p->chain &&
+	    !TOUCHED(p->bcond)) {
+		register BLOCK	*tmp;
+
+		s_brev++;
+		tmp = p->bfall;
+		p->bfall = p->bcond;
+		p->bcond = tmp;
+		if ((p->bcode = bcomp(p->bcode)) < 0) {
+			fprintf(stderr, "top: internal error in bwalk()\n");
+			exit(1);
+		}
+	}
 
 	/*
 	 * We should swap 'bfall' and 'bcond' and alter 'bcode' IF:

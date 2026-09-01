@@ -135,3 +135,7 @@ print(">90%%               : %d" % sum(r > 0.9 for _, _, r, _ in per))
 print(">80%%               : %d" % sum(r > 0.8 for _, _, r, _ in per))
 print(">50%%               : %d" % sum(r > 0.5 for _, _, r, _ in per))
 print("best: " + ", ".join("%s %.0f%%" % (n, 100 * r) for n, _, r, _ in per[:8]))
+import os as _os
+if _os.environ.get("DUMP_ALL"):
+    for n, sz, r, sim in sorted(per):
+        print("PF %-30s %5.1f %5.1f" % (n, 100*r, 100*sim))

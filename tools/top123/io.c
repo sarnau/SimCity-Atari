@@ -75,6 +75,12 @@ readline()
 		if (t_lab[0] == ';') {
 			if (strcmp(t_lab, ";var") == 0)
 				addvar(atoi(t_op), atoi(t_arg));
+			/* v123 reconstruction: the staging filter tags the frame
+			 * slots of register-declared shorts with ";rgs <off>". */
+			if (strcmp(t_lab, ";rgs") == 0)
+				markreg(atoi(t_op));
+			if (strcmp(t_lab, ";sret") == 0)
+				f_sret = TRUE;
 			continue;
 		}
 

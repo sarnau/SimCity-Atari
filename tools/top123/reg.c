@@ -79,6 +79,7 @@ static	struct	linfo {
 
 #define	ALIASED		0x1	/* offset is aliased with another */
 #define	ADDR_TAKEN	0x2	/* address of the variable was taken */
+#define	REGDECL		0x4	/* declared 'register' in the source */
 
 #define	IS_LOCAL(x)	(locals[(x)].offset < 0)
 #define	IS_PARM(x)	(locals[(x)].offset > 0)
@@ -112,6 +113,28 @@ int	off;
 /*
  * clrvar() - clear the variable list
  */
+/*
+ * markreg(off) - flag the local at 'off' as register-declared
+ *
+ * v123 reconstruction: SIMCITY.PRG promotes exactly the shorts the source
+ * declared 'register' (3-reference locals promoted, 6-reference ones not),
+ * so promotion follows the declaration, not the reference count.  hcc 1.40
+ * gives no such hint; the staging filter derives it from the C source and
+ * emits ";rgs <off>" lines that io.c routes here.
+ */
+void
+markreg(off)
+int	off;
+{
+	register int	i;
+
+	for (i = 0; i < lcnt; i++)
+		if (locals[i].offset == off) {
+			locals[i].flags |= REGDECL;
+			return;
+		}
+}
+
 void
 clrvar()
 {
@@ -304,8 +327,8 @@ lassign()
 		 * If something meets the minimums, then assign it to
 		 * the current register, and adjust the minimums.
 		 */
-		if ((IS_LOCAL(i) && locals[i].ref >= minlref) ||
-		    (IS_PARM(i)  && locals[i].ref >= minpref)) {
+		if ((IS_LOCAL(i) && ((locals[i].flags & REGDECL) ||
+		     locals[i].ref >= minlref))) {
 			locals[i].reg = r;
 			nmask |= RM(r);
 			minlref = 4;	/* v123 reconstruction: no discount */

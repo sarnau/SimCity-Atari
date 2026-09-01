@@ -26,7 +26,7 @@ TILE_TYPE tile;
 }
 
 MSG do_tool(rect)
-GRECT *rect;
+register GRECT *rect;
 {
     register TOOL_STRUCT *ti = &tool_table[g_tool];
     int    size   = ti->size;
@@ -227,7 +227,7 @@ short do_bulldoze(x, y)
 int x;
 int y;
 {
-    register TILE_TYPE *tile = &map_col_ptrs[x][y];
+    TILE_TYPE *tile = &map_col_ptrs[x][y];
     TILE_TYPE type = *tile & TILE_TYPEMASK;
     short result = 1;
 
@@ -298,7 +298,7 @@ int tile;
 /* From any tile of a special zone, the (dx,dy) back to its origin and the zone size. */
 short zone_origin_offset_get(tile, dx, dy)
 int tile;
-int *dx;
+register int *dx;
 register int *dy;
 {
     switch (tile) {                                  /* the 4 offsets are the zone's 2x2 core */

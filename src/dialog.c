@@ -126,7 +126,7 @@ void *arg3;
 ushort phase;
 {
     register WINDOW *w = &g_window_table[WIN_BUDGET];
-    long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
+    register long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */
     short obj = 0;
 
     if (phase & 1) {                                     /* open */

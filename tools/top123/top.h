@@ -85,6 +85,7 @@ typedef	struct inst	INST;
 #define	B_LABEL		0x04		/* the block needs a label */
 #define	B_ISREACHED	0x08		/* block IS reached (for switches) */
 #define	B_RET		0x10		/* block terminates with a 'return' */
+#define	B_EMITTED	0x20		/* placed on the output list (bsort) */
 #define	B_MARK		0x20		/* temporary 'touched' mark */
 
 /*
@@ -102,6 +103,7 @@ extern	bool	do_brev;		/* enable branch reversals */
 extern	bool	do_regs;		/* enable "registerizing" */
 extern	bool	do_lrot;		/* enable loop rotations */
 extern	bool	gflag;			/* set when using the debugger */
+extern	bool	f_sret;			/* current fn returns void/short (;sret) */
 extern	bool	verbose;
 
 /*

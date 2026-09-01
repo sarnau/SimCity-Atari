@@ -233,14 +233,16 @@ BOOL confirm_save()
    or "") and the result.  Returns YES if the user picked a file - with `path` rebuilt as
    <dir>\<name>.<ext> - or NO on cancel. */
 int load_city(src_name, scene)
-register char *src_name;
+char *src_name;
 SCENARIO_ID scene;
 {
-    static byte city_file_buffer[27120];
-
-    char filename[82];
     short fh;
-    long nread;
+    CITY_SECTION *cp;
+    char filename[82];
+    char alert[80];
+    short nread;
+    register short n;
+    register byte *src;
 
     sound_stop();
 
@@ -248,8 +250,6 @@ SCENARIO_ID scene;
         strcpy(filename, g_cwd_path);
         strcat(filename, src_name);
         for (;;) {
-            char alert[80];
-            short n;
             fh = buffile_open(filename);
             if (fh > 0) break;
             strcpy(alert, "[3][Cannot find scenario file.|Insert master disk in drive ");
@@ -264,37 +264,37 @@ SCENARIO_ID scene;
         filename[0] = '\0';
         if (src_name != NULL)
             strcpy(filename, src_name);
-        if (file_selector("CTY", filename, rsc_string_get(RSTR_LOAD_FSEL_TITLE)) == NO)
+        if (file_selector("CTY", filename, rsc_string_get(RSTR_LOAD_FSEL_TITLE)) == 0)
             return 0;
         fh = dos_open(filename);
-        if (fh < 1)
+        if (fh <= 0)
             return 0;
     }
 
-    graf_mouse(BUSY_BEE, NULL);
+    graf_mouse(BUSY_BEE, 0L);
     sim_request_pause();
 
-    if (scene == SCENARIO_NONE) {
-        nread = Fread(fh, 0x6a70, &cityfile_buf);
-        Fclose(fh);
-    } else {
-        nread = read_buffile(&cityfile_buf, 0x6a70);     /* the full 27248-byte city record */
+    if (scene != SCENARIO_NONE)
+        nread = read_buffile(&cityfile_buf, 0x6a70L);    /* the full 27248-byte record */
+    else
+        nread = gemdos(0x3F, fh, 0x6a70L, &cityfile_buf);            /* Fread */
+    if (scene != SCENARIO_NONE)
         close_buffile();
-    }
-
-    if (nread != 0x6a70) {                               /* not a city file / short read */
+    else
+        gemdos(0x3E, fh);                                            /* Fclose */
+    if ((long)nread != 0x6a70L) {                        /* not a city file / short read */
         form_alert(1, rsc_string_get(RSTR_NOT_CITY_FILE));
         return 0;
     }
 
     strncpy(city_name, cityfile_buf.name, 20);
-    {   /* scatter the data sections (skip [0] = header) out of the staging buffer */
-        byte *src = city_file_buffer;
-        CITY_SECTION *cp = table_cityfile;
-        while ((++cp)->nbytes != 0) {
-            memcpy(cp->data, src, cp->nbytes);
-            src += cp->nbytes;
-        }
+    /* scatter the data sections (the 128-byte header stays in place) */
+    src = (byte *)&cityfile_buf + 128;
+    cp = table_cityfile;
+    while (cp->nbytes != 0) {
+        memcpy(cp->data, src, cp->nbytes);
+        src += cp->nbytes;
+        cp++;
     }
     g_map_view_y = 0;
     g_map_cursor = 0;
@@ -308,12 +308,12 @@ SCENARIO_ID scene;
     all_windows_redraw();
     strcpy(g_filename_city, filename);
     menu_enable_item(MENU_SAVE);
-    graf_mouse(ARROW, NULL);
+    graf_mouse(ARROW, 0L);
     return 1;
 }
 
 short save_city(filename)
-register char *filename;
+char *filename;
 {
     char path[82];
     short fh;

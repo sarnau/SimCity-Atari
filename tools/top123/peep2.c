@@ -847,6 +847,66 @@ end14:
 
 
 	/*
+	 * v123 reconstruction: the frame-array variant of the indexed
+	 * rewrite -
+	 *
+	 *	ext.l	Dn			...deleted...
+	 *	lea	X(a6), Am		lea	X(a6), Am
+	 *	adda.l	Dn, Am		=>	...deleted...
+	 *	???	(Am)			???	0(Am,Dn.w)
+	 *
+	 * (alert[n] = c and friends).  Same liveness rules as the
+	 * constant-base form above.
+	 */
+	if ((op1 == LEA) && (sm1 == REGID) && (i1->src.areg == A6) &&
+	    (dm1 == REG) && ISA(dr1) &&
+	    (op2 == ADD) && (i2->flags & LENL) &&
+	    (i2->src.amode == REG) && ISD(i2->src.areg) &&
+	    (i2->dst.amode == REG) && (i2->dst.areg == dr1)) {
+
+		register INST *pv = i1->prev;
+		register INST *i3 = i2->next;
+		int dn = i2->src.areg;
+
+		if (i3 != NULL &&
+		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
+		    pv->src.amode == REG && pv->src.areg == dn &&
+		    (i3->live & RM(dr1)) == 0 &&
+		    ((i3->live & RM(dn)) == 0 ||
+		     (i3->opcode == MOVE && i3->dst.amode == REG &&
+		      i3->dst.areg == dn))) {
+
+			struct opnd *uop = NULL;
+
+			if (i3->src.amode == REGI && i3->src.areg == dr1)
+				uop = &i3->src;
+			else if (i3->dst.amode == REGI && i3->dst.areg == dr1)
+				uop = &i3->dst;
+
+			if (uop == &i3->src &&
+			    (i3->dst.amode & MMASK) >= REGI &&
+			    (i3->dst.amode & MMASK) <= REGIDX &&
+			    i3->dst.areg == dr1)
+				uop = NULL;
+			if (uop == &i3->dst &&
+			    (i3->src.amode & MMASK) >= REGI &&
+			    (i3->src.amode & MMASK) <= REGIDX &&
+			    i3->src.areg == dr1)
+				uop = NULL;
+
+			if (uop != NULL) {
+				uop->amode = REGIDX;
+				uop->ireg = dn;
+				uop->disp = 0;
+				delinst(bp, i2);
+				delinst(bp, pv);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
+	}
+
+	/*
 	 * Try to use the pre-decrement and post-increment modes
 	 * whenever possible.
 	 */
