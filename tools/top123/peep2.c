@@ -500,6 +500,61 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: v121 addresses a fixed element off the
+	 * pointer directly rather than through a scratch address reg -
+	 *
+	 *	lea	N(Am), Ao		...deleted...
+	 *	???	(Ao)		=>	???	N(Am)
+	 *
+	 * (Ao dead after the reference, N a valid displacement.)
+	 */
+	if (op1 == LEA && sm1 == REGID && ISA(i1->src.areg) &&
+	    dm1 == REG && ISA(dr1) && dr1 != i1->src.areg &&
+	    D8OK(i1->src.disp)) {
+		register INST	*ti = i2;
+		int		limit = 5;
+
+		while (ti != NULL && limit-- > 0) {
+			struct opnd *uop = NULL;
+
+			if (ti->src.amode == REGI && ti->src.areg == dr1)
+				uop = &ti->src;
+			else if (ti->dst.amode == REGI && ti->dst.areg == dr1)
+				uop = &ti->dst;
+
+			/* the other operand must not reference Ao either */
+			if (uop == &ti->src && M(ti->dst.amode) >= REGI &&
+			    M(ti->dst.amode) <= REGIDX && ti->dst.areg == dr1)
+				uop = NULL;
+			if (uop == &ti->dst && M(ti->src.amode) >= REGI &&
+			    M(ti->src.amode) <= REGIDX && ti->src.areg == dr1)
+				uop = NULL;
+
+			if (uop != NULL) {
+				if ((ti->live & RM(dr1)) != 0)
+					break;		/* used again later */
+				uop->amode = REGID;
+				uop->areg = i1->src.areg;
+				uop->disp = i1->src.disp;
+				delinst(bp, i1);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+			/* stop at anything that could disturb the base or Ao */
+			if (ti->opcode == JSR || ti->opcode == BSR ||
+			    (ti->opcode >= BSR && ti->opcode <= BLE) ||
+			    ti->opcode == JMP || ti->opcode == RTS ||
+			    ti->opcode == UNLK ||
+			    (ti->dst.amode == REG &&
+			     (ti->dst.areg == dr1 || ti->dst.areg == i1->src.areg)) ||
+			    (ti->opcode == LEA &&
+			     (ti->dst.areg == dr1 || ti->dst.areg == i1->src.areg)))
+				break;
+			ti = ti->next;
+		}
+	}
+
+	/*
 	 * v123 reconstruction: v121 compares a register variable in
 	 * place - the copy into the d0 temp is a staging artifact:
 	 *

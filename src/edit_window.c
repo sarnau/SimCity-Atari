@@ -83,36 +83,54 @@ void zoom_window()
 }
 
 void map_sliders_update(redraw)
-register BOOL redraw;
+short redraw;
 {
     static short g_last_hslide;
     static short g_last_vslide;
     static short g_last_hslsize;
     static short g_last_vslsize;
 
-    short handle = g_window_table[0].handle;
-    int v;
+    register short handle;
+    register short v;
+    register GRECT *work;                        /* the edit window's work area  */
+    register short *view;                        /* g_map_cursor .. g_map_view_h */
 
-    g_map_view_w = (g_window_table[0].work.g_w - main_window_tree[1].ob_width) >> 3;
-    g_map_view_h = (g_window_table[0].work.g_h - main_window_tree[0x14].ob_height) >> 3;
-    if (g_map_cursor < 0) g_map_cursor = 0;
-    if (g_map_view_y < 0) g_map_view_y = 0;
-    if (g_map_cursor + g_map_view_w > 120) g_map_cursor = 120 - g_map_view_w;
-    if (g_map_view_y + g_map_view_h > 100) g_map_view_y = 100 - g_map_view_h;
+    handle = g_window_table[0].handle;
+    work = &g_window_table[0].work;
+    view = &g_map_cursor;
 
-    if (g_map_view_w != 0 && g_map_view_h != 0) {
-        draw_map_tile(&g_map_cursor, 0, 0);
+    view[2] = (uint)(work->g_w - main_window_tree[1].ob_width) >> 3;
+    view[3] = (uint)(work->g_h - main_window_tree[0x14].ob_height) >> 3;
+    if (view[0] < 0) view[0] = 0;
+    if (view[1] < 0) view[1] = 0;
+    if (view[0] + view[2] > 120) view[0] = 120 - view[2];
+    if (view[1] + view[3] > 100) view[1] = 100 - view[3];
+
+    if (view[2] != 0 && view[3] != 0) {
+        draw_map_tile(view, 0, 0);
         draw_all_sprites();
     }
 
-    v = ((long)g_map_cursor * 1000) / (120 - g_map_view_w);   /* horizontal thumb position */
-    if (v != g_last_hslide)  { g_last_hslide  = v; wind_set(handle, WF_HSLIDE,  v, 0, 0, 0); }
-    v = ((long)g_map_view_y * 1000) / (100 - g_map_view_h);   /* vertical thumb position */
-    if (v != g_last_vslide)  { g_last_vslide  = v; wind_set(handle, WF_VSLIDE,  v, 0, 0, 0); }
-    v = ((long)g_map_view_w * 1000) / (120);                  /* horizontal thumb size */
-    if (v != g_last_hslsize) { g_last_hslsize = v; wind_set(handle, WF_HSLSIZE, v, 0, 0, 0); }
-    v = ((long)g_map_view_h * 1000) / (100);                  /* vertical thumb size */
-    if (v != g_last_vslsize) { g_last_vslsize = v; wind_set(handle, WF_VSLSIZE, v, 0, 0, 0); }
+    v = (long)view[0] * 1000 / (120 - view[2]);   /* horizontal thumb position */
+    if (v != g_last_hslide) {
+        g_last_hslide = v;
+        wind_set(handle, WF_HSLIDE, g_last_hslide, 0, 0, 0);
+    }
+    v = (long)view[1] * 1000 / (100 - view[3]);   /* vertical thumb position */
+    if (v != g_last_vslide) {
+        g_last_vslide = v;
+        wind_set(handle, WF_VSLIDE, g_last_vslide, 0, 0, 0);
+    }
+    v = (long)view[2] * 1000 / 120;               /* horizontal thumb size */
+    if (v != g_last_hslsize) {
+        g_last_hslsize = v;
+        wind_set(handle, WF_HSLSIZE, g_last_hslsize, 0, 0, 0);
+    }
+    v = (long)view[3] * 1000 / 100;               /* vertical thumb size */
+    if (v != g_last_vslsize) {
+        g_last_vslsize = v;
+        wind_set(handle, WF_VSLSIZE, g_last_vslsize, 0, 0, 0);
+    }
 
     if (redraw != NO) obj_draw1(main_window_tree, 0x13);
 }
