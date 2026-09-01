@@ -408,17 +408,17 @@ end3:
 				goto end3b;
 			ti2 = ti2->next;
 		}
-		if ((ti2->opcode == MOVE && ti2->flags == LENW &&
+		if ((ti2->opcode == MOVE &&
+		     (ti2->flags == LENW || ti2->flags == LENL) &&
 		     ti2->dst.amode == (REGI|DEC) && ti2->dst.areg == SP) ||
 		    (ti2->opcode == CLR &&
 		     (ti2->flags == LENW || ti2->flags == LENL) &&
 		     ti2->src.amode == (REGI|DEC) && ti2->src.areg == SP)) {
-			pushs = (ti2->opcode == CLR && ti2->flags == LENL)
-				? 4 : 2;
-			if (ti2->opcode == MOVE)
-				pushs = 2;
+			pushs = (ti2->flags == LENL) ? 4 : 2;
 			rem = popn - pushs;
-			if (rem > 0 && rem <= 8) {
+			/* v121 fuses only when the residual pop is exactly
+			 * the addq maximum */
+			if (rem == 8) {
 				if (ti2->opcode == MOVE)
 					ti2->dst.amode = REGI;
 				else
@@ -1296,15 +1296,6 @@ end14:
 				return TRUE;
 			}
 
-			/* v121 keeps the arithmetic chain for a plain
-			 * load of a constant-base element into a data
-			 * register (indexed form only for pushes, stores
-			 * and memory-to-memory moves) */
-			if (uop != NULL && sm1 != REG &&
-			    uop == &i3->src && i3->opcode == MOVE &&
-			    i3->dst.amode == REG && ISD(i3->dst.areg))
-				uop = NULL;
-
 			if (uop != NULL) {
 				if (uop->amode == REGI)
 					uop->disp = 0;
@@ -1370,7 +1361,8 @@ end14:
 	 */
 	if ((op1 == MULS) &&
 	    (op2 == ADD) && (i2->flags & LENL) &&
-	    (i2->src.amode == IMM || i2->src.amode == (IMM|SYMB)) &&
+	    (i2->src.amode == IMM || i2->src.amode == (IMM|SYMB) ||
+	     M(i2->src.amode) == REGID || M(i2->src.amode) == REGI) &&
 	    (i2->dst.amode == REG) && ISD(i2->dst.areg) &&
 	    (dm1 == REG) && (dr1 == i2->dst.areg)) {
 
