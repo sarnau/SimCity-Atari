@@ -14,6 +14,8 @@
  */
 
 #include "top.h"
+struct opnd dupop();
+
 static bool ipeep2();
 
 
@@ -69,6 +71,13 @@ register INST	*i1;
 		    	DBG(printf("%d ", __LINE__))
 		    	return TRUE;
 		}
+		if (ti2->opcode == CLR && ti2->flags == LENL &&
+		    ti2->src.amode == (REGI|DEC) && ti2->src.areg == SP) {
+		    	ti2->src.amode = REGI;
+		    	delinst(bp, i1);
+		    	DBG(printf("%d ", __LINE__))
+		    	return TRUE;
+		}
 	}
 end2:
 
@@ -94,8 +103,118 @@ end2:
 		    	DBG(printf("%d ", __LINE__))
 		    	return TRUE;
 		}
+		if (ti2->opcode == CLR && ti2->flags == LENW &&
+		    ti2->src.amode == (REGI|DEC) && ti2->src.areg == SP) {
+		    	ti2->src.amode = REGI;
+		    	delinst(bp, i1);
+		    	DBG(printf("%d ", __LINE__))
+		    	return TRUE;
+		}
 	}
 end3:
+
+	/*
+	 * v123 reconstruction: v121 skips the argument pop when control
+	 * branches straight to a frameless epilogue - the unlk restores
+	 * SP anyway:
+	 *
+	 *	addq	#N, sp		=>	...deleted...
+	 *	... no SP use, no calls ...
+	 *	bra	Lepi			(Lepi: unlk; rts)
+	 */
+	if (op1 == ADDQ && sm1 == IMM && dm1 == REG && dr1 == SP) {
+		register INST	*ti;
+		BLOCK		*tb;
+
+		for (ti = i2; ti != NULL ;ti = ti->next) {
+			if (ti->opcode == BRA)
+				break;
+			if (ti->opcode == JSR || ti->opcode == JMP ||
+			    ti->opcode == UNLK || ti->opcode == RTS ||
+			    ti->opcode >= BSR ||
+			    uses(ti, SP))
+				break;
+		}
+		if (ti != NULL && ti->opcode == BRA &&
+		    is_astr(ti->src.amode) && ti->src.astr != NULL &&
+		    (tb = getsym(ti->src.astr)) != NULL &&
+		    tb->first != NULL && tb->first->opcode == UNLK) {
+			delinst(bp, i1);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
+	 * v123 reconstruction: v121 zero-extends a byte load with clr.w -
+	 *
+	 *	moveq	#0, Dn			clr.w	Dn
+	 *	move.b	X, Dn		=>	move.b	X, Dn
+	 */
+	if (op1 == MOVEQ && sm1 == IMM && i1->src.disp == 0 &&
+	    dm1 == REG && ISD(dr1) &&
+	    op2 == MOVE && (i2->flags == LENB) &&
+	    i2->dst.amode == REG && i2->dst.areg == dr1) {
+		i1->opcode = CLR;
+		i1->flags = LENW;
+		i1->src = i1->dst;
+		i1->dst.amode = NONE;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: eor to memory already sets NZ - v121 never
+	 * emits the redundant tst that hcc 1.40 adds for the assignment-
+	 * expression test:
+	 *
+	 *	eori.x	#imm, MEM		eori.x	#imm, MEM
+	 *	tst.x	MEM		=>	...deleted...
+	 */
+	if ((op1 == EOR) && (op2 == TST) &&
+	    (i1->flags == i2->flags) &&
+	    (sm1 == IMM) &&
+	    opeq(&i1->dst, &i2->src)) {
+		delinst(bp, i2);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: v121 re-reads an assigned variable before
+	 * bit/arith ops in the next statement -
+	 *
+	 *	move.x	Dn, MEM			move.x	Dn, MEM
+	 *	op.x	#imm, Dn	=>	move.x	MEM, Dn
+	 *					op.x	#imm, Dn
+	 */
+	if ((op1 == MOVE) && (sm1 == REG) && ISD(i1->src.areg) &&
+	    (dm1 == ABS || (dm1 == REGID && dr1 == A6)) &&
+	    (i1->flags == LENW || i1->flags == LENL) &&
+	    (op2 == AND || op2 == OR) &&
+	    i2->flags == i1->flags &&
+	    i2->src.amode == IMM &&
+	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg) {
+
+		register INST	*ni;
+
+		ni = (INST *) alloc(sizeof(INST));
+		ni->flags = i1->flags;
+		ni->opcode = MOVE;
+		ni->live = i1->live;
+		ni->rref = ni->rset = 0;
+		ni->src = dupop(&i1->dst);
+		ni->dst.amode = REG;
+		ni->dst.areg = i1->src.areg;
+		ni->dst.ireg = 0;
+		ni->dst.disp = 0;
+		ni->next = i2;
+		ni->prev = i1;
+		i1->next = ni;
+		i2->prev = ni;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
 
 	/*
 	 * v123 reconstruction: fold a larger stack pop into the next push -
@@ -121,12 +240,21 @@ end3:
 				goto end3b;
 			ti2 = ti2->next;
 		}
-		if (ti2->opcode == MOVE && ti2->flags == LENW &&
-		    ti2->dst.amode == (REGI|DEC) && ti2->dst.areg == SP) {
-			pushs = 2;
+		if ((ti2->opcode == MOVE && ti2->flags == LENW &&
+		     ti2->dst.amode == (REGI|DEC) && ti2->dst.areg == SP) ||
+		    (ti2->opcode == CLR &&
+		     (ti2->flags == LENW || ti2->flags == LENL) &&
+		     ti2->src.amode == (REGI|DEC) && ti2->src.areg == SP)) {
+			pushs = (ti2->opcode == CLR && ti2->flags == LENL)
+				? 4 : 2;
+			if (ti2->opcode == MOVE)
+				pushs = 2;
 			rem = popn - pushs;
 			if (rem > 0 && rem <= 8) {
-				ti2->dst.amode = REGI;
+				if (ti2->opcode == MOVE)
+					ti2->dst.amode = REGI;
+				else
+					ti2->src.amode = REGI;
 				i1->opcode = ADDQ;
 				i1->flags = LENL;
 				i1->src.amode = IMM;
@@ -496,7 +624,11 @@ skip_stack_stuff:
 	 *	move.x	X, Y		=>	move.x	X, Y
 	 *	move.x	Y, X
 	 */
-	if ((op1 == MOVE) && (op2 == MOVE) &&
+	if (	/* v123 reconstruction: v121 deletes the reload only for
+		 * register destinations - memory assignments re-read
+		 * (SIMCITY.PRG keeps store+reload for frame/global vars) */
+	    (op1 == MOVE) && (op2 == MOVE) &&
+	    (i1->dst.amode == REG) &&
 	    (i1->flags == i2->flags) &&
 	    opeq(&i1->src, &i2->dst) && opeq(&i1->dst, &i2->src) &&
 	    ((i1->src.amode & (INC|DEC)) == 0) &&
@@ -711,7 +843,6 @@ end14:
 	 *	where Am is dead
 	 */
 	if ((op1 == LEA) && (op2 == CLR) && i2->src.amode == REGI &&
-	    M(i1->src.amode) != REGIDX &&	/* v123: indexed lea's stay */
 	    (i1->dst.areg == i2->src.areg)) {
 
 		if ((i2->live & RM(i2->src.areg)) == 0) {
@@ -730,7 +861,9 @@ end14:
 	 *	where Am is dead
 	 */
 	if ((op1 == LEA) && (op2 == MOVE) && i2->dst.amode == REGI &&
-	    M(i1->src.amode) != REGIDX &&	/* v123: indexed lea's stay */
+	    /* v123: indexed lea's stay when the value side is memory */
+	    (M(i1->src.amode) != REGIDX ||
+	     M(i2->src.amode) < REGI || M(i2->src.amode) > REGIDX) &&
 	    (i1->dst.areg == i2->dst.areg)) {
 
 		if ((i2->live & RM(i2->dst.areg)) == 0) {
@@ -749,7 +882,9 @@ end14:
 	 *	where Am is dead
 	 */
 	if ((op1 == LEA) && (op2 == MOVE) && i2->src.amode == REGI &&
-	    M(i1->src.amode) != REGIDX &&	/* v123: indexed lea's stay */
+	    /* v123: indexed lea's stay when the value side is memory */
+	    (M(i1->src.amode) != REGIDX ||
+	     M(i2->dst.amode) < REGI || M(i2->dst.amode) > REGIDX) &&
 	    (i1->dst.areg == i2->src.areg)) {
 
 		if ((i2->live & RM(i2->src.areg)) == 0) {
@@ -770,9 +905,12 @@ end14:
 	 *	Since X generally references memory, we can compare
 	 *	with the register faster.
 	 */
-	if ((op1 == MOVE) && (op2 == CMP) &&
+	if (	/* v123 reconstruction: v121 fuses this only for frame
+		 * locals - stores to globals stay compared in memory */
+	    (op1 == MOVE) && (op2 == CMP) &&
 	    (i1->flags == i2->flags) && (i2->src.amode == IMM) &&
-	    (sm1 == REG) && ISD(i1->src.areg) && (dm1 != REG) &&
+	    (sm1 == REG) && ISD(i1->src.areg) &&
+	    (dm1 == REGID) && (dr1 == A6) &&
 	    opeq(&i1->dst, &i2->dst) && ((dm1 & (INC|DEC)) == 0)) {
 
 		freeop(&i2->dst);
@@ -919,9 +1057,17 @@ end14:
 		    pv->src.amode == REG && pv->src.areg == dr1 &&
 		    /* muls-scaled indexes stay arithmetic chains in v123 */
 		    !(pv->prev != NULL && pv->prev->opcode == MULS) &&
-		    (i3->live & RM(am)) == 0 &&
-		    (i3->live & RM(dr1)) == 0 &&
-		    !(i3->dst.amode == REG && i3->dst.areg == dr1)) {
+		    ((i3->live & RM(am)) == 0 ||
+		     (sm1 == REG && i3->dst.amode == REG &&
+		      i3->dst.areg == am)) &&
+		    /* register-base folds also allow i3 overwriting Dn
+		     * (EA reads precede writes); constant-base rewrites
+		     * keep v121's stricter dead-index requirement */
+		    ((i3->live & RM(dr1)) == 0 && sm1 != REG ?
+		     !(i3->dst.amode == REG && i3->dst.areg == dr1) : 1) &&
+		    ((i3->live & RM(dr1)) == 0 ||
+		     (sm1 == REG && i3->dst.amode == REG &&
+		      i3->dst.areg == dr1))) {
 
 			struct opnd *uop = NULL;
 
@@ -999,10 +1145,15 @@ end14:
 				return TRUE;
 			}
 
-			/* v123: when the element move pairs two memory
-			 * operands, hcc used indexed lea's for the
-			 * addresses - ext.l Dn / add.l Am,Dn /
-			 * move.l Dn,Ak => lea 0(Am,Dn.w),Ak */
+		}
+
+		/* v123: when the element move pairs two memory operands,
+		 * hcc used indexed lea's for the addresses -
+		 * ext.l Dn / add.l Am,Dn / move.l Dn,Ak
+		 *				=> lea 0(Am,Dn.w),Ak */
+		if (pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
+		    pv->src.amode == REG && pv->src.areg == dr1 &&
+		    !(pv->prev != NULL && pv->prev->opcode == MULS)) {
 			if (sm1 == REG) {
 				register INST *fu;
 				for (fu = i2->next; fu != NULL ;fu = fu->next) {
@@ -1412,9 +1563,30 @@ INST	*ip;
 	if (ni == NULL)
 		return FALSE;
 
-	return ni->opcode == ADD && (ni->flags & LENL) &&
-	       (ni->src.amode == IMM || ni->src.amode == (IMM|SYMB) ||
-	        (ni->src.amode == REG && ISA(ni->src.areg)) ||
-	        M(ni->src.amode) == REGI || M(ni->src.amode) == REGID) &&
-	       ni->dst.amode == REG && ni->dst.areg == ip->dst.areg;
+	if (ni->opcode == ADD && (ni->flags & LENL) &&
+	    (ni->src.amode == IMM || ni->src.amode == (IMM|SYMB) ||
+	     (ni->src.amode == REG && ISA(ni->src.areg)) ||
+	     M(ni->src.amode) == REGI || M(ni->src.amode) == REGID) &&
+	    ni->dst.amode == REG && ni->dst.areg == ip->dst.areg)
+		return TRUE;
+
+	/* indexed lea (frame arrays and register pointers) */
+	return ni->opcode == LEA &&
+	       M(ni->src.amode) == REGIDX &&
+	       ni->src.ireg == ip->dst.areg;
+}
+
+/*
+ * dupop(op) - deep-copy an operand (duplicating any symbol string)
+ */
+struct opnd
+dupop(op)
+struct	opnd	*op;
+{
+	struct	opnd	n;
+
+	n = *op;
+	if (is_astr(n.amode) && n.astr != NULL)
+		n.astr = strsave(n.astr);
+	return n;
 }

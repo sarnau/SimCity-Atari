@@ -127,7 +127,7 @@ register int powered;
 }
 
 void do_industrial(powered)
-register int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
     short value, traffic;
     int score;
@@ -293,7 +293,7 @@ short grade;
 
 /* Adjust the rate-of-growth overlay at the current tile's 8x8 block. */
 void adjust_rog(delta)
-register int delta;
+int delta;
 {
     g_rate_of_growth[sim_x >> 3][sim_y >> 3] += delta * 4;
 }

@@ -421,7 +421,7 @@ void update_airplane()
 
 SPRITE_DIR8 get_sprite_dir(x1, y1, x2, y2)
 int x1;
-int y1;
+register int y1;
 register int x2;
 register int y2;
 {
@@ -713,7 +713,7 @@ void make_air_crash()
    background refresh task.  Frameless C - no LINK frame. */
 void spawn_ship()
 {
-    int i;
+    register int i;
 
     if (sim_rand(3) == 0)                                /* top edge -> heading south */
         for (i = 4; i < 0x76; i++)

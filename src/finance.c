@@ -74,13 +74,3 @@ void rci_bar_fractions_calc()
     calc_demand_fraction(row_road_budget.percent,   (short *)&misc_state.road_fund);
 }
 
-
-void do_pending_budget()
-{
-    if (budget_pending != 0) {
-        sound_stop();
-        clear_messages();
-        calc_budget_funding(0, &g_dialog_grow_rect);
-        budget_pending = 0;
-    }
-}

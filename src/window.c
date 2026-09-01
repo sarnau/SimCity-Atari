@@ -370,7 +370,7 @@ register AES_MSG *msg;
 }
 
 void handle_edit_key(key)
-register uint key;
+uint key;
 {
     TOOL_TYPE saved_tool = g_tool;
     TOOL_TYPE tool = TOOL_NONE;
@@ -993,3 +993,8 @@ void window2_task_refresh()
         wind_update(END_UPDATE);
     }
 }
+
+
+
+
+

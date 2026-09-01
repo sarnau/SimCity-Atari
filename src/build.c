@@ -33,7 +33,7 @@ GRECT *rect;
     register ushort flags  = ti->flags;
     register ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
     register long   cost   = ti->cost;
-    register uint   base   = ti->base_tile;
+    uint   base   = ti->base_tile;
     register int    water  = ti->water_base_tile;             /* nonzero = this tool can build over water */
     int    bulldoze_cost = 0;
     int    vx = (rect->g_x - g_win0_clip_rect.g_x) >> 3;       /* view (tile) coords */
@@ -261,7 +261,7 @@ int y;
    if selected, 0 if unaffordable. */
 /* Reduce a size x size zone to animated rubble (skipping radioactive/fire/empty tiles). */
 void put_rubble(x, y, size)
-int x;
+register int x;
 int y;
 register int size;
 {

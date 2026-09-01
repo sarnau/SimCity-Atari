@@ -258,7 +258,7 @@ extern char g_cwd_path[80];   /* 0x000734a8 */
 extern short g_main_task_id;   /* 0x000734fa */
 extern short g_sim_task_id;   /* 0x000734fc */
 extern BOOL g_return_to_title;   /* 0x000734fe */
-extern char * g_key_caps_table;   /* 0x00073500 */
+extern unsigned char * g_key_caps_table;   /* 0x00073500 */
 extern void * image_table_protection[12];   /* 0x00073504 */
 extern char g_win_title_main[40];   /* 0x00073534 */
 extern char g_map_win_title[20];   /* 0x0007355c */

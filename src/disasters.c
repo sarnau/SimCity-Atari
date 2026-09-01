@@ -173,7 +173,7 @@ int y;
 /* Random-disaster fire: up to 20 tries to find a populated building tile and set it ablaze. */
 void make_fire()
 {
-    register int tries;
+    int tries;
 
     for (tries = 0; tries <= 19; tries++) {
         short x = sim_rand(119), y = sim_rand(99);
@@ -194,7 +194,7 @@ void make_fire()
 /* Requested fire: up to 40 tries to ignite any burnable tile (trees or buildings). */
 void start_fire()
 {
-    int tries;
+    register int tries;
 
     for (tries = 0; tries <= 39; tries++) {
         short x = sim_rand(119), y = sim_rand(99);

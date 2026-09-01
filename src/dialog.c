@@ -31,7 +31,7 @@ short obj;
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
 BOOL wait_event(form, start_obj)
-OBJECT *form;
+register OBJECT *form;
 register short start_obj;
 {
     GRECT    rect;

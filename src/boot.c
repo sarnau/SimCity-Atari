@@ -10,15 +10,6 @@
  */
 #include "../include/simcity.h"
 
-/* Shared "couldn't create a window" failure (mouse back to arrow + alert). */
-static APP_INIT_STATE win_fail(st)
-APP_INIT_STATE st;
-{
-    graf_mouse(ARROW, NULL);
-    form_alert(1, rsc_string_get(RSTR_NO_WINDOWS));
-    return st;
-}
-
 /* Open GEM, load the resource file, open a VDI workstation, and create the four windows.
    Returns GEM_INIT_OK, or the state marking how far it got (app_shutdown unwinds it). */
 short run_title_screen()
@@ -64,17 +55,17 @@ APP_INIT_STATE gem_init()
     static short gl_work_out[57];
 
     short work_in[11], dummy;
-    int i;
+    register int i;
 
     gl_apid = appl_init();
     if (gl_apid == -1)
         return GEM_INIT_ERR_APPL;
 
     wind_update(BEG_UPDATE);
-    graf_mouse(BUSY_BEE, NULL);
+    graf_mouse(BUSY_BEE, 0L);
 
     if (rsrc_load("SIMCITY.RSC") == 0) {
-        graf_mouse(ARROW, NULL);
+        graf_mouse(ARROW, 0L);
         form_alert(1, "[3][Fatal Error !|SIMCITY.RSC|File Not Found][ Abort ]");
         return GEM_INIT_ERR_RSC_LOAD;
     }
@@ -86,15 +77,15 @@ APP_INIT_STATE gem_init()
     if (gl_vdi_handle == 0)
         return GEM_INIT_ERR_VDI;
 
-    if (gl_work_out[0] >= 321 || gl_work_out[1] >= 201) {   /* needs the high-res (>=640x400) mode */
-        graf_mouse(ARROW, NULL);
+    if (gl_work_out[0] > 320 || gl_work_out[1] > 200) {   /* needs the high-res (>=640x400) mode */
+        graf_mouse(ARROW, 0L);
         form_alert(1, rsc_string_get(RSTR_LOWRES_ALERT));
         return GEM_INIT_ERR_RESOLUTION;
     }
 
     vswr_mode(gl_vdi_handle, MD_XOR);                    /* view boxes draw in XOR */
     vsl_color(gl_vdi_handle, COLOR_WHITE);
-    g_screen_base = (void *)Physbase();
+    g_screen_base = (void *)xbios(2);                    /* Physbase - the original inlines the trap */
     wind_get(0, WF_WORKXYWH, &g_desk_area.g_x, &g_desk_area.g_y, &g_desk_area.g_w, &g_desk_area.g_h);
     g_dialog_grow_rect.g_x = g_desk_area.g_w >> 1;       /* dialogs grow from screen centre */
     g_dialog_grow_rect.g_y = g_desk_area.g_h >> 1;
@@ -106,25 +97,37 @@ APP_INIT_STATE gem_init()
                       WA_NAME | WA_CLOSER | WA_FULLER | WA_MOVER | WA_SIZER |
                       WA_UPARROW | WA_DNARROW | WA_VSLIDE |
                       WA_LFARROW | WA_RTARROW | WA_HSLIDE,
-                      main_window_tree, g_win_title_main) == 0)
-        return win_fail(GEM_INIT_ERR_EDIT_WIN);
+                      main_window_tree, g_win_title_main) == 0) {
+        graf_mouse(ARROW, 0L);
+        form_alert(1, rsc_string_get(RSTR_NO_WINDOWS));
+        return GEM_INIT_ERR_EDIT_WIN;
+    }
     if (create_window(WIN_MAPS, WA_NAME | WA_CLOSER | WA_MOVER,
-                      overview_tree_map, g_map_win_title) == 0)
-        return win_fail(GEM_INIT_ERR_MAP_WIN);
+                      overview_tree_map, g_map_win_title) == 0) {
+        graf_mouse(ARROW, 0L);
+        form_alert(1, rsc_string_get(RSTR_NO_WINDOWS));
+        return GEM_INIT_ERR_MAP_WIN;
+    }
     if (create_window(WIN_GRAPHS, WA_NAME | WA_CLOSER | WA_MOVER,
-                      window_tree_graph, g_win2_title) == 0)
-        return win_fail(GEM_INIT_ERR_GRAPH_WIN);
-    if (create_window(WIN_BUDGET, 0, get_tree(TREE_BUDGET), NULL) == 0)   /* no gadgets */
-        return win_fail(GEM_INIT_ERR_BUDGET_WIN);
+                      window_tree_graph, g_win2_title) == 0) {
+        graf_mouse(ARROW, 0L);
+        form_alert(1, rsc_string_get(RSTR_NO_WINDOWS));
+        return GEM_INIT_ERR_GRAPH_WIN;
+    }
+    if (create_window(WIN_BUDGET, 0, get_tree(TREE_BUDGET), 0L) == 0) {   /* no gadgets */
+        graf_mouse(ARROW, 0L);
+        form_alert(1, rsc_string_get(RSTR_NO_WINDOWS));
+        return GEM_INIT_ERR_BUDGET_WIN;
+    }
 
     g_menu_tree = get_tree(TREE_MENU);
     wind_set(0, WF_NEWDESK, &g_newdesk_object, 0, 0);    /* install our desktop background */
-    graf_mouse(ARROW, NULL);
+    graf_mouse(ARROW, 0L);
     wind_update(END_UPDATE);
 
     {   /* cache the caps-lock key table for the Ctrl+letter shortcuts */
-        KEYTAB *keytbl = (KEYTAB *)Keytbl(-1, -1, -1);
-        g_key_caps_table = keytbl->capslock;
+        long keytbl = xbios(16, (char *)-1, (char *)-1, (char *)-1);   /* Keytbl */
+        g_key_caps_table = (unsigned char *)((KEYTAB *)keytbl)->capslock;
     }
     for (i = 0; i < 12; i++)                             /* pre-load the copy-protection images */
         image_table_protection[i] = get_rsc_image(rsc_image_id_table[i]);
@@ -266,7 +269,7 @@ BOOL is_startup;
     menu_disable_item(MENU_SAVE);
     new_city_dialog();
 
-    graf_mouse(BUSY_BEE, NULL);
+    graf_mouse(BUSY_BEE, 0L);
     sim_request_pause();
     reset_sim_state();
     init_rci_demand();
@@ -286,6 +289,6 @@ BOOL is_startup;
     map_window_refresh();
     graphwin_refresh();
     all_windows_redraw();
-    graf_mouse(ARROW, NULL);
+    graf_mouse(ARROW, 0L);
     menu_check_item();
 }

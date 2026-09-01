@@ -250,7 +250,7 @@ void draw_zone_area(base_tile, size)
 TILE_TYPE base_tile;
 register int size;
 {
-    register int tile = base_tile - (size + 1);
+    int tile = base_tile - (size + 1);
     register int dx, dy;
 
     for (dy = 0; dy < size; dy++)
@@ -263,35 +263,6 @@ register int size;
 
 /* Stamp a service/special zone's building tiles into the size x size block around the
    zone centre, numbering them sequentially, over any empty tiles only. */
-void blink_map_cursor()
-{
-    short saved = g_map_cursor;
-    register long  start = g_vbl_ticks;
-
-    if (g_map_cursor == 0)                            /* keep room to decrement */
-        g_map_cursor = 1;
-    g_earthquake_shake = 0;
-
-    while ((ulong)(g_vbl_ticks - start) < 0xfa) {
-        play_sfx(SND_HONK);
-        g_map_cursor--;
-        draw_map_tile(&g_map_cursor, 0, 0);
-        draw_all_sprites();
-        draw_window_object(0, 0x13);
-        task_yield(2);
-        play_sfx(SND_HONK);
-        g_map_cursor++;
-        draw_map_tile(&g_map_cursor, 0, 0);
-        draw_all_sprites();
-        draw_window_object(0, 0x13);
-        task_yield(2);
-    }
-
-    g_map_cursor = saved;
-    draw_map_tile(&g_map_cursor, 0, 0);
-    draw_all_sprites();
-    draw_window_object(0, 0x13);
-}
 
 /* Stamp the 4x4 stadium tiles (switching between the empty and match-in-progress
    graphics) and mark the centre powered.  The per-tile word carries its animation/power

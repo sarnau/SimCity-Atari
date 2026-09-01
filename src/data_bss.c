@@ -89,7 +89,7 @@ char g_cwd_path[80];
 short g_main_task_id;
 short g_sim_task_id;
 BOOL g_return_to_title;
-char * g_key_caps_table;
+unsigned char * g_key_caps_table;
 void * image_table_protection[12];
 char g_win_title_main[40];
 char g_map_win_title[20];

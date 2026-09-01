@@ -168,9 +168,7 @@ void messa_sen()
 
     /* --- promote the next queued notice (unless one is already showing) --- */
     if (g_cur2_notice == MSG_NONE || prio > 5) {
-        if (g_queue_len_notice == 0) {
-            g_cur2_notice = MSG_NONE;
-        } else {
+        if (g_queue_len_notice != 0) {
             g_queue_len_notice--;
             g_cur2_notice = queue[0];
             for (i = 0; i < g_queue_len_notice; i++)
@@ -179,6 +177,8 @@ void messa_sen()
                 bring_win_to_top(1);
                 return;
             }
+        } else {
+            g_cur2_notice = MSG_NONE;
         }
     }
     notice_window_refresh();
