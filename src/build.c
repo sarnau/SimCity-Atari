@@ -29,88 +29,111 @@ MSG do_tool(rect)
 GRECT *rect;
 {
     register TOOL_STRUCT *ti = &tool_table[g_tool];
-    int    size   = ti->size;
-    register ushort flags  = ti->flags;
-    register ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
-    register long   cost   = ti->cost;
-    uint   base   = ti->base_tile;
-    register int    water  = ti->water_base_tile;             /* nonzero = this tool can build over water */
+    uint   base;
     int    bulldoze_cost = 0;
-    int    vx = (rect->g_x - g_win0_clip_rect.g_x) >> 3;       /* view (tile) coords */
-    int    vy = (rect->g_y - g_win0_clip_rect.g_y) >> 3;
-    short  x, y;
-    TILE_TYPE *tile, type;
-    int    dx, dy;
+    long   cost;
+    int    water, size;
+    ushort flags, noanim;
+    register int vx, vy, x, y;
+    register TILE_TYPE type;
+    register TILE_TYPE *tile, *p;
 
-    g_too2_x = (vx - 1 < 0) ? 0 : vx - 1;
-    g_too3_y = (vy - 1 < 0) ? 0 : vy - 1;
-    x = vx + g_map_cursor;                           /* map coords */
-    y = vy + g_map_view_y;
-    g_tool_map_x = (x - 1 < 0) ? 0 : x - 1;
-    g_map_y_tool = (y - 1 < 0) ? 0 : y - 1;
+    base   = ti->base_tile;
+    cost   = ti->cost;
+    size   = ti->size;
+    water  = ti->water_base_tile;                     /* nonzero = can build over water */
+    flags  = ti->flags;
+    noanim = flags & 0xf7ff;                          /* flags without the animation bit */
+    flags &= TILE_ANIM;
 
-    if (vx < 0 || vy < 0 || g_map_view_w < size + vx || g_map_view_h < size + vy) return 0;
-    if ((int)x < 0 || 0x78 < (int)(size + x) || (int)y < 0 || 100 < (int)(size + y)) return 0;
+    vx = (rect->g_x - g_win0_clip_rect.g_x) >> 3;     /* view (tile) coords */
+    vy = (rect->g_y - g_win0_clip_rect.g_y) >> 3;
+    g_too2_x = vx - 1;
+    if (g_too2_x < 0) g_too2_x = 0;
+    g_too3_y = vy - 1;
+    if (g_too3_y < 0) g_too3_y = 0;
+    x = g_map_cursor + vx;                            /* map coords */
+    y = g_map_view_y + vy;
+    g_tool_map_x = x - 1;
+    if (g_tool_map_x < 0) g_tool_map_x = 0;
+    g_map_y_tool = y - 1;
+    if (g_map_y_tool < 0) g_map_y_tool = 0;
+
+    if (vx < 0 || vy < 0 || vx + size > g_map_view_w || vy + size > g_map_view_h) return 0;
+    if (x < 0 || x + size > 0x78 || y < 0 || y + size > 100) return 0;
 
     tile = &map_col_ptrs[x][y];
     type = *tile & TILE_TYPEMASK;
 
-    if (g_tool == TOOL_BULLDOZER) {
+    switch (g_tool) {
+    case TOOL_BULLDOZER:
         do_bulldoze(x, y);
-    } else if (g_tool == TOOL_ROAD || g_tool == TOOL_POWER ||
-               g_tool == TOOL_RAIL) {
-        short r = connect_tile(x, y, tile, g_tool);
-        if (r != 0) {
-            if (r != MSG_INSUFFICIENT_FUNDS) return r;
-            updat4_title(WIN_MAPS);
-            return MSG_INSUFFICIENT_FUNDS;
-        }
-    } else {
-        if (g_tool == TOOL_PARK) {
-            short r;
-            if (type == FOUNTAIN || (type > PARK2 && type < PARK5))
-                goto done;                            /* already parkland */
-            r = sim_rand(4);
-            noanim = 0;
-            base = (r == 4) ? ((TILE_BURNABLE | TILE_BULLDOZABLE | TILE_ANIM) | FOUNTAIN)
-                            : ((TILE_BURNABLE | TILE_BULLDOZABLE) | PARK2) + r;
-        }
+        break;
 
-        for (dx = 0; dx < size; dx++)                 /* check the footprint is buildable */
-            for (dy = 0; dy < size; dy++) {
-                TILE_TYPE t = map_col_ptrs[x + dx][y + dy] & TILE_TYPEMASK;
-                if (t < RIVER || t > CHANNEL) {       /* land */
-                    if (g_auto_bulldoze == NO) {
-                        if (t != DIRT) return MSG_NEED_BULLDOZE;
-                    } else if (t != DIRT) {
-                        if (is_auto_bulldozable(t) == NO) return MSG_NEED_BULLDOZE;
-                        bulldoze_cost++;
-                    }
-                } else {                              /* water */
-                    if (water == 0) return MSG_CANT_BUILD_WATER;
+    case TOOL_ROAD: case TOOL_POWER: case TOOL_RAIL:
+        vx = connect_tile(x, y, tile, g_tool);        /* vx reused for the result */
+        if (vx == 0) break;
+        if (vx == MSG_INSUFFICIENT_FUNDS)
+            update_main_win_title(1);
+        return vx;
+
+    case TOOL_PARK:
+        if (type == FOUNTAIN) break;                  /* already parkland */
+        if (type >= 40 && type <= 42) break;
+        base = sim_rand(4);
+        noanim = 0;
+        if (base == 4) base = (TILE_ANIM | TILE_BURNABLE | TILE_BULLDOZABLE) | FOUNTAIN;
+        else           base += (TILE_BURNABLE | TILE_BULLDOZABLE) | PARK2;
+        /* fall through into the build path */
+
+    default:
+        for (vx = 0; vx < size; vx++) {               /* check the footprint is buildable */
+            for (vy = 0, p = tile; vy < size; vy++) {
+                type = *p++ & TILE_TYPEMASK;
+                if (type >= RIVER && type <= CHANNEL) {   /* water */
+                    if (water != 0)
+                        ;
+                    else
+                        return MSG_CANT_BUILD_WATER;
                     base = ti->water_base_tile;
                     cost = ti->water_cost;
+                } else {                              /* land */
+                    if (g_auto_bulldoze != NO) {
+                        if (type == DIRT) continue;
+                        if (water != 0 && type == RIVER && type == RIVER_EDGE && type == CHANNEL)
+                            continue;                 /* (original bug: && for ||) */
+                        if (is_auto_bulldozable(type) != 0) bulldoze_cost++;
+                        else return MSG_NEED_BULLDOZE;
+                    } else {
+                        if (type != DIRT) return MSG_NEED_BULLDOZE;
+                    }
                 }
             }
+            tile += 100;                              /* next map column */
+        }
 
-        if ((g_total_funds - cost) - bulldoze_cost < 0) return MSG_INSUFFICIENT_FUNDS;
-        g_total_funds -= cost + bulldoze_cost;
+        if (g_total_funds - cost - bulldoze_cost < 0) return MSG_INSUFFICIENT_FUNDS;
+        g_total_funds -= (long)bulldoze_cost + cost;
 
-        {   /* stamp the footprint: sequential tiles, ZONE centre, one animated cell */
-            uint id = base;
-            for (dy = 0; dy < size; dy++)
-                for (dx = 0; dx < size; dx++, id++) {
-                    uint word = noanim | id;
-                    if (dx == 1 && dy == 1)      word = noanim | id | (TILE_ZONE | TILE_BULLDOZABLE);
-                    else if (dx == 1 && dy == 2) word = (flags & TILE_ANIM) | noanim | id;
-                    map_col_ptrs[x + dx][y + dy] = word;
-                }
+        tile = &map_col_ptrs[x][y];                   /* stamp the footprint */
+        for (vy = 0; vy < size; vy++) {
+            for (vx = 0, p = tile; vx < size; vx++) {
+                if (vx == 1) {
+                    if (vy == 1)      *p = base | noanim | (TILE_ZONE | TILE_BULLDOZABLE);
+                    else if (vy == 2) *p = base | noanim | flags;
+                    else              *p = base | noanim;
+                } else
+                    *p = base | noanim;
+                base++;
+                p += 100;
+            }
+            tile++;
         }
         zone_borders_connect(x, y, size);
+        break;
     }
 
-done:
-    updat4_title(WIN_MAPS);
+    update_main_win_title(1);
     return 1;
 }
 

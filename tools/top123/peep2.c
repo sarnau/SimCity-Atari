@@ -131,7 +131,7 @@ end3:
 				break;
 			if (ti->opcode == JSR || ti->opcode == JMP ||
 			    ti->opcode == UNLK || ti->opcode == RTS ||
-			    ti->opcode >= BSR ||
+			    (ti->opcode >= BSR && ti->opcode <= BLE) ||
 			    uses(ti, SP))
 				break;
 		}
@@ -142,6 +142,156 @@ end3:
 			delinst(bp, i1);
 			DBG(printf("%d ", __LINE__))
 			return TRUE;
+		}
+	}
+
+	/*
+	 * v123 reconstruction: v121 advances pointers with adda.l -
+	 *
+	 *	lea	N(Am), Am	=>	adda.l	#N, Am
+	 *
+	 * (N > 8; addq covers the small cases.  Not the frame/stack.)
+	 */
+	if (op1 == LEA && sm1 == REGID &&
+	    i1->src.areg == i1->dst.areg &&
+	    i1->src.areg != A6 && i1->src.areg != SP &&
+	    i1->src.disp > 8) {
+		i1->opcode = ADD;
+		i1->flags = LENL;
+		i1->src.amode = IMM;
+		/* disp stays */
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: v121 computes a column-pointer element
+	 * address arithmetically -
+	 *
+	 *	movea.l	(Am), Am		ext.l	Dn
+	 *	lea	0(Am,Dn.w), Ak	=>	add.l	(Am), Dn
+	 *					movea.l	Dn, Ak
+	 */
+	if (op1 == MOVE && (i1->flags == LENL) &&
+	    sm1 == REGI && dm1 == REG && ISA(dr1) &&
+	    i1->src.areg == dr1 &&
+	    op2 == LEA && M(i2->src.amode) == REGIDX &&
+	    i2->src.disp == 0 && i2->src.areg == dr1 &&
+	    ISD(i2->src.ireg) &&
+	    i2->dst.amode == REG && ISA(i2->dst.areg)) {
+
+		register INST	*ni;
+		int	am = dr1;
+		int	dn = i2->src.ireg;
+		int	ak = i2->dst.areg;
+
+		i1->opcode = EXT;	/* ext.l Dn */
+		i1->flags = LENL;
+		i1->src.amode = REG;
+		i1->src.areg = dn;
+		i1->dst.amode = NONE;
+
+		i2->opcode = ADD;	/* add.l (Am),Dn */
+		i2->flags = LENL;
+		i2->src.amode = REGI;
+		i2->src.areg = am;
+		i2->src.ireg = 0;
+		i2->src.disp = 0;
+		i2->dst.amode = REG;
+		i2->dst.areg = dn;
+
+		ni = (INST *) alloc(sizeof(INST));
+		ni->flags = LENL;	/* movea.l Dn,Ak */
+		ni->opcode = MOVE;
+		ni->live = i2->live;
+		ni->rref = ni->rset = 0;
+		ni->src.amode = REG;
+		ni->src.areg = dn;
+		ni->src.ireg = 0;
+		ni->src.disp = 0;
+		ni->dst.amode = REG;
+		ni->dst.areg = ak;
+		ni->dst.ireg = 0;
+		ni->dst.disp = 0;
+		ni->next = i2->next;
+		ni->prev = i2;
+		i2->next = ni;
+		if (ni->next != NULL)
+			ni->next->prev = ni;
+		else
+			bp->last = ni;
+
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: v121 emits simple memory-to-memory
+	 * assignments directly -
+	 *
+	 *	move.x	MEM1, d0	=>	move.x	MEM1, MEM2
+	 *	move.x	d0, MEM2
+	 *
+	 * (d0 dead after; both sides plain memory, no side effects.)
+	 */
+	if (op1 == MOVE && op2 == MOVE &&
+	    i1->flags == i2->flags &&
+	    (sm1 == ABS || ((M(sm1) == REGI || M(sm1) == REGID) &&
+	     (sm1 & (INC|DEC)) == 0)) &&
+	    dm1 == REG && dr1 == D0 &&
+	    i2->src.amode == REG && i2->src.areg == D0 &&
+	    (i2->dst.amode == ABS ||
+	     ((M(i2->dst.amode) == REGI || M(i2->dst.amode) == REGID) &&
+	      (i2->dst.amode & (INC|DEC)) == 0)) &&
+	    (i2->live & RM(D0)) == 0) {
+		freeop(&i2->src);
+		i2->src = dupop(&i1->src);
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: v121 keeps a pointer parameter cached in
+	 * a0 across adjacent statements - delete a reload of the same
+	 * frame slot when nothing has touched a0 in between:
+	 *
+	 *	movea.l	N(a6), a0
+	 *	... no a0 writes, no calls ...
+	 *	movea.l	N(a6), a0	=>	...deleted...
+	 */
+	if (op1 == MOVE && (i1->flags == LENL) &&
+	    sm1 == REGID && i1->src.areg == A6 &&
+	    dm1 == REG && dr1 == A0) {
+		register INST	*ti;
+		register BLOCK	*cb = bp;
+		int		limit = 30;
+
+		ti = i2;
+		while (limit-- > 0) {
+			if (ti == NULL)
+				break;		/* stay within the block */
+			if (ti->opcode == MOVE && ti->flags == LENL &&
+			    ti->src.amode == REGID && ti->src.areg == A6 &&
+			    ti->src.disp == i1->src.disp &&
+			    ti->dst.amode == REG && ti->dst.areg == A0) {
+				delinst(cb, ti);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+			if (ti->opcode == JSR || ti->opcode == BSR ||
+			    (ti->opcode >= BRA && ti->opcode <= BLE) ||
+			    ti->opcode == JMP ||
+			    ti->opcode == RTS || ti->opcode == UNLK ||
+			    (ti->dst.amode == REG && ti->dst.areg == A0) ||
+			    (ti->opcode == LEA && ti->dst.areg == A0))
+				break;
+			if (ti->dst.amode != NONE &&
+			    M(ti->dst.amode) >= REGI && M(ti->dst.amode) <= REGIDX &&
+			    ti->dst.areg == A6 &&
+			    ti->dst.disp == i1->src.disp)
+				break;
+			ti = ti->next;
 		}
 	}
 
@@ -665,6 +815,9 @@ skip_stack_stuff:
 	 *	and Y doesn't depend on Rn
 	 */
 	if ((op1 == MOVE) && (op2 == MOVE) && (i2->dst.amode == REG) &&
+	    /* v123: memory-to-memory assignments stay direct (v121
+	     * re-reads the destination) - swap only reg/imm sources */
+	    (sm1 == REG || M(sm1) == IMM) &&
 	    opeq(&i1->dst, &i2->src) && ((i1->dst.amode & (INC|DEC)) == 0) &&
 	    (i1->flags == i2->flags) && (i1->dst.amode != REG) &&
 	    !uses(i1, i2->dst.areg)) {
@@ -1147,8 +1300,7 @@ end14:
 			 * load of a constant-base element into a data
 			 * register (indexed form only for pushes, stores
 			 * and memory-to-memory moves) */
-			if (uop != NULL && sm1 != REGI && sm1 != REGID &&
-			    sm1 != REG &&
+			if (uop != NULL && sm1 != REG &&
 			    uop == &i3->src && i3->opcode == MOVE &&
 			    i3->dst.amode == REG && ISD(i3->dst.areg))
 				uop = NULL;

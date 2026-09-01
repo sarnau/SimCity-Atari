@@ -259,7 +259,10 @@ end1:
 	 * where 'n' is a valid displacement
 	 */
 	if (ip->opcode == ADD && ip->src.amode == IMM && ip->dst.amode == REG &&
-	    ISA(ip->dst.areg) && DOK(ip->src.disp)) {
+	    ISA(ip->dst.areg) && DOK(ip->src.disp) &&
+	    /* v123: v121 keeps adda.l #N for pointer stepping - convert
+	     * only the frame/stack pointers */
+	    (ip->dst.areg == A6 || ip->dst.areg == SP)) {
 	    	ip->opcode = LEA;
 	    	ip->flags = 0;
 	    	ip->src.amode = REGID;

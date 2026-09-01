@@ -15,35 +15,37 @@ void detect_city_problems()
     static short g_total_zone_count_x7593a;
 
     uint tick;
+    short power_plants;
 
     if (g_scenario_id != SCENARIO_NONE && g_sce2_active != SCENARIO_NONE &&
         g_score_wait != 0 && --g_score_wait == 0)
         check_scenario_result(g_sce2_active);
 
     announce_city_growth();
-    g_total_zone_count_x7593a = ind_zone_count + com_zone_count + zone_count_res;
+    g_total_zone_count_x7593a = zone_count_res + com_zone_count + ind_zone_count;
+    power_plants = nuclear_plant_count + coal_plant_count;
 
     tick = sim_clock & 0x3f;
     for (;;) {
         switch (tick) {
         /* ---- growth advisories (the "tick 1" fall-back sweep) ---- */
         case 1:
-            if (zone_count_res <= g_total_zone_count_x7593a >> 2) { send_message(MSG_MORE_RESIDENTIAL); return; }
+            if (g_total_zone_count_x7593a >> 2 >= zone_count_res) { send_message(MSG_MORE_RESIDENTIAL); return; }
             /* fall through */
         case 5:
-            if (com_zone_count <= g_total_zone_count_x7593a >> 3) { send_message(MSG_MORE_COMMERCIAL); return; }
+            if (g_total_zone_count_x7593a >> 3 >= com_zone_count) { send_message(MSG_MORE_COMMERCIAL); return; }
             /* fall through */
         case 10:
-            if (ind_zone_count <= g_total_zone_count_x7593a >> 3) { send_message(MSG_MORE_INDUSTRIAL); return; }
+            if (g_total_zone_count_x7593a >> 3 >= ind_zone_count) { send_message(MSG_MORE_INDUSTRIAL); return; }
             /* fall through */
         case 14:
-            if (g_total_zone_count_x7593a > 10 && road_total < g_total_zone_count_x7593a * 2) { send_message(MSG_MORE_ROADS); return; }
+            if (g_total_zone_count_x7593a > 10 && g_total_zone_count_x7593a * 2 > road_total) { send_message(MSG_MORE_ROADS); return; }
             /* fall through */
         case 18:
-            if (g_total_zone_count_x7593a > 50 && rail_total < g_total_zone_count_x7593a) { send_message(MSG_MORE_RAIL); return; }
+            if (g_total_zone_count_x7593a > 50 && g_total_zone_count_x7593a > rail_total) { send_message(MSG_MORE_RAIL); return; }
             /* fall through */
         case 22:
-            if (g_total_zone_count_x7593a > 10 && coal_plant_count + nuclear_plant_count == 0) { send_message(MSG_NEED_POWER); return; }
+            if (g_total_zone_count_x7593a > 10 && power_plants == 0) { send_message(MSG_NEED_POWER); return; }
             /* fall through */
         case 26:
             if (res_pop > 500 && stadium_count == 0) { send_message(MSG_NEED_STADIUM); g_res_cap = YES; return; }
@@ -89,7 +91,9 @@ void detect_city_problems()
         default:
             /* tick==1 here is unreachable (case 1 catches it) - the dullsville branch
                is vestigial in the binary; kept for fidelity. */
-            if (tick == 1) { send_message(MSG_SCENARIO_DULLSVILLE); return; }
+            if (tick != 1)
+                ;                                    /* re-dispatch as the tick-1 sweep */
+            else { send_message(MSG_SCENARIO_DULLSVILLE); return; }
             tick = 1;
             continue;
         }

@@ -929,8 +929,8 @@ typedef struct TILE_IMG {
    (row 3 = tax rate).  spend_obj / pct_obj are RSC object indices. */
 /* One build tool's descriptor in tool_table[16] (indexed by TOOL_TYPE). */
 typedef struct TOOL_STRUCT {
-    byte       drag;            /* +0x00 continuous-drag tool (bulldoze/road/wire/rail) */
-    byte       size;            /* +0x01 footprint (NxN: 1/3/4/6) */
+    char       drag;            /* +0x00 continuous-drag tool (bulldoze/road/wire/rail) */
+    char       size;            /* +0x01 footprint (NxN: 1/3/4/6) */
     TILE_TYPE  flags;           /* +0x02 tile flags OR'd when stamped */
     long       cost;            /* +0x04                          */
     long       water_cost;      /* +0x08 cost when crossing water */
