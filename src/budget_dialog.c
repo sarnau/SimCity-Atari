@@ -10,6 +10,8 @@
  */
 #include "../include/simcity.h"
 
+#define FUND_ALLOC(cost, pct)  ((long)(cost) * (pct) / 100)
+
 /* Fill one department row: the $ allocation (skipped for the tax row) and the % field. */
 void row_update_budget(row, redraw)
 int row;
@@ -70,43 +72,49 @@ void calc_budget_funding(show_dialog, msg)
 int show_dialog;
 void *msg;
 {
+    short auto_ok;
+    register long cash;
 
-    short auto_ok = g_aut2_budget;
-    register long  cash;
-
-    row_tax_budget.percent  = g_city_tax;
+    auto_ok = g_aut2_budget;
+    row_tax_budget.percent = g_city_tax;
     row_fire_budget.cost   = fire_fund_cost;
     row_police_budget.cost = fund_cost_police;
     row_road_budget.cost   = road_fund_cost;
 
-    g_fund_spent_fire   = row_fire_budget.alloc   = FUND_ALLOC(fire_fund_cost,   row_fire_budget.percent);
-    g_pol2_spent = row_police_budget.alloc = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
-    g_road_fund_spent   = row_road_budget.alloc   = FUND_ALLOC(road_fund_cost,   row_road_budget.percent);
-    g_funding_cost_total = row_road_budget.alloc + g_pol2_spent + g_fund_spent_fire;
+    g_fund_spent_fire = row_fire_budget.alloc   = FUND_ALLOC(fire_fund_cost,   row_fire_budget.percent);
+    g_pol2_spent      = row_police_budget.alloc = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
+    g_road_fund_spent = row_road_budget.alloc   = FUND_ALLOC(road_fund_cost,   row_road_budget.percent);
+    g_funding_cost_total = g_fund_spent_fire + g_pol2_spent + g_road_fund_spent;
 
-    cash = g_total_funds + g_tax_fund;
+    cash = g_tax_fund + g_total_funds;
     if (cash < g_funding_cost_total) {               /* short of cash: scale back */
         auto_ok = NO;
-        if (cash < row_road_budget.alloc) {              /* roads take what's there, others zeroed */
+        if (cash < g_road_fund_spent) {              /* roads take what is there, others zeroed */
             if (road_fund_cost != 0)
-                row_road_budget.percent = (short)(cash * 100 / road_fund_cost);
-            g_road_fund_spent = FUND_ALLOC(road_fund_cost, row_road_budget.percent);
-            row_fire_budget.alloc = row_fire_budget.percent = g_fund_spent_fire = 0;
-            row_police_budget.alloc = row_police_budget.percent = g_pol2_spent = 0;
+                row_road_budget.percent = cash * 100 / road_fund_cost;
+            row_road_budget.alloc = g_road_fund_spent = FUND_ALLOC(road_fund_cost, row_road_budget.percent);
+            row_fire_budget.alloc = 0;
+            row_fire_budget.percent = 0;
+            g_fund_spent_fire = 0;
+            row_police_budget.alloc = 0;
+            row_police_budget.percent = 0;
+            g_pol2_spent = 0;
         }
         cash -= g_road_fund_spent;
-        row_road_budget.alloc = g_road_fund_spent;
         if (cash < g_fund_spent_fire) {              /* then fire */
             if (fire_fund_cost != 0)
-                row_fire_budget.percent = (short)(cash * 100 / fire_fund_cost);
-            g_fund_spent_fire = row_fire_budget.alloc = FUND_ALLOC(fire_fund_cost, row_fire_budget.percent);
-            row_police_budget.alloc = row_police_budget.percent = g_pol2_spent = 0;
+                row_fire_budget.percent = cash * 100 / fire_fund_cost;
+            row_fire_budget.alloc = g_fund_spent_fire = FUND_ALLOC(fire_fund_cost, row_fire_budget.percent);
+            row_police_budget.alloc = 0;
+            row_police_budget.percent = 0;
+            g_pol2_spent = 0;
         }
+        cash -= g_fund_spent_fire;
         if (fund_cost_police != 0)                   /* police get whatever remains */
-            row_police_budget.percent = (short)((cash - g_fund_spent_fire) * 100 / fund_cost_police);
-        g_pol2_spent = row_police_budget.alloc = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
+            row_police_budget.percent = cash * 100 / fund_cost_police;
+        row_police_budget.alloc = g_pol2_spent = FUND_ALLOC(fund_cost_police, row_police_budget.percent);
     }
-    g_funding_cost_total = g_road_fund_spent + g_pol2_spent + g_fund_spent_fire;
+    g_funding_cost_total = g_fund_spent_fire + g_pol2_spent + g_road_fund_spent;
 
     if (auto_ok == NO || show_dialog != 0) {
         setup_budget_dialog(show_dialog, msg);
@@ -115,7 +123,7 @@ void *msg;
     } else {
         g_total_funds += g_tax_fund - g_funding_cost_total;
     }
-    updat4_title(WIN_MAPS);
+    update_main_win_title(1);
 }
 
 

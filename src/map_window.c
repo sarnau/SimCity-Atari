@@ -59,39 +59,45 @@ void updat5_title()
 short setup_map_legends(win)
 WINDOW_ID win;
 {
+    register OBJECT *obj13 = &overview_tree_map[0xd];    /* the scale-bar object */
+    register long *sbaddr = (long *)&scalebar_param_maplegend.mfdb.fd_addr;
     GRECT rect;
+    short picked;
 
     if (win != WIN_EDIT) {
         if (g_map_view_mode == MAP_VIEW_POP_DENSITY) {
             obj_calc_offset(overview_tree_map, 5, &rect);
-            if (run_window_dialog(get_tree(TREE_LEGEND_DENSITY), 0xf, &rect, 7) == 2)
-                g_map_view_mode = MAP_VIEW_POP_GROWTH;         /* density -> growth sub-view */
+            if ((picked = run_window_dialog(get_tree(TREE_LEGEND_DENSITY), 0xf, &rect, 7)) == 2)
+                g_map_view_mode = MAP_VIEW_POP_GROWTH;   /* density -> growth sub-view */
         } else if (g_map_view_mode == MAP_VIEW_POLICE) {
             obj_calc_offset(overview_tree_map, 10, &rect);
-            if (run_window_dialog(get_tree(TREE_LEGEND_SERVICES), 0xf, &rect, 7) == 2)
-                g_map_view_mode = MAP_VIEW_FIRE;               /* police -> fire sub-view */
+            if ((picked = run_window_dialog(get_tree(TREE_LEGEND_SERVICES), 0xf, &rect, 7)) == 2)
+                g_map_view_mode = MAP_VIEW_FIRE;         /* police -> fire sub-view */
         }
         updat5_title();
-        g_new_map_flags[g_map3_index] = 1;                 /* force the redraw below */
+        g_new_map_flags[g_map3_index] = 1;               /* force the redraw below */
     }
 
-    if (g_new_map_flags[g_map3_index] == 0)
+    if (g_new_map_flags[g_map3_index] != 0)
+        ;
+    else
         return 0;
 
-    scalebar_param_maplegend.mfdb.fd_addr = maplegend_scalebar_mfdbs[0].fd_addr;
-    overview_tree_map[0xd].ob_flags = OF_NONE;                 /* scale bar visible by default */
+    *sbaddr = (long)maplegend_scalebar_mfdbs[0].fd_addr;
+    obj13->ob_flags = OF_NONE;                           /* scale bar visible by default */
     switch (g_map_view_mode) {
     default:
+    case MAP_VIEW_CITY_FORM:
         draw_minimap_base();
-        overview_tree_map[0xd].ob_flags = OF_HIDETREE;
+        obj13->ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_POWER:
         power_minimap_draw();
-        overview_tree_map[0xd].ob_flags = OF_HIDETREE;
+        obj13->ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_TRANSPORT:
         transp_minimap_draw();
-        overview_tree_map[0xd].ob_flags = OF_HIDETREE;
+        obj13->ob_flags = OF_HIDETREE;
         break;
     case MAP_VIEW_POP_DENSITY:
         draw_minimap_base();
@@ -117,14 +123,14 @@ WINDOW_ID win;
         draw_minimap_base();
         cover_minimap_draw(g_polmap_view[0], 0);
         break;
-    case MAP_VIEW_POP_GROWTH:
-        draw_minimap_base();
-        cover_minimap_draw(g_rate_of_growth[0], 1);
-        scalebar_param_maplegend.mfdb.fd_addr = maplegend_scalebar_mfdbs[1].fd_addr;
-        break;
     case MAP_VIEW_FIRE:
         draw_minimap_base();
         cover_minimap_draw(g_fir2_view[0], 0);
+        break;
+    case MAP_VIEW_POP_GROWTH:
+        draw_minimap_base();
+        cover_minimap_draw(g_rate_of_growth[0], 1);
+        *sbaddr = (long)maplegend_scalebar_mfdbs[1].fd_addr;
         break;
     }
     sprit_map_marke_dra();
