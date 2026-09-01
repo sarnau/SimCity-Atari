@@ -684,8 +684,8 @@ void spawn_monster()
         g_mon6_y = y * 0x10;
         g_monster_count = 1000;
         g_mon7_count = 0;
-        g_mon2_x = (short)(g_max_loc_pollution >> 16) << 4;   /* packed (x<<16)|y */
-        g_mon3_y = (short)g_max_loc_pollution << 4;
+        g_mon2_x = g_max_pol_x << 4;
+        g_mon3_y = g_max_pol_y << 4;
         g_mon4_flag = 0;
 
         /* initial heading frame by which quadrant it entered from */

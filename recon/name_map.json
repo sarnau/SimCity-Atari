@@ -8,6 +8,7 @@
  "histo_120yr_upd": "update_history_120yr",
  "history_10yr_update": "update_history_10yr",
  "ind_p2_level": "ind_pop_level",
+ "landvalue_scan_pollution": "pollution_landvalue_scan",
  "menu_select_handle": "handle_menu_select",
  "messa_at_sen": "send_message_at",
  "messa_once_sen": "send_message_once",

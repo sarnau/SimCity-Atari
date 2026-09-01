@@ -226,6 +226,92 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: adjacent frame word clears merge -
+	 *
+	 *	clr.w	-N(a6)		=>	clr.l	-(N+2)(a6)
+	 *	clr.w	-(N+2)(a6)
+	 */
+	if (op1 == CLR && i1->flags == LENW &&
+	    M(sm1) == REGID && i1->src.areg == A6 && i1->src.disp < 0 &&
+	    op2 == CLR && i2->flags == LENW &&
+	    M(i2->src.amode) == REGID && i2->src.areg == A6 &&
+	    i2->src.disp == i1->src.disp - 2) {
+		i1->flags = LENL;
+		i1->src.disp -= 2;
+		delinst(bp, i2);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: byte-map element addressing.  hcc 1.40
+	 * computes column + index through d0; v121 goes through the
+	 * address register -
+	 *
+	 *	[ext.l	Dn]
+	 *	move.l	(Am), d0		movea.l	(Am), Ak
+	 *	add.l	Dn, d0		=>	adda.l	Dn, Ak       (reads)
+	 *	movea.l	d0, Ak		or	...0(Ak,Dn.w) store, ext dropped
+	 */
+	if (op1 == MOVE && i1->flags == LENL &&
+	    sm1 == REGI && dm1 == REG && dr1 == D0 &&
+	    op2 == ADD && (i2->flags & LENL) &&
+	    i2->src.amode == REG && ISD(i2->src.areg) &&
+	    i2->dst.amode == REG && i2->dst.areg == D0 &&
+	    i2->next != NULL && i2->next->opcode == MOVE &&
+	    i2->next->flags == LENL &&
+	    i2->next->src.amode == REG && i2->next->src.areg == D0 &&
+	    i2->next->dst.amode == REG && ISA(i2->next->dst.areg)) {
+
+		register INST	*i3 = i2->next;
+		register INST	*i4 = i3->next;
+		register INST	*pv = i1->prev;
+		int	am = i1->src.areg;
+		int	dn = i2->src.areg;
+		int	ak = i3->dst.areg;
+
+		if (i4 != NULL &&
+		    ((i4->opcode == MOVE && i4->flags == LENB &&
+		      M(i4->dst.amode) == REGI && i4->dst.areg == ak &&
+		      !(M(i4->src.amode) >= REGI && M(i4->src.amode) <= REGIDX &&
+		        i4->src.areg == ak)) ||
+		     (i4->opcode == CLR && i4->flags == LENB &&
+		      M(i4->src.amode) == REGI && i4->src.areg == ak)) &&
+		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
+		    pv->src.amode == REG && pv->src.areg == dn) {
+			/* byte store: indexed form, ext dropped */
+			i1->dst.amode = REG;	/* movea.l (Am),Ak */
+			i1->dst.areg = ak;
+			if (i4->opcode == CLR) {
+				i4->src.amode = REGIDX;
+				i4->src.disp = 0;
+				i4->src.areg = ak;
+				i4->src.ireg = dn;
+			} else {
+				i4->dst.amode = REGIDX;
+				i4->dst.disp = 0;
+				i4->dst.areg = ak;
+				i4->dst.ireg = dn;
+			}
+			delinst(bp, i2);
+			delinst(bp, i3);
+			delinst(bp, pv);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+
+		/* read path: movea + adda */
+		i1->dst.amode = REG;		/* movea.l (Am),Ak */
+		i1->dst.areg = ak;
+		i2->opcode = ADD;		/* adda.l Dn,Ak */
+		i2->dst.amode = REG;
+		i2->dst.areg = ak;
+		delinst(bp, i3);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: v121 emits simple memory-to-memory
 	 * assignments directly -
 	 *

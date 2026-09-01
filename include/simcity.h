@@ -389,7 +389,8 @@ extern long pop_delta_city;   /* 0x0007597a */
 extern long city_assessed_value;   /* 0x0007597e */
 extern short g_center_x;   /* 0x00075984 */
 extern short g_y_center;   /* 0x00075986 */
-extern long g_max_loc_pollution;   /* 0x00075988 */
+extern short g_max_pol_x;   /* 0x00075988 */
+extern short g_max_pol_y;   /* 0x0007598a */
 extern byte * tem2_ptrs_map[60];   /* 0x0007598c */
 extern byte * map_tem_ptrs[60];   /* 0x00075a7c */
 extern byte * terrain_mem_ptrs[30];   /* 0x00075b6c */

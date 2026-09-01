@@ -90,79 +90,91 @@ TILE_TYPE tile;
    self) / 4 (a slight amplification used by the pollution/land-value passes). */
 void landvalue_scan_pollution()
 {
-    long lv_sum = 0;
-    int  lv_count = 0;
-    register int cx, cy;
-
-    memset(terrain_mem_ptrs[0], 0, 0x2ee);                   /* 30x25 coarse terrain scratch */
+    memset(terrain_mem_ptrs[0], 0, 0x2ee);               /* 30x25 coarse terrain scratch */
     task_yield(0);
 
-    for (cx = 0; cx < 60; cx++) {
-        if ((cx & 0x1f) == 0x1f) task_yield(0);
-        for (cy = 0; cy < 50; cy++) {
-            int pollution = 0, dev_count = 0;
-            int tx, ty;
+    {   /* per-2x2-cell pollution + land value */
+        int  pollution, dev_count, type, tx2, ty2;
+        long lv_sum;
+        int  lv_count;
+        register int tx, ty, cx, cy, lv;
 
-            for (tx = cx * 2; tx <= cx * 2 + 1; tx++)
-                for (ty = cy * 2; ty <= cy * 2 + 1; ty++) {
-                    uint type = map_col_ptrs[tx][ty] & TILE_TYPEMASK;
-                    if (type == 0) continue;
-                    if (type < RUBBLE) {                     /* trees/water/edges: natural land */
-                        terrain_mem_ptrs[cx >> 1][cy >> 1] += 15;
-                    } else {
-                        pollution += tile_pollution_get(type);
-                        if (type >= HBRIDGE) dev_count++;    /* road/rail/zone = development */
-                    }
-                }
-            if (pollution < 0) pollution = 0xfa;             /* radioactive reads as max pollution */
-            map_tem_ptrs[cx][cy] = (byte)pollution;          /* stash in scratch to be smoothed */
-
-            if (dev_count == 0) {
-                land_value_ptrs[cx][cy] = 0;                 /* undeveloped: no value */
-            } else {
-                int d  = dist_to_center(cx, cy);
-                int lv = (g_terrain_ptrs[cx >> 1][cy >> 1] + (0x22 - d) * 4)
-                         - pollution_ptrs[cx][cy];           /* last frame's pollution */
-                if (crime_ptrs[cx][cy] > 0xbe) lv -= 0x14;   /* high crime drags it down */
-                if (lv > 0xfa) lv = 0xfa;
-                if (lv < 1)    lv = 1;
-                land_value_ptrs[cx][cy] = (byte)lv;
-                lv_sum += lv;
-                lv_count++;
-            }
-        }
-    }
-    g_landvalue_average = lv_count ? (short)(lv_sum / lv_count) : 0;
-
-    smooth_map();
-    map2_smooth();                                           /* smooth the pollution scratch */
-
-    {   /* copy smoothed pollution out, and find its average + peak cell */
-        byte *tem = map_tem_ptrs[0], *poll = pollution_ptrs[0];
-        long poll_sum = 0;
-        int  poll_count = 0;
-        uint poll_max = 0;
+        lv_sum = 0;
+        lv_count = 0;
 
         for (cx = 0; cx < 60; cx++) {
             if ((cx & 0x1f) == 0x1f) task_yield(0);
-            for (cy = 0; cy < 50; cy++, tem++, poll++) {
-                uint v = *tem;
-                *poll = (byte)v;
+            for (cy = 0; cy < 50; cy++) {
+                pollution = 0;
+                dev_count = 0;
+                tx2 = cx * 2;
+                ty2 = cy * 2;
+                for (tx = tx2; tx <= tx2 + 1; tx++)
+                    for (ty = ty2; ty <= ty2 + 1; ty++) {
+                        if ((type = map_col_ptrs[tx][ty] & TILE_TYPEMASK) != 0) {
+                            if (type < RUBBLE) {         /* trees/water/edges: natural land */
+                                terrain_mem_ptrs[cx >> 1][cy >> 1] += 15;
+                            } else {
+                                pollution += tile_pollution_get(type);
+                                if (type >= HBRIDGE) dev_count++;   /* development */
+                            }
+                        }
+                    }
+                if (pollution < 0) pollution = 0xfa;     /* radioactive reads as max */
+                map_tem_ptrs[cx][cy] = (byte)pollution;  /* stash to be smoothed */
+
+                if (dev_count != 0) {
+                    lv = 0x22 - dist_to_center(cx, cy);
+                    lv = lv * 4;
+                    lv += g_terrain_ptrs[cx >> 1][cy >> 1];
+                    lv -= pollution_ptrs[cx][cy];        /* last frame's pollution */
+                    if (crime_ptrs[cx][cy] > 0xbe) lv -= 0x14;   /* high crime drags */
+                    if (lv > 0xfa) lv = 0xfa;
+                    if (lv < 1)    lv = 1;
+                    land_value_ptrs[cx][cy] = lv;
+                    lv_sum += lv;
+                    lv_count++;
+                } else {
+                    land_value_ptrs[cx][cy] = 0;         /* undeveloped: no value */
+                }
+            }
+        }
+        g_landvalue_average = lv_count ? lv_sum / lv_count : 0;
+    }
+
+    smooth_map();
+    map2_smooth();                                       /* smooth the pollution scratch */
+
+    {   /* copy smoothed pollution out, and find its average + peak cell */
+        register byte *tem = map_tem_ptrs[0], *poll = pollution_ptrs[0];
+        register long poll_sum;
+        register int x, y, v, poll_max;
+        int  poll_count;
+
+        poll_count = 0;
+        poll_max = 0;
+        poll_sum = 0;
+        for (x = 0; x < 60; x++) {
+            if ((x & 0x1f) == 0x1f) task_yield(0);
+            for (y = 0; y < 50; y++) {
+                v = *tem++;
+                *poll++ = v;
                 if (v != 0) {
                     poll_count++;
                     poll_sum += v;
                     if (v > poll_max) {
-                        g_max_loc_pollution = ((long)(cx * 2) << 16) | (cy * 2);
                         poll_max = v;
+                        g_max_pol_x = x * 2;
+                        g_max_pol_y = y * 2;
                     }
                 }
             }
         }
-        g_pol3_average = poll_count ? (short)(poll_sum / poll_count) : 0;
+        g_pol3_average = poll_count ? poll_sum / poll_count : 0;
     }
 
-    map_smooth_pollution();                                  /* smooth terrain scratch -> g_terrain */
-    g_new_map_flags[5] = 1;                                  /* pollution + land-value minimaps dirty */
+    smooth_pollution_map();                              /* terrain scratch -> g_terrain */
+    g_new_map_flags[5] = 1;                              /* pollution + land-value dirty */
     g_new_map_flags[7] = 1;
 }
 
