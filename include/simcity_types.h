@@ -734,6 +734,14 @@ typedef enum { _CIOB = 1, _CIOCH = 2, _CIOVT = 4 } cfg_ch_flag;   /* 2B */
 typedef enum { E_OK = 0 } errno_t;   /* 2B */
 typedef enum { SEEK_SET = 0, SEEK_CUR = 1, SEEK_END = 2 } seek_origin;   /* 2B */
 
+/* A mouse position passed by value: the original's key handler copies the two adjacent
+   event globals onto the stack as one 4-byte object for run_zone_query_dialog, which
+   declares them as two separate short parameters (pre-prototype C). */
+typedef struct POINT {
+    short p_x;   /* +0x00 */
+    short p_y;   /* +0x02 */
+} POINT;   /* 4B */
+
 typedef struct GRECT {
     short g_x;   /* +0x00 */
     short g_y;   /* +0x02 */

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""fix_dbf_copies.py <file.SO> - rewrite hcc 1.40's unrolled 8-byte struct
-copies into v121's dbf loop form (source walks a0, dest a1).  Idempotent."""
+"""fix_dbf_copies.py <file.SO> - rewrite hcc 1.40's unrolled struct copies
+into v121's dbf loop form: the 8-byte local-to-local copy (source walks a0,
+dest a1) and the by-value argument push (source walks a1, dest a2 on the
+freshly-made stack slot).  Idempotent."""
 import re, sys
 
 p = sys.argv[1]
@@ -26,6 +28,29 @@ while i < len(lines):
             out.append("\tdbra\td0,%s" % lab)
             i += 4
             continue
+    # by-value argument push: lea SRC,a0 / sub #n,sp / move.l sp,a2 /
+    # move.l (a0)+,(a2)+ ...  -> a dbf loop walking a1
+    if m0 and m0.group(2) == 'a0' and i + 3 < len(lines):
+        msub = re.match(r'\tsubq?(?:\.l)?\t#(\d+),sp$', lines[i+1])
+        if (msub and lines[i+2] == '\tmove.l\tsp,a2' and
+                re.match(r'\tmove\.l\t\(a0\)\+,\(a2\)\+$', lines[i+3])):
+            nlong = int(msub.group(1)) // 4
+            k = i + 3
+            while (k + 1 < len(lines) and
+                   re.match(r'\tmove\.l\t\(a0\)\+,\(a2\)\+$', lines[k + 1])):
+                k += 1
+            if k - (i + 2) == nlong:
+                lab = "Ldbf%d" % n
+                n += 1
+                out.append("\tlea\t%s,a1" % m0.group(1))
+                out.append(lines[i+1])
+                out.append(lines[i+2])
+                out.append("\tmoveq.l\t#%d,d0" % (nlong - 1))
+                out.append("%s:" % lab)
+                out.append("\tmove.l\t(a1)+,(a2)+")
+                out.append("\tdbra\td0,%s" % lab)
+                i = k + 1
+                continue
     out.append(lines[i])
     i += 1
 open(p, "w").write("\n".join(out))
