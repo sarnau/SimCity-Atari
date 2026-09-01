@@ -64,7 +64,7 @@ def split_top(s):
     out.append(cur)
     return out
 
-stats = {"funcs": 0, "annotated": 0, "param_marks": 0, "local_ptr": 0, "local_long": 0, "reordered": 0}
+stats = {"funcs": 0, "annotated": 0, "param_marks": 0, "local_ptr": 0, "local_long": 0, "local_short": 0, "reordered": 0}
 
 for path in sorted(glob.glob(REPO + "/src/*.c")):
     lines = open(path).read().split("\n")
@@ -144,7 +144,11 @@ for path in sorted(glob.glob(REPO + "/src/*.c")):
             # local decls
             k = j + 1
             body = []
-            ra, rl = remA, maxlong
+            ra = remA
+            # one shared pool: the original's d-registers beyond the
+            # param-registerized longs, spent on long locals (hcc) and
+            # register-declared shorts (the REGDECL optimizer) alike
+            rl = rs = max(0, len(rec["dregs"]) - n_pd)
             # the function body, for &var address-taken checks
             fb = []
             depth = 0
@@ -165,13 +169,19 @@ for path in sorted(glob.glob(REPO + "/src/*.c")):
                     body.append(bl); k += 1; continue   # address taken: cannot be register
                 allptr = all(s for _, s in ds)
                 alllong = (not any(s for _, s in ds)) and base in LONGISH
+                allshort = (not any(s for _, s in ds)) and base not in LONGISH
                 if 'register' not in bl:
                     if allptr and ra >= len(ds):
                         bl = re.sub(r'^(\s*)', r'\1register ', bl, count=1)
                         ra -= len(ds); stats["local_ptr"] += len(ds); changed = True
                     elif alllong and rl >= len(ds):
                         bl = re.sub(r'^(\s*)', r'\1register ', bl, count=1)
-                        rl -= len(ds); stats["local_long"] += len(ds); changed = True
+                        rl -= len(ds); rs = rl
+                        stats["local_long"] += len(ds); changed = True
+                    elif allshort and rs >= len(ds):
+                        bl = re.sub(r'^(\s*)', r'\1register ', bl, count=1)
+                        rs -= len(ds); rl = rs
+                        stats["local_short"] += len(ds); changed = True
                 body.append(bl); k += 1
             out.extend(body)
             stats["annotated"] += 1

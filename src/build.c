@@ -26,15 +26,15 @@ TILE_TYPE tile;
 }
 
 MSG do_tool(rect)
-register GRECT *rect;
+GRECT *rect;
 {
     register TOOL_STRUCT *ti = &tool_table[g_tool];
     int    size   = ti->size;
-    ushort flags  = ti->flags;
-    ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
+    register ushort flags  = ti->flags;
+    register ushort noanim = flags & 0xf7ff;                  /* flags without the animation bit */
     register long   cost   = ti->cost;
-    uint   base   = ti->base_tile;
-    int    water  = ti->water_base_tile;             /* nonzero = this tool can build over water */
+    register uint   base   = ti->base_tile;
+    register int    water  = ti->water_base_tile;             /* nonzero = this tool can build over water */
     int    bulldoze_cost = 0;
     int    vx = (rect->g_x - g_win0_clip_rect.g_x) >> 3;       /* view (tile) coords */
     int    vy = (rect->g_y - g_win0_clip_rect.g_y) >> 3;
@@ -120,7 +120,7 @@ void dialog_interact(btn_mask)
 short btn_mask;
 {
     short lock_x = 0, lock_y = 0;                         /* held axis while constraining */
-    short snap_x = g_ev_mouse_x & 0xfff8;                 /* mouse snapped to the tile grid */
+    register short snap_x = g_ev_mouse_x & 0xfff8;                 /* mouse snapped to the tile grid */
     short snap_y = g_mouse_y_ev & 0xfff8;
     short drag = 0;                                       /* 0 on the first pass also lets a
                                                             failure message through */
@@ -208,7 +208,7 @@ short x;
 short y;
 int size;
 {
-    int i;
+    register int i;
 
     for (i = 0; i < size; i++)                       /* top edge, left->right */
         connect_tile(x + i, y - 1, &map_col_ptrs[x + i][y - 1], CONNECT_FIX);
@@ -227,9 +227,9 @@ short do_bulldoze(x, y)
 int x;
 int y;
 {
-    TILE_TYPE *tile = &map_col_ptrs[x][y];
-    TILE_TYPE type = *tile & TILE_TYPEMASK;
-    short result = 1;
+    register short result = 1;
+    register TILE_TYPE *tile = &map_col_ptrs[x][y];
+    register TILE_TYPE type = *tile & TILE_TYPEMASK;
 
     if ((*tile & TILE_ZONE) == 0) {                  /* not a zone centre */
         if (type == RIVER || type == RIVER_EDGE || type == CHANNEL) {
@@ -263,9 +263,9 @@ int y;
 void put_rubble(x, y, size)
 int x;
 int y;
-int size;
+register int size;
 {
-    int dx, dy;
+    register int dx, dy;
 
     play_sfx(SND_RUBBLE);
     for (dx = 0; dx < size; dx++)
@@ -298,8 +298,8 @@ int tile;
 /* From any tile of a special zone, the (dx,dy) back to its origin and the zone size. */
 short zone_origin_offset_get(tile, dx, dy)
 int tile;
-register int *dx;
-register int *dy;
+int *dx;
+int *dy;
 {
     switch (tile) {                                  /* the 4 offsets are the zone's 2x2 core */
     case PORT:     case POWERPLANT:     case STADIUM:     case NUCLEAR:

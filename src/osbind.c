@@ -67,11 +67,16 @@ void memsetw(dst, val, nwords) short *dst; short val; short nwords; {
 }
 
 /* ---- 2c. FFP (Motorola Fast Floating Point) int<->float, via LIBM.A's fpltof/fpftol --- */
-extern float fpltof();   /* long  -> FFP */
+extern long fpltof();   /* long  -> FFP */
 extern long  fpftol();   /* FFP   -> long */
 
-float fp_itof(x) short x; { return fpltof((long)x); }
-long  fp_ftoi(f) float f; { return fpftol(f); }
+long fp_itof(x) long x; { return fpltof(x); }
+long fp_ftoi(f) long f;  { return fpftol(f); }
+long fp_add(a, b) long a, b; { return fpadd(a, b); }
+long fp_sub(a, b) long a, b; { return fpsub(a, b); }
+long fp_mul(a, b) long a, b; { return fpmul(a, b); }
+long fp_div(a, b) long a, b; { return fpdiv(a, b); }
+int  fp_cmp(a, b) long a, b; { return fpcmp(a, b); }
 
 /* Note: the Atari lowmem / ST-hardware globals (nvbls 0x454, _vblqueue 0x456, conterm 0x484,
  * vid_sync_mode 0xFF820A) are absolute-address MACROS in simcity.h, so their C accesses compile

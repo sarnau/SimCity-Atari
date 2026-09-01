@@ -17,7 +17,7 @@
    by severity), the city statistics and the mayor score, then show it modally. */
 void run_zone_query_dialog(x, y)
 uint x;
-uint y;
+register uint y;
 {
     static TILE_TYPE tile_query_bounds[37] = {
     DIRT, RIVER, TREEBASE, PARK2, RUBBLE, FLOOD, RADIOACTIVE, RADIOACTIVE+1,

@@ -43,7 +43,7 @@ short dest_type;
 
 void scan_traffic()
 {
-    int n = g_stack_ptr_traffic;
+    register int n = g_stack_ptr_traffic;
 
     while (n >= 1) {
         uint type;
@@ -148,7 +148,7 @@ short try_drive()
 short try_go(push)
 short push;
 {
-    short start = sim_rand(3), i;
+    register short start = sim_rand(3), i;
     for (i = start; i < start + 4; i++) {
         short dir = i & 3;
         if (dir == g_last_drive_dir) continue;   /* don't reverse */

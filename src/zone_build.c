@@ -69,7 +69,7 @@ void do_service_zone()
    the neighbourhood is dense enough; on a developed one bump it a level.  Too much
    pollution blocks all growth. */
 void draw_ind_smoke(powered)
-int powered;
+register int powered;
 {
     static BOOL smoke_valid[8] = {
     1, 0, 1, 1, 0, 0, 1, 1
@@ -127,7 +127,7 @@ int powered;
 }
 
 void do_industrial(powered)
-int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+register int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
     short value, traffic;
     int score;
@@ -156,10 +156,10 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 }
 
 void do_commercial(powered)
-int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+register int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
-    short value = pop_level_com(cur_tile);
-    short traffic;
+    register short value = pop_level_com(cur_tile);
+    register short traffic;
     int score;
 
     com_zone_count++;
@@ -237,7 +237,7 @@ void set_road_traffic_tile()
    already-built or blocked tile scores -1. */
 short eval_land_value()
 {
-    int v = land_value_ptrs[sim_x >> 1][sim_y >> 1] - pollution_ptrs[sim_x >> 1][sim_y >> 1];
+    register int v = land_value_ptrs[sim_x >> 1][sim_y >> 1] - pollution_ptrs[sim_x >> 1][sim_y >> 1];
 
     if (v < 30)  return 0;
     if (v < 80)  return 1;
@@ -249,7 +249,7 @@ short eval_land_value()
    surrounding lots (random tiebreak) and drop a house tile sized by land-value grade. */
 void grow_residential(pop, grade)
 int pop;
-short grade;
+register short grade;
 {
     if (pollution_ptrs[sim_x >> 1][sim_y >> 1] >= 0x81)          /* too polluted */
         return;
@@ -299,8 +299,8 @@ int delta;
 }
 
 void build_zone(value, grade)
-int value;
-int grade;
+register int value;
+register int grade;
 {
     static short zone_fill_tile_order[9] = {
     0, 3, 6, 1, 4, 7, 2, 5, 8
@@ -399,7 +399,7 @@ TILE_TYPE tile;
 }
 
 void eval_lot(value)
-int value;
+register int value;
 {
     static short lot_scan_dx[8] = {
     -1, 0, 1, -1, 1, -1, 0, 1
@@ -484,7 +484,7 @@ int base_tile;
 short eval_residential(traffic)
 short traffic;
 {
-    int v;
+    register int v;
     if (traffic < 0) return -3000;              /* no road access */
     v = LAND(sim_x, sim_y) - POLL(sim_x, sim_y);
     if (v < 0) v = 0;

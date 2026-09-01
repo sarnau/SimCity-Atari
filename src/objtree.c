@@ -115,7 +115,7 @@ short index;
    object in GEM's ob_head/ob_next/ob_tail order; a callback returning 0 prunes that
    subtree.  Used to draw or reset a whole dialog tree. */
 void draw_tree_obj(tree, startob, depth, callback)
-register OBJECT *tree;
+OBJECT *tree;
 short startob;
 short depth;
 short (*callback)();
@@ -153,7 +153,7 @@ short obj_get_next(tree, obj)
 register OBJECT *tree;
 short obj;
 {
-    short next;
+    register short next;
 
     if (obj == -1)
         return -1;
@@ -170,7 +170,7 @@ short run_centered_dialog(tree, start_obj, rect, flags)
 register GRECT *rect;
 register OBJECT *tree;
 short start_obj;
-ushort flags;
+register ushort flags;
 {
     static short g_dialog_x;
     static short g_dialog_y;

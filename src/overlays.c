@@ -29,7 +29,7 @@ void growth_rate_scan()
     register byte *pop  = pop_density_ptrs[0];
     register byte *tem2 = tem2_ptrs_map[0];
     register long sum_x = 0, sum_y = 0, count = 0;
-    int x, y, i;
+    register int x, y, i;
 
     memset(map_tem_ptrs[0], 0, 3000);
     task_yield(0);
@@ -90,9 +90,9 @@ TILE_TYPE tile;
    self) / 4 (a slight amplification used by the pollution/land-value passes). */
 void landvalue_scan_pollution()
 {
-    int cx, cy;
     register long lv_sum = 0;
-    int  lv_count = 0;
+    register int  lv_count = 0;
+    register int cx, cy;
 
     memset(terrain_mem_ptrs[0], 0, 0x2ee);                   /* 30x25 coarse terrain scratch */
     task_yield(0);
@@ -170,7 +170,7 @@ void landvalue_scan_pollution()
    average/4) / 2, via the city-file scratch buffer.  (Same kernel as polic_map_smo.) */
 /* Per-tile pollution contribution (Micropolis GetPValue): +ve pollutes, -ve cleans. */
 short tile_pollution_get(tile)
-int tile;
+register int tile;
 {
     if (tile >= FIRESTBASE)  return 0;
     if (tile >= PORTBASE)    return 60;       /* coal plant / heavy industry / seaport */
@@ -203,8 +203,8 @@ void crime_scan()
     register long sum = 0;
     register byte *pop   = pop_density_ptrs[0];
     register byte *lval  = land_value_ptrs[0];
-    byte *crime = crime_ptrs[0];
-    int  count = 0, x, y;
+    register byte *crime = crime_ptrs[0];
+    register int  count = 0, x, y;
 
     polic_map_smo();
     polic_map_smo();
@@ -297,8 +297,8 @@ void map2_smooth()
 
 void coverage_map_smooth()
 {
-    register short *dst = (short *)&cityfile_buf;
-    int x, y;
+    short *dst = (short *)&cityfile_buf;
+    register int x, y;
 
     for (x = 0; x < 15; x++) {
         if ((x & 7) == 7) task_yield(0);
@@ -316,8 +316,8 @@ void coverage_map_smooth()
 
 void polic_map_smo()
 {
-    register short *dst = (short *)&cityfile_buf;
-    int x, y;
+    short *dst = (short *)&cityfile_buf;
+    register int x, y;
 
     for (x = 0; x < 15; x++) {
         if ((x & 7) == 7) task_yield(0);

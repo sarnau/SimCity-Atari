@@ -12,7 +12,7 @@
 /* Format `amount` into `buf` with thousands commas (and, when abbreviate is set, an "M"
    suffix for millions); negatives get a leading '-'. */
 void run_evaluation_dialog(rect)
-register GRECT *rect;
+GRECT *rect;
 {
     static char * g_city_class_names[6] = { "VILLAGE", "TOWN", "CITY", "CAPITAL", "METROPOLIS", "MEGALOPOLIS" };
     static char * g_level_names[3] = { "Easy", "Medium", "Hard" };
@@ -87,13 +87,13 @@ short flags;
 /* Format `value` as a plain base-10 number in a `width` field (leading '-' for
    negatives), compacted left.  Returns 0 (the exhausted value). */
 void money_commas_format(buf, amount, width, abbreviate)
-char *buf;
+register char *buf;
 register long amount;
 int width;
 int abbreviate;
 {
     char *start = buf, *p;
-    int group = 0;
+    register int group = 0;
 
     if (amount < 0) {
         amount = -amount;

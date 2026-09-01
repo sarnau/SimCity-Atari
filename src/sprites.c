@@ -522,7 +522,7 @@ void destroy_tile_at(x, y)
 uint x;
 uint y;
 {
-    uint tx = x >> 4, ty = y >> 4;
+    register uint tx = x >> 4, ty = y >> 4;
     TILE_TYPE *p, raw, type;
 
     if (tx >= 0x78 || ty >= 100)
@@ -631,8 +631,8 @@ void make_tornado()
    crash the current plane. */
 /* Launch a helicopter from the airport at tile (x,y) with a random first destination. */
 void helicopter_generate(x, y)
-int x;
-int y;
+register int x;
+register int y;
 {
     if (g_frame_sprite[SPRITE_HELICOPTER] != 0) return;   /* one already flying */
     g_x_sprite[SPRITE_HELICOPTER] = x << 4;
@@ -648,7 +648,7 @@ int y;
 
 void airplane_generate(x, y)
 int x;
-int y;
+register int y;
 {
     if (g_frame_sprite[SPRITE_AIRPLANE] != 0) return;
     g_x_sprite[SPRITE_AIRPLANE] = x << 4;

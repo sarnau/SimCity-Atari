@@ -47,7 +47,7 @@ void setup_budget_dialog(mode, arg)
 short mode;
 void *arg;
 {
-    int row;
+    register int row;
 
     g_budget_tree = get_tree(TREE_BUDGET);
     int_rjust_format(get_spec_obj(g_budget_tree, 0x07), sim_clock / 48 + 1900, 5);   /* current year */

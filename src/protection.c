@@ -16,8 +16,8 @@
    string - the cipher and table are crafted so the tail comes out as ASCII. */
 void copy_protection_check_task()
 {
-    OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
-    short challenge, coin;
+    register OBJECT *tree = get_tree(TREE_PROTECT_QUERY);
+    register short challenge, coin;
     int tries;
 
     task_yield(sim_rand(4000) + 1500);
@@ -84,7 +84,7 @@ void copy_protection_check_task()
 void protection_answer(challenge, out_str, out_val)
 short challenge;
 char *out_str;
-register uint *out_val;
+uint *out_val;
 {
     static byte protection_seed_table[4397] = {
     0x67, 0x9D, 0x64, 0x34, 0x57, 0xC7, 0x7F, 0x5B, 0x55, 0x4E, 0x07, 0xA7, 0xD1, 0x75, 0x4B, 0x42,

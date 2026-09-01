@@ -928,16 +928,21 @@ void vs_clip();   /* 0x4371e */
 void vdi_ptsin();   /* 0x4374a */
 void v_pline();   /* 0x4376c */
 short vdi_ctrl();   /* 0x437fc */
-int fp_cmp();   /* 0x4380a */
-float fp_neg();   /* 0x43826 */
-float fp_itof();   /* 0x43832 */
-float fp_ultof();   /* 0x4386c */
+/* The FPLIB 2.0 entry points.  FFP floats are plain 32-bit values passed and
+   returned as longs - the original source never used a C float type (hcc
+   would have lowered those to its own fpadd/fpltof glue; the binary calls
+   these functions directly).  fp_cmp returns with the condition codes set
+   on the comparison (and top relies on the convention). */
+int  fp_cmp();    /* 0x4380a */
+long fp_neg();    /* 0x43826 */
+long fp_itof();   /* 0x43832 */
+long fp_ultof();  /* 0x4386c */
 long fp_ftoi();   /* 0x438a0 */
-ulong fp_ftoul();   /* 0x438fc */
-float fp_div();   /* 0x4394c */
-float fp_sub();   /* 0x439d4 */
-float fp_add();   /* 0x439da */
-float fp_mul();   /* 0x43a86 */
+ulong fp_ftoul(); /* 0x438fc */
+long fp_div();    /* 0x4394c */
+long fp_sub();    /* 0x439d4 */
+long fp_add();    /* 0x439da */
+long fp_mul();    /* 0x43a86 */
 
 #endif
 extern BOOL g_cursor_box_blink;   /* referenced from hand-asm - must stay global */

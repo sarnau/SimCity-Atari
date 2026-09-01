@@ -19,7 +19,7 @@ void menu_select_handle(title, item)
 MENU_ITEM title;
 MENU_ITEM item;
 {
-    OBJECT *tree;
+    register OBJECT *tree;
     GRECT rect;
 
     graf_mouse(ARROW, NULL);

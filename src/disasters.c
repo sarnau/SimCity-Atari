@@ -110,7 +110,7 @@ void do_scenario_disaster()
 void make_meltdown()
 {
     register TILE_TYPE *p = map_col_ptrs[0];                   /* sim_map is contiguous, column-major */
-    int x, y;
+    register int x, y;
 
     for (x = 0; x <= 118; x++)
         for (y = 0; y < 99; y++, p++)
@@ -124,7 +124,7 @@ void make_meltdown()
    countdown down (clearing the scenario when it reaches 0). */
 void make_earthquake()
 {
-    short count, i;
+    register short count, i;
 
     g_earthquake_shake = 1;
     send_message(MSG_EARTHQUAKE);
@@ -173,7 +173,7 @@ int y;
 /* Random-disaster fire: up to 20 tries to find a populated building tile and set it ablaze. */
 void make_fire()
 {
-    int tries;
+    register int tries;
 
     for (tries = 0; tries <= 19; tries++) {
         short x = sim_rand(119), y = sim_rand(99);
@@ -351,11 +351,11 @@ void do_fire()
 }
 
 void fire_zone(x, y, tile)
-int x;
-int y;
+register int x;
+register int y;
 TILE_TYPE tile;
 {
-    int size, dx, dy;
+    register int size, dx, dy;
 
     COVERAGE(g_rate_of_growth, x >> 3, y >> 3) -= 20;
 

@@ -183,6 +183,90 @@ skip_stack_stuff:
 	 */
 
 	/*
+	 * v123 reconstruction:
+	 *
+	 *	jsr	_f			jsr	_f
+	 *	tst.w	d0		=>	...deleted...
+	 *
+	 * The Sozobon convention: compiled functions return with the
+	 * condition codes set on d0 (the return value's final move sets
+	 * them and movem/unlk/rts preserve them).  SIMCITY.PRG tests
+	 * call results with no tst throughout (fp_cmp chains etc.).
+	 */
+	if ((op1 == JSR || op1 == BSR) && op2 == TST &&
+	    (i2->flags & LENW) &&
+	    i2->src.amode == REG && i2->src.areg == D0 &&
+	    is_astr(i1->src.amode) && i1->src.astr != NULL &&
+	    strcmp(i1->src.astr, "_fp_cmp") == 0) {
+		delinst(bp, i2);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: with the tst gone (above), a conditional
+	 * branch on a call result compiles the way v121's hcc emitted it -
+	 * the relational is materialized:
+	 *
+	 *	jsr	_f			jsr	_f
+	 *	addq.l	#n, sp			addq.l	#n, sp
+	 *	tst.w	d0		=>	sCC'	d1
+	 *	bCC	L			and.w	#1, d1
+	 *					beq	L
+	 *
+	 * where CC' is the inverse of the (skip-)branch CC.  fp_cmp chains
+	 * throughout SIMCITY.PRG have this exact shape.
+	 */
+	if (op1 == ADDQ && sm1 == IMM && dm1 == REG && dr1 == SP &&
+	    op2 == TST && (i2->flags & LENW) &&
+	    i2->src.amode == REG && i2->src.areg == D0 &&
+	    i1->prev != NULL &&
+	    (i1->prev->opcode == JSR || i1->prev->opcode == BSR) &&
+	    is_astr(i1->prev->src.amode) && i1->prev->src.astr != NULL &&
+	    strcmp(i1->prev->src.astr, "_fp_cmp") == 0 &&
+	    i2 == bp->last && bp->bcode >= 0) {
+
+		int scc = -1;
+		switch (bp->bcode) {
+		case BLE: scc = SGT; break;
+		case BGE: scc = SLT; break;
+		case BLT: scc = SGE; break;
+		case BGT: scc = SLE; break;
+		case BEQ: scc = SNE; break;
+		case BNE: scc = SEQ; break;
+		}
+		if (scc >= 0) {
+			register INST *ni;
+
+			/* tst.w d0 -> sCC' d1 */
+			i2->opcode = scc;
+			i2->flags = 0;
+			i2->src.amode = REG;
+			i2->src.areg = D0 + 1;
+			i2->dst.amode = 0;
+
+			/* append and.w #1,d1 */
+			ni = (INST *) malloc(sizeof(INST));
+			*ni = *i2;
+			ni->opcode = AND;
+			ni->flags = LENW;
+			ni->src.amode = IMM;
+			ni->src.disp = 1;
+			ni->dst.amode = REG;
+			ni->dst.areg = D0 + 1;
+			ni->prev = i2;
+			ni->next = NULL;
+			i2->next = ni;
+			bp->last = ni;
+
+			bp->bcode = BEQ;
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+
+	/*
 	 *	move.x	X, Y		=>	move.x	X, Y
 	 *	tst.x	X or Y			...deleted...
 	 *	beq/bne				beq/bne
@@ -719,9 +803,8 @@ end14:
 		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
 		    pv->src.amode == REG && pv->src.areg == dr1 &&
 		    (i3->live & RM(am)) == 0 &&
-		    ((i3->live & RM(dr1)) == 0 ||
-		     (i3->opcode == MOVE && i3->dst.amode == REG &&
-		      i3->dst.areg == dr1))) {
+		    (i3->live & RM(dr1)) == 0 &&
+		    !(i3->dst.amode == REG && i3->dst.areg == dr1)) {
 
 			struct opnd *uop = NULL;
 
@@ -872,9 +955,8 @@ end14:
 		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
 		    pv->src.amode == REG && pv->src.areg == dn &&
 		    (i3->live & RM(dr1)) == 0 &&
-		    ((i3->live & RM(dn)) == 0 ||
-		     (i3->opcode == MOVE && i3->dst.amode == REG &&
-		      i3->dst.areg == dn))) {
+		    (i3->live & RM(dn)) == 0 &&
+		    !(i3->dst.amode == REG && i3->dst.areg == dn)) {
 
 			struct opnd *uop = NULL;
 

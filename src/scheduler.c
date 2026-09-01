@@ -83,7 +83,7 @@ short task_create(stack_size, queue_mode, start_delay, entry)
 short stack_size;
 TASK_QUEUE_MODE queue_mode;
 short start_delay;
-register void *entry;
+void *entry;
 {
     TASK *task = task_next_ptr;
     short id;
@@ -117,7 +117,7 @@ register void *entry;
 short task_current_task_index()
 {
     TASK *task = task_tcb_array;
-    short i = 0;
+    register short i = 0;
 
     while (task->state != TASK_RUNNING) {
         task++;
@@ -131,7 +131,7 @@ short task_current_task_index()
    key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
    of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
 TASK *task_park(delay)
-long delay;
+register long delay;
 {
     register TASK *self = g_current_task;
 
@@ -183,7 +183,7 @@ void task_vbl_tick()
    remove the VBL handler and restore the saved screen state. */
 void *vbl_install_task(old_handler, new_handler, do_save_state)
 void *old_handler;
-register void *new_handler;
+void *new_handler;
 short do_save_state;
 {
     static byte g_task_old_conterm;
@@ -242,7 +242,7 @@ short do_save_state;
    scheduler task itself. */
 void task_scheduler()
 {
-    int slot;
+    register int slot;
 
     while (g_task_quit == NO) {
         for (slot = 0; slot < 5; slot++)

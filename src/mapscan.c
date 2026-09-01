@@ -81,7 +81,7 @@ void density_scan_pop()
 {
     int  sp = stack_num_power;
     register long budget = 0;
-    long capacity = (long)nuclear_plant_count * 2000 + (long)coal_plant_count * 700;
+    register long capacity = (long)nuclear_plant_count * 2000 + (long)coal_plant_count * 700;
 
     memsetw(g_power_map, 0, 800);
     task_yield(0);
@@ -163,7 +163,7 @@ void set_power_bit()
    This is why `powered` is typed `int`/`short`, not BOOL. */
 short check_power()
 {
-    int idx;
+    register int idx;
 
     if (cur_tile == NUCLEAR || cur_tile == POWERPLANT)
         return 1;
@@ -176,7 +176,7 @@ short check_power()
 /* Power-map bit test at (x,y): the sign bit (0x8000) if powered, 0 otherwise. */
 short get_power_bit(x, y)
 uint x;
-int y;
+register int y;
 {
     int idx = y * 8 + ((int)x >> 4);
 

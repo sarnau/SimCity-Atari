@@ -160,8 +160,8 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 void draw_stadium_tiles(base_tile)
 TILE_TYPE base_tile;
 {
-    int tile = base_tile - 5;
-    int dx, dy;
+    register int tile = base_tile - 5;
+    register int dx, dy;
 
     for (dx = 0; dx < 4; dx++)
         for (dy = 0; dy < 4; dy++, tile++)
@@ -184,8 +184,8 @@ void gen_airport_sprites()
 
 /* Update the four animated smoke/glow tiles around a power plant at (x,y). */
 void special_anim_tiles_draw(x, y)
-int x;
-int y;
+register int x;
+register int y;
 {
     static TILE_TYPE powerplant_anim_tile[4] = {
     COALSMOKE1, COALSMOKE2, COALSMOKE3, COALSMOKE4
@@ -209,7 +209,7 @@ void do_meltdown(x, y)
 short x;
 short y;
 {
-    int i, dx, dy;
+    register int i, dx, dy;
 
     g_frame_sprite[7] = 1;
     g_x_sprite[7] = x << 3;
@@ -238,10 +238,10 @@ short y;
    blink), then restore the view. */
 void draw_zone_area(base_tile, size)
 TILE_TYPE base_tile;
-int size;
+register int size;
 {
-    int tile = base_tile - (size + 1);
-    int dx, dy;
+    register int tile = base_tile - (size + 1);
+    register int dx, dy;
 
     for (dy = 0; dy < size; dy++)
         for (dx = 0; dx < size; dx++, tile++) {

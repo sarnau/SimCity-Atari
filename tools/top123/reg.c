@@ -327,8 +327,8 @@ lassign()
 		 * If something meets the minimums, then assign it to
 		 * the current register, and adjust the minimums.
 		 */
-		if ((IS_LOCAL(i) && ((locals[i].flags & REGDECL) ||
-		     locals[i].ref >= minlref))) {
+		if (IS_LOCAL(i) && (locals[i].flags & REGDECL) &&
+		    locals[i].ref >= 1) {
 			locals[i].reg = r;
 			nmask |= RM(r);
 			minlref = 4;	/* v123 reconstruction: no discount */

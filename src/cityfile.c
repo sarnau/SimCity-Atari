@@ -96,7 +96,7 @@ SCENARIO_ID load_scenario()
    files).  Returns 1 on success - the GEMDOS handle is kept in g_buffile_handle - else 0. */
 BOOL file_selector(ext, path, title)
 register char *path;
-char *ext;
+register char *ext;
 char *title;
 {
     char  ffile[13];        /* selected name (8.3)                     */
@@ -141,11 +141,11 @@ char *title;
    bytes produced (short of `len` only at end-of-file). */
 void split_path(path, dir, name, ext)
 register char *path;
-char *dir;
-char *name;
+register char *dir;
+register char *name;
 char *ext;
 {
-    short i, sep;
+    register short i, sep;
 
     for (i = strlen(path); i != 0 && path[i - 1] != '\\' && path[i - 1] != ':'; i--)
         ;
@@ -212,7 +212,7 @@ void save_misc_state()
    then "*.<ext>").  A path with no '\' or ':' is a bare filename: `name` = path, `dir` left as is. */
 BOOL confirm_save()
 {
-    BOOL result = YES;              /* the original leaves this uninitialised when not dirty */
+    register BOOL result = YES;              /* the original leaves this uninitialised when not dirty */
 
     if (g_dirty_city != NO) {
         do {
@@ -236,8 +236,8 @@ int load_city(src_name, scene)
 char *src_name;
 SCENARIO_ID scene;
 {
-    short fh;
-    CITY_SECTION *cp;
+    register short fh;
+    register CITY_SECTION *cp;
     char filename[82];
     char alert[80];
     short nread;
@@ -313,7 +313,7 @@ SCENARIO_ID scene;
 }
 
 short save_city(filename)
-char *filename;
+register char *filename;
 {
     char path[82];
     short fh;
@@ -382,7 +382,7 @@ char *filename;
 }
 
 void decompress_init_lzss(src, nbytes)
-void *src;
+register void *src;
 short nbytes;
 {
     short i;
@@ -400,7 +400,7 @@ short nbytes;
    rotated order that init_loadcity_sim reads back the same way.)  Frameless C - no LINK frame. */
 long lzss_decompress(dst, nbytes)
 register byte *dst;
-int nbytes;
+register int nbytes;
 {
     static short lzss_match_left;                    /* remaining match bytes (original: register D5) */
     static short g_lzss_match_char;
@@ -489,7 +489,7 @@ long read_buffile(buf, len)
 register void *buf;
 register long len;
 {
-    register long done = 0;
+    long done = 0;
 
     if (g_avail_lzss > 0)                                /* decompress what is already staged */
         done = lzss_decompress(buf, (short)len);

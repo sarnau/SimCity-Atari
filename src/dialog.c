@@ -19,8 +19,8 @@ void find_selected_radio(tree, obj)
 OBJECT *tree;
 short obj;
 {
-    short parent = obj_get_next(tree, obj);
-    short cur;
+    register short parent = obj_get_next(tree, obj);
+    register short cur;
 
     for (cur = tree[parent].ob_head; cur != parent; cur = tree[cur].ob_next)
         if (cur != obj)
@@ -63,7 +63,7 @@ BOOL form_object_handle(tree, obj)
 register int *obj;
 OBJECT *tree;
 {
-    ushort flags = tree[*obj].ob_flags;
+    register ushort flags = tree[*obj].ob_flags;
 
     if ((tree[*obj].ob_state & OS_DISABLED) != 0 ||
         (flags & (OF_SELECTABLE | OF_EXIT | OF_TOUCHEXIT)) == 0) {
@@ -123,7 +123,7 @@ short run_window_dialog(tree, timeout_sec, arg3, phase)
 register OBJECT *tree;
 short timeout_sec;
 void *arg3;
-ushort phase;
+register ushort phase;
 {
     register WINDOW *w = &g_window_table[WIN_BUDGET];
     register long  timeout = (long)timeout_sec * (g_is_pal ? 50 : 60);   /* seconds -> VBL ticks */

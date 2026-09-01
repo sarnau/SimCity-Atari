@@ -48,7 +48,7 @@ register GRECT *rect;
 {
     register WINDOW *w = &g_window_table[win];
     GRECT rr;
-    short x;
+    register short x;
 
     win_calc(WC_WORK, w->kind, rect, &rr);
 
@@ -78,7 +78,7 @@ register GRECT *rect;
 WINDOW_ID win_find_by_handle(handle)
 short handle;
 {
-    WINDOW_ID i;
+    register WINDOW_ID i;
 
     for (i = WIN_EDIT; i <= WIN_BUDGET; i++)
         if (g_window_table[i].handle == handle)
@@ -103,7 +103,7 @@ WINDOW_ID win;
 WIND_ATTR kind;
 void *spec;
 {
-    WINDOW *w = &g_window_table[win];
+    register WINDOW *w = &g_window_table[win];
     GRECT full, work;
 
     w->kind = kind;
@@ -147,7 +147,7 @@ void open_window(win, xywh)
 register GRECT *xywh;
 WINDOW_ID win;
 {
-    WINDOW *w = &g_window_table[win];
+    register WINDOW *w = &g_window_table[win];
 
     if (w->is_open == 0) {
         w->is_open = 1;
@@ -177,10 +177,10 @@ WINDOW_ID win;
 
 /* Redraw a window's tree over each of its AES update rectangles, clipped to `clip`. */
 void redraw_window(handle, clip)
-int handle;
+register int handle;
 GRECT *clip;
 {
-    OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
+    register OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
     GRECT rect;
 
     hide_mouse();
@@ -286,7 +286,7 @@ void zoom_window()
 
 
 void map_sliders_update(redraw)
-BOOL redraw;
+register BOOL redraw;
 {
     static short g_last_hslide;
     static short g_last_vslide;
@@ -323,7 +323,7 @@ BOOL redraw;
 void map_scroll_message_handle(msg)
 register AES_MSG *msg;
 {
-    WINDOW_ID win;
+    register WINDOW_ID win;
 
     if (win_message_handle(msg) != NO)
         return;
@@ -370,7 +370,7 @@ register AES_MSG *msg;
 }
 
 void handle_edit_key(key)
-uint key;
+register uint key;
 {
     TOOL_TYPE saved_tool = g_tool;
     TOOL_TYPE tool = TOOL_NONE;
@@ -931,7 +931,7 @@ void window2_task_refresh()
 {
 
     long   t_move = 0, t_edit = 0, t_maps = 0, t_blink = 0;
-    ushort iv_edit, iv_maps, iv_move, iv_blink;
+    register ushort iv_edit, iv_maps, iv_move, iv_blink;
 
     if (g_is_pal == 0) {                             /* 60 Hz NTSC */
         iv_edit = 0x0c; iv_maps = 0x24; iv_move = 0x0c; iv_blink = 0x1e;

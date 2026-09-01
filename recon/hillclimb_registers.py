@@ -154,7 +154,11 @@ def classify(line):
         names.append(dm.group(2))
         if not dm.group(1): allptr = False
     if anyarr: return ('other', bool(m.group(1)), names)
-    kind = 'ptr' if allptr else ('long' if base in LONGISH else 'other')
+    if allptr: kind = 'ptr'
+    elif base in LONGISH: kind = 'long'
+    elif base in ('short','ushort','int','uint','char','uchar','byte','ubyte','bool','BOOL'):
+        kind = 'short'
+    else: kind = 'other'
     return (kind, bool(m.group(1)), names)
 
 def set_marked(line, on):

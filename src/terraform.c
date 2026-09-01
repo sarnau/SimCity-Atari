@@ -37,7 +37,7 @@ void terra_gen()
 void make_island()
 {
     TILE_TYPE *p;
-    int x, y;
+    register int x, y;
 
     memsetw(map_col_ptrs[0], RIVER, 12000);         /* whole map to water */
     p = map_col_ptrs[5] + 5;                         /* carve the dirt interior (5..0x72, 5..0x5e) */
@@ -70,8 +70,8 @@ void make_island()
 /* Scatter up to 9 lakes; each is a cluster of 2..13 river blobs around a random spot. */
 void make_lakes()
 {
-    int lakes = mapgen_rand(10);
-    int i;
+    register int lakes = mapgen_rand(10);
+    register int i;
 
     for (i = 0; i < lakes; i++) {
         int bx = mapgen_rand(99);
@@ -101,7 +101,7 @@ void set_river_start()
 /* Scatter rand(100)+50 clumps of woods across the map, then smooth the tree edges twice. */
 void do_trees()
 {
-    int n = mapgen_rand(100) + 0x32, i;
+    register int n = mapgen_rand(100) + 0x32, i;
 
     for (i = 0; i < n; i++)
         tree_splash(mapgen_rand(119), mapgen_rand(99));
@@ -115,8 +115,8 @@ void tree_splash(x, y)
 short x;
 short y;
 {
-    int steps = mapgen_rand(150) + 50;
-    int i;
+    register int steps = mapgen_rand(150) + 50;
+    register int i;
 
     g_gen_x = x;
     g_gen_y = y;
@@ -316,8 +316,8 @@ int tile;
 int dx;
 int dy;
 {
-    int x, y;
-    uint cur;
+    register int x, y;
+    register uint cur;
 
     if (tile == 0)
         return;
