@@ -138,50 +138,51 @@ short redraw;
 void map_scroll_message_handle(msg)
 register AES_MSG *msg;
 {
-    register WINDOW_ID win;
+    short win;
+    register short unused1;
+    register short *view;                                /* g_map_cursor .. g_map_view_h */
 
-    if (win_message_handle(msg) != NO)
-        return;
+    view = &g_map_cursor;
+    if (win_message_handle(msg) == NO)
+        switch (msg->msg_type) {
+        case WM_FULLED:
+            zoom_window(msg->handle);
+            break;
 
-    switch (msg->msg_type) {
-    case WM_FULLED:
-        zoom_window();
-        break;
+        case WM_ARROWED:
+            switch (msg->rect.g_x) {                         /* which arrow / page control */
+            case 0: view[1] -= view[3]; break;               /* page up    */
+            case 1: view[1] += view[3]; break;               /* page down  */
+            case 2: view[1] -= 1; break;                     /* line up    */
+            case 3: view[1] += 1; break;                     /* line down  */
+            case 4: view[0] -= view[2]; break;               /* page left  */
+            case 5: view[0] += view[2]; break;               /* page right */
+            case 6: view[0] -= 1; break;                     /* line left  */
+            case 7: view[0] += 1; break;                     /* line right */
+            }
+            map_sliders_update(YES);
+            break;
 
-    case WM_ARROWED:
-        switch (msg->rect.g_x) {                         /* which arrow / page control */
-        case 0: g_map_view_y -= g_map_view_h; break;     /* page up    */
-        case 1: g_map_view_y += g_map_view_h; break;     /* page down  */
-        case 2: g_map_view_y -= 1; break;                /* line up    */
-        case 3: g_map_view_y += 1; break;                /* line down  */
-        case 4: g_map_cursor -= g_map_view_w; break;     /* page left  */
-        case 5: g_map_cursor += g_map_view_w; break;     /* page right */
-        case 6: g_map_cursor -= 1; break;                /* line left  */
-        case 7: g_map_cursor += 1; break;                /* line right */
+        case WM_HSLID:
+            view[0] = (long)(120 - view[2]) * msg->rect.g_x / 1000;
+            map_sliders_update(YES);
+            break;
+
+        case WM_VSLID:
+            view[1] = (long)(100 - view[3]) * msg->rect.g_x / 1000;
+            map_sliders_update(YES);
+            break;
+
+        case WM_SIZED:
+            win = win_find_by_handle(msg->handle);
+            if (msg->rect.g_w > g_desk_area.g_w) msg->rect.g_w = g_desk_area.g_w;
+            if (msg->rect.g_w < 108) msg->rect.g_w = 108;  /* min 108 x 82 */
+            if (msg->rect.g_h < 82) msg->rect.g_h = 82;
+            calc_window_work_area(win, &msg->rect);
+            win_set(win, WF_CURRXYWH, &msg->rect);
+            map_sliders_update(NO);
+            break;
         }
-        map_sliders_update(YES);
-        break;
-
-    case WM_HSLID:
-        g_map_cursor = (short)((long)(0x78 - g_map_view_w) * msg->rect.g_x / 1000);
-        map_sliders_update(YES);
-        break;
-
-    case WM_VSLID:
-        g_map_view_y = (short)((long)(100 - g_map_view_h) * msg->rect.g_x / 1000);
-        map_sliders_update(YES);
-        break;
-
-    case WM_SIZED:
-        win = win_find_by_handle(msg->handle);
-        if (msg->rect.g_w > g_desk_area.g_w) msg->rect.g_w = g_desk_area.g_w;
-        if (msg->rect.g_w < 108) msg->rect.g_w = 108;  /* min 108 x 82 */
-        if (msg->rect.g_h < 82) msg->rect.g_h = 82;
-        calc_window_work_area(win, &msg->rect);
-        win_set(win, WF_CURRXYWH, &msg->rect);
-        map_sliders_update(NO);
-        break;
-    }
 }
 
 void handle_edit_key(key)
@@ -756,67 +757,64 @@ void edit_window_loop()
 
 void window2_task_refresh()
 {
-
-    long   t_move = 0, t_edit = 0, t_maps = 0, t_blink = 0;
+    long   t_blink, t_maps, t_edit, t_move;
+    register WINDOW_ID top;
     register ushort iv_edit, iv_maps, iv_move, iv_blink;
 
-    if (g_is_pal == 0) {                             /* 60 Hz NTSC */
-        iv_edit = 0x0c; iv_maps = 0x24; iv_move = 0x0c; iv_blink = 0x1e;
-    } else {                                         /* 50 Hz PAL */
+    if (g_is_pal != 0) {                             /* 50 Hz PAL */
         iv_edit = 10;   iv_maps = 0x1e; iv_move = 10;   iv_blink = 0x19;
+    } else {                                         /* 60 Hz NTSC */
+        iv_edit = 0x0c; iv_maps = 0x24; iv_move = 0x0c; iv_blink = 0x1e;
     }
 
     for (;;) {
-        WINDOW_ID top;
+        task_yield(0);
+        if (g_sim_speed != SIM_SPEED_PAUSE) {
+            wind_update(BEG_UPDATE);
+            tick_status_messages();
+            top = get_top_window();
 
-        do {                                         /* idle here while the sim is paused */
-            task_yield(0);
-            if (g_sim_speed == SIM_SPEED_PAUSE) sound_stop();
-        } while (g_sim_speed == SIM_SPEED_PAUSE);
+            if (timer_expired(&t_move, iv_move) != NO)
+                move_objects();
 
-        wind_update(BEG_UPDATE);
-        tick_status_messages();
-        top = get_top_window();
-
-        if (timer_expired(&t_move, iv_move) != NO)
-            move_objects();
-
-        if (top == WIN_EDIT ||
-            (g_window_table[0].is_open != NO && g_opt_bg_window_update != NO)) {
-            if (timer_expired(&t_edit, iv_edit) != NO) {
-                animate_tiles(&g_map_cursor);
-                draw_rci_graph(top);
-                draw_map_tile(&g_map_cursor, 0, 0);
-                draw_all_sprites();
-                redraw_window(g_window_table[0].handle, &g_win0_clip_rect);
-                if (top == WIN_EDIT && g_map2_shown != 0)
-                    box_map_view_draw(&g_vie2_rect);
+            if (top == WIN_EDIT ||
+                (g_window_table[0].is_open != NO && g_opt_bg_window_update != NO)) {
+                if (timer_expired(&t_edit, iv_edit) != NO) {
+                    animate_tiles(&g_map_cursor);
+                    draw_rci_graph(top);
+                    draw_map_tile(&g_map_cursor, 0, 0);
+                    draw_all_sprites();
+                    redraw_window(g_window_table[0].handle, &g_win0_clip_rect);
+                    if (top == WIN_EDIT && g_map2_shown != 0)
+                        box_map_view_draw(&g_vie2_rect);
+                }
             }
-        }
 
-        if (top == WIN_MAPS ||
-            (g_window_table[1].is_open != NO && g_opt_bg_window_update != NO)) {
-            if (timer_expired(&t_maps, iv_maps) != NO && setup_map_legends(WIN_EDIT) != 0)
-                redraw_window(g_window_table[1].handle, &g_win1_clip_rect);
-        }
-
-        if ((top == WIN_GRAPHS ||
-             (g_window_table[2].is_open != NO && g_opt_bg_window_update != NO)) &&
-            g_changed_x74fe8_census != 0) {
-            updat3_window(0);
-            redraw_window(g_window_table[2].handle, &g_clipwin2_rect);
-            g_changed_x74fe8_census = 0;
-        }
-
-        if (timer_expired(&t_blink, iv_blink) != NO) {
-            g_cursor_box_blink ^= YES;
-            if (top == WIN_MAPS) {
-                if (g_cursor_box_blink == NO) erase_editor_cursor_box();
-                else                          draw_editor_cursor_box(&g_map_cursor);
+            if (top == WIN_MAPS ||
+                (g_window_table[1].is_open != NO && g_opt_bg_window_update != NO)) {
+                if (timer_expired(&t_maps, iv_maps) != NO && setup_map_legends(WIN_EDIT) != 0)
+                    redraw_window(g_window_table[1].handle, &g_win1_clip_rect);
             }
-            if (top != WIN_BUDGET) do_pending_budget();
-            if (g_earthquake_shake != 0) blink_map_cursor();
-        }
-        wind_update(END_UPDATE);
+
+            if ((top == WIN_GRAPHS ||
+                 (g_window_table[2].is_open != NO && g_opt_bg_window_update != NO)) &&
+                g_changed_x74fe8_census != 0) {
+                updat3_window(0);
+                redraw_window(g_window_table[2].handle, &g_clipwin2_rect);
+                g_changed_x74fe8_census = 0;
+            }
+
+            if (timer_expired(&t_blink, iv_blink) != NO) {
+                g_cursor_box_blink ^= YES;
+                if (top == WIN_MAPS) {
+                    if (g_cursor_box_blink != NO) draw_editor_cursor_box(&g_map_cursor);
+                    else                          erase_editor_cursor_box();
+                }
+                if (top != WIN_BUDGET) do_pending_budget();
+                if (g_earthquake_shake != 0) blink_map_cursor();
+            }
+            wind_update(END_UPDATE);
+        } else
+            sound_stop();                            /* idle here while the sim is paused */
     }
 }

@@ -316,19 +316,19 @@ int delta;
 }
 
 void build_zone(value, grade)
-register int value;
-register int grade;
+int value;
+int grade;
 {
     static short zone_fill_tile_order[9] = {
     0, 3, 6, 1, 4, 7, 2, 5, 8
 };
 
-    int dx, dy, i;
+    register short dx, dy, type, i;
 
     if (value == 0)
         return;
 
-    if (value >= 0x11) {                                        /* large building -> smaller one */
+    if (value > 0x10) {                                        /* large building -> smaller one */
         res_plop((value - 0x18) >> 3, grade);
         adjust_rog(-8);
         return;
@@ -342,7 +342,7 @@ register int grade;
             for (dy = sim_y - 1; dy <= sim_y + 1; dy++)
                 if ((map_col_ptrs[dx][dy] & TILE_TYPEMASK) != FREEZ)
                     map_col_ptrs[dx][dy] =
-                        ((ZONE_FLAGS | HOUSE) + grade + sim_rand(2)) | get_power_bit(dx, dy);
+                        (sim_rand(2) + grade + (ZONE_FLAGS | HOUSE)) | get_power_bit(dx, dy);
     }
 
     if (value < 0x10) {                                        /* remove a single house tile */
@@ -350,10 +350,10 @@ register int grade;
         i = 0;
         for (dx = sim_x - 1; dx <= sim_x + 1; dx++)
             for (dy = sim_y - 1; dy <= sim_y + 1; dy++, i++) {
-                short type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
-                if (type >= HOUSE && type < RES_BUILD_BASE) {  /* a house tile */
-                    map_col_ptrs[dx][dy] =
-                        ((ZONE_FLAGS | RESBASE) + zone_fill_tile_order[i]) | get_power_bit(dx, dy);
+                type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
+                if (type >= HOUSE && type <= LASTHOUSE) {      /* a house tile */
+                    map_col_ptrs[dx][dy] = get_power_bit(dx, dy) |
+                        (zone_fill_tile_order[i] + (ZONE_FLAGS | RESBASE) - 4);
                     return;
                 }
             }

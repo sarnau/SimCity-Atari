@@ -28,5 +28,7 @@
  "explosion_at_make": "make_explosion_at",
  "road_tile_do": "do_road_tile",
  "event2_wait": "wait_event2",
- "map_sliders_update": "update_map_sliders"
+ "map_sliders_update": "update_map_sliders",
+ "window2_task_refresh": "refresh_window2_task",
+ "map_scroll_message_handle": "handle_map_scroll_message"
 }
