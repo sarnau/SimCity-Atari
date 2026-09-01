@@ -116,8 +116,12 @@ short do_bridge()
     }
 
     /* a closed bridge-road tile: raise the span only if a ship is near, and not too often */
-    if (to_sprite_dist() >= 300 && (mix_rand_sim() & 7) != 0)
-        return 0;
+    if (to_sprite_dist() >= 300) {
+        if ((mix_rand_sim() & 7) == 0)
+            ;                                        /* 1-in-8: raise anyway */
+        else
+            return 0;
+    }
 
     if (cur_tile & 1) {                              /* odd tile = horizontal-road span */
         if (x < 0x77 && map_col_ptrs[x + 1][y] == CHANNEL) {

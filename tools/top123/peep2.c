@@ -146,6 +146,24 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: after copying a temp into a register
+	 * variable, v121 compares the still-hot temp -
+	 *
+	 *	move.x	Dn, Dm			move.x	Dn, Dm
+	 *	cmp.x	X, Dm		=>	cmp.x	X, Dn
+	 */
+	if (op1 == MOVE && sm1 == REG && ISD(i1->src.areg) &&
+	    dm1 == REG && ISD(dr1) && dr1 != i1->src.areg &&
+	    op2 == CMP && i2->flags == i1->flags &&
+	    i2->dst.amode == REG && i2->dst.areg == dr1 &&
+	    (i2->src.amode == IMM ||
+	     (i2->src.amode == REG && i2->src.areg != dr1))) {
+		i2->dst.areg = i1->src.areg;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: v121 zero-extends a byte load with clr.w -
 	 *
 	 *	moveq	#0, Dn			clr.w	Dn
@@ -1124,6 +1142,16 @@ end14:
 				DBG(printf("%d ", __LINE__))
 				return TRUE;
 			}
+
+			/* v121 keeps the arithmetic chain for a plain
+			 * load of a constant-base element into a data
+			 * register (indexed form only for pushes, stores
+			 * and memory-to-memory moves) */
+			if (uop != NULL && sm1 != REGI && sm1 != REGID &&
+			    sm1 != REG &&
+			    uop == &i3->src && i3->opcode == MOVE &&
+			    i3->dst.amode == REG && ISD(i3->dst.areg))
+				uop = NULL;
 
 			if (uop != NULL) {
 				if (uop->amode == REGI)

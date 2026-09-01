@@ -146,34 +146,35 @@ void do_monster_sprite()
     11, 2, 5, 8
 };
 
-    int  group;
-    uint sub;
-    SPRITE_DIR8 dir;
+    register int group, sub, dir;
 
     if (g_mon7_count != 0) g_mon7_count--;
 
     group = (g_frame_sprite[SPRITE_MONSTER] - 1) / 3;
     if (group < 4) {                                 /* one of the four heading groups */
-        int phase = (g_frame_sprite[SPRITE_MONSTER] - 1) % 3;
-        if (phase == 2) g_monster_turn_flag = 0;
-        if (phase == 0) g_monster_turn_flag = 1;
-        sub = g_monster_turn_flag ? phase + 1 : phase - 1;
+        sub = (g_frame_sprite[SPRITE_MONSTER] - 1) % 3;
+        if (sub == 2) g_monster_turn_flag = 0;
+        if (sub == 0) g_monster_turn_flag = 1;
+        if (g_monster_turn_flag != 0) sub++; else sub--;
 
         get_sprite_dir(g_x_sprite[SPRITE_MONSTER], g_y_sprite[SPRITE_MONSTER],
-                       g_mon2_x, g_mon3_y);         /* refresh g_dist_sprite */
+                       g_mon2_x, g_mon3_y);          /* refresh g_dist_sprite */
         if (g_dist_sprite < 60) {
-            if (g_mon4_flag != 0) {          /* back home: leave */
-                g_frame_sprite[SPRITE_MONSTER] = 0;
+            if (g_mon4_flag == 0)
+                ;                                    /* first arrival: turn for home below */
+            else {
+                g_frame_sprite[SPRITE_MONSTER] = 0;  /* back home: leave */
                 return;
             }
-            g_mon4_flag = 1;                 /* reached target: head home */
+            g_mon4_flag = 1;                         /* reached target: head home */
             g_mon2_x = g_mon5_x;
             g_mon3_y = g_mon6_y;
         }
         dir = get_sprite_dir(g_x_sprite[SPRITE_MONSTER], g_y_sprite[SPRITE_MONSTER],
                              g_mon2_x, g_mon3_y);
-        if (((dir - DIR8_N) >> 1) != group && sprite_rand(10) == 0) {     /* occasionally turn */
-            sub = sprite_rand(1) ? monster_turn_dir_a[group] : monster_turn_dir_b[group];
+        dir = (dir - DIR8_N) >> 1;
+        if (dir != group && sprite_rand(10) == 0) {  /* occasionally turn */
+            sub = sprite_rand(1) != 0 ? monster_turn_dir_a[group] : monster_turn_dir_b[group];
             group = 4;
             if (g_mon7_count == 0) {
                 play_sfx(SND_MONSTER);
@@ -182,27 +183,28 @@ void do_monster_sprite()
         }
     } else {                                         /* frames 13..16: the "attract" lurch */
         group = 4;
-        sub = (g_frame_sprite[SPRITE_MONSTER] - 13) & 3;
+        dir = g_frame_sprite[SPRITE_MONSTER];
+        sub = (dir - 13) & 3;
         if (sprite_rand(3) == 0) {
-            int f = sprite_rand(1) ? monster_attract_frame_a[sub] : monster_attract_frame_b[sub];
-            group = (f - 1) / 3;
-            sub = (f - 1) % 3;
+            sub = sprite_rand(1) != 0 ? monster_attract_frame_a[sub] : monster_attract_frame_b[sub];
+            group = (sub - 1) / 3;
+            sub = (sub - 1) % 3;
         }
     }
 
-    g_frame_sprite[SPRITE_MONSTER] = sub + group * 3 + 1;
-    if (g_frame_sprite[SPRITE_MONSTER] > 0x10) g_frame_sprite[SPRITE_MONSTER] = 0x10;
+    sub = 3 * group + sub + 1;
+    if (sub > 0x10) sub = 0x10;
+    g_frame_sprite[SPRITE_MONSTER] = sub;
     g_x_sprite[SPRITE_MONSTER] += monster_dx[group];
     g_y_sprite[SPRITE_MONSTER] += monster_dy[group];
     if (g_monster_count != 0) g_monster_count--;
 
-    {
-        TILE_TYPE tile = get_tile_at_pixel(g_x_sprite[SPRITE_MONSTER], g_y_sprite[SPRITE_MONSTER]);
-        if (tile == UNKNOWN)
-            g_frame_sprite[SPRITE_MONSTER] = 0;
-        else if (tile == RIVER && g_monster_count == 0)
-            g_frame_sprite[SPRITE_MONSTER] = 0;
-    }
+    dir = get_tile_at_pixel(g_x_sprite[SPRITE_MONSTER], g_y_sprite[SPRITE_MONSTER]);
+    if (dir == UNKNOWN)
+        g_frame_sprite[SPRITE_MONSTER] = 0;
+    else if (dir == RIVER && g_monster_count == 0)
+        g_frame_sprite[SPRITE_MONSTER] = 0;
+
     if (sprit_colli_che(SPRITE_MONSTER, SPRITE_AIRPLANE))   do_sprite_crash(SPRITE_AIRPLANE);
     if (sprit_colli_che(SPRITE_MONSTER, SPRITE_HELICOPTER)) do_sprite_crash(SPRITE_HELICOPTER);
     if (sprit_colli_che(SPRITE_MONSTER, SPRITE_SHIP))       do_sprite_crash(SPRITE_SHIP);

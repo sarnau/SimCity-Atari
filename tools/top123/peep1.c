@@ -220,7 +220,11 @@ end1:
 	 *	Delete if Rn is dead.
 	 */
 	if (ip->opcode == MOVE &&
-	     ip->src.amode == REG && ip->dst.amode == REG) {
+	     ip->src.amode == REG && ip->dst.amode == REG &&
+	     /* v123 reconstruction: v121 keeps dead stores to saved
+	      * (variable) registers - only scratch moves are deleted */
+	     ((ISD(ip->dst.areg) && ip->dst.areg < D3) ||
+	      (ISA(ip->dst.areg) && ip->dst.areg < A3))) {
 
 		if ((ip->live & RM(ip->dst.areg)) == 0) {
 		     	delinst(bp, ip);

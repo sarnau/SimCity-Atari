@@ -531,7 +531,7 @@ void sim_frame();   /* 0x33106 */
 void sim_reset_counters();   /* 0x339b4 */
 void history_10yr_update();   /* 0x33a72 */
 void histo_120yr_upd();   /* 0x33d38 */
-ulong collect_tax();   /* 0x33f00 */
+void collect_tax();   /* 0x33f00 */
 void map_scan();   /* 0x341ac */
 void do_rail();   /* 0x342e4 */
 void do_rad_tile();   /* 0x343a0 */

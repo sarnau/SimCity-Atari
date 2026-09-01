@@ -596,22 +596,21 @@ void histo_120yr_upd()
     census_busy = 0;
 }
 
-ulong collect_tax()
+void collect_tax()
 {
-    static float road_cost_levels[3] = { 0.7, 0.9, 1.2 };
-    static float tax_income_levels[3] = { 1.4, 1.2, 0.8 };
+    static long road_cost_levels[3] = { 0xB3333340, 0xE6666640, 0x99999A41 };   /* FFP 0.7, 0.9, 1.2 */
+    static long tax_income_levels[3] = { 0xB3333341, 0x99999A41, 0xCCCCCD40 };  /* FFP 1.4, 1.2, 0.8 */
 
     short avg_tax;
-    long  income;
 
     if ((sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) != SIM_NONE) {
         budget_pending = 0;
-        return sim_reinit_request & 0xc;
+        return;
     }
 
     g_cash_flow = 0;
     if (budget_pending != 0)
-        return 0;                                    /* already settled this cycle */
+        return;                                      /* already settled this cycle */
 
     avg_tax = g_tax_rate_accum / 48;                 /* mean tax rate over the 48-tick cycle */
     g_tax_rate_accum = 0;
@@ -619,36 +618,50 @@ ulong collect_tax()
     /* department costs */
     fund_cost_police = (long)station_count_police * 100;
     fire_fund_cost   = (long)fire_station_count   * 100;
-    road_fund_cost   = (long)((double)(road_total + rail_total * 2)
-                              * road_cost_levels[g_game_level]);   /* FFP difficulty factor */
+    road_fund_cost   = fp_ftoi(fp_mul(fp_itof((long)(rail_total * 2 + road_total)),
+                                      road_cost_levels[g_game_level]));   /* FFP difficulty factor */
 
     /* tax income = pop * land-value / 120 * avg-tax-rate, scaled by difficulty */
-    income = (long)total_pop_census * g_landvalue_average / 120 * avg_tax;
-    g_tax_fund = (long)((double)income * tax_income_levels[g_game_level]);
+    g_tax_fund = fp_ftoi(fp_mul(fp_itof((long)total_pop_census * g_landvalue_average / 120 * avg_tax),
+                                tax_income_levels[g_game_level]));
 
-    if (total_pop_census == 0) {                     /* empty city: full service, no drain */
+    if (total_pop_census != 0) {
+        /* Let the budget be reviewed (auto or via the dialog), then settle. */
+        budget_pending = 1;
+wait_budget:
+        if (budget_pending != 0) {
+            if (sim_reinit_request != SIM_NONE)
+                ;                                    /* reinit pending: stop waiting */
+            else {
+                task_yield(10);
+                goto wait_budget;
+            }
+        }
+
+        g_cash_flow = g_tax_fund - (fund_cost_police + fire_fund_cost + road_fund_cost);
+
+        /* service effectiveness = fraction of each department that got funded, scaled
+           (FFP: road x33 [fallback 32], police/fire x1000). */
+        if (road_fund_cost != 0)
+            road_effect = fp_ftoi(fp_mul(fp_div(fp_itof(g_road_fund_spent), fp_itof(road_fund_cost)),
+                                         0x84000046L));                   /* FFP 33.0 */
+        else
+            road_effect = 32;
+        if (fund_cost_police != 0)
+            police_effect = fp_ftoi(fp_mul(fp_div(fp_itof(g_pol2_spent), fp_itof(fund_cost_police)),
+                                           0xFA00004AL));                 /* FFP 1000.0 */
+        else
+            police_effect = 1000;
+        if (fire_fund_cost != 0)
+            fire_effect = fp_ftoi(fp_mul(fp_div(fp_itof(g_fund_spent_fire), fp_itof(fire_fund_cost)),
+                                         0xFA00004AL));
+        else
+            fire_effect = 1000;
+    } else {                                         /* empty city: full service, no drain */
         police_effect = 1000;
         fire_effect   = 1000;
         road_effect   = 32;
-        return g_tax_fund;
     }
-
-    /* Let the budget be reviewed (auto or via the dialog), then settle. */
-    budget_pending = 1;
-    while (budget_pending != 0 && sim_reinit_request == SIM_NONE)
-        task_yield(10);
-
-    g_cash_flow = (short)(g_tax_fund - (road_fund_cost + fire_fund_cost + fund_cost_police));
-
-    /* service effectiveness = fraction of each department that got funded, scaled
-       (FFP: road x33 [fallback 32], police/fire x1000). */
-    road_effect   = road_fund_cost   == 0 ? 32
-                    : (short)((double)g_road_fund_spent   / road_fund_cost   * 33);
-    police_effect = fund_cost_police == 0 ? 1000
-                    : (short)((double)g_pol2_spent / fund_cost_police * 1000);
-    fire_effect   = fire_fund_cost   == 0 ? 1000
-                    : (short)((double)g_fund_spent_fire   / fire_fund_cost   * 1000);
-    return g_tax_fund;
 }
 
 void map_scan()
