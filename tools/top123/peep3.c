@@ -82,10 +82,29 @@ register INST	*i1;
 	    (op2 == EXT) && (i2->flags & LENL) &&
 	    (i2->src.amode == REG) && (i2->src.areg == D0) &&
 	    (op3 == ADD) && (i3->flags & LENL) &&
-	    (i3->src.amode == IMM || i3->src.amode == (IMM|SYMB)) &&
-	    (i3->dst.amode == REG) && (i3->dst.areg == D0)) {
+	    (i3->src.amode == IMM || i3->src.amode == (IMM|SYMB) ||
+	     (i3->src.amode == REG && i3->src.areg == D0)) &&
+	    (i3->dst.amode == REG) &&
+	    (i3->dst.areg == D0 || ISD(i3->dst.areg))) {
 
 		int	dv = i1->src.areg;
+
+		if (i3->src.amode == REG && i3->dst.areg != D0) {
+			/* add.l d0, Dm - just widen Dv and add it directly */
+			i1->opcode = EXT;	/* ext.l Dv */
+			i1->flags = LENL;
+			i1->src.amode = REG;
+			i1->src.areg = dv;
+			i1->dst.amode = NONE;
+
+			i3->src.areg = dv;	/* add.l Dv, Dm */
+			delinst(bp, i2);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+
+		if (i3->dst.areg != D0)
+			return FALSE;
 
 		i1->opcode = EXT;		/* ext.l Dv */
 		i1->flags = LENL;

@@ -79,6 +79,11 @@ readline()
 			 * slots of register-declared shorts with ";rgs <off>". */
 			if (strcmp(t_lab, ";rgs") == 0)
 				markreg(atoi(t_op));
+			/* hcc's own register picks - their position among the
+			 * hints is the source declaration order, which is what
+			 * v121 numbers by */
+			if (strcmp(t_lab, ";reg") == 0)
+				markhcc(t_arg);
 			if (strcmp(t_lab, ";shf") == 0)
 				markshf(atoi(t_op));
 			if (strcmp(t_lab, ";sret") == 0)

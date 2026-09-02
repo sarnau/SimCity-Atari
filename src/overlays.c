@@ -25,25 +25,33 @@ void effect_smooth_police()
    average/4) / 2, reading terrain_mem_ptrs and writing g_terrain_ptrs. */
 void growth_rate_scan()
 {
-    register TILE_TYPE *tile = map_col_ptrs[0];
-    register byte *pop  = pop_density_ptrs[0];
-    register byte *tem2 = tem2_ptrs_map[0];
-    register long sum_x = 0, sum_y = 0, count = 0;
-    register int x, y, i;
+    long count;
+    register long sum_x, sum_y;
+    register short x, y, t;
+    register TILE_TYPE *tile;
+    register byte *pop, *tem2;
+
+    tile = map_col_ptrs[0];
+    pop  = pop_density_ptrs[0];
+    tem2 = tem2_ptrs_map[0];
 
     memset(map_tem_ptrs[0], 0, 3000);
-    task_yield(0);
+    task_yield(0L);
 
+    sum_x = 0;
+    sum_y = 0;
+    count = 0;
     for (x = 0; x < 120; x++) {
-        if ((x & 0x1f) == 0x1f) task_yield(0);
-        for (y = 0; y < 100; y++, tile++) {
-            if (*tile & TILE_ZONE) {                          /* only zone-centre tiles */
-                int p;
+        if ((x & 0x1f) == 0x1f) task_yield(0L);
+        for (y = 0; y < 100; y++) {
+            t = *tile++;
+            if (t & TILE_ZONE) {                              /* only zone-centre tiles */
+                t &= TILE_TYPEMASK;
                 sim_x = x;
                 sim_y = y;
-                p = get_t2_population(*tile & TILE_TYPEMASK) * 8;
-                if (p > 0xfe) p = 0xfe;
-                map_tem_ptrs[x >> 1][y >> 1] = (byte)p;        /* half-res scratch */
+                t = get_t2_population(t) * 8;
+                if (t > 0xfe) t = 0xfe;
+                map_tem_ptrs[x >> 1][y >> 1] = t;             /* half-res scratch */
                 sum_x += x;
                 sum_y += y;
                 count++;
@@ -55,17 +63,18 @@ void growth_rate_scan()
     map2_smooth();
     smooth_map();                                             /* 3 passes spread it out */
 
-    for (i = 0; i < 3000; i++)
-        pop[i] = tem2[i] * 2;                                 /* g_pop_density = 2 x smoothed */
+    x = 3000;
+    while (x-- != 0)
+        *pop++ = *tem2++ * 2;                                 /* pop density = 2 x smoothed */
 
     calc_com_rate();
 
-    if (count == 0) {                                         /* no development: map centre */
+    if (count != 0) {
+        g_x_city_center = sum_x / count;                      /* mean zone position */
+        g_cit2_y = sum_y / count;
+    } else {                                                  /* no development: map centre */
         g_x_city_center = 60;
         g_cit2_y = 50;
-    } else {
-        g_x_city_center = (short)(sum_x / count);            /* mean zone position */
-        g_cit2_y = (short)(sum_y / count);
     }
     g_center_x = g_x_city_center >> 1;
     g_y_center = g_cit2_y >> 1;

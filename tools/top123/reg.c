@@ -99,6 +99,8 @@ int	nmask;			/* new register mask (promoted vars) */
 int	shf_mask;		/* regs holding compound-shifted vars */
 static int	dperm;		/* a d-register permutation is pending */
 static int	dmap[16];	/* old register -> new register */
+static int	dseq[16];	/* d-registers in source declaration order */
+static int	dseqn;
 bool	f_framed;		/* fn still has its LINK after droplink */
 
 /*
@@ -142,6 +144,8 @@ int	off;
 	for (i = 0; i < lcnt; i++)
 		if (locals[i].offset == off) {
 			locals[i].flags |= REGDECL;
+			if (dseqn < 16)
+				dseq[dseqn++] = -1;	/* a slot top will fill */
 			return;
 		}
 }
@@ -151,6 +155,26 @@ int	off;
  * shift in the source (";shf <off>"); hcc shifts such a variable in
  * place, which the ;rgs staging cannot otherwise reproduce.
  */
+/*
+ * markhcc(spec) - note one of hcc's own register picks
+ *
+ * The hint carries "<reg> <name>"; only data registers take part in the
+ * declaration-order numbering, and the call order IS declaration order.
+ */
+void
+markhcc(spec)
+char	*spec;
+{
+	register int	r;
+
+	if (spec == NULL || spec[0] != 'd')
+		return;
+	r = D0 + (spec[1] - '0');
+	if (r < D3 || r > D7 || dseqn >= 16)
+		return;
+	dseq[dseqn++] = r;
+}
+
 void
 markshf(off)
 int	off;
@@ -183,6 +207,7 @@ clrvar()
 	rcnt = lcnt = 0;
 	shf_mask = 0;
 	dperm = 0;
+	dseqn = 0;
 	for (i = 0; i < 16; i++)
 		dmap[i] = 0;
 }
@@ -359,15 +384,29 @@ BLOCK	*bp;
 	/*
 	 * Now figure out which registers are currently used.
 	 */
-	ci = bp->first->next;
+	/* v123 reconstruction: hcc emits the prologue block LAST (the entry
+	 * is a bare bra), so the save mask has to be looked for across the
+	 * whole function rather than at the second instruction. */
+	omask = 0;
+	{
+		register BLOCK	*cb;
 
-	if (ci != NULL && ci->opcode == MOVEM) {
-		if (ci->src.amode == REG)
-			omask = RM(ci->src.areg);
-		else
-			omask = stomask(ci->src.astr);
-	} else
-		omask = 0;
+		for (cb = bp; cb != NULL ;cb = cb->next) {
+			for (ci = cb->first; ci != NULL ;ci = ci->next) {
+				if (ci->opcode == MOVEM &&
+				    ci->dst.amode == (REGI|DEC) &&
+				    ci->dst.areg == SP) {
+					if (ci->src.amode == REG)
+						omask = RM(ci->src.areg);
+					else
+						omask = stomask(ci->src.astr);
+					break;
+				}
+			}
+			if (omask != 0)
+				break;
+		}
+	}
 }
 
 /*
@@ -502,26 +541,22 @@ lassign()
 	 */
 	dperm = 0;
 	if (rcnt > 0 && (omask & (RM(D3)|RM(D4)|RM(D5)|RM(D6)|RM(D7)))) {
-		int	from[8], to[8], nf = 0, nt = 0, k;
+		int	k, r2, mine = 0, want;
 
-		for (r = D3; r <= D7; r++)		/* hcc's own, in order */
-			if (omask & RM(r))
-				from[nf++] = r;
-		for (i = 0; i < rcnt; i++)		/* ours, in decl order */
-			from[nf++] = locals[i].reg;
-
-		for (r = D3; r <= D7; r++)		/* the slots in use */
-			if ((nmask & RM(r)))
-				to[nt++] = r;
-
-		if (nf == nt) {
-			/* ours take the low slots, hcc's the high ones */
-			for (i = 0; i < rcnt; i++)
-				dmap[locals[i].reg] = to[i];
-			for (k = 0; k < nf - rcnt; k++)
-				dmap[from[k]] = to[rcnt + k];
-			dperm = 1;
+		/* dseq holds every register declaration in source order:
+		 * hcc's own picks by register number, ours as -1 place-
+		 * holders.  Hand out d3.. in that order. */
+		want = D3;
+		for (k = 0; k < dseqn && want <= D7; k++) {
+			if (dseq[k] < 0) {
+				if (mine < rcnt)
+					dmap[locals[mine++].reg] = want++;
+			} else
+				dmap[dseq[k]] = want++;
 		}
+		for (r2 = D3; r2 <= D7; r2++)
+			if (dmap[r2] != 0 && dmap[r2] != r2)
+				dperm = 1;
 	}
 }
 

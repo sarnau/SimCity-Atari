@@ -471,7 +471,7 @@ int y;
 }
 
 short drop_service_effect(base_tile)
-int base_tile;
+short base_tile;
 {
     static short zone3x3_dx[9] = {
     -1, 0, 1, -1, 0, 1, -1, 0, 1
@@ -480,22 +480,29 @@ int base_tile;
     -1, -1, -1, 0, 0, 0, 1, 1, 1
 };
 
-    int i;
+    register short i, bx, by, x, y;
+    register short *ddx, *ddy;
+
+    x = sim_x;
+    y = sim_y;
+    ddx = zone3x3_dx;
+    ddy = zone3x3_dy;
 
     for (i = 0; i < 9; i++) {                        /* abort over any disaster tile */
-        short t = map_col_ptrs[zone3x3_dx[i] + sim_x][zone3x3_dy[i] + sim_y] & TILE_TYPEMASK;
-        if (t >= FLOOD && t <= LASTFIRE)
+        bx = map_col_ptrs[x + ddx[i]][y + ddy[i]] & TILE_TYPEMASK;
+        if (bx >= FLOOD && bx < LASTFIRE + 1)
             return 0;
     }
     for (i = 0; i < 9; i++) {
-        int bx = zone3x3_dx[i] + sim_x, by = zone3x3_dy[i] + sim_y;
+        bx = x + ddx[i];
+        by = y + ddy[i];
         map_col_ptrs[bx][by] = get_power_bit(bx, by) | (base_tile + (TILE_CONDUCT | TILE_BURNABLE));
         base_tile++;
     }
-    g_cur_tile_raw = map_col_ptrs[sim_x][sim_y];
+    g_cur_tile_raw = map_col_ptrs[x][y];
     updat6_power();
-    map_col_ptrs[sim_x][sim_y] |= TILE_ZONE | TILE_BULLDOZABLE;
-    return sim_y * 2;                                /* nonzero = placed */
+    map_col_ptrs[x][y] |= TILE_ZONE | TILE_BULLDOZABLE;
+    return y * 2;                                    /* nonzero = placed */
 }
 
 short eval_residential(traffic)
