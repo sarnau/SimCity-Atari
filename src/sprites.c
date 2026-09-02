@@ -565,7 +565,10 @@ uint y;
     if (type < TREEBASE)                             /* water / edges: nothing to destroy */
         return;
 
-    if (raw & TILE_BURNABLE) {                       /* flammable */
+    if (!(raw & TILE_BURNABLE)) {                    /* non-flammable */
+        if (type >= HBRIDGE && type < 0x65)          /* a bridge/wire over water -> river */
+            *p = RIVER;
+    } else {                                         /* flammable */
         if (raw & TILE_ZONE) {
             fire_zone(tx, ty, raw);
             if (type > RZB) {                        /* big building: throw an explosion */
@@ -575,9 +578,6 @@ uint y;
             }
         }
         *p = is_transit_tile(type) ? RIVER : (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP);
-    } else {                                         /* non-flammable */
-        if (type > LASTFIRE && type < 0x65)          /* a bridge/wire over water -> river */
-            *p = RIVER;
     }
 }
 
@@ -629,12 +629,14 @@ TILE_TYPE tile;
 /* Fly the airplane: bank toward its destination (or fold up the take-off frames), pick a new
    random destination when it arrives, crash into the helicopter, and despawn off-map. */
 TILE_TYPE get_tile_at_pixel(x, y)
-unsigned int x;
-unsigned int y;
+register unsigned int x;                        /* d3 */
+register unsigned int y;                        /* d4 */
 {
-    if ((x >> 4) < 0x78 && (y >> 4) < 100)          /* 0x78 = 120 tiles wide */
-        return map_col_ptrs[x >> 4][y >> 4] & TILE_TYPEMASK;
-    return UNKNOWN;
+    x >>= 4;                                    /* shifted in place */
+    y >>= 4;
+    if (x > 119 || y > 99)
+        return UNKNOWN;
+    return map_col_ptrs[x][y] & TILE_TYPEMASK;
 }
 
 /* Try to launch the ship from a random map edge (1-in-3 chance per edge): scan that edge for an

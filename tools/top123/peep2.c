@@ -18,6 +18,7 @@ struct opnd dupop();
 
 static bool ipeep2();
 static bool widened();
+static int  opnd_refs();
 
 
 /*
@@ -1999,6 +2000,106 @@ end14:
 		i2->dst.amode = 0;
 		DBG(printf("%d ", __LINE__))
 		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: the unsigned twin of the asl.w/ext.l swap -
+	 *
+	 *	moveq	#0, Dn			move.w	S, Dn
+	 *	move.w	S, Dn			lsl.w	#k, Dn
+	 *	lsl.l	#k, Dn		=>	moveq	#0, Dm
+	 *	add.l	X, Dn			move.w	Dn, Dm
+	 *	movea.l	Dn, Am			add.l	X, Dm
+	 *					movea.l	Dm, Am
+	 *
+	 * An unsigned word index is scaled in 16 bits and only then widened,
+	 * and the widened value goes into the NEXT temporary (Dm = Dn+1);
+	 * hcc widens first and shifts long.  SIMCITY.PRG has 13 lsl.w and a
+	 * single lsl.l, so the narrow form is what it always used.
+	 *
+	 * Confined to the address computation this appears in - the run that
+	 * ends in movea.l, where Dn dies - so no renaming beyond those two
+	 * instructions is needed, and Dm has to be free across it.
+	 */
+	if ((op1 == MOVEQ || (op1 == MOVE && (i1->flags & LENL))) &&
+	    i1->src.amode == IMM && i1->src.disp == 0 &&
+	    i1->dst.amode == REG && ISD(i1->dst.areg) &&
+	    op2 == MOVE && (i2->flags & LENW) &&
+	    i2->dst.amode == REG && i2->dst.areg == i1->dst.areg &&
+	    i2->next != NULL) {
+		register int	dn = i1->dst.areg;
+		int		dm = dn + 1;
+		register INST	*i3 = i2->next;
+
+		if (ISD(dm) && i3->opcode == LSL && (i3->flags & LENL) &&
+		    i3->src.amode == IMM &&
+		    i3->src.disp >= 1 && i3->src.disp <= 8 &&
+		    i3->dst.amode == REG && i3->dst.areg == dn &&
+		    i3->next != NULL && i3->next->next != NULL) {
+			register INST	*i4 = i3->next;
+			register INST	*i5 = i4->next;
+
+			if (i4->opcode == ADD && (i4->flags & LENL) &&
+			    i4->dst.amode == REG && i4->dst.areg == dn &&
+			    i5->opcode == MOVE && (i5->flags & LENL) &&
+			    i5->src.amode == REG && i5->src.areg == dn &&
+			    i5->dst.amode == REG && ISA(i5->dst.areg) &&
+			    (i5->live & (RM(dn) | RM(dm))) == 0 &&
+			    (i1->live & RM(dm)) == 0 &&
+			    !opnd_refs(&i2->src, dm) &&
+			    !opnd_refs(&i4->src, dm)) {
+				register INST	*ni;
+				int	k = i3->src.disp;
+
+				i1->opcode = MOVE;	/* move.w S, Dn */
+				i1->flags = LENW;
+				i1->src = i2->src;
+				i1->dst.amode = REG;
+				i1->dst.areg = dn;
+				i1->dst.disp = 0;
+
+				i2->opcode = LSL;	/* lsl.w #k, Dn */
+				i2->flags = LENW;
+				i2->src.amode = IMM;
+				i2->src.disp = k;
+				i2->src.areg = 0;
+				i2->src.ireg = 0;
+				i2->dst.amode = REG;
+				i2->dst.areg = dn;
+				i2->dst.disp = 0;
+
+				i3->opcode = MOVEQ;	/* moveq #0, Dm */
+				i3->flags = LENL;
+				i3->src.amode = IMM;
+				i3->src.disp = 0;
+				i3->src.areg = 0;
+				i3->src.ireg = 0;
+				i3->dst.amode = REG;
+				i3->dst.areg = dm;
+				i3->dst.disp = 0;
+
+				ni = (INST *) malloc(sizeof(INST));
+				*ni = *i3;		/* move.w Dn, Dm */
+				ni->opcode = MOVE;
+				ni->flags = LENW;
+				ni->src.amode = REG;
+				ni->src.areg = dn;
+				ni->src.disp = 0;
+				ni->dst.amode = REG;
+				ni->dst.areg = dm;
+				ni->dst.disp = 0;
+				ni->prev = i3;
+				ni->next = i4;
+				i3->next = ni;
+				i4->prev = ni;
+
+				i4->dst.areg = dm;	/* the tail works in Dm */
+				i5->src.areg = dm;
+
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
 	}
 
 	/*

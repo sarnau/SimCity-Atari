@@ -271,7 +271,7 @@ void do_small_river()
    end of [0, range), keeping the random river-branch offsets modest. */
 /* Advance the river-drawing cursor (g_gen_x, g_gen_y) one step in direction dir (0..7). */
 void move_river_pos(dir)
-uint dir;
+short dir;
 {
     static short river_move_dx[8] = {
     0, 1, 1, 1, 0, -1, -1, -1
@@ -280,8 +280,9 @@ uint dir;
     -1, -1, 0, 1, 1, 1, 0, -1
 };
 
-    g_gen_x += river_move_dx[dir & 7];
-    g_gen_y += river_move_dy[dir & 7];
+    dir = dir & 7;                               /* through d0, not an in-place andi */
+    g_gen_x += river_move_dx[dir];
+    g_gen_y += river_move_dy[dir];
 }
 
 /* Draw the main river system: two big rivers from the source in opposite directions, then a
