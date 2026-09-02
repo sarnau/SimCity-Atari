@@ -75,6 +75,28 @@ register BLOCK	*bp;
 register INST	*ip;
 {
 	/*
+	 * v123 reconstruction: a stack adjustment immediately before unlk is
+	 * dead, because unlk reloads sp from the frame pointer -
+	 *
+	 *	lea	N(sp), sp	=>	...deleted...
+	 *	unlk	a6			unlk	a6
+	 *
+	 * (and the addq/add forms of the same).  SIMCITY.PRG has 29 calls
+	 * sitting directly on top of an unlk and not one surviving
+	 * adjustment in front of one.
+	 */
+	if (ip->next != NULL && ip->next->opcode == UNLK &&
+	    ip->dst.amode == REG && ip->dst.areg == SP &&
+	    ((ip->opcode == LEA && M(ip->src.amode) == REGID &&
+	      ip->src.areg == SP) ||
+	     ((ip->opcode == ADD || ip->opcode == ADDQ) &&
+	      ip->src.amode == IMM))) {
+		delinst(bp, ip);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * clr.l  Dn			=> moveq.l  Dn
 	 */
 	if (ip->opcode == CLR && ip->src.amode == REG &&

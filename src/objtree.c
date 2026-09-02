@@ -47,14 +47,16 @@ BOOL is_selected_obj(tree, obj)
 OBJECT *tree;
 short obj;
 {
-    return (tree[obj].ob_state & OS_SELECTED) != 0;
+    if (tree[obj].ob_state & OS_SELECTED) return YES;
+    return NO;
 }
 
 short obj_is_enabled(tree, obj)
 OBJECT *tree;
 short obj;
 {
-    return (tree[obj].ob_state & OS_DISABLED) == 0;
+    if (tree[obj].ob_state & OS_DISABLED) return NO;
+    return YES;
 }
 
 /* Fill `rect` with object `obj`'s absolute screen rectangle. */
@@ -97,21 +99,9 @@ short obj;
         obj_toggle_redraw(tree, obj);
 }
 
-/* The original's AES binding for rsrc_gaddr RETURNED the resource address; the GEMFAST binding
- * we link in the runnable build is the standard 3-arg AES form `rsrc_gaddr(type, index, &addr)`
- * that returns a status and delivers the address through the pointer arg (see GEMFAST's own
- * MEMFIND.C: `rsrc_gaddr(R_TREE, MAINTREE, &maintree)`).  Called the original 2-arg way it would
- * hand back the status (1) instead of the address - which sent create_window() a bogus tree=1 and
- * address-error'd it under Hatari.  This shim adapts GEMFAST to the address-returning convention
- * the rest of the reconstruction expects. */
-static void *rsrc_addr(type, index)
-short type;
-short index;
-{
-    void *addr;
-    rsrc_gaddr(type, index, &addr);
-    return addr;
-}
+/* rsrc_gaddr is the standard 3-arg AES form: it returns a status and delivers the
+ * address through the pointer argument.  The original inlines it at each of the three
+ * call sites below rather than going through a helper. */
 
 /* ---- RSC resource + VDI clip helpers ---- */
 
@@ -163,10 +153,10 @@ short (*callback)();
     while (startob != depth && startob != -1) {
         if (tree[startob].ob_tail != last) {
             last = startob;
-            if ((*callback)(tree, startob) != 0)
-                startob = tree[startob].ob_head; /* descend into the children */
-            else
-                startob = -1;                    /* pruned: skip the subtree */
+            /* One store, and the test reads the value the ternary just produced. */
+            startob = ((*callback)(tree, startob) != 0)
+                        ? tree[startob].ob_head  /* descend into the children */
+                        : -1;                    /* pruned: skip the subtree */
             if (startob == -1)                   /* leaf or pruned: advance to sibling */
                 startob = tree[last].ob_next;
         } else {                                 /* came back up from the last child */
@@ -237,7 +227,10 @@ GRECT *rect_xywh;
 char *rsc_string_get(id)
 RSC_STRING id;
 {
-    return *(char **)rsrc_addr(R_FRSTR, id);
+    void *addr;                                  /* -4 */
+
+    rsrc_gaddr(R_FRSTR, id, &addr);
+    return *(char **)addr;
 }
 
 /* ---- tree navigation, radio groups, rectangle clipping ---- */
@@ -249,14 +242,20 @@ void *get_spec_obj(tree, obj)
 OBJECT *tree;
 short obj;
 {
-    return *(void **)tree[obj].ob_spec;
+    void *spec;                                  /* -4 */
+
+    spec = tree[obj].ob_spec;
+    return *(void **)spec;
 }
 
 /* The OBJECT tree for RSC tree index `tree`. */
 OBJECT *get_tree(tree)
 RSC_TREE tree;
 {
-    return (OBJECT *)rsrc_addr(R_TREE, tree);
+    void *addr;                                  /* -4 */
+
+    rsrc_gaddr(R_TREE, tree, &addr);
+    return (OBJECT *)addr;
 }
 
 /* Radio behaviour: within `obj`'s parent, deselect every sibling except `obj`, then
@@ -268,7 +267,10 @@ RSC_TREE tree;
 void *get_rsc_image(id)
 RSC_IMAGE id;
 {
-    return *(void **)rsrc_addr(R_FRIMG, id);
+    void *addr;                                  /* -4 */
+
+    rsrc_gaddr(R_FRIMG, id, &addr);
+    return *(void **)addr;
 }
 
 
