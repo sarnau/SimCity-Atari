@@ -130,10 +130,12 @@ short find_perimeter_road()
    Returns 1 if it moved (Micropolis TryGo). */
 short try_drive()
 {
-    short step = 0;
+    short step;                                      /* -2 */
+
     g_last_drive_dir = 5;                 /* 5 = "none" so the first step is free */
+    step = 0;
     for (;;) {
-        if (step > 0x1d) return 0;        /* out of moves */
+        if (step >= 30) return 0;         /* out of moves */
         if (try_go(step)) {               /* moved (pushes pos on odd steps) */
             if (drive_done()) return 1;
         } else {                          /* dead end: pop and take a penalty */
@@ -154,13 +156,17 @@ short try_drive()
 short try_go(push)
 short push;
 {
-    register short start = sim_rand(3), i;
+    register short i;                                /* d3 */
+    register short dir;                              /* d4 */
+    short start;                                     /* -2, the one frame word */
+
+    start = sim_rand(3);
     for (i = start; i < start + 4; i++) {
-        short dir = i & 3;
-        if (dir == g_last_drive_dir) continue;   /* don't reverse */
+        dir = i & 3;
+        if (dir == g_last_drive_dir) continue;       /* don't reverse */
         if (road_test(get_from_map(dir))) {
             move_sim_pos(dir);
-            g_last_drive_dir = (dir + 2) & 3;           /* remember the way back */
+            g_last_drive_dir = (dir + 2) & 3;        /* remember the way back */
             if (push & 1) push_pos();
             return 1;
         }

@@ -22,7 +22,8 @@ void move_objects()
 
     if (g_sim_speed == SIM_SPEED_PAUSE)
         return;
-    g_cycle_sprite = g_sprite_rng[6] = g_cycle_sprite + 1;   /* also seeds the sprite RNG (sprite_rand) */
+    g_cycle_sprite++;
+    g_sprite_rng[6] = g_cycle_sprite;                /* also seeds the sprite RNG */
     if (g_frame_sprite[SPRITE_TRAIN])      do_train_sprite();
     if (g_frame_sprite[SPRITE_HELICOPTER]) helic_upd();
     if (g_frame_sprite[SPRITE_AIRPLANE])   update_airplane();
@@ -128,8 +129,12 @@ SPRITE_DIR8 new_dir;
 {
     SPRITE_DIR8 reverse = dir + DIR8_SE;             /* +4 = the opposite of an 8-way heading */
     if (reverse > DIR8_NW) reverse -= 8;         /* in place, not dir - DIR8_SE */
-    if (new_dir == reverse)
-        return (tile == HPOWER || tile == VPOWER || tile == HRAIL || tile == VRAIL) ? YES : NO;
+    if (new_dir != reverse) return NO;
+    switch (tile) {                              /* a switch, not an || chain */
+    case HPOWER: case VPOWER:
+    case HRAIL:  case VRAIL:
+        return YES;
+    }
     return NO;
 }
 
@@ -498,9 +503,10 @@ int y1;
 int x2;
 int y2;
 {
-    int dx = (x2 < x1) ? x1 - x2 : x2 - x1;
-    int dy = (y2 < y1) ? y1 - y2 : y2 - y1;
-    return dx + dy;
+    /* No locals: the original folds each difference back onto the parameter. */
+    x1 = (x1 > x2) ? x1 - x2 : x2 - x1;              /* one store per axis */
+    y1 = (y1 > y2) ? y1 - y2 : y2 - y1;
+    return x1 + y1;
 }
 
 /* ------------------------------------------------------------------- fire / explosion */
@@ -588,9 +594,14 @@ uint y;
 BOOL is_transit_tile(tile)
 TILE_TYPE tile;
 {
-    return (tile == BRWH  || tile == BRWV  ||
-            tile == HPOWER || tile == VPOWER ||
-            tile == HRAIL  || tile == VRAIL) ? YES : NO;
+    /* A switch: the original loads the tile once and runs a compare chain. */
+    switch (tile) {
+    case BRWH:  case BRWV:
+    case HPOWER: case VPOWER:
+    case HRAIL:  case VRAIL:
+        return YES;
+    }
+    return NO;
 }
 
 /* Move the monster (GodZilla): step the 3-phase turn animation, home toward the pollution peak
@@ -623,8 +634,9 @@ int y;
 BOOL is_rail_tile(tile)
 TILE_TYPE tile;
 {
-    if (tile >= HRAIL && tile <= VRAILROAD) return YES;
-    return (tile == RAILHPOWERV || tile == RAILVPOWERH) ? YES : NO;
+    if (tile >= HRAIL && tile < RESBASE) return YES;
+    if (tile == RAILHPOWERV || tile == RAILVPOWERH) return YES;
+    return NO;
 }
 
 /* Fly the airplane: bank toward its destination (or fold up the take-off frames), pick a new
@@ -747,14 +759,14 @@ void spawn_monster()
 
 void make_air_crash()
 {
-    if (g_frame_sprite[SPRITE_AIRPLANE] == 0) {
+    if (g_frame_sprite[SPRITE_AIRPLANE] != 0) {
+        do_sprite_crash(SPRITE_AIRPLANE);
+    } else {
         g_x_sprite[SPRITE_EXPLOSION] = sprite_rand(1520) + 200;
         g_y_sprite[SPRITE_EXPLOSION] = sprite_rand(1200) + 200;
         g_frame_sprite[SPRITE_EXPLOSION] = 1;
         set_disaster_message(MSG_PLANE_CRASH, g_x_sprite[SPRITE_EXPLOSION] >> 4,
                                               g_y_sprite[SPRITE_EXPLOSION] >> 4);
-    } else {
-        do_sprite_crash(SPRITE_AIRPLANE);
     }
 }
 

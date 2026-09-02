@@ -1687,8 +1687,11 @@ skip_stack_stuff:
 	 *	and Y doesn't depend on Rn
 	 */
 	if ((op1 == MOVE) && (op2 == MOVE) && (i2->dst.amode == REG) &&
-	    /* v123: memory-to-memory assignments stay direct (v121
-	     * re-reads the destination) - swap only reg/imm sources */
+	    /* v123: v121 never performs this swap at all.  SIMCITY.PRG has the
+	     * plain store-then-reload 15 times (14 from a register, one from an
+	     * immediate) and the swapped form nowhere, so the rewrite can only
+	     * move us away from the original. */
+	    0 &&
 	    (sm1 == REG || M(sm1) == IMM) &&
 	    opeq(&i1->dst, &i2->src) && ((i1->dst.amode & (INC|DEC)) == 0) &&
 	    (i1->flags == i2->flags) && (i1->dst.amode != REG) &&
