@@ -148,10 +148,11 @@ void make_meltdown()
    countdown down (clearing the scenario when it reaches 0). */
 void make_earthquake()
 {
-    register short count, i;
-    register int x;
-    register TILE_TYPE *p;
-    int y;
+    register short x;                                /* d3 */
+    register short y;                                /* d4 */
+    register short i;                                /* d5 */
+    register TILE_TYPE *p;                           /* a3 */
+    short count;                                     /* -2, the one frame word */
 
     g_earthquake_shake = 1;
     send_message(MSG_EARTHQUAKE);
@@ -164,10 +165,8 @@ void make_earthquake()
         y = sim_rand(99);
         p = &map_col_ptrs[x][y];
         if (is_vulnerable_tile(*p)) {
-            if (!(i & 3))
-                *p = FIRE_TILE(sim_rand(7));                 /* 1-in-4: catch fire */
-            else
-                *p = RUBBLE_TILE(sim_rand(3));               /* else: collapse */
+            *p = (i & 3) ? RUBBLE_TILE(sim_rand(3))          /* collapse */
+                         : FIRE_TILE(sim_rand(7));           /* 1-in-4: catch fire */
         }
     }
     send_message(MSG_EARTHQUAKE);
@@ -176,24 +175,23 @@ void make_earthquake()
 /* ---- disaster tile handlers (frameless C: register-variable locals, no LINK frame) ---- */
 
 void make_explosion(x, y)
-int x;
-int y;
+register short x;                                    /* d3 - jittered in place */
+register short y;                                    /* d4 */
 {
-    register int ex, ey;
-
     for (;;) {
-        if (g_frame_sprite[SPRITE_EXPLOSION] == 0) {
-            ex = sim_rand(15) + x - 7;                   /* jitter +-7 tiles horizontally */
-            ey = sim_rand(10) + y - 5;                   /* jitter -5..+4 tiles vertically */
-            if (ex >= 0 && ex < 120 && ey >= 0 && ey < 100) {
+        if (g_frame_sprite[SPRITE_EXPLOSION] != 0) {     /* slot busy: wait a frame */
+            if (sim_reinit_request != SIM_NONE) return;  /* abandon if the sim is resetting */
+            task_yield(1L);
+        } else {
+            x = x - 7 + sim_rand(15);                    /* jitter +-7 tiles horizontally */
+            y = y - 5 + sim_rand(10);                    /* jitter -5..+4 tiles vertically */
+            if (x >= 0 && x <= 119 && y >= 0 && y <= 99) {
                 g_frame_sprite[SPRITE_EXPLOSION] = 1;
-                g_x_sprite[SPRITE_EXPLOSION] = ex << 4;
-                g_y_sprite[SPRITE_EXPLOSION] = ey << 4;
+                g_x_sprite[SPRITE_EXPLOSION] = x << 4;
+                g_y_sprite[SPRITE_EXPLOSION] = y << 4;
             }
             return;
         }
-        if (sim_reinit_request != SIM_NONE) return;  /* abandon if the sim is resetting */
-        task_yield(1);                               /* wait a frame for the slot to free */
     }
 }
 
@@ -203,21 +201,25 @@ int y;
 /* Random-disaster fire: up to 20 tries to find a populated building tile and set it ablaze. */
 void make_fire()
 {
-    register int tries;
-    register short x, y;
-    register short type;
-    register TILE_TYPE *t;
+    register short x;                                /* d3 */
+    register short y;                                /* d4 */
+    register TILE_TYPE tile;                         /* d5 - loaded once, masked after */
+    register short tries;                            /* d6 */
+    register TILE_TYPE *t;                           /* a3 */
 
-    for (tries = 0; tries <= 19; tries++) {
+    for (tries = 0; tries < 20; tries++) {
         x = sim_rand(119);
         y = sim_rand(99);
         t = &map_col_ptrs[x][y];
-        type = *t & TILE_TYPEMASK;
-        if (!(*t & TILE_ZONE) && type > HOUSE && type < LASTZONE) {
-            *t = (FIRE | TILE_ANIM) + sim_rand(7);
-            play_sfx(SND_FIRE);
-            messa_at_sen(MSG_FIRE, x, y);
-            return;
+        tile = *t;
+        if (!(tile & TILE_ZONE)) {
+            tile = tile & TILE_TYPEMASK;
+            if (tile > HOUSE && tile < LASTZONE) {
+                *t = (FIRE | TILE_ANIM) + sim_rand(7);
+                play_sfx(SND_FIRE);
+                messa_at_sen(MSG_FIRE, x, y);
+                return;
+            }
         }
     }
 }
@@ -228,21 +230,25 @@ void make_fire()
 /* Requested fire: up to 40 tries to ignite any burnable tile (trees or buildings). */
 void start_fire()
 {
-    register int tries;
-    register short x, y;
-    register short type;
-    register TILE_TYPE *t;
+    register short tries;                            /* d3 */
+    register short x;                                /* d4 */
+    register short y;                                /* d5 */
+    register TILE_TYPE tile;                         /* d6 - loaded once, masked after */
+    register TILE_TYPE *t;                           /* a3 */
 
-    for (tries = 0; tries <= 39; tries++) {
+    for (tries = 0; tries < 40; tries++) {
         x = sim_rand(119);
         y = sim_rand(99);
         t = &map_col_ptrs[x][y];
-        type = *t & TILE_TYPEMASK;
-        if (!(*t & TILE_ZONE) && (*t & TILE_BURNABLE) && type > TREEBASE && type < LASTZONE) {
-            *t = (FIRE | TILE_ANIM) + sim_rand(7);
-            play_sfx(SND_FIRE);
-            messa_at_sen(MSG_FIRE, x, y);
-            return;
+        tile = *t;
+        if (!(tile & TILE_ZONE) && (tile & TILE_BURNABLE)) {
+            tile = tile & TILE_TYPEMASK;
+            if (tile > TREEBASE && tile < LASTZONE) {
+                *t = (FIRE | TILE_ANIM) + sim_rand(7);
+                play_sfx(SND_FIRE);
+                messa_at_sen(MSG_FIRE, x, y);
+                return;
+            }
         }
     }
 }
