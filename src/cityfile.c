@@ -45,10 +45,12 @@
 void new_city_dialog()
 {
     OBJECT *tree = get_tree(TREE_NEW_CITY);
+    char **spec;
 
     obj_select(tree, 5);                                 /* preselect Easy */
     strcpy(city_name, "HERESVILLE");
-    *(char **)tree[2].ob_spec = city_name;               /* point the name field's TEDINFO at it */
+    spec = (char **)tree[2].ob_spec;                     /* the name field's TEDINFO */
+    *spec = city_name;
     run_centered_dialog(tree, 2, &g_dialog_grow_rect, 7);
 
     if (is_selected_obj(tree, 5)) {                      /* Easy */

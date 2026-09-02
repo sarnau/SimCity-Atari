@@ -188,11 +188,15 @@ end3:
 	 *
 	 *	lea	N(Am), Am	=>	adda.l	#N, Am
 	 *
-	 * (N > 8; addq covers the small cases.  Not the frame/stack.)
+	 * (N > 8; addq covers the small cases.)  Only on a register
+	 * variable: SIMCITY.PRG has adda.l #N on a3/a4/a5 and nowhere else,
+	 * every one of them a pointer being stepped.  An address computed
+	 * into a scratch register stays lea - see the matching guard on the
+	 * add -> lea rule in peep1.c.
 	 */
 	if (op1 == LEA && sm1 == REGID &&
 	    i1->src.areg == i1->dst.areg &&
-	    i1->src.areg != A6 && i1->src.areg != SP &&
+	    i1->src.areg >= A3 && i1->src.areg <= A5 &&
 	    i1->src.disp > 8) {
 		i1->opcode = ADD;
 		i1->flags = LENL;
