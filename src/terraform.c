@@ -142,26 +142,31 @@ void river_smooth()
     TILE_BULLDOZABLE | 13, TILE_BULLDOZABLE | 13, TILE_BULLDOZABLE | 17, TILE_BULLDOZABLE | 15, TILE_BULLDOZABLE | 5, RIVER, TILE_BULLDOZABLE | 19, TILE_BULLDOZABLE | 17, TILE_BULLDOZABLE | 9, TILE_BULLDOZABLE | 11, RIVER, TILE_BULLDOZABLE | 13, TILE_BULLDOZABLE | 7, TILE_BULLDOZABLE | 9, TILE_BULLDOZABLE | 5, RIVER
 };
 
-    TILE_TYPE *tile = map_col_ptrs[0];
-    int x, y, i;
+    register TILE_TYPE *tile = map_col_ptrs[0];
+    register short *dx = river_smooth_dx;
+    register short *dy = river_smooth_dy;
+    register int mask;
+    register int i, nx;
+    register int x, y;
+    short edge;
+    int ny;
 
     for (x = 0; x < 120; x++)
-        for (y = 0; y < 100; y++, tile++) {
-            uint mask = 0;                               /* K&R: declarations before statements */
-            short edge;
-            if (*tile != 3)                              /* 3 = raw river-fill marker */
-                continue;
-            for (i = 0; i < 4; i++) {
-                int nx = river_smooth_dx[i] + x;
-                int ny = river_smooth_dy[i] + y;
-                mask <<= 1;
-                if (in_map_bounds(nx, ny) && map_col_ptrs[nx][ny] != 0)
-                    mask |= 1;                           /* neighbour is land */
+        for (y = 0; y < 100; y++) {
+            if (*tile++ == 3) {                          /* 3 = raw river-fill marker */
+                mask = 0;
+                for (i = 0; i < 4; i++) {
+                    mask <<= 1;
+                    nx = x + dx[i];
+                    ny = y + dy[i];
+                    if (in_map_bounds(nx, ny) && map_col_ptrs[nx][ny] != 0)
+                        mask++;                          /* neighbour is land */
+                }
+                edge = river_edge_table[mask & 0xf];
+                if (edge != RIVER && mapgen_rand(1) != 0)   /* dither the shoreline variant */
+                    edge++;
+                tile[-1] = edge;
             }
-            edge = river_edge_table[mask & 0xf];
-            if (edge != RIVER && mapgen_rand(1) != 0)       /* dither the shoreline variant */
-                edge++;
-            *tile = edge;
         }
 }
 

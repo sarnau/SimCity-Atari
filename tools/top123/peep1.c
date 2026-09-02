@@ -167,6 +167,25 @@ register INST	*ip;
 	}
 
 	/*
+	 * v123 reconstruction:
+	 *
+	 * add.x  #-n, X		=> subq.x  #n, X
+	 *
+	 * where 1 <= n <= 8.  SIMCITY.PRG never adds a small negative
+	 * immediate (0 sites against 262 subq), so hcc's add-of-negative
+	 * for a backwards pointer step is always written as a subtract.
+	 */
+	if (ip->opcode == ADD && ip->src.amode == IMM &&
+	    ip->src.disp <= -1 && ip->src.disp >= -8) {
+		ip->opcode = SUBQ;
+		ip->src.disp = -ip->src.disp;
+		if (ip->dst.amode == REG && ISA(ip->dst.areg))
+			ip->flags = LENL;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * sub.x  #n, X 		=> subq.x  #n, X
 	 *
 	 * where 1 <= n <= 8

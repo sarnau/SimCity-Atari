@@ -74,13 +74,31 @@ register INST	*i1;
 	 *	move.l	MEM, d0			movea.l	MEM, Ao
 	 *	add[q].l #N, d0		=>	add[q].l #N, Ao
 	 *	movea.l	d0, Ao
+	 *
+	 * The source may equally be another address register - a register
+	 * pointer stepped back to reach a neighbouring element (tile[-1]).
+	 * That case is admitted only when the step then folds into a
+	 * pre-decrement, i.e. it is a subtract of exactly the size of the
+	 * reference that follows.  Without that gate the rule fires on
+	 * ordinary pointer arithmetic, where the original keeps hcc's
+	 * chain, and costs far more than it gains.
 	 */
 	if ((op1 == MOVE) && (i1->flags & LENL) &&
 	    (i1->src.amode == ABS || M(i1->src.amode) == REGI ||
-	     M(i1->src.amode) == REGID) &&
+	     M(i1->src.amode) == REGID ||
+	     (i1->src.amode == REG && ISA(i1->src.areg) &&
+	      (op2 == SUB || op2 == SUBQ) &&
+	      i2->src.amode == IMM && i3->next != NULL &&
+	      i2->src.disp == ((i3->next->flags & LENL) ? 4 :
+			       ((i3->next->flags & LENB) ? 1 : 2)) &&
+	      ((i3->next->src.amode == REGI &&
+	        i3->next->src.areg == i3->dst.areg) ||
+	       (i3->next->dst.amode == REGI &&
+	        i3->next->dst.areg == i3->dst.areg)))) &&
 	    (i1->src.amode & (INC|DEC)) == 0 &&
 	    (i1->dst.amode == REG) && ISD(i1->dst.areg) &&
-	    ((op2 == ADD) || (op2 == ADDQ)) && (i2->flags & LENL) &&
+	    ((op2 == ADD) || (op2 == ADDQ) ||
+	     (op2 == SUB) || (op2 == SUBQ)) && (i2->flags & LENL) &&
 	    (i2->src.amode == IMM) &&
 	    (i2->dst.amode == REG) && (i2->dst.areg == i1->dst.areg) &&
 	    (op3 == MOVE) && (i3->flags & LENL) &&
