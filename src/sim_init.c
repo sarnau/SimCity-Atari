@@ -152,17 +152,20 @@ void init_power_scan()
 {
     register TILE_TYPE *p = map_col_ptrs[0];                   /* flat walk over sim_map */
     register uint x;
-    int y;
+    register int y;
+    register TILE_TYPE t;
 
     for (x = 0; x < 120; x++) {
         if ((x & 0x3f) == 0x3f) task_yield(0L);
-        for (y = 0; y < 100; y++, p++)
-            if (*p & TILE_ZONE) {
+        for (y = 0; y < 100; y++, p++) {
+            t = *p;
+            if (t & TILE_ZONE) {
                 sim_x = x;
                 sim_y = y;
-                g_cur_tile_raw = *p;
+                g_cur_tile_raw = t;
                 updat6_power();
             }
+        }
     }
 }
 

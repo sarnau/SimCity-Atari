@@ -313,32 +313,45 @@ register short *data;
 register GRECT *clip_rect;
 short graph_win;
 {
-    short x = data[0], y = data[1], w = data[2], h = data[3];
-    short pts[20];                                    /* two 5-point polylines, back to back */
     GRECT r;
-
-    pts[0]  = x;       pts[1]  = y;                   /* outer outline */
-    pts[2]  = x+w-1;   pts[3]  = y;
-    pts[4]  = x+w-1;   pts[5]  = y+h-1;
-    pts[6]  = x;       pts[7]  = y+h-1;
-    pts[8]  = x;       pts[9]  = y+1;
-    pts[10] = x+1;     pts[11] = y+1;                 /* inner outline, inset 1px */
-    pts[12] = x+w-2;   pts[13] = y+1;
-    pts[14] = x+w-2;   pts[15] = y+h-2;
-    pts[16] = x+1;     pts[17] = y+h-2;
-    pts[18] = x+1;     pts[19] = y+2;
+    short pts[20];                                    /* two 5-point polylines, back to back */
+    register GRECT *rp = &r;
 
     hide_mouse();
+    /* No x/y/w/h locals: the outer outline reads data[] directly, and the inner
+       one is written as offsets from the outer, which is why the original's
+       frame is exactly pts + r. */
+    pts[0]  = data[0];
+    pts[1]  = data[1];
+    pts[2]  = data[0] + data[2] - 1;
+    pts[3]  = data[1];
+    pts[4]  = pts[2];
+    pts[5]  = data[1] + data[3] - 1;
+    pts[6]  = data[0];
+    pts[7]  = pts[5];
+    pts[8]  = data[0];
+    pts[9]  = data[1] + 1;
+    pts[10] = pts[0] + 1;                             /* inner outline, inset 1px */
+    pts[11] = pts[1] + 1;
+    pts[12] = pts[2] - 1;
+    pts[13] = pts[3] + 1;
+    pts[14] = pts[4] - 1;
+    pts[15] = pts[5] - 1;
+    pts[16] = pts[6] + 1;
+    pts[17] = pts[7] - 1;
+    pts[18] = pts[8] + 1;
+    pts[19] = pts[9] + 1;
+
     wind_get(graph_win, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
-    while (r.g_w != 0 && r.g_h != 0) {
-        if (rc_intersect(&g_desk_area, &r) != NO && rc_intersect(clip_rect, &r) != NO) {
-            set_clip(1, &r);
+    while (rp->g_w != 0 && rp->g_h != 0) {
+        if (rc_intersect(&g_desk_area, rp) != NO && rc_intersect(clip_rect, rp) != NO) {
+            set_clip(1, rp);
             v_pline(gl_vdi_handle, 5, pts);
             v_pline(gl_vdi_handle, 5, &pts[10]);
         }
         wind_get(graph_win, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
     }
-    set_clip(0, &r);
+    set_clip(0, rp);
     show_mouse();
 }
 

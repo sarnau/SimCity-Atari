@@ -374,20 +374,26 @@ void polic_map_smo()
 
 void calc_com_rate()
 {
-    int x, y;
+    register int x, y;
+    register int dx, dy;
+    register short pop;
+    register short *p;
 
+    pop = res_pop;
+    p = g_com_rate_map[0];
     for (x = 0; x < 15; x++) {
         if ((x & 7) == 7) task_yield(0);
         for (y = 0; y < 13; y++) {
-            int dist = g_x_city_center - x;
-            int rate;
-
-            if (dist < 0) dist = -dist;
-            rate = res_pop / 300;
-            if (rate > 30) rate = 30;
-            rate *= 15 - dist;
-            if (rate > 500) rate = 500;
-            g_com_rate_map[x][y] = rate;
+            dx = g_x_city_center - x;
+            dy = g_cit2_y - y;                  /* computed, then thrown away */
+            if (dx < 0) dx = -dx;
+            if (dy < 0) dy = -dy;
+            dx = 15 - dx;
+            dy = pop / 300;                     /* dy now serves as the rate */
+            if (dy > 30) dy = 30;
+            dx = dy * dx;
+            if (dx > 500) dx = 500;
+            *p++ = dx;
         }
     }
 }
