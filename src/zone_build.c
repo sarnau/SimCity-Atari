@@ -22,13 +22,13 @@
 /* Stamp the 3x3 building whose size/grade select the tile group. */
 void res_plop(value, grade)
 int value;
-int grade; { drop_service_effect((value + grade * 4) * 9 + RES_BUILD_BASE); }
+int grade; { drop_service_effect((value + grade * 4) * 9 + RZB - 4); }
 void com_plop(value, grade)
 int value;
-int grade; { drop_service_effect((value + grade * 5) * 9 + COM_BUILD_BASE); }
+int grade; { drop_service_effect((value + grade * 5) * 9 + CZB - 4); }
 void ind_plop(value, grade)
 int value;
-int grade; { drop_service_effect((value + grade * 4) * 9 + IND_BUILD_BASE); }
+int grade; { drop_service_effect((value + grade * 4) * 9 + IZB - 4); }
 
 /* Dispatch one zone-centre tile to its handler, after updating the power counters. */
 void process_map_tile()
@@ -522,9 +522,11 @@ short traffic;
 {
     register int v;
     if (traffic < 0) return -3000;              /* no road access */
-    v = LAND(sim_x, sim_y) - POLL(sim_x, sim_y);
-    if (v < 0) v = 0;
-    else       v *= 0x20;
+    /* LAND()/POLL() are eval.c's macros - out of scope here, so spelled out
+       (K&R would otherwise compile them as calls to functions that do not exist) */
+    v = land_value_ptrs[sim_x >> 1][sim_y >> 1];
+    v -= pollution_ptrs[sim_x >> 1][sim_y >> 1];
+    v = (v < 0) ? 0 : v * 0x20;
     if (v > 6000) v = 6000;
     return v - 3000;
 }
@@ -544,11 +546,14 @@ int traffic;
 
 int res_zone_pop()
 {
-    int count = 0, x, y;
+    register short t;
+    register int x, y;
+    register int count;
 
+    count = 0;
     for (x = sim_x - 1; x <= sim_x + 1; x++)
         for (y = sim_y - 1; y <= sim_y + 1; y++) {
-            short t = map_col_ptrs[x][y] & TILE_TYPEMASK;
+            t = map_col_ptrs[x][y] & TILE_TYPEMASK;
             if (t >= HOUSE && t <= HOUSE + 11)       /* the 12 populated house tiles */
                 count++;
         }
