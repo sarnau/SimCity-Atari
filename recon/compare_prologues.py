@@ -36,7 +36,15 @@ def names(mask):
     return ",".join(r) or "-"
 low={l.split()[1]:float(l.split()[2]) for l in open(sys.argv[2]) if float(l.split()[2])<90}
 rows=[]
-for p in sorted(glob.glob(os.path.join(SC,"hsc_v123/c","*.O"))):
+
+def objfiles(d):
+    """the compiled objects, whether 'd' is the scratch dir or the build dir"""
+    for sub in ("hsc_v123/c", ""):
+        fs = sorted(glob.glob(os.path.join(d, sub, "*.O")))
+        if fs:
+            return fs
+    sys.exit("no .O files under %s - pass the scratch dir or the build dir" % d)
+for p in objfiles(SC):
     b=open(p,"rb").read()
     if len(b)<28: continue
     m2,t2,d2,b2,s2=struct.unpack(">HIIII",b[:18])
