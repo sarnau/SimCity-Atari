@@ -27,18 +27,20 @@ ushort statebits;
     tree[obj].ob_state &= ~statebits;
 }
 
-void obj_select(tree, obj)
+short obj_select(tree, obj)
 OBJECT *tree;
 short obj;
 {
     obj_set_state(tree, obj, OS_SELECTED);
+    return 1;                            /* the original emits the moveq */
 }
 
-void obj_deselect(tree, obj)
+short obj_deselect(tree, obj)
 OBJECT *tree;
 short obj;
 {
     obj_clr_state(tree, obj, OS_SELECTED);
+    return 1;                            /* the original emits the moveq */
 }
 
 BOOL is_selected_obj(tree, obj)

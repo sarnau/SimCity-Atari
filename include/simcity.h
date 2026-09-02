@@ -440,8 +440,8 @@ SCENARIO_ID select_scenario();   /* 0x30232 */
 SCENARIO_ID load_scenario();   /* 0x30348 */
 void obj_set_state();   /* 0x303c6 */
 void obj_clr_state();   /* 0x303e4 */
-void obj_select();   /* 0x30404 */
-void obj_deselect();   /* 0x3041c */
+short obj_select();   /* 0x30404 */
+short obj_deselect();   /* 0x3041c */
 BOOL is_selected_obj();   /* 0x30434 */
 short obj_is_enabled();   /* 0x3045a */
 void obj_calc_offset();   /* 0x30480 */
