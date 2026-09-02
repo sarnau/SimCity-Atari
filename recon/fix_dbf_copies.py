@@ -20,11 +20,21 @@ while i < len(lines):
                 MOVE.match(lines[i+2]) and MOVE.match(lines[i+3])):
             lab = "Ldbf%d" % n
             n += 1
-            out.append("\tlea\t%s,a0" % m1.group(1))
-            out.append("\tlea\t%s,a1" % m0.group(1))
+            # hcc puts the destination in a0 and the source in a1.  The
+            # original keeps that for absolute and frame sources, and
+            # reverses it when the source is off a pointer register.
+            src = m1.group(1)
+            if re.search(r'\(a[0-57-9]\)$', src):
+                out.append("\tlea\t%s,a0" % src)
+                out.append("\tlea\t%s,a1" % m0.group(1))
+                mv = "\tmove.l\t(a0)+,(a1)+"
+            else:
+                out.append("\tlea\t%s,a0" % m0.group(1))
+                out.append("\tlea\t%s,a1" % src)
+                mv = "\tmove.l\t(a1)+,(a0)+"
             out.append("\tmoveq.l\t#1,d0")
             out.append("%s:" % lab)
-            out.append("\tmove.l\t(a0)+,(a1)+")
+            out.append(mv)
             out.append("\tdbra\td0,%s" % lab)
             i += 4
             continue

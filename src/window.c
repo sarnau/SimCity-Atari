@@ -98,13 +98,21 @@ WINDOW_ID get_top_window()
 }
 
 int create_window(win, kind, tree, spec)
-register OBJECT *tree;
 WINDOW_ID win;
 WIND_ATTR kind;
+register OBJECT *tree;
 void *spec;
 {
-    register WINDOW *w = &g_window_table[win];
-    GRECT full, work;
+    GRECT full;                                      /* the window's outside rectangle */
+    GRECT work;                                      /* the work area for this kind     */
+    GRECT *wk;
+    register WINDOW *w;
+    register GRECT *f;
+    register short over;                             /* frame overhead in this axis */
+
+    w = &g_window_table[win];
+    f = &full;
+    wk = &work;
 
     w->kind = kind;
     w->tree = tree;
@@ -112,16 +120,18 @@ void *spec;
     w->spec = spec;
 
     full = g_desk_area;
-    win_calc(WC_WORK, kind, &full, &work);           /* work area for this window kind */
-    if ((uint)tree->ob_width < (uint)work.g_w) {     /* shrink to the tree, centred */
-        full.g_x += (uint)(work.g_w - tree->ob_width) >> 1;
-        full.g_w = (full.g_w - work.g_w) + tree->ob_width;
+    win_calc(WC_WORK, kind, &full, wk);              /* work area for this window kind */
+    if ((uint)wk->g_w >= (uint)tree->ob_width) {     /* shrink to the tree, centred */
+        over = f->g_w - wk->g_w;
+        f->g_x += (uint)(f->g_w - tree->ob_width - over) >> 1;
+        f->g_w = tree->ob_width + over;
     }
-    if ((uint)tree->ob_height < (uint)work.g_h) {
-        full.g_y += (uint)(work.g_h - tree->ob_height) >> 1;
-        full.g_h = (full.g_h - work.g_h) + tree->ob_height;
+    if ((uint)wk->g_h >= (uint)tree->ob_height) {
+        over = f->g_h - wk->g_h;
+        f->g_y += (uint)(f->g_h - tree->ob_height - over) >> 1;
+        f->g_h = tree->ob_height + over;
     }
-    calc_window_work_area(win, &full);
+    calc_window_work_area(win, f);
     w->rect = full;
 
     w->handle = wind_create(kind, full.g_x, full.g_y, full.g_w, full.g_h);
