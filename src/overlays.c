@@ -290,17 +290,18 @@ void smooth_map()
 {
     register byte *src = map_tem_ptrs[0];
     register byte *dst = tem2_ptrs_map[0];
-    int x, y;
+    register int x, y;
+    register int sum;
 
     for (x = 0; x < 60; x++) {
         if ((x & 0x1f) == 0x1f) task_yield(0);
-        for (y = 0; y < 50; y++, src++, dst++) {
-            uint sum = 0;
-            if (x > 0)  sum += map_tem_ptrs[x - 1][y];
+        for (y = 0; y < 50; y++) {
+            sum = 0;
+            if (x)      sum += map_tem_ptrs[x - 1][y];
             if (x < 59) sum += map_tem_ptrs[x + 1][y];
-            if (y > 0)  sum += map_tem_ptrs[x][y - 1];
+            if (y)      sum += map_tem_ptrs[x][y - 1];
             if (y < 49) sum += map_tem_ptrs[x][y + 1];
-            *dst = (byte)((sum + *src) >> 2);
+            *dst++ = (byte)((sum + *src++) >> 2);
         }
     }
 }
@@ -310,35 +311,39 @@ void map2_smooth()
 {
     register byte *dst = map_tem_ptrs[0];
     register byte *src = tem2_ptrs_map[0];
-    int x, y;
+    register int x, y;
+    register int sum;
 
     for (x = 0; x < 60; x++) {
         if ((x & 0x1f) == 0x1f) task_yield(0);
-        for (y = 0; y < 50; y++, dst++, src++) {
-            uint sum = 0;
-            if (x > 0)  sum += tem2_ptrs_map[x - 1][y];
+        for (y = 0; y < 50; y++) {
+            sum = 0;
+            if (x)      sum += tem2_ptrs_map[x - 1][y];
             if (x < 59) sum += tem2_ptrs_map[x + 1][y];
-            if (y > 0)  sum += tem2_ptrs_map[x][y - 1];
+            if (y)      sum += tem2_ptrs_map[x][y - 1];
             if (y < 49) sum += tem2_ptrs_map[x][y + 1];
-            *dst = (byte)((sum + *src) >> 2);
+            *dst++ = (byte)((sum + *src++) >> 2);
         }
     }
 }
 
 void coverage_map_smooth()
 {
-    short *dst = (short *)&cityfile_buf;
+    register short *self = (short *)g_fire_map;
+    register short *dst = (short *)&cityfile_buf;
     register int x, y;
+    register int sum;
 
     for (x = 0; x < 15; x++) {
         if ((x & 7) == 7) task_yield(0);
-        for (y = 0; y < 13; y++, dst++) {
-            int sum = 0;
-            if (x > 0)  sum += g_fire_map[x - 1][y];
+        for (y = 0; y < 13; y++) {
+            sum = 0;
+            if (x)      sum += g_fire_map[x - 1][y];
             if (x < 14) sum += g_fire_map[x + 1][y];
-            if (y > 0)  sum += g_fire_map[x][y - 1];
+            if (y)      sum += g_fire_map[x][y - 1];
             if (y < 12) sum += g_fire_map[x][y + 1];
-            *dst = (g_fire_map[x][y] + (sum >> 2)) >> 1;
+            sum = (sum >> 2) + *self++;
+            *dst++ = sum >> 1;
         }
     }
     memcpy((char *)g_fire_map, (char *)&cityfile_buf, 0x186);

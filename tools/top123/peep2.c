@@ -2475,11 +2475,30 @@ int		dn;
  * shifted register (the array-indexing idiom).  The asl.w/ext.l swap and
  * the ext-motion rewrite apply only in that case.
  */
+/*
+ * opnd_refs(op, r) - does operand 'op' name register 'r'?
+ */
+static	int
+opnd_refs(op, r)
+struct	opnd	*op;
+int	r;
+{
+	int	m = M(op->amode);
+
+	if (op->amode == NONE)
+		return FALSE;
+	if ((op->amode == REG || m == REGI || m == REGID || m == REGIDX) &&
+	    op->areg == r)
+		return TRUE;
+	return (m == REGIDX || m == PCDX) && op->ireg == r;
+}
+
 int
 feeds_addr(ip)
 INST	*ip;
 {
 	register INST	*ni = ip->next;
+	int		n;
 
 	if (ni == NULL || ip->dst.amode != REG)
 		return FALSE;
@@ -2488,6 +2507,33 @@ INST	*ip;
 	if (ni->opcode == EXT && (ni->flags & LENL) &&
 	    ni->src.amode == REG && ni->src.areg == ip->dst.areg)
 		ni = ni->next;
+
+	if (ni == NULL)
+		return FALSE;
+
+	/*
+	 * v123 reconstruction: the consumer need not be adjacent.  For a
+	 * two-dimensional access the original scales the inner index first
+	 * and only then computes the row base in another register, so the
+	 * add that uses the shifted value sits several instructions later:
+	 *
+	 *	move.w	d4, d0		asl.w #1,d0	<- the shift
+	 *	move.w	d3, d1		  ..		<- row base, untouched
+	 *	muls.w	#26, d1		  ..
+	 *	add.l	#base, d1	  ..
+	 *	movea.l	d1, a0		  ..
+	 *	adda.l	d0, a0				<- the consumer
+	 *
+	 * Skip forward over instructions that neither read nor write the
+	 * shifted register.  Anything that touches it ends the search, so a
+	 * value genuinely used for something else still reads as FALSE.
+	 */
+	for (n = 0; n < 8 && ni != NULL; n++) {
+		if (opnd_refs(&ni->src, ip->dst.areg) ||
+		    opnd_refs(&ni->dst, ip->dst.areg))
+			break;
+		ni = ni->next;
+	}
 
 	if (ni == NULL)
 		return FALSE;
