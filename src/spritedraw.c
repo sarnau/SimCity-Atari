@@ -928,34 +928,37 @@ short y;
 
     static void * g_sprite_table[9] = { (void *)8, (void*)sprite_train_frames, (void*)sprite_helicopter_frames, (void*)sprite_airplane_frames, (void*)sprite_ship_frames, (void*)sprite_monster_frames, (void*)sprite_tornado_frames, (void*)sprite_explosion_frames, 0 };
 
-    SPRITE_FRAME **frames, *src;
-    GRECT spr, orig, view;
+    register SPRITE_FRAME *src;                          /* a3 */
+    register GRECT *mv = &g_mvrect;                      /* a4 - the map-view rect */
+    GRECT spr, view, orig;
 
-    if (frame <= 0) return NO;
-    if (type == SPRITE_TRAIN && frame == 5) return NO;    /* train tunnel frame is not drawn */
+    if (frame > 0) {
+        if (type == SPRITE_TRAIN && frame == 5) return NO;   /* train tunnel frame is not drawn */
 
-    frames = (SPRITE_FRAME **)g_sprite_table[type];
-    src = frames[frame];
+        src = ((SPRITE_FRAME ***)g_sprite_table)[type][frame];
 
-    spr.g_x = (x >> 1) - (src->w >> 1);
-    spr.g_y = (y >> 1) - (src->h >> 1);
-    spr.g_w = src->w;
-    spr.g_h = src->h;
-    view.g_x = g_map_cursor << 3;                        /* map-view origin (x in tiles) */
-    view.g_y = g_map_view_y << 3;
-    view.g_w = g_map_view_w << 3;
-    view.g_h = g_map_view_h << 3;
-    orig = spr;
+        spr.g_x = (x >> 1) - (src->w >> 1);
+        spr.g_y = (y >> 1) - (src->h >> 1);
+        spr.g_w = src->w;
+        spr.g_h = src->h;
+        view.g_x = mv->g_x << 3;                         /* map-view origin (x in tiles) */
+        view.g_y = mv->g_y << 3;
+        view.g_w = mv->g_w << 3;
+        view.g_h = mv->g_h << 3;
+        orig = spr;
 
-    if (rc_intersect(&view, &spr) == NO) return NO;       /* off-view: nothing to draw */
-    if (rect_equal(&orig, &spr) == NO) {                 /* partly clipped: masked blit */
-        spr.g_x  -= view.g_x;  spr.g_y  -= view.g_y;
-        orig.g_x -= view.g_x;  orig.g_y -= view.g_y;
-        masked_offscreen_blit(src, (short *)&spr, &orig);
-    } else {                                             /* fully visible: plain blit */
-        spr.g_x -= view.g_x;
-        spr.g_y -= view.g_y;
-        blit_offscreen(src, (ushort *)&spr);
+        if (rc_intersect(&view, &spr)) {
+            if (rect_equal(&orig, &spr)) {               /* fully visible: plain blit */
+                spr.g_x -= view.g_x;
+                spr.g_y -= view.g_y;
+                blit_offscreen(src, (ushort *)&spr);
+            } else {                                     /* partly clipped: masked blit */
+                spr.g_x  -= view.g_x;  spr.g_y  -= view.g_y;
+                orig.g_x -= view.g_x;  orig.g_y -= view.g_y;
+                masked_offscreen_blit(src, (short *)&spr, &orig);
+            }
+            return YES;
+        }
     }
-    return YES;
+    return NO;                                           /* no frame, or off-view */
 }

@@ -7,10 +7,18 @@ Some instructions have no C construct that produces them under this compiler:
   btst / bset / bclr / bchg   hcc builds a bit mask with a shift and an or/and;
                               it never emits a bit instruction, least of all one
                               taking the bit number in a register
-  dbf / dbra                  hcc counts loops with an explicit compare and branch
   trap                        the OS calls go through the gemdos/bios/xbios
                               dispatchers, never inline
   exg                         hcc swaps through a temporary
+
+"dbf" and "dbra" are deliberately NOT in the list, though they look like the
+most assembly-ish instructions in the program.  v121 lowers a struct assignment
+into "lea dst,a0 / lea src,a1 / moveq #n-1,d0 / move.l (a1)+,(a0)+ / dbf d0"
+- that is what recon/fix_dbf_copies.py exists to reproduce, and our own build
+emits the loop eight times.  Listing dbf here mis-flagged draw_sprite, whose
+only offence is copying an eight-byte rectangle, and lzss_decompress_init,
+which fills the LZSS ring buffer with spaces.  ("swap" is out for the same
+kind of reason: a 16-bit shift of a long can produce it.)
 
 A low-scoring function containing any of these is hand-written assembly in the
 original, and no amount of source-shape work in C will reach it.  ("swap" is
@@ -27,7 +35,7 @@ assembly share of the remaining gap is visible rather than assumed.
 import bisect, json, os, re, struct, subprocess, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ASM_ONLY = {'btst', 'bset', 'bclr', 'bchg', 'dbf', 'dbra', 'trap', 'exg',
+ASM_ONLY = {'btst', 'bset', 'bclr', 'bchg', 'trap', 'exg',
             'rol', 'ror', 'roxl', 'roxr', 'tas', 'movep', 'cmpm'}
 
 ADDR = {f["name"]: int(f["addr"], 16)
@@ -50,11 +58,18 @@ def mnemonics(lo, hi):
 def frameless_with_params(lo, hi):
     """does this function reach its arguments through sp, with no frame at all?
 
-    hcc always emits "link a6,#0" and addresses arguments off a6; nothing in the
-    compiler produces a function that has no frame AND still takes parameters.
-    Every one in SIMCITY.PRG is hand-written: it is why rc_intersect keeps its
-    variables in d0/d1/d2 and a0/a1 without saving them, and why in_map_bounds
-    branches backwards into a neighbouring function's "clr.w d0 / rts".
+    hcc always emits "link a6,#0" and addresses arguments off a6, and our top123
+    drops that frame only when NOTHING references a6 - so a frame it drops had no
+    parameters to re-base either.  Checked against the whole build: of 115
+    frameless functions we compile, exactly zero read an argument off sp.  So this
+    shape is out of reach, and every one in SIMCITY.PRG is hand-written: it is why
+    rc_intersect keeps its variables in d0/d1/d2 and a0/a1 without saving them, and
+    why in_map_bounds branches backwards into a neighbouring function's
+    "clr.w d0 / rts".
+
+    Note "lea 10(sp),sp" is a call's stack cleanup, not an argument reference; it
+    matches the same displacement pattern and has to be excluded or every frameless
+    function that calls anything is flagged.
     """
     body = IMG[lo - 0x30000:hi - 0x30000]
     if len(body) < 4 or (body[0] == 0x4e and body[1] == 0x56):
@@ -62,13 +77,29 @@ def frameless_with_params(lo, hi):
     open('/tmp/_fa.bin', 'wb').write(body)
     out = subprocess.run(['m68k-elf-objdump', '-D', '-b', 'binary', '-m', 'm68k',
                           '/tmp/_fa.bin'], capture_output=True, text=True).stdout
-    return re.search(r'%sp@\((\d+)\)', out) is not None
+    for line in out.splitlines():
+        p = line.split('\t')
+        if len(p) < 3:
+            continue
+        t = p[2].strip()
+        if re.match(r'lea\s+%sp@\(\d+\),%sp', t):
+            continue
+        if re.search(r'%sp@\(\d+\)', t):
+            return True
+    return False
 
 
 def main(pf):
+    # the dump carries a header and a summary as well as its "PF <name> <score>"
+    # rows, so take only the rows that are actually per-function scores
     rows, total, asm_bytes, hits = [l.split() for l in open(pf)], 0.0, 0.0, []
     for r in rows:
-        name, score = r[1], float(r[2])
+        if len(r) < 3 or r[0] != 'PF':
+            continue
+        try:
+            name, score = r[1], float(r[2])
+        except ValueError:
+            continue
         a = ADDR.get(name)
         if a is None:
             continue
