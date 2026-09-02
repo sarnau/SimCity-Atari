@@ -28,7 +28,7 @@ import bisect, json, os, re, struct, subprocess, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASM_ONLY = {'btst', 'bset', 'bclr', 'bchg', 'dbf', 'dbra', 'trap', 'exg',
-            'rol', 'ror', 'roxl', 'roxr', 'tas', 'movep'}
+            'rol', 'ror', 'roxl', 'roxr', 'tas', 'movep', 'cmpm'}
 
 ADDR = {f["name"]: int(f["addr"], 16)
         for f in json.load(open(os.path.join(REPO, "recon",

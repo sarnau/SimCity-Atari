@@ -21,7 +21,7 @@ MANGLE = mangle_syms.build_map()         # {full symbol -> Qxxx} for colliding r
 CMODULES = """boot bridge budget_dialog build city_dialogs cityfile dialog disasters
 edit_window eval evaluation fileutil finance format frontend graphs history map_view
 map_window mapscan menu messages notice objtree overlays problems protection
-rci rect render scheduler sim_init taskstack sound special_zones spritedraw sprites terraform
+rci render scheduler sim_init taskstack sound special_zones spritedraw sprites terraform
 viewbox
 traffic window window_events zone_build zones osbind
 data title_screen scenario_select data_bss data_art""".split()
