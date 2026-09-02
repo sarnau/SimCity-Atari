@@ -70,12 +70,14 @@ void make_lakes()
 {
     register int lakes = mapgen_rand(10);
     register int i;
+    register int bx, by;
+    register int blobs;
+    int j;
 
     for (i = 0; i < lakes; i++) {
-        int bx = mapgen_rand(99);
-        int by = mapgen_rand(80);
-        int blobs = mapgen_rand(12) + 2;
-        int j;
+        bx = mapgen_rand(99);
+        by = mapgen_rand(80);
+        blobs = mapgen_rand(12) + 2;
         for (j = 0; j < blobs; j++) {
             g_gen_x = mapgen_rand(12) + bx + 4;
             g_gen_y = mapgen_rand(12) + by + 4;

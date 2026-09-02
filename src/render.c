@@ -123,14 +123,28 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
    one 16-pixel span across the 4 interleaved planes (planes 0,1,3 = 0xffff, plane 2 = 0),
    i.e. a solid colour-11 fill; 640 groups cover all 5120 bytes. */
 void draw_stadium_tiles(base_tile)
-TILE_TYPE base_tile;
+register TILE_TYPE base_tile;           /* d3, stepped in place as the tile number */
 {
-    register int tile = base_tile - 5;
-    register int dx, dy;
+    register int x, y;                  /* both are reused as the loop counters */
+    register TILE_TYPE *p, *q;
 
-    for (dx = 0; dx < 4; dx++)
-        for (dy = 0; dy < 4; dy++, tile++)
-            map_col_ptrs[sim_x - 1 + dx][sim_y - 1 + dy] = tile - 0x2000;
+    base_tile -= 5;
+    x = sim_x - 1;
+    y = sim_y - 1;
+    p = &map_col_ptrs[x][y];
+
+    /* Outer over y walking rows, inner over x walking columns - the tile
+       number runs along x, not along y. */
+    y = 4;
+    while (y-- != 0) {
+        x = 4;
+        q = p;
+        while (x-- != 0) {
+            *q = base_tile++ + (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE);
+            q += 100;                   /* next column */
+        }
+        p++;                            /* next row */
+    }
 
     map_col_ptrs[sim_x][sim_y] |= TILE_POWERED | TILE_ZONE;   /* centre stays a powered zone */
 }
