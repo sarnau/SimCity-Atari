@@ -192,7 +192,7 @@ register short y;
         ty = 4;
         q = p;
         while (ty-- != 0)
-            *q++ = (TILE_ANIM | FIRE | sim_rand(3));
+            *q++ = sim_rand(3) + (TILE_ANIM | FIRE);     /* add, not or */
         p += 100;
     }
 
@@ -200,13 +200,13 @@ register short y;
         if ((i & 0x1f) == 0x1f) task_yield(0L);
         tx = x - 20 + sim_rand(40);
         ty = y - 15 + sim_rand(30);
-        if (tx >= 0 && tx <= 118 && ty >= 0 && ty <= 98) {
-            q = &map_col_ptrs[tx][ty];
-            tile = *q;
-            if (!(tile & TILE_ZONE) &&
-                ((tile & TILE_BURNABLE) || tile == DIRT))
-                *q = RADIATION_TILE;
-        }
+        if (tx < 0 || tx > 118) continue;
+        if (ty < 0 || ty > 98) continue;
+        q = &map_col_ptrs[tx][ty];
+        tile = *q;
+        if (!(tile & TILE_ZONE) &&
+            ((tile & TILE_BURNABLE) || tile == DIRT))
+            *q = RADIATION_TILE;
     }
     g_x_message = x;
     g_y_message = y;

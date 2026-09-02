@@ -479,13 +479,15 @@ int y2;
 void do_sprite_crash(sprite)
 SPRITE_TYPE sprite;
 {
-    int x = g_x_sprite[sprite] >> 4;
-    int y = g_y_sprite[sprite] >> 4;
+    int x;                                       /* -2 */
+    int y;                                       /* -4 */
 
-    g_frame_sprite[sprite] = 0;
+    g_frame_sprite[sprite] = 0;                  /* the stores come first */
     g_frame_sprite[SPRITE_EXPLOSION] = 2;
     g_x_sprite[SPRITE_EXPLOSION] = g_x_sprite[sprite];
     g_y_sprite[SPRITE_EXPLOSION] = g_y_sprite[sprite];
+    x = g_x_sprite[sprite] >> 4;
+    y = g_y_sprite[sprite] >> 4;
 
     if (sprite == SPRITE_AIRPLANE)   send_disaster_message(MSG_PLANE_CRASH, x, y);
     if (sprite == SPRITE_SHIP)       send_disaster_message(MSG_SHIPWRECK, x, y);

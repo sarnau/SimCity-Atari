@@ -115,13 +115,12 @@ int abbreviate;
     }
     group = 0;
     do {                                             /* write digits + commas right-to-left */
-        if (group == 3) {
+        if (group++ == 3) {                      /* the test post-increments */
             *--p = ',';
             group = 0;
         } else {
-            *--p = (char)(amount % 10) + '0';
+            *--p = (char)(amount % 10 + '0');
             amount = (amount / 10);
-            group++;
         }
     } while (amount != 0 && buf < p);
     while ((*buf++ = *p++) != '\0')                 /* compact left over the padding */

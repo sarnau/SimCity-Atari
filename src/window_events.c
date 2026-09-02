@@ -130,9 +130,8 @@ register AES_MSG *msg;
     case WM_TOPPED:
         wind_set(msg->handle, WF_TOP, 0, 0, 0, 0);
         break;
-    case WM_CLOSED:
-        win = win_find_by_handle(msg->handle);
-        close_window(win, &g_dialog_grow_rect);
+    case WM_CLOSED:                                         /* no local: fed straight in */
+        close_window(win_find_by_handle(msg->handle), &g_dialog_grow_rect);
         break;
     case WM_MOVED:
         win = win_find_by_handle(msg->handle);
