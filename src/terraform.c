@@ -36,8 +36,11 @@ void terra_gen()
    river_edge_table, and dither non-solid edges for a natural shoreline. */
 void make_island()
 {
-    register short x, y;
-    register TILE_TYPE *p, *q;
+    register short x;                                /* d3 */
+    register short y;                                /* d4 */
+    register short unused;                           /* d5 - saved, never used */
+    register TILE_TYPE *p;                           /* a3 */
+    register TILE_TYPE *q;                           /* a4 */
 
     memsetw(map_col_ptrs[0], RIVER, 12000);          /* whole map to water */
     for (x = 5, p = map_col_ptrs[5] + 5; x < 115; x++, p += 100) {
@@ -68,21 +71,23 @@ void make_island()
 /* Scatter up to 9 lakes; each is a cluster of 2..13 river blobs around a random spot. */
 void make_lakes()
 {
-    register int lakes = mapgen_rand(10);
-    register int i;
-    register int bx, by;
-    register int blobs;
-    int j;
+    register int bx;                                 /* d3 */
+    register int by;                                 /* d4 */
+    register int j;                                  /* d5 */
+    register int i;                                  /* d6 */
+    register int blobs;                              /* d7 */
+    int lakes;                                       /* -2 */
 
+    lakes = mapgen_rand(10);
     for (i = 0; i < lakes; i++) {
-        bx = mapgen_rand(99);
-        by = mapgen_rand(80);
+        bx = mapgen_rand(99) + 10;
+        by = mapgen_rand(80) + 10;
         blobs = mapgen_rand(12) + 2;
         for (j = 0; j < blobs; j++) {
-            g_gen_x = mapgen_rand(12) + bx + 4;
-            g_gen_y = mapgen_rand(12) + by + 4;
-            if (mapgen_rand(4) == 0) plot_big_river();
-            else                  plot_small_river();
+            g_gen_x = bx - 6 + mapgen_rand(12);
+            g_gen_y = by - 6 + mapgen_rand(12);
+            if (mapgen_rand(4) != 0) plot_small_river();
+            else                     plot_big_river();
         }
     }
 }
@@ -101,10 +106,17 @@ void set_river_start()
 /* Scatter rand(100)+50 clumps of woods across the map, then smooth the tree edges twice. */
 void do_trees()
 {
-    register int n = mapgen_rand(100) + 0x32, i;
+    register int n;                                  /* d3 */
+    register int i;                                  /* d4 */
+    register int x;                                  /* d5 */
+    register int y;                                  /* d6 */
 
-    for (i = 0; i < n; i++)
-        tree_splash(mapgen_rand(119), mapgen_rand(99));
+    n = mapgen_rand(100) + 0x32;
+    for (i = 0; i < n; i++) {
+        x = mapgen_rand(119);
+        y = mapgen_rand(99);
+        tree_splash(x, y);
+    }
     trees_smooth();
     trees_smooth();
 }
@@ -229,7 +241,7 @@ void do_rivers()
 
     g_gen_x = g_start_x_river;
     g_gen_y = g_riv2_y;
-    g_river_dir ^= 4;                                /* opposite heading for the second branch */
+    g_river_dir = g_river_dir ^ 4;                   /* opposite heading; through d0, not in place */
     g_dir2_river = g_river_dir;
     do_big_river();
 
@@ -356,7 +368,10 @@ int dy;
 short rand_min2(range)
 short range;
 {
-    short a = mapgen_rand(range);
-    short b = mapgen_rand(range);
+    short b;                                         /* -2, declared first */
+    short a;                                         /* -4, assigned first */
+
+    a = mapgen_rand(range);
+    b = mapgen_rand(range);
     return (a < b) ? a : b;
 }
