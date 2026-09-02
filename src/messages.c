@@ -32,7 +32,7 @@ short y;
 
 
 void show_notice(msg_code)
-MSG msg_code;
+register MSG msg_code;                   /* d3 */
 {
     static MSG_TREE_ENTRY g_msg_tree_table[21] = {
     { 16, -12 },
@@ -58,7 +58,7 @@ MSG msg_code;
     { 0, 0 }
 };
 
-    MSG_TREE_ENTRY *rsc;
+    register MSG_TREE_ENTRY *rsc;        /* a3 */
 
     for (rsc = g_msg_tree_table; rsc->code != MSG_NONE; rsc++)
         if (msg_code == rsc->code) {

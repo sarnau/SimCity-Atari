@@ -190,20 +190,19 @@ void decay_traffic()
    dirty, and evaluate the city, so real-time simulation resumes from a consistent state. */
 void decay_rate_of_growth()
 {
-    register short *p = g_rate_of_growth[0];
-    int i;
+    short *p = g_rate_of_growth[0];      /* a frame long, not a register */
+    register int i;                      /* d3 */
+    register short v;                    /* d4 */
 
     for (i = 0; i < 15 * 13; i++, p++) {
-        short v;
-
         if ((i & 0x1f) == 0x1f)
             task_yield(0L);
         v = *p;
         if (v > 0) {
-            *p = v - 1;
+            (*p)--;
             if (v > 200) *p = 200;
         } else if (v < 0) {
-            *p = v + 1;
+            (*p)++;
             if (v < -200) *p = -200;
         }
     }

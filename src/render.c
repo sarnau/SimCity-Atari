@@ -176,10 +176,13 @@ register int y;
     -1, -1, 0, 0
 };
 
-    int i;
+    register short *pdx = powerplant_anim_dx;        /* a3 */
+    register short *pdy = powerplant_anim_dy;        /* a4 */
+    register int i;                                  /* d5 */
+
     for (i = 0; i < 4; i++)
-        map_col_ptrs[powerplant_anim_dx[i] + x][powerplant_anim_dy[i] + y] =
-            powerplant_anim_tile[i] - 0x3800;            /* type + power/anim flags (16-bit wrap) */
+        map_col_ptrs[pdx[i] + x][pdy[i] + y] =
+            powerplant_anim_tile[i] + (TILE_POWERED | TILE_CONDUCT | TILE_ANIM);
 }
 
 /* Move/redraw the dashed rubber-band box that shows the current tool footprint on the

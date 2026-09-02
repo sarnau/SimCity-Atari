@@ -524,17 +524,20 @@ SPRITE_TYPE b;
    sound depends on whether it was actually on screen. */
 /* Turn one notch from dir toward target along the shorter rotation (wraps 1..8). */
 SPRITE_DIR8 turn_toward_dir(dir, target_dir)
-SPRITE_DIR8 dir;
+register SPRITE_DIR8 dir;                /* d3, stepped in place */
 SPRITE_DIR8 target_dir;
 {
-    if (dir != target_dir) {
-        if (dir < target_dir)
-            dir = (target_dir - dir < 4) ? dir + 1 : dir - 1;
-        else
-            dir = (dir - target_dir < 4) ? dir - 1 : dir + 1;
-        if (dir > 8) dir = 1;
-        if (dir < 1) dir = 8;
+    if (dir == target_dir)               /* the original returns early here */
+        return dir;
+    if (dir < target_dir) {
+        if (target_dir - dir < 4) dir++;
+        else                      dir--;
+    } else {
+        if (dir - target_dir < 4) dir--;
+        else                      dir++;
     }
+    if (dir > 8) dir = 1;
+    if (dir < 1) dir = 8;
     return dir;
 }
 
