@@ -514,10 +514,11 @@ BOOL sprit_colli_che(a, b)
 SPRITE_TYPE a;
 SPRITE_TYPE b;
 {
-    if (g_frame_sprite[a] == 0 || g_frame_sprite[b] == 0)
-        return NO;                                   /* one of them isn't on screen */
-    return sprit_dist_get(g_x_sprite[a], g_y_sprite[a],
-                           g_x_sprite[b], g_y_sprite[b]) < 30 ? YES : NO;
+    /* Nested: the original branches both misses to one "return NO" at the end. */
+    if (g_frame_sprite[a] != 0 && g_frame_sprite[b] != 0)
+        return sprit_dist_get(g_x_sprite[a], g_y_sprite[a],
+                               g_x_sprite[b], g_y_sprite[b]) < 30;
+    return NO;                                       /* one of them isn't on screen */
 }
 
 /* Composite every active sprite into the map offscreen each frame, in back-to-front order

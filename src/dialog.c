@@ -105,27 +105,25 @@ int *obj;
     flags = ob->ob_flags;
     state = ob->ob_state;
 
-    if ((state & OS_DISABLED) != 0 ||
+    if ((state & OS_DISABLED) ||                     /* truth test: the and sets the flags */
         (flags & (OF_SELECTABLE | OF_EXIT | OF_TOUCHEXIT)) == 0) {
         *obj = 0;
         return NO;
     }
 
     if (flags & OF_SELECTABLE) {
-        if (!(flags & OF_RBUTTON)) {
-            if (!(flags & OF_TOUCHEXIT)) {
-                if (wait_event(tree, *obj) == NO) {     /* button: wait for release inside */
-                    *obj = 0;
-                    return NO;
-                }
-            } else {
-                obj_toggle_redraw(tree, *obj);          /* touch-exit: flip its state */
-            }
-        } else {
+        if (flags & OF_RBUTTON) {
             find_selected_radio(tree, *obj);            /* radio: select within the group */
+        } else if (flags & OF_TOUCHEXIT) {
+            obj_toggle_redraw(tree, *obj);              /* touch-exit: flip its state */
+        } else if (wait_event(tree, *obj) == NO) {      /* button: wait for release inside */
+            *obj = 0;
+            return NO;
         }
     }
-    return (flags & (OF_EXIT | OF_TOUCHEXIT)) ? YES : NO;
+    if (flags & (OF_EXIT | OF_TOUCHEXIT))
+        return YES;
+    return NO;
 }
 
 

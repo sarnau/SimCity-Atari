@@ -211,13 +211,13 @@ short drive_done()
 
 /* True if traffic can drive on a tile (road or rail, but NOT a power line). */
 short road_test(tile)
-short tile;
+register short tile;                      /* d3 - masked in place, no local */
 {
-    short t = tile & TILE_TYPEMASK;
-    if (t < HBRIDGE)              return 0;   /* dirt/water/rubble/fire */
-    if (t >= HPOWER && t < HRAIL) return 0;   /* power lines: conductive, not drivable */
-    if (t > VRAILROAD)            return 0;   /* above the rail range   */
-    return 1;                                 /* road (HBRIDGE..) or rail (HRAIL..VRAILROAD) */
+    tile &= TILE_TYPEMASK;
+    if (tile < HBRIDGE)                 return 0;   /* dirt/water/rubble/fire */
+    if (tile > VRAILROAD)               return 0;   /* above the rail range   */
+    if (tile >= HPOWER && tile < HRAIL) return 0;   /* power lines: conductive, not drivable */
+    return 1;                                       /* road (HBRIDGE..) or rail */
 }
 
 /* Scan the 12 tiles bordering the current zone footprint for a road; on the first one found,

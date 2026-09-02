@@ -18,7 +18,7 @@
 void terra_gen()
 {
 
-    g_mapgen_rng[0] = (short)(g_vbl_ticks >> 16);     /* reseed the RNG from the VBL clock */
+    g_mapgen_rng[0] = (short)g_vbl_ticks;             /* reseed from the VBL clock's low word */
     if (mapgen_rand(10) == 0) {
         make_island();
     } else {

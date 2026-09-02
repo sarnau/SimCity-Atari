@@ -193,15 +193,19 @@ void landvalue_scan_pollution()
 short tile_pollution_get(tile)
 register int tile;
 {
-    if (tile >= FIRESTBASE)  return 0;
-    if (tile >= PORTBASE)    return 60;       /* coal plant / heavy industry / seaport */
-    if (tile >= 0x26d)       return 50;       /* built-up industrial zone (no named tile) */
-    if (tile >= HPOWER)      return 0;        /* power / rail / res / com */
-    if (tile >= HTRFBASE)    return 25;       /* heavy traffic */
-    if (tile >= LTRFBASE)    return 10;       /* light traffic */
-    if (tile >= HBRIDGE)     return 0;        /* roads */
-    if (tile > FIRE)         return 60;       /* fire */
-    if (tile >= RADIOACTIVE) return -40;      /* radioactive */
+    /* The original splits at HPOWER with the low ladder as the fall-through. */
+    if (tile < HPOWER) {
+        if (tile >= HTRFBASE)    return 25;          /* heavy traffic */
+        if (tile >= LTRFBASE)    return 10;          /* light traffic */
+        if (tile < HBRIDGE) {                        /* below the roads */
+            if (tile > FIRE)         return 60;      /* fire */
+            if (tile >= RADIOACTIVE) return -40;     /* radioactive */
+        }
+        return 0;                                    /* roads, and everything else */
+    }
+    if (tile < 0x26d)      return 0;                 /* power / rail / res / com */
+    if (tile < PORTBASE)   return 50;                /* built-up industrial zone */
+    if (tile < FIRESTBASE) return 60;                /* coal plant / heavy industry / seaport */
     return 0;
 }
 

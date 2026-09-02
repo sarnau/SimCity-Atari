@@ -323,14 +323,16 @@ end3:
 	}
 
 	/*
-	 * v123 reconstruction: v121 pushes a frame address with pea -
+	 * v123 reconstruction: v121 pushes an address with pea -
 	 *
-	 *	lea	N(a6), Ax	=>	pea	N(a6)
+	 *	lea	N(An), Ax	=>	pea	N(An)
 	 *	move.l	Ax, -(sp)
 	 *
-	 * (Ax dead after.)
+	 * (Ax dead after.)  Any base register, not just the frame pointer:
+	 * SIMCITY.PRG has pea N(An) on a0, a3, a4 and a6, and never leaves
+	 * this pair unfolded.
 	 */
-	if (op1 == LEA && sm1 == REGID && i1->src.areg == A6 &&
+	if (op1 == LEA && sm1 == REGID && ISA(i1->src.areg) &&
 	    dm1 == REG && ISA(dr1) &&
 	    op2 == MOVE && i2->flags == LENL &&
 	    i2->src.amode == REG && i2->src.areg == dr1 &&
