@@ -232,20 +232,31 @@ short btn_mask;
    zone.  Used by the res/com/ind plop helpers.  Returns 0 if it aborted. */
 /* Re-fix the connection graphics of the tiles ringing a newly built size x size zone. */
 void zone_borders_connect(x, y, size)
-short x;
-short y;
-register int size;
+register short x;                                /* d3 */
+register short y;                                /* d4 */
+short size;
 {
-    register int i;
+    register short px;                           /* d5 */
+    register short py;                           /* d6 */
+    register short i;                            /* d7 */
+    register TILE_TYPE *p;                       /* a3 */
 
-    for (i = 0; i < size; i++)                       /* top edge, left->right */
-        connect_tile(x + i, y - 1, &map_col_ptrs[x + i][y - 1], CONNECT_FIX);
-    for (i = 0; i < size; i++)                       /* right edge, top->bottom */
-        connect_tile(x + size, y + i, &map_col_ptrs[x + size][y + i], CONNECT_FIX);
-    for (i = 0; i < size; i++)                       /* bottom edge, right->left */
-        connect_tile(x + size - 1 - i, y + size, &map_col_ptrs[x + size - 1 - i][y + size], CONNECT_FIX);
-    for (i = 0; i < size; i++)                       /* left edge, bottom->top */
-        connect_tile(x - 1, y + size - 1 - i, &map_col_ptrs[x - 1][y + size - 1 - i], CONNECT_FIX);
+    /* px and py are never given a starting value: the original emits no
+       initialisation here, so the first edge walks from whatever the caller
+       happened to leave in d5/d6.  x and y are read into d3/d4 by the
+       register-parameter copy-in and then never used. */
+    py--;
+    for (i = 0, p = &map_col_ptrs[px][py]; i < size; i++, p += 100)                 /* next column */
+        connect_tile(px++, py, p, CONNECT_FIX);  /* top edge, left->right */
+    py++;
+    for (i = 0, p = &map_col_ptrs[px][py]; i < size; i++)
+        connect_tile(px, py++, p++, CONNECT_FIX); /* right edge, top->bottom */
+    px--;
+    for (i = 0, p = &map_col_ptrs[px][py]; i < size; i++, p -= 100)                 /* previous column */
+        connect_tile(px--, py, p, CONNECT_FIX);  /* bottom edge, right->left */
+    py--;
+    for (i = 0, p = &map_col_ptrs[px][py]; i < size; i++)
+        connect_tile(px, py--, p--, CONNECT_FIX); /* left edge, bottom->top */
 }
 
 /* Destroy the tile under a sprite crash / explosion at pixel (x,y): bridges/wires over

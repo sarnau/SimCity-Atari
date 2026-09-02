@@ -176,10 +176,10 @@ TILE_TYPE get_from_map(dir)
 short dir;
 {
     switch (dir) {
-    case 0: return (sim_y < 1)   ? DIRT : (map_col_ptrs[sim_x][sim_y - 1] & TILE_TYPEMASK);
+    case 0: return (sim_y > 0)   ? (map_col_ptrs[sim_x][sim_y - 1] & TILE_TYPEMASK) : DIRT;
     case 1: return (sim_x < 119) ? (map_col_ptrs[sim_x + 1][sim_y] & TILE_TYPEMASK) : DIRT;
     case 2: return (sim_y < 99)  ? (map_col_ptrs[sim_x][sim_y + 1] & TILE_TYPEMASK) : DIRT;
-    case 3: return (sim_x < 1)   ? DIRT : (map_col_ptrs[sim_x - 1][sim_y] & TILE_TYPEMASK);
+    case 3: return (sim_x > 0)   ? (map_col_ptrs[sim_x - 1][sim_y] & TILE_TYPEMASK) : DIRT;
     }
     return DIRT;
 }
