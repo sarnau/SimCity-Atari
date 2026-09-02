@@ -23,22 +23,23 @@ short make_traffic(dest_type)
 short dest_type;
 {
     short save_x = sim_x, save_y = sim_y;
-    short result;
 
+    /* No result variable, and both failure returns sit after the main path -
+       the original branches forward to them rather than returning inline. */
     g_tra2_type = dest_type;
     g_stack_ptr_traffic = 0;
-    if (find_perimeter_road() == 0)
-        return -1;                                   /* zone isn't next to a road */
-
-    if (try_drive() == 0) {
-        result = 0;                                  /* no route to a destination zone */
-    } else {
-        scan_traffic();                              /* lay traffic along the driven route */
-        result = 1;
+    if (find_perimeter_road() != 0) {
+        if (try_drive() != 0) {
+            scan_traffic();                          /* lay traffic along the driven route */
+            sim_x = save_x;
+            sim_y = save_y;
+            return 1;
+        }
+        sim_x = save_x;                              /* no route to a destination zone */
+        sim_y = save_y;
+        return 0;
     }
-    sim_x = save_x;
-    sim_y = save_y;
-    return result;
+    return -1;                                       /* zone isn't next to a road */
 }
 
 short scan_traffic()

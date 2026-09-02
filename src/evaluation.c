@@ -357,15 +357,18 @@ ulong calc_traffic_average()
 /* Unemployment gauge 0..255: how far the workforce outnumbers the available jobs. */
 int calc_unemployment()
 {
-    int jobs = (ind_pop + com_pop) * 8;
-    int u;
+    float f;                             /* -4, declared first */
+    int jobs;                            /* -6, reused as the result */
 
-    if (jobs == 0)
-        return 0;
-    u = (int)(((float)res_pop / jobs - 1.0) * 255);   /* FFP: (res/jobs - 1) * 255 */
-    if (u > 0xff)
-        u = 0xff;
-    return u;
+    jobs = (ind_pop + com_pop) * 8;
+    if (jobs != 0) {                     /* the "return 0" sits at the end */
+        f = (float)res_pop / jobs;
+        jobs = (int)((f - 1.0) * 255);   /* FFP: (res/jobs - 1) * 255 */
+        if (jobs > 0xff)
+            jobs = 0xff;
+        return jobs;
+    }
+    return 0;
 }
 
 /* Fire-incidence gauge 0..255 (fire tiles x5). */
