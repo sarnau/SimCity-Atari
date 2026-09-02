@@ -354,10 +354,10 @@ void helic_upd()
     0, -5, -3, 0, 3, 5, 3, 0, -3
 };
 
-    SPRITE_DIR8 target;
+    register short frame, target, tx, ty;
 
     if (g_hel3_cooldown != 0) g_hel3_cooldown--;
-    if (g_heli_count != 0)            g_heli_count--;
+    if (g_heli_count != 0)    g_heli_count--;
     if (g_heli_count == 0) {                          /* out of fuel: aim for home */
         g_chopper_dest_x = g_hel2_x;
         g_dest_y_chopper = g_home_y_heli;
@@ -368,8 +368,8 @@ void helic_upd()
     }
 
     if (g_hel3_cooldown == 0) {               /* look at the traffic under the chopper */
-        int tx = g_x_sprite[SPRITE_HELICOPTER] >> 5;
-        int ty = g_y_sprite[SPRITE_HELICOPTER] >> 5;
+        tx = g_x_sprite[SPRITE_HELICOPTER] >> 5;
+        ty = g_y_sprite[SPRITE_HELICOPTER] >> 5;
         if (tx > 0x3b || tx < 0) tx = 0;
         if (ty > 0x31 || ty < 0) ty = 0;
         if (densi_ptrs_tra[tx][ty] > 0xa0) {
@@ -377,13 +377,15 @@ void helic_upd()
             g_hel3_cooldown = 400;
         }
     }
-    if ((g_cycle_sprite & 3) == 0) {                  /* steer toward the destination */
+    frame = g_frame_sprite[SPRITE_HELICOPTER];
+    if (!(g_cycle_sprite & 3)) {                      /* steer toward the destination */
         target = get_sprite_dir(g_x_sprite[SPRITE_HELICOPTER], g_y_sprite[SPRITE_HELICOPTER],
                                 g_chopper_dest_x, g_dest_y_chopper);
-        g_frame_sprite[SPRITE_HELICOPTER] = turn_toward_dir(g_frame_sprite[SPRITE_HELICOPTER], target);
+        frame = turn_toward_dir(frame, target);
+        g_frame_sprite[SPRITE_HELICOPTER] = frame;
     }
-    g_x_sprite[SPRITE_HELICOPTER] += heli_dx[g_frame_sprite[SPRITE_HELICOPTER]];
-    g_y_sprite[SPRITE_HELICOPTER] += heli_dy[g_frame_sprite[SPRITE_HELICOPTER]];
+    g_x_sprite[SPRITE_HELICOPTER] += heli_dx[frame];
+    g_y_sprite[SPRITE_HELICOPTER] += heli_dy[frame];
 }
 
 /* Gate on a ship reversing heading: a 180-degree turn is only allowed where the water runs

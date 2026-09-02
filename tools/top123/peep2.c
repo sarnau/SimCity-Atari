@@ -344,6 +344,64 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: a register index into a row pointer
+	 * extends in place and the row goes straight into the address
+	 * register -
+	 *
+	 *	move.w	Dv, d0			ext.l	Dv
+	 *	ext.l	d0		=>	movea.l	(Am), Ak
+	 *	add.l	(Am), d0		adda.l	Dv, Ak
+	 *	movea.l	d0, Ak
+	 */
+	if (op1 == MOVE && i1->flags == LENW &&
+	    sm1 == REG && ISD(i1->src.areg) && i1->src.areg >= D3 &&
+	    dm1 == REG && dr1 == D0 &&
+	    op2 == EXT && (i2->flags & LENL) &&
+	    i2->src.amode == REG && i2->src.areg == D0 &&
+	    i2->next != NULL && i2->next->opcode == ADD &&
+	    (i2->next->flags & LENL) &&
+	    M(i2->next->src.amode) == REGI && ISA(i2->next->src.areg) &&
+	    (i2->next->src.amode & (INC|DEC)) == 0 &&
+	    i2->next->dst.amode == REG && i2->next->dst.areg == D0 &&
+	    i2->next->next != NULL && i2->next->next->opcode == MOVE &&
+	    (i2->next->next->flags & LENL) &&
+	    i2->next->next->src.amode == REG &&
+	    i2->next->next->src.areg == D0 &&
+	    i2->next->next->dst.amode == REG &&
+	    ISA(i2->next->next->dst.areg)) {
+
+		register INST	*i3 = i2->next;
+		register INST	*i4 = i3->next;
+		int	dv = i1->src.areg;
+		int	ak = i4->dst.areg;
+
+		i1->opcode = EXT;		/* ext.l Dv */
+		i1->flags = LENL;
+		i1->src.amode = REG;
+		i1->src.areg = dv;
+		i1->dst.amode = NONE;
+
+		i2->opcode = MOVE;		/* movea.l (Am), Ak */
+		i2->flags = LENL;
+		i2->src = dupop(&i3->src);
+		i2->dst.amode = REG;
+		i2->dst.areg = ak;
+
+		i3->opcode = ADD;		/* adda.l Dv, Ak */
+		i3->flags = LENL;
+		freeop(&i3->src);
+		i3->src.amode = REG;
+		i3->src.areg = dv;
+		i3->src.disp = 0;
+		i3->dst.amode = REG;
+		i3->dst.areg = ak;
+
+		delinst(bp, i4);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: byte-map element addressing.  hcc 1.40
 	 * computes column + index through d0; v121 goes through the
 	 * address register -
