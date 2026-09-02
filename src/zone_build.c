@@ -24,6 +24,7 @@
 /* Dispatch one zone-centre tile to its handler, after updating the power counters. */
 void process_map_tile()
 {
+    short unused;               /* the original reserves this slot and never reads it */
     short powered;              /* truthy power bit from check_power(), not 0/1 - test != 0 only */
 
     g_tot2_count++;
@@ -31,14 +32,11 @@ void process_map_tile()
     if (powered != 0)
         g_zone_count_powered++;
 
-    if (cur_tile <= PORTBASE) {
-        if      (cur_tile < HOSPITAL)  road_tile_do(powered);   /* residential (+ churches) */
-        else if (cur_tile < COMBASE) do_service_zone();       /* church / service zones     */
-        else if (cur_tile < INDBASE) do_commercial(powered);
-        else                         do_industrial(powered);
-    } else {
-        do_special_zone(powered);                             /* seaport/airport/power/etc. */
-    }
+    if      (cur_tile > PORTBASE) do_special_zone(powered);  /* seaport/airport/power/etc. */
+    else if (cur_tile < HOSPITAL) road_tile_do(powered);     /* residential (+ churches)   */
+    else if (cur_tile < COMBASE)  do_service_zone();         /* church / service zones     */
+    else if (cur_tile < INDBASE)  do_commercial(powered);
+    else                          do_industrial(powered);
 }
 
 void do_service_zone()
@@ -131,7 +129,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     value = ind_p2_level(cur_tile);
     ind_pop += value;
 
-    traffic = (sim_rand(5) < value) ? make_traffic(2) : 1;  /* dest = industrial */
+    traffic = (value > sim_rand(5)) ? make_traffic(2) : 1;  /* dest = industrial */
     if (traffic == -1) {
         do_ind_out(value, sim_rand(1));
         return;
@@ -150,31 +148,39 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
 }
 
 void do_commercial(powered)
-register int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
+int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
-    register short value = pop_level_com(cur_tile);
+    register short value;
     register short traffic;
     int score;
+    short eval;
+    short grade;
 
     com_zone_count++;
+    value = pop_level_com(cur_tile);
     com_pop += value;
 
-    traffic = (sim_rand(5) < value) ? make_traffic(1) : 1;  /* dest = commercial */
+    traffic = (value > sim_rand(5)) ? make_traffic(1) : 1;  /* dest = commercial */
     if (traffic == -1) {
-        do_com_out(value, eval_land_value());
+        grade = eval_land_value();
+        do_com_out(value, grade);
         return;
     }
     if (mix_rand_sim() & 7) return;              /* 1-in-8 evaluate */
 
-    score = eval_commercial(traffic) + g_com_valve;
+    eval = eval_commercial(traffic);
+    score = g_com_valve + eval;
     if (powered == 0) score = -500;
 
     if (traffic != 0 && score > -350 && mix_rand_sim() < score - 26380) {  /* grow */
-        plop_com_zone(value, eval_land_value());
+        grade = eval_land_value();
+        plop_com_zone(value, grade);
         return;
     }
-    if (score < 350 && score + 26380 < mix_rand_sim())                     /* shrink */
-        do_com_out(value, eval_land_value());
+    if (score < 350 && score + 26380 < mix_rand_sim()) {                   /* shrink */
+        grade = eval_land_value();
+        do_com_out(value, grade);
+    }
 }
 
 /* Decline a residential zone: big buildings drop to a smaller one; at the tipping point
