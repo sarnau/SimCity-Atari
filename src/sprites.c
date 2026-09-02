@@ -785,20 +785,36 @@ void draw_all_sprites()
 /* Stamp a minimap icon for every active sprite. */
 void sprit_map_marke_dra()
 {
-    if (g_frame_sprite[SPRITE_SHIP])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_SHIP, g_x_sprite[SPRITE_SHIP] >> 7, g_y_sprite[SPRITE_SHIP] >> 4);
-    if (g_frame_sprite[SPRITE_TRAIN])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TRAIN, g_x_sprite[SPRITE_TRAIN] >> 7, g_y_sprite[SPRITE_TRAIN] >> 4);
-    if (g_frame_sprite[SPRITE_EXPLOSION])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_EXPLOSION, g_x_sprite[SPRITE_EXPLOSION] >> 7, g_y_sprite[SPRITE_EXPLOSION] >> 4);
-    if (g_frame_sprite[SPRITE_MONSTER])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_MONSTER, g_x_sprite[SPRITE_MONSTER] >> 7, g_y_sprite[SPRITE_MONSTER] >> 4);
-    if (g_frame_sprite[SPRITE_TORNADO])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 7, g_y_sprite[SPRITE_TORNADO] >> 4);
-    if (g_frame_sprite[SPRITE_HELICOPTER])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_HELICOPTER, g_x_sprite[SPRITE_HELICOPTER] >> 7, g_y_sprite[SPRITE_HELICOPTER] >> 4);
-    if (g_frame_sprite[SPRITE_AIRPLANE])
-        icon8_map_draw(g_minimap_bitmap, MAP_ICON_AIRPLANE, g_x_sprite[SPRITE_AIRPLANE] >> 7, g_y_sprite[SPRITE_AIRPLANE] >> 4);
+    register short f;
+
+    f = g_frame_sprite[SPRITE_SHIP];
+    if (f)
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_SHIP,
+                       g_x_sprite[SPRITE_SHIP] >> 7, g_y_sprite[SPRITE_SHIP] >> 4);
+    f = g_frame_sprite[SPRITE_TRAIN];
+    if (f)
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TRAIN,
+                       g_x_sprite[SPRITE_TRAIN] >> 7, g_y_sprite[SPRITE_TRAIN] >> 4);
+    f = g_frame_sprite[SPRITE_EXPLOSION];
+    if (f)
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_EXPLOSION,
+                       g_x_sprite[SPRITE_EXPLOSION] >> 7, g_y_sprite[SPRITE_EXPLOSION] >> 4);
+    f = g_frame_sprite[SPRITE_MONSTER];
+    if (f)
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_MONSTER,
+                       g_x_sprite[SPRITE_MONSTER] >> 7, g_y_sprite[SPRITE_MONSTER] >> 4);
+    f = g_frame_sprite[SPRITE_TORNADO];
+    if (f)
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_TORNADO,
+                       g_x_sprite[SPRITE_TORNADO] >> 7, g_y_sprite[SPRITE_TORNADO] >> 4);
+    f = g_frame_sprite[SPRITE_HELICOPTER];
+    if (f)
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_HELICOPTER,
+                       g_x_sprite[SPRITE_HELICOPTER] >> 7, g_y_sprite[SPRITE_HELICOPTER] >> 4);
+    f = g_frame_sprite[SPRITE_AIRPLANE];
+    if (f)
+        icon8_map_draw(g_minimap_bitmap, MAP_ICON_AIRPLANE,
+                       g_x_sprite[SPRITE_AIRPLANE] >> 7, g_y_sprite[SPRITE_AIRPLANE] >> 4);
 }
 
 /* Seed the RNG from the hardware random generator (twice, with a throwaway draw between). */

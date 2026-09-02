@@ -250,35 +250,43 @@ register int size;
    water revert to river, developed tiles rubble (zones take fire damage + spawn a blast),
    and transit tiles over water go back to river. */
 short do_bulldoze(x, y)
-int x;
-int y;
+register short x;
+register short y;
 {
-    register short result = 1;
-    register TILE_TYPE *tile = &map_col_ptrs[x][y];
-    register TILE_TYPE type = *tile & TILE_TYPEMASK;
+    TILE_TYPE raw;
+    short ox, oy;
+    short size;
+    short result;
+    register TILE_TYPE *tile;
+    register short type;
 
-    if (!(*tile & TILE_ZONE)) {                  /* not a zone centre */
-        if (type == RIVER || type == RIVER_EDGE || type == CHANNEL) {
-            if (g_total_funds > 5) {                 /* clearing water costs $5 */
-                result = connect_tile(x, y, tile, CONNECT_BULLDOZE);
-                if (type != (*tile & TILE_TYPEMASK))
-                    g_total_funds -= 5;
+    tile = &map_col_ptrs[x][y];
+    raw = *tile;
+    type = raw & TILE_TYPEMASK;
+    result = 1;
+    if (raw & TILE_ZONE) {                           /* a zone/building: rubble it for $1 */
+        if (g_total_funds > 0) {
+            g_total_funds -= 1;
+            oy = 0;
+            size = get_zone_size(type);
+            if (size == 0)
+                size = zone_origin_offset_get(type, &ox, &oy);
+            else {
+                ox = -((size - 1) >> 1);             /* centre the footprint on the tile */
+                oy = -((size - 1) >> 1);
             }
-        } else {
-            result = connect_tile(x, y, tile, CONNECT_BULLDOZE);
+            put_rubble(x + ox, y + oy, size);
+            if (type == CHURCH)
+                disaster_request = DISASTER_TORNADO;
         }
-    } else if (g_total_funds > 0) {                  /* a zone/building: rubble it for $1 */
-        int ox, oy, size;
-        g_total_funds -= 1;
-        size = get_zone_size(type);
-        if (size == 0)
-            size = zone_origin_offset_get(type, &ox, &oy);
-        else
-            ox = oy = -((size - 1) >> 1);            /* centre the footprint on the tile */
-        put_rubble(x + ox, y + oy, size);
-        if (type == CHURCH)
-            disaster_request = DISASTER_TORNADO;
-    }
+    } else if (type == RIVER || type == RIVER_EDGE || type == CHANNEL) {
+        if (g_total_funds > 5) {                     /* clearing water costs $5 */
+            result = connect_tile(x, y, tile, CONNECT_BULLDOZE);
+            if (type != (*tile & TILE_TYPEMASK))
+                g_total_funds -= 5;
+        }
+    } else
+        result = connect_tile(x, y, tile, CONNECT_BULLDOZE);
     return result;
 }
 
