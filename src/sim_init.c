@@ -666,42 +666,50 @@ wait_budget:
 
 void map_scan()
 {
-    TILE_TYPE *p = map_col_ptrs[0];
-    register int x, y;
+    register TILE_TYPE *p;
+    register short x, y;
+    register TILE_TYPE raw, tile;
+    register short *px, *py;                          /* sim_x / sim_y */
 
+    p = map_col_ptrs[0];
+    px = &sim_x;
+    py = &sim_y;
     g_tot2_count = 0;
     g_zone_count_powered = 0;
     for (x = 0; x < 120; x++) {
         if ((x & 0x1f) == 0x1f) task_yield(0L);
         for (y = 0; y < 100; y++, p++) {
-            TILE_TYPE raw = *p;
+            raw = *p;
             g_cur_tile_raw = raw;
-            if (raw == DIRT) continue;
-            sim_x = x;
-            sim_y = y;
-            if (raw & TILE_CONDUCT)                       /* conductive: refresh the power bit */
-                *p = check_power() ? (raw | TILE_POWERED) : (raw & ~TILE_POWERED);
-            cur_tile = raw & TILE_TYPEMASK;
-            if (cur_tile <= LASTRUBBLE) continue;
-
-            if (cur_tile < HBRIDGE) {                     /* flood / radioactive / fire */
-                if (cur_tile < FIRE) {
-                    if (cur_tile < RADIOACTIVE) do_flood();
-                    else                        do_rad_tile();
-                } else {
-                    fire_count++;
-                    if ((mix_rand_sim() & 3) == 0) do_fire();
+            if (raw != DIRT) {
+                *px = x;
+                *py = y;
+                if (raw & TILE_CONDUCT) {             /* conductive: refresh the power bit */
+                    if (check_power())
+                        *p = raw | TILE_POWERED;
+                    else
+                        *p = raw & ~0x8000L;
                 }
-            } else if (cur_tile >= HPOWER) {              /* power lines / rail / zones / anim */
-                if (raw & TILE_ZONE) {
-                    process_map_tile();                   /* a zone centre */
-                } else if (cur_tile >= HRAIL && cur_tile < RESBASE) {
-                    do_rail();
-                } else if (cur_tile >= TINYEXP && cur_tile <= LASTTINYEXP) {
-                    *p = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* explosion debris -> rubble */
+                tile = raw & TILE_TYPEMASK;
+                cur_tile = tile;
+                if (tile >= 48) {
+                    if (tile < HBRIDGE) {
+                        if (tile >= 56) {             /* fire */
+                            fire_count++;
+                            if (!(mix_rand_sim() & 3)) do_fire();
+                        } else if (tile >= 52)
+                            do_rad_tile();
+                        else
+                            do_flood();
+                    } else if (tile >= HBRIDGE && tile < HPOWER)
+                        road_do();                    /* roads (HBRIDGE..HPOWER-1) */
+                    else if (raw & TILE_ZONE)
+                        process_map_tile();           /* a zone centre */
+                    else if (tile >= HRAIL && tile < RESBASE)
+                        do_rail();
+                    else if (tile >= TINYEXP && tile <= LASTTINYEXP)
+                        *p = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);  /* debris */
                 }
-            } else {                                      /* roads (HBRIDGE..HPOWER-1) */
-                road_do();
             }
         }
     }
