@@ -665,36 +665,42 @@ void make_tornado()
    crash the current plane. */
 /* Launch a helicopter from the airport at tile (x,y) with a random first destination. */
 void helicopter_generate(x, y)
-register int x;
-register int y;
+int x;
+int y;
 {
-    if (g_frame_sprite[SPRITE_HELICOPTER] != 0) return;   /* one already flying */
-    g_x_sprite[SPRITE_HELICOPTER] = x << 4;
-    g_y_sprite[SPRITE_HELICOPTER] = y * 16 + 30;
-    g_frame_sprite[SPRITE_HELICOPTER] = 5;
-    g_chopper_dest_x = sprite_rand(1000);
-    g_dest_y_chopper = sprite_rand(800);
-    g_heli_count = 1500;                             /* frames aloft before it heads home */
-    g_hel2_x = x << 4;
-    g_home_y_heli = y << 4;
-    g_hel3_cooldown = 0;
+    /* Nested, not an early return, so the guard shares the epilogue. */
+    if (g_frame_sprite[SPRITE_HELICOPTER] == 0) {     /* none already flying */
+        g_x_sprite[SPRITE_HELICOPTER] = x << 4;
+        g_y_sprite[SPRITE_HELICOPTER] = y * 16 + 30;
+        g_frame_sprite[SPRITE_HELICOPTER] = 5;
+        g_chopper_dest_x = sprite_rand(1000);
+        g_dest_y_chopper = sprite_rand(800);
+        g_hel3_cooldown = 1;                          /* set, then cleared again below */
+        g_heli_count = 1500;                          /* frames aloft before it heads home */
+        g_hel2_x = x << 4;
+        g_home_y_heli = y << 4;
+        g_hel3_cooldown = 0;
+    }
 }
 
 void airplane_generate(x, y)
 int x;
-register int y;
+int y;
 {
-    if (g_frame_sprite[SPRITE_AIRPLANE] != 0) return;
-    g_x_sprite[SPRITE_AIRPLANE] = x << 4;
-    g_pla2_y = y * 16 + 12;
-    g_y_sprite[SPRITE_AIRPLANE] = g_pla2_y;
-    if (x < 101) {                                   /* left of centre: fly east */
-        g_frame_sprite[SPRITE_AIRPLANE] = 11;        /* airplane frame heading E */
-        g_plane_dest_x = g_x_sprite[SPRITE_AIRPLANE] + 200;
-    } else {                                         /* right of centre: start west of the pad, fly west */
-        g_x_sprite[SPRITE_AIRPLANE] = x * 16 - 100;
-        g_frame_sprite[SPRITE_AIRPLANE] = 7;         /* airplane frame heading W */
-        g_plane_dest_x = x * 16 - 300;
+    /* Nested, not an early return, so the guard shares the epilogue. */
+    if (g_frame_sprite[SPRITE_AIRPLANE] == 0) {
+        g_x_sprite[SPRITE_AIRPLANE] = x << 4;
+        g_y_sprite[SPRITE_AIRPLANE] = y * 16 + 12;
+        if (x > 100) {                               /* right of centre: start west of the pad, fly west */
+            g_x_sprite[SPRITE_AIRPLANE] = x * 16 - 100;
+            g_frame_sprite[SPRITE_AIRPLANE] = 7;     /* airplane frame heading W */
+            g_plane_dest_x = g_x_sprite[SPRITE_AIRPLANE] - 200;
+            g_pla2_y = g_y_sprite[SPRITE_AIRPLANE];
+        } else {                                     /* left of centre: fly east */
+            g_frame_sprite[SPRITE_AIRPLANE] = 11;    /* airplane frame heading E */
+            g_plane_dest_x = g_x_sprite[SPRITE_AIRPLANE] + 200;
+            g_pla2_y = g_y_sprite[SPRITE_AIRPLANE];
+        }
     }
 }
 
