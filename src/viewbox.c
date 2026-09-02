@@ -1,0 +1,145 @@
+/*
+ * viewbox.c - Minimap view box, editor cursor box, and the graph frame  (Phase 4)
+ *
+ * One original translation unit at 0x3e5e2..0x3e930, split out of render.c: the two
+ * on-screen boxes that track what the editor and minimap are showing, the rectangle
+ * clamp they share, and draw_graph, which outlines a window's content area.  All of
+ * them work through GRECTs held in address registers.
+ *
+ * Sozobon C: int = 16-bit.
+ */
+#include "../include/simcity.h"
+
+
+/* Stamp a service/special zone's building tiles into the size x size block around the
+   zone centre, numbering them sequentially, over any empty tiles only. */
+
+/* Stamp the 4x4 stadium tiles (switching between the empty and match-in-progress
+   graphics) and mark the centre powered.  The per-tile word carries its animation/power
+   flags; the -0x2000 adjustment folds them in (16-bit wrap). */
+void box_map_view_draw(rect)
+register GRECT *rect;
+{
+    static short unused_conn_flags_table[17] = {
+    8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,
+    8
+};
+
+    register GRECT *box = &g_vie2_rect;
+
+    erase_map_view_box();
+    box->g_x = rect->g_x & 0xfff8;
+    box->g_y = rect->g_y & 0xfff8;
+    box->g_w = unused_conn_flags_table[g_tool];          /* tool footprint (px) */
+    box->g_h = box->g_w;
+    if (rect_to_bounds_clip(&box->g_x, &g_win0_clip_rect.g_x) != NO) {
+        draw_graph(g_window_table[0].handle, &box->g_x, &g_win0_clip_rect);
+        g_view_box_drawn = YES;
+    } else {
+        g_view_box_drawn = NO;
+    }
+}
+
+/* Erase the map-view outline in the editor window (XOR it away).  Frameless C - no LINK frame. */
+void erase_map_view_box()
+{
+    if (g_view_box_drawn != NO) {
+        draw_graph(g_window_table[0].handle, &g_vie2_rect.g_x, &g_win0_clip_rect);
+        g_view_box_drawn = NO;
+    }
+}
+
+/* Draw the minimap's editor-view box at the given point, and (when it fits) scroll the
+   main map view to match - this is how clicking the minimap repositions the editor. */
+void draw_editor_cursor_box(pt)
+register short *pt;
+{
+    register GRECT *box = &g_box_rect_cursor;
+    register GRECT *clip = &g_win1_clip_rect;
+
+    erase_editor_cursor_box();
+    box->g_x = pt[0] + clip->g_x;
+    box->g_y = pt[1] + clip->g_y;
+    box->g_w = g_map_view_w;
+    box->g_h = g_map_view_h;
+    if (rect_to_bounds_clip(&box->g_x, &clip->g_x) != NO) {
+        g_map_cursor = box->g_x - clip->g_x;                            /* sync main view origin */
+        g_map_view_y = box->g_y - clip->g_y;
+        draw_graph(g_window_table[1].handle, &box->g_x, clip);
+        g_box_drawn_cursor = YES;
+    } else {
+        g_box_drawn_cursor = NO;
+    }
+}
+
+/* Erase the cursor outline in the minimap window (XOR it away).  Frameless C. */
+void erase_editor_cursor_box()
+{
+    if (g_box_drawn_cursor != NO) {
+        draw_graph(g_window_table[1].handle, &g_box_rect_cursor.g_x, &g_win1_clip_rect);
+        g_box_drawn_cursor = NO;
+    }
+}
+
+BOOL rect_to_bounds_clip(rect, bounds)
+register short *rect;
+register short *bounds;
+{
+    GRECT clipped = *(GRECT *)rect;
+
+    if (rc_intersect((GRECT *)bounds, &clipped) == NO)
+        return NO;
+    if (rect_equal((GRECT *)rect, &clipped) == NO) {     /* partly outside: slide it inside */
+        rect[0] -= rect[2] - clipped.g_w;
+        rect[1] -= rect[3] - clipped.g_h;
+    }
+    return YES;
+}
+
+
+void draw_graph(graph_win, data, clip_rect)
+register short *data;
+register GRECT *clip_rect;
+short graph_win;
+{
+    GRECT r;
+    short pts[20];                                    /* two 5-point polylines, back to back */
+    register GRECT *rp = &r;
+
+    hide_mouse();
+    /* No x/y/w/h locals: the outer outline reads data[] directly, and the inner
+       one is written as offsets from the outer, which is why the original's
+       frame is exactly pts + r. */
+    pts[0]  = data[0];
+    pts[1]  = data[1];
+    pts[2]  = data[0] + data[2] - 1;
+    pts[3]  = data[1];
+    pts[4]  = pts[2];
+    pts[5]  = data[1] + data[3] - 1;
+    pts[6]  = data[0];
+    pts[7]  = pts[5];
+    pts[8]  = data[0];
+    pts[9]  = data[1] + 1;
+    pts[10] = pts[0] + 1;                             /* inner outline, inset 1px */
+    pts[11] = pts[1] + 1;
+    pts[12] = pts[2] - 1;
+    pts[13] = pts[3] + 1;
+    pts[14] = pts[4] - 1;
+    pts[15] = pts[5] - 1;
+    pts[16] = pts[6] + 1;
+    pts[17] = pts[7] - 1;
+    pts[18] = pts[8] + 1;
+    pts[19] = pts[9] + 1;
+
+    wind_get(graph_win, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+    while (rp->g_w != 0 && rp->g_h != 0) {
+        if (rc_intersect(&g_desk_area, rp) != NO && rc_intersect(clip_rect, rp) != NO) {
+            set_clip(1, rp);
+            v_pline(gl_vdi_handle, 5, pts);
+            v_pline(gl_vdi_handle, 5, &pts[10]);
+        }
+        wind_get(graph_win, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+    }
+    set_clip(0, rp);
+    show_mouse();
+}

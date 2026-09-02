@@ -288,27 +288,3 @@ short obj;
         appl_write(gl_apid, 0x10, &message);
     }
 }
-
-BOOL rc_intersect(r1, r2)
-GRECT *r1;
-GRECT *r2;
-{
-    short l, r, t, b;
-
-    l = (r2->g_x > r1->g_x) ? r2->g_x : r1->g_x;                    /* rightmost left edge  */
-    r = (r1->g_x + r1->g_w < r2->g_x + r2->g_w)                     /* leftmost right edge  */
-        ? r1->g_x + r1->g_w : r2->g_x + r2->g_w;
-    r2->g_x = l;
-    if (l >= r)
-        return NO;
-    r2->g_w = r - l;
-
-    t = (r2->g_y > r1->g_y) ? r2->g_y : r1->g_y;                    /* lowest top edge      */
-    b = (r1->g_y + r1->g_h < r2->g_y + r2->g_h)                     /* highest bottom edge  */
-        ? r1->g_y + r1->g_h : r2->g_y + r2->g_h;
-    r2->g_y = t;
-    if (t >= b)
-        return NO;
-    r2->g_h = b - t;
-    return YES;
-}
