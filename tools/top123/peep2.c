@@ -680,12 +680,20 @@ end3:
 	}
 
 	/*
-	 * v123 reconstruction: a move already set the flags -
+	 * v123 reconstruction: the previous instruction already set the flags -
 	 *
-	 *	move.x	X, Dn			move.x	X, Dn
+	 *	op.x	X, Dn			op.x	X, Dn
 	 *	tst.x	Dn		=>	...deleted...
+	 *
+	 * (Only a move.  hcc emits "and.w #m,d0 / tst.w d0" for "(x & m) == 0"
+	 * as well, and the original sometimes drops that tst and sometimes
+	 * keeps it - do_explosion drops it, edit_window_loop keeps it on the
+	 * very same shape, same global, same mask.  Whatever v121 keyed on is
+	 * not visible in the instruction stream, and guessing costs more in
+	 * edit_window_loop than it gains in do_explosion.)
 	 */
-	if (op1 == MOVE && dm1 == REG && ISD(dr1) &&
+	if (op1 == MOVE &&
+	    dm1 == REG && ISD(dr1) &&
 	    op2 == TST && i2->flags == i1->flags &&
 	    i2->src.amode == REG && i2->src.areg == dr1 &&
 	    bp->last == i2 && (bp->bcode == BEQ || bp->bcode == BNE)) {
@@ -1223,7 +1231,15 @@ skip_stack_stuff:
 		if (dm1 & DEC)
 			dm1 &= ~DEC;
 
-		if (opeq(&i1->dst, &i2->src) || opeq(&i1->src, &i2->src)) {
+		/* v123 reconstruction: when the tst names the move's SOURCE
+		 * rather than its destination, the original drops it only if
+		 * that source is a register.  map_scan has "move.w d5,MEM /
+		 * tst.w d5" and loses the tst; blink_map_cursor has "move.w
+		 * (a3),-6(a6) / tst.w (a3)" and keeps it.  Re-reading memory is
+		 * evidently not something v121 would optimise away, even though
+		 * the flags are the same either way. */
+		if (opeq(&i1->dst, &i2->src) ||
+		    (opeq(&i1->src, &i2->src) && i1->src.amode == REG)) {
 			if (dm1 != REG || ISD(dr1)) {
 			    	delinst(bp, i2);
 			    	DBG(printf("%d ", __LINE__))

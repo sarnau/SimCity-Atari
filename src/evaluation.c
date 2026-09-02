@@ -297,12 +297,16 @@ void eval_problems()
 
 void vote_problems()
 {
-    int idx = 0, votes = 0, round;
+    register int idx, votes, round;
+    register short *vp = g_votes_problem;
+    register short *tp = g_table_problem;
 
+    idx = 0;
+    votes = 0;
     memsetw(g_votes_problem, 0, 10);
     for (round = 0; votes < 100 && round < 600; round++) {
-        if (sim_rand(300) < g_table_problem[idx]) {
-            g_votes_problem[idx]++;
+        if (sim_rand(300) < tp[idx]) {
+            vp[idx]++;
             votes++;
         }
         if (++idx > 10)                              /* wrap round-robin over the slots */
@@ -421,9 +425,12 @@ void calc_2_score()
 /* Approval poll: 100 citizens each vote yes if a random 0..999 roll falls under the city score. */
 void eval_vote()
 {
-    int yes = 0, no = 0, i;
-    register short score = city_score;
+    register int yes, no, i;
+    register short score;
 
+    yes = 0;
+    no = 0;
+    score = city_score;
     for (i = 0; i < 100; i++) {
         if (sim_rand(1000) < score) yes++;
         else                    no++;

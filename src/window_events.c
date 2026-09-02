@@ -23,30 +23,33 @@
 
 void blink_map_cursor()
 {
-    short saved = g_map_cursor;
-    register long  start = g_vbl_ticks;
+    long  start;
+    short saved;
+    register short *cur = &g_map_cursor;   /* the original keeps this in a3 */
 
-    if (g_map_cursor == 0)                            /* keep room to decrement */
-        g_map_cursor = 1;
+    saved = *cur;
+    if (*cur == 0)                                    /* keep room to decrement */
+        *cur = 1;
     g_earthquake_shake = 0;
+    start = g_vbl_ticks;
 
     while ((ulong)(g_vbl_ticks - start) < 0xfa) {
         play_sfx(SND_HONK);
-        g_map_cursor--;
-        draw_map_tile(&g_map_cursor, 0, 0);
+        (*cur)--;
+        draw_map_tile(cur, 0, 0);
         draw_all_sprites();
         draw_window_object(0, 0x13);
         task_yield(2);
         play_sfx(SND_HONK);
-        g_map_cursor++;
-        draw_map_tile(&g_map_cursor, 0, 0);
+        (*cur)++;
+        draw_map_tile(cur, 0, 0);
         draw_all_sprites();
         draw_window_object(0, 0x13);
         task_yield(2);
     }
 
-    g_map_cursor = saved;
-    draw_map_tile(&g_map_cursor, 0, 0);
+    *cur = saved;
+    draw_map_tile(cur, 0, 0);
     draw_all_sprites();
     draw_window_object(0, 0x13);
 }

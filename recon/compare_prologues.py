@@ -25,8 +25,9 @@ def prologue(b):
         frame=-struct.unpack(">h",b[2:4])[0]; i=4
     if len(b)>=i+4 and b[i]==0x48 and b[i+1]==0xe7:
         mask=struct.unpack(">H",b[i+2:i+4])[0]
-    elif len(b)>=i+2 and b[i]==0x2f and (b[i+1]&0xf8)==0x00:
-        mask=1<<(15-(b[i+1]&7))    # move.l Dn,-(sp)
+    elif len(b)>=i+2 and b[i]==0x2f and (b[i+1]&0xf0)==0x00:
+        r=b[i+1]&7                  # move.l Dn,-(sp) or move.l An,-(sp)
+        mask=1<<(15-(r if (b[i+1]&0x08)==0 else r+8))
     return (frame, mask)
 def names(mask):
     r=[]

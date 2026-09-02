@@ -326,6 +326,8 @@ SPRITE_TYPE sprite;
 
 void do_explosion()
 {
+    register short frame;
+
     if ((g_cycle_sprite & 1) == 0) {
         if (g_frame_sprite[SPRITE_EXPLOSION] == 1) {
             play_sfx(SND_EXPLOSION);
@@ -334,14 +336,20 @@ void do_explosion()
         }
         g_frame_sprite[SPRITE_EXPLOSION]++;
     }
-    if (g_frame_sprite[SPRITE_EXPLOSION] > 5) {
-        int x = g_x_sprite[SPRITE_EXPLOSION], y = g_y_sprite[SPRITE_EXPLOSION];
+    /* No x/y locals: the original re-reads the sprite position for every call. */
+    frame = g_frame_sprite[SPRITE_EXPLOSION];
+    if (frame > 5) {
         g_frame_sprite[SPRITE_EXPLOSION] = 0;
-        explosion_at_make(x, y);
-        explosion_at_make(x - 0x10, y - 0x10);
-        explosion_at_make(x + 0x10, y - 0x10);
-        explosion_at_make(x - 0x10, y + 0x10);
-        explosion_at_make(x + 0x10, y + 0x10);
+        explosion_at_make(g_x_sprite[SPRITE_EXPLOSION],
+                          g_y_sprite[SPRITE_EXPLOSION]);
+        explosion_at_make(g_x_sprite[SPRITE_EXPLOSION] - 0x10,
+                          g_y_sprite[SPRITE_EXPLOSION] - 0x10);
+        explosion_at_make(g_x_sprite[SPRITE_EXPLOSION] + 0x10,
+                          g_y_sprite[SPRITE_EXPLOSION] - 0x10);
+        explosion_at_make(g_x_sprite[SPRITE_EXPLOSION] - 0x10,
+                          g_y_sprite[SPRITE_EXPLOSION] + 0x10);
+        explosion_at_make(g_x_sprite[SPRITE_EXPLOSION] + 0x10,
+                          g_y_sprite[SPRITE_EXPLOSION] + 0x10);
     }
 }
 
