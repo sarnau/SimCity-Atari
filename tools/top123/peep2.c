@@ -810,6 +810,41 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: post-increment addressing, the plain case -
+	 *
+	 *	???.s	.. (Am) ..		???.s	.. (Am)+ ..
+	 *	addq.l	#s, Am		=>	...deleted...
+	 *
+	 * (s is the operand size, and Am appears in exactly one operand.)
+	 * The original folds a walk written as a store through a pointer
+	 * followed by stepping the pointer; hcc only emits (Am)+ itself for
+	 * a "*p++" whose pointer type already matches the operand size.
+	 */
+	if ((op2 == ADDQ || op2 == ADD) && (i2->flags & LENL) &&
+	    i2->src.amode == IMM &&
+	    i2->dst.amode == REG && ISA(i2->dst.areg) &&
+	    i1->opcode != MOVEM) {
+		register int	am = i2->dst.areg;
+		int	size = (i1->flags & LENL) ? 4 :
+			       ((i1->flags & LENB) ? 1 : 2);
+		struct opnd *uop = NULL;
+		int	n = 0;
+
+		if (M(i1->src.amode) >= REGI && i1->src.areg == am) {
+			uop = &i1->src; n++;
+		}
+		if (M(i1->dst.amode) >= REGI && i1->dst.areg == am) {
+			uop = &i1->dst; n++;
+		}
+		if (n == 1 && uop->amode == REGI && i2->src.disp == size) {
+			uop->amode = REGI|INC;
+			delinst(bp, i2);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * v123 reconstruction: pre-decrement addressing -
 	 *
 	 *	subq.l	#n, Am			...deleted...
