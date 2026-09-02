@@ -177,10 +177,10 @@ short (*callback)();
 }
 
 short run_centered_dialog(tree, start_obj, rect, flags)
-register GRECT *rect;
-register OBJECT *tree;
+OBJECT *tree;
 short start_obj;
-register ushort flags;
+register GRECT *rect;                            /* a3 */
+ushort flags;
 {
     static short g_dialog_x;
     static short g_dialog_y;
@@ -188,35 +188,36 @@ register ushort flags;
     static short g_dialog_h;
     static short g_dialog_do_result;
 
+    /* The five statics are consecutive, and both rectangles are handed to
+       form_dial two shorts at a time as longs. */
+    register long *dlg;                          /* a4 */
+
+    dlg = (long *)&g_dialog_x;
     g_dialog_do_result = 0;
 
     if (flags & 1) {
         form_center(tree, &g_dialog_x, &g_dialog_y, &g_dialog_w, &g_dialog_h);
-        form_dial(FMD_START, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-        form_dial(FMD_GROW, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-        objc_draw(tree, 0, 8, g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
+        form_dial(FMD_START, ((long *)rect)[0], ((long *)rect)[1], dlg[0], dlg[1]);
+        form_dial(FMD_GROW,  ((long *)rect)[0], ((long *)rect)[1], dlg[0], dlg[1]);
+        objc_draw(tree, 0, 8, dlg[0], dlg[1]);
     }
     if (flags & 2)
         g_dialog_do_result = form_do(tree, start_obj) & 0x7fff;
     if (flags & 4) {
-        form_dial(FMD_SHRINK, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
-        form_dial(FMD_FINISH, rect->g_x, rect->g_y, rect->g_w, rect->g_h,
-                  g_dialog_x, g_dialog_y, g_dialog_w, g_dialog_h);
+        form_dial(FMD_SHRINK, ((long *)rect)[0], ((long *)rect)[1], dlg[0], dlg[1]);
+        form_dial(FMD_FINISH, ((long *)rect)[0], ((long *)rect)[1], dlg[0], dlg[1]);
     }
     return g_dialog_do_result;
 }
 
 void xywh_to_corners(xywh, corners)
 register GRECT *xywh;
-register GRECT *corners;
+register short *corners;                          /* walked, not indexed */
 {
-    corners->g_x = xywh->g_x;
-    corners->g_y = xywh->g_y;
-    corners->g_w = xywh->g_x + xywh->g_w - 1;     /* x2 = right edge  */
-    corners->g_h = xywh->g_y + xywh->g_h - 1;     /* y2 = bottom edge */
+    *(long *)corners = *(long *)xywh;             /* x and y in one move */
+    corners += 2;
+    *corners++ = xywh->g_x + xywh->g_w - 1;       /* x2 = right edge  */
+    *corners   = xywh->g_y + xywh->g_h - 1;       /* y2 = bottom edge */
 }
 
 /* Convert an x/y/w/h GRECT to VDI corner coordinates: x1,y1 stay put while the w and h slots
