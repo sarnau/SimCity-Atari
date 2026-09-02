@@ -143,26 +143,29 @@ short obj;
    object in GEM's ob_head/ob_next/ob_tail order; a callback returning 0 prunes that
    subtree.  Used to draw or reset a whole dialog tree. */
 void draw_tree_obj(tree, startob, depth, callback)
-OBJECT *tree;
-short startob;
-short depth;
+register OBJECT *tree;
+register short startob;
+register short depth;
 short (*callback)();
 {
-    short last = startob;
-    short cur;
+    register short last;
 
-    while ((cur = startob) != depth && cur != -1) {
-        if (tree[cur].ob_tail == last) {         /* came back up from the last child */
-            startob = tree[cur].ob_next;
-        } else {
-            if ((*callback)(tree, cur) == 0)     /* pruned: skip the subtree */
-                startob = -1;
+    /* No separate "cur": the original walks startob itself and saves the node
+       it is leaving into last at the top of each arm, before overwriting it. */
+    last = startob;
+    while (startob != depth && startob != -1) {
+        if (tree[startob].ob_tail != last) {
+            last = startob;
+            if ((*callback)(tree, startob) != 0)
+                startob = tree[startob].ob_head; /* descend into the children */
             else
-                startob = tree[cur].ob_head;     /* descend into the children */
+                startob = -1;                    /* pruned: skip the subtree */
             if (startob == -1)                   /* leaf or pruned: advance to sibling */
-                startob = tree[cur].ob_next;
+                startob = tree[last].ob_next;
+        } else {                                 /* came back up from the last child */
+            last = startob;
+            startob = tree[startob].ob_next;
         }
-        last = cur;
     }
 }
 

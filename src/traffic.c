@@ -97,15 +97,18 @@ short find_perimeter_road()
     -2, -2, -2, -1, 0, 1, 2, 2, 2, 1, 0, -1
 };
 
-    short cx = sim_x, cy = sim_y;
-    int i;
+    register short cx, cy;
+    register int i;
+    register int x, y;
+    register short *pdx = perimeter_dx;
+    register short *pdy = perimeter_dy;
 
+    cx = sim_x;
+    cy = sim_y;
     for (i = 0; i <= 11; i++) {
-        int x, y;
-
         if ((i & 7) == 7) task_yield(0);
-        x = perimeter_dx[i] + cx;
-        y = perimeter_dy[i] + cy;
+        x = cx + *pdx++;
+        y = cy + *pdy++;
         if (in_map_bounds(x, y) != NO && road_test(map_col_ptrs[x][y]) != 0) {
             sim_x = x;
             sim_y = y;

@@ -65,7 +65,10 @@ def register_shorts(text):
         # find body, walk to matching close brace
         j = i + 1
         while j < len(lines) and lines[j].strip() != '{':
-            if not re.match(r'^\s*(?:register\s+)?[A-Za-z_][\w\s,\*\[\]]*;\s*(?:/\*.*)?$', lines[j]):
+            # a function-pointer parameter - "short (*callback)();" - is still a
+            # declaration, so the parentheses have to be allowed here or the walk
+            # stops short of the body and the whole function goes untagged
+            if not re.match(r'^\s*(?:register\s+)?[A-Za-z_][\w\s,\*\[\]()]*;\s*(?:/\*.*)?$', lines[j]):
                 break
             j += 1
         if j >= len(lines) or lines[j].strip() != '{':

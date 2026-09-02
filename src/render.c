@@ -266,17 +266,20 @@ void erase_map_view_box()
 /* Draw the minimap's editor-view box at the given point, and (when it fits) scroll the
    main map view to match - this is how clicking the minimap repositions the editor. */
 void draw_editor_cursor_box(pt)
-short *pt;
+register short *pt;
 {
+    register GRECT *box = &g_box_rect_cursor;
+    register GRECT *clip = &g_win1_clip_rect;
+
     erase_editor_cursor_box();
-    g_box_rect_cursor.g_x = pt[0] + g_win1_clip_rect.g_x;
-    g_box_rect_cursor.g_y = pt[1] + g_win1_clip_rect.g_y;
-    g_box_rect_cursor.g_w = g_map_view_w;
-    g_box_rect_cursor.g_h = g_map_view_h;
-    if (rect_to_bounds_clip(&g_box_rect_cursor.g_x, &g_win1_clip_rect.g_x) != NO) {
-        g_map_cursor = g_box_rect_cursor.g_x - g_win1_clip_rect.g_x;    /* sync main view origin */
-        g_map_view_y = g_box_rect_cursor.g_y - g_win1_clip_rect.g_y;
-        draw_graph(g_window_table[1].handle, &g_box_rect_cursor.g_x, &g_win1_clip_rect);
+    box->g_x = pt[0] + clip->g_x;
+    box->g_y = pt[1] + clip->g_y;
+    box->g_w = g_map_view_w;
+    box->g_h = g_map_view_h;
+    if (rect_to_bounds_clip(&box->g_x, &clip->g_x) != NO) {
+        g_map_cursor = box->g_x - clip->g_x;                            /* sync main view origin */
+        g_map_view_y = box->g_y - clip->g_y;
+        draw_graph(g_window_table[1].handle, &box->g_x, clip);
         g_box_drawn_cursor = YES;
     } else {
         g_box_drawn_cursor = NO;
