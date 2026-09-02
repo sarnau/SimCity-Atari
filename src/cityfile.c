@@ -9,8 +9,10 @@
  *   sim_map(24000).  See the simcity-cityfile-format notes.  Sozobon C: int = 16-bit.
  *
  * GEMDOS is reached through the osbind.h mnemonics (Fopen/Fread/Fwrite/Fclose); higher-level
- * opens go through dos_open/dos_create and, for scenarios, the dLibs buffile_* layer.
- * load_misc_state / save_misc_state (the 120-scalar block) are assembly.
+ * opens go through dos_open/dos_create.  load_misc_state / save_misc_state (the 120-scalar
+ * block) are assembly.  new_city_dialog and start_new_city sit at the front of this module
+ * in the original (0x3a7c4, 0x3a8c4, just before load_misc_state), not with main() - the
+ * scenario picker and loader are elsewhere again, in frontend.c.
  */
 #include "../include/simcity.h"
 
@@ -36,61 +38,67 @@
 
 
 /* Show the scenario picker (custom palette, menu bar hidden) and return the choice. */
-SCENARIO_ID select_scenario()
+
+/* The main game task: record its own task id, wait for the sim task to come up, then loop
+   forever running the title menu and the editor event loop.  Frameless C - no LINK frame. */
+/* New-city dialog: pick a difficulty (which sets the starting treasury) and a name. */
+void new_city_dialog()
 {
-    static IMAGE_DRAW_PARAM scenario_select_param = { { (void*)selec_pixel_sce, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
+    OBJECT *tree = get_tree(TREE_NEW_CITY);
 
-    static IMAGE_USERBLK scenario_select_userblk = { (void*)ud_draw_image, &scenario_select_param };
+    obj_select(tree, 5);                                 /* preselect Easy */
+    strcpy(city_name, "HERESVILLE");
+    *(char **)tree[2].ob_spec = city_name;               /* point the name field's TEDINFO at it */
+    run_centered_dialog(tree, 2, &g_dialog_grow_rect, 7);
 
-    static OBJECT dlg_scenario_select[9] = {
-    { -1, 1, 8, 24, 0, 0, (void*)&scenario_select_userblk, 0, 0, 320, 200 },
-    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 3, 36, 74, 77 },
-    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 83, 36, 74, 77 },
-    { 4, -1, -1, 25, 5, 0, (void*)0x1100, 163, 36, 74, 77 },
-    { 5, -1, -1, 25, 5, 0, (void*)0x1100, 243, 36, 74, 77 },
-    { 6, -1, -1, 25, 5, 0, (void*)0x1100, 3, 120, 74, 77 },
-    { 7, -1, -1, 25, 5, 0, (void*)0x1100, 83, 120, 74, 77 },
-    { 8, -1, -1, 25, 5, 0, (void*)0x1100, 163, 120, 74, 77 },
-    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 243, 120, 74, 77 }
-};
-    static short scenario_select_palette[16] = {
-    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x520, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
-};
-
-    SCENARIO_ID sel;
-
-    Setpallete(scenario_select_palette);
-    menu_bar(g_menu_tree, 0);
-    form_dial(FMD_START, 160, 100, 0, 0, 0, 0, 320, 200);
-    form_dial(FMD_GROW,  160, 100, 0, 0, 0, 0, 320, 200);
-    objc_draw(dlg_scenario_select, 0, 8, 0, 0, 320, 200);
-    sel = form_do(dlg_scenario_select, 0) & 0x7fff;
-    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
-    menu_bar(g_menu_tree, 1);
-    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
-    obj_deselect(dlg_scenario_select, sel);
-    Setpallete(game_palette);
+    if (is_selected_obj(tree, 5)) {                      /* Easy */
+        g_game_level = 0;
+        g_total_funds = 20000;
+    } else if (is_selected_obj(tree, 6)) {              /* Medium */
+        g_game_level = 1;
+        g_total_funds = 10000;
+    } else if (is_selected_obj(tree, 7)) {              /* Hard */
+        g_game_level = 2;
+        g_total_funds = 5000;
+    }
+    draw_tree_obj(tree, 0, -1, obj_deselect);
     all_windows_redraw();
-    return sel;
 }
 
-/* Pick a scenario, load its bundled city file, and play its intro notice. */
-SCENARIO_ID load_scenario()
+
+
+void start_new_city()
 {
-    static char * scenario_file_table[8] = { "dullsvil.psn", "sanfran.psn", "hamburg.psn", "bern.psn", "tokyo.psn", "detroit.psn", "boston.psn", "rio.psn" };
+    OBJECT *tree;
 
-    SCENARIO_ID scene = select_scenario();
+    sound_stop();
+    g_filename_city[0] = '\0';
+    menu_disable_item(MENU_SAVE);
+    new_city_dialog();
 
-    if (load_city(scenario_file_table[scene - SCENARIO_DULLSVILLE], scene) == 0)
-        return SCENARIO_NONE;
+    graf_mouse(BUSY_BEE, 0L);
+    sim_request_pause();
+    reset_sim_state();
+    init_rci_demand();
 
-    show_notice(-scene);                                 /* scenario intro (negative MSG) */
-    strcpy(g_filename_city + strlen(g_filename_city) - 3, "CTY");   /* save as .CTY, not the scenario */
+    tree = get_tree(TREE_TERRAFORMING);
+    run_centered_dialog(tree, 0, &g_dialog_grow_rect, 1);    /* open progress dialog */
+    terra_gen();
+    run_centered_dialog(tree, 0, &g_dialog_grow_rect, 4);    /* close it */
+
+    g_map_view_y = 0;
+    g_map_cursor = 0;
+    sim_clock = 0;
+    g_scenario_id = SCENARIO_NONE;
     g_aut2_budget = NO;
+    reque_newci_sim();
+    reset_main_window();
+    map_window_refresh();
+    graphwin_refresh();
+    all_windows_redraw();
+    graf_mouse(ARROW, 0L);
     menu_check_item();
-    return scene;
 }
-
 /* Load a city (or, when scene != SCENARIO_NONE, a bundled scenario). Returns 1 on success. */
 /* Open `path` as a buffered, LZSS-decompressing input file (used for the bundled scenario
    files).  Returns 1 on success - the GEMDOS handle is kept in g_buffile_handle - else 0. */

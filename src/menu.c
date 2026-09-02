@@ -36,7 +36,7 @@ MENU_ITEM item;
     case MENU_TITLE_FILE:
         switch (item) {
         case MENU_LOAD_SCENARIO: if (confirm_save() != NO) load_scenario(); break;
-        case MENU_NEW_CITY:      if (confirm_save() != NO) start_new_city(NO); break;
+        case MENU_NEW_CITY:      if (confirm_save() != NO) start_new_city(NO); break;   /* the original passes an argument here and none from mainloop; start_new_city takes no parameters */
         case MENU_LOAD_CITY:     if (confirm_save() != NO) load_city(0L, SCENARIO_NONE); break;
         case MENU_SAVE:          save_city(g_filename_city); break;
         case MENU_SAVE_AS:       save_city(0L); break;

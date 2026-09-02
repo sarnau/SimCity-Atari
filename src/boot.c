@@ -3,46 +3,16 @@
  *
  * Hand-cleaned from the Ghidra decompile (all are C - they open with LINK).  The program
  * bring-up: gem_init opens the AES/VDI, loads SIMCITY.RSC and creates the four windows;
- * main launches the game tasks and runs the scheduler; app_shutdown tears everything
- * down (an unwind ladder keyed by how far init got); start_new_city runs the new-city
- * flow; run_title_screen + mainloop drive the title-screen menu and pick New/Load/Scenario.
+ * main launches the game tasks and runs the scheduler; app_shutdown tears everything down
+ * (an unwind ladder keyed by how far init got); mainloop drives the title-screen menu and
+ * dispatches New/Load/Scenario.  The title screen and scenario picker themselves are a
+ * different original module (frontend.c), and the new-city flow another (cityfile.c).
  * AES/VDI via the GEMFAST wrappers.  Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
 
 /* Open GEM, load the resource file, open a VDI workstation, and create the four windows.
    Returns GEM_INIT_OK, or the state marking how far it got (app_shutdown unwinds it). */
-short run_title_screen()
-{
-    static IMAGE_DRAW_PARAM title_screen_param = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
-
-    static IMAGE_USERBLK title_screen_userblk = { (void*)ud_draw_image, &title_screen_param };
-
-    static OBJECT dlg_title_screen[4] = {
-    { -1, 1, 3, 24, 0, 0, (void*)&title_screen_userblk, 0, 0, 320, 200 },
-    { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },
-    { 3, -1, -1, 25, 5, 0, (void*)0x1100, 64, 123, 87, 11 },
-    { 0, -1, -1, 25, 37, 0, (void*)0x1100, 156, 123, 87, 11 }
-};
-    static short title_screen_palette[16] = {
-    0x000, 0x777, 0x222, 0x333, 0x444, 0x666, 0x136, 0x246, 0x010, 0x232, 0x421, 0x431, 0x443, 0x650, 0x700, 0x407
-};
-
-    uint sel;
-
-    Setpallete(title_screen_palette);
-    form_dial(FMD_START,  160, 100, 0, 0, 0, 0, 320, 200);
-    form_dial(FMD_GROW,   160, 100, 0, 0, 0, 0, 320, 200);
-    objc_draw(dlg_title_screen, 0, 8, 0, 0, 320, 200);
-    sel = form_do(dlg_title_screen, 0);
-    form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
-    menu_bar(g_menu_tree, 1);                                     /* restore the game menu bar */
-    form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
-    obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
-    Setpallete(game_palette);                                /* restore the in-game colours */
-    all_windows_redraw();
-    return sel & 0x7fff;
-}
 
 /* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
    then shut down. */
@@ -180,7 +150,7 @@ void mainloop()
         choice = run_title_screen();
         switch (choice) {
         case 1:                                              /* New City */
-            start_new_city(YES);
+            start_new_city();
             started = YES;
             break;
         case 2:                                              /* Load City */
@@ -230,67 +200,4 @@ void main()
         task_scheduler();                                /* runs until quit */
     }
     app_shutdown(state);
-}
-
-/* The main game task: record its own task id, wait for the sim task to come up, then loop
-   forever running the title menu and the editor event loop.  Frameless C - no LINK frame. */
-/* New-city dialog: pick a difficulty (which sets the starting treasury) and a name. */
-void new_city_dialog()
-{
-    OBJECT *tree = get_tree(TREE_NEW_CITY);
-
-    obj_select(tree, 5);                                 /* preselect Easy */
-    strcpy(city_name, "HERESVILLE");
-    *(char **)tree[2].ob_spec = city_name;               /* point the name field's TEDINFO at it */
-    run_centered_dialog(tree, 2, &g_dialog_grow_rect, 7);
-
-    if (is_selected_obj(tree, 5)) {                      /* Easy */
-        g_game_level = 0;
-        g_total_funds = 20000;
-    } else if (is_selected_obj(tree, 6)) {              /* Medium */
-        g_game_level = 1;
-        g_total_funds = 10000;
-    } else if (is_selected_obj(tree, 7)) {              /* Hard */
-        g_game_level = 2;
-        g_total_funds = 5000;
-    }
-    draw_tree_obj(tree, 0, -1, obj_deselect);
-    all_windows_redraw();
-}
-
-
-
-void start_new_city(is_startup)
-BOOL is_startup;
-{
-    OBJECT *tree;
-
-    (void)is_startup;
-    sound_stop();
-    g_filename_city[0] = '\0';
-    menu_disable_item(MENU_SAVE);
-    new_city_dialog();
-
-    graf_mouse(BUSY_BEE, 0L);
-    sim_request_pause();
-    reset_sim_state();
-    init_rci_demand();
-
-    tree = get_tree(TREE_TERRAFORMING);
-    run_centered_dialog(tree, 0, &g_dialog_grow_rect, 1);    /* open progress dialog */
-    terra_gen();
-    run_centered_dialog(tree, 0, &g_dialog_grow_rect, 4);    /* close it */
-
-    g_map_view_y = 0;
-    g_map_cursor = 0;
-    sim_clock = 0;
-    g_scenario_id = SCENARIO_NONE;
-    g_aut2_budget = NO;
-    reque_newci_sim();
-    reset_main_window();
-    map_window_refresh();
-    graphwin_refresh();
-    all_windows_redraw();
-    graf_mouse(ARROW, 0L);
-    menu_check_item();
 }
