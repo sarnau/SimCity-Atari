@@ -16,6 +16,11 @@ A low-scoring function containing any of these is hand-written assembly in the
 original, and no amount of source-shape work in C will reach it.  ("swap" is
 deliberately NOT in the list: a 16-bit shift of a long can produce it.)
 
+A second, subtler marker needs no unusual instruction at all: a function with
+NO stack frame that still reaches its arguments through sp.  hcc emits
+"link a6,#0" for every function that has parameters, so this shape cannot come
+out of the compiler - see frameless_with_params() below.
+
 Prints each such function with the bytes it is costing, so the size of the
 assembly share of the remaining gap is visible rather than assumed.
 """
@@ -42,6 +47,24 @@ def mnemonics(lo, hi):
     return set(re.findall(r'\t([a-z][a-z0-9]*)\s', out))
 
 
+def frameless_with_params(lo, hi):
+    """does this function reach its arguments through sp, with no frame at all?
+
+    hcc always emits "link a6,#0" and addresses arguments off a6; nothing in the
+    compiler produces a function that has no frame AND still takes parameters.
+    Every one in SIMCITY.PRG is hand-written: it is why rc_intersect keeps its
+    variables in d0/d1/d2 and a0/a1 without saving them, and why in_map_bounds
+    branches backwards into a neighbouring function's "clr.w d0 / rts".
+    """
+    body = IMG[lo - 0x30000:hi - 0x30000]
+    if len(body) < 4 or (body[0] == 0x4e and body[1] == 0x56):
+        return False                      # has a LINK: ordinary compiled code
+    open('/tmp/_fa.bin', 'wb').write(body)
+    out = subprocess.run(['m68k-elf-objdump', '-D', '-b', 'binary', '-m', 'm68k',
+                          '/tmp/_fa.bin'], capture_output=True, text=True).stdout
+    return re.search(r'%sp@\((\d+)\)', out) is not None
+
+
 def main(pf):
     rows, total, asm_bytes, hits = [l.split() for l in open(pf)], 0.0, 0.0, []
     for r in rows:
@@ -58,6 +81,8 @@ def main(pf):
         if score >= 90:
             continue
         found = mnemonics(a, SORTED[i]) & ASM_ONLY
+        if not found and frameless_with_params(a, SORTED[i]):
+            found = {'frameless with sp-relative args'}
         if found:
             hits.append((stake, name, size, score, sorted(found)))
             asm_bytes += stake

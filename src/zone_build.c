@@ -584,11 +584,23 @@ int res_zone_pop()
 
 /* Zone-class predicates: is a tile in the residential / commercial / industrial range. */
 BOOL is_residential_tile(tile)
-TILE_TYPE tile; { return (tile >= FREEZ   && tile < COMBASE) ? YES : NO; }
+TILE_TYPE tile;
+{
+    if (tile >= FREEZ && tile < COMBASE) return YES;
+    return NO;
+}
 BOOL is_commercial_tile(tile)
-TILE_TYPE tile;  { return (tile >= COMBASE && tile < INDBASE) ? YES : NO; }
+TILE_TYPE tile;
+{
+    if (tile >= COMBASE && tile < INDBASE) return YES;
+    return NO;
+}
 BOOL is_industrial_tile(tile)
-TILE_TYPE tile;  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
+TILE_TYPE tile;
+{
+    if (tile >= INDBASE && tile < PORTBASE) return YES;
+    return NO;
+}
 
 short updat6_power()
 {
