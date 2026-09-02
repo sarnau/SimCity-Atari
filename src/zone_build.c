@@ -265,7 +265,10 @@ void grow_residential(pop, grade)
 int pop;
 short grade;
 {
-    if (pollution_ptrs[sim_x >> 1][sim_y >> 1] >= 0x81)          /* too polluted */
+    short poll;
+
+    poll = pollution_ptrs[sim_x >> 1][sim_y >> 1];
+    if (poll > 128)                                              /* too polluted */
         return;
 
     if (cur_tile == FREEZ) {                                     /* empty zone */
