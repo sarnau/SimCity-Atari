@@ -259,31 +259,36 @@ void make_flood()
     -1, 0, 1, 0
 };
 
-    int tries, i;
+    short sx, sy;
+    register short x, y, tile, i, tries;
+    register TILE_TYPE *t;
+    register short *sdx, *sdy;
 
+    sdx = flood_seed_dx;
+    sdy = flood_seed_dy;
     play_sfx(SND_FLOOD);
     for (tries = 0; tries < 300; tries++) {
-        int sx, sy;
-        short type;
-        if ((tries & 0x1f) == 0x1f) task_yield(0);
+        if ((tries & 0x1f) == 0x1f) task_yield(0L);
         sx = sim_rand(119);
         sy = sim_rand(99);
-        type = map_col_ptrs[sx][sy] & TILE_TYPEMASK;
-        if (type < FIRSTRIVEDGE || type > LASTRIVEDGE) continue;   /* must be a water edge */
-        for (i = 0; i < 4; i++) {
-            int x = flood_seed_dx[i] + sx;
-            int y = flood_seed_dy[i] + sy;
-            TILE_TYPE *t;
-            if (in_map_bounds(x, y) == NO) continue;
-            t = &map_col_ptrs[x][y];
-            if (*t == DIRT || ((*t & TILE_BULLDOZABLE) && (*t & TILE_BURNABLE))) {
-                *t = FLOOD_TILE;
-                g_flood_timer = 30;
-                play_sfx(SND_FLOOD);
-                messa_at_sen(MSG_FLOOD, x, y);
-                return;
+        tile = map_col_ptrs[sx][sy] & TILE_TYPEMASK;
+        if (tile > FIRSTRIVEDGE && tile < LASTRIVEDGE + 1)      /* must be a water edge */
+            for (i = 0; i < 4; i++) {
+                x = sx + sdx[i];
+                y = sy + sdy[i];
+                if (in_map_bounds(x, y) != NO) {
+                    t = &map_col_ptrs[x][y];
+                    tile = *t;
+                    if (tile == DIRT ||
+                        ((tile & TILE_BULLDOZABLE) && (tile & TILE_BURNABLE))) {
+                        *t = FLOOD_TILE;
+                        g_flood_timer = 30;
+                        play_sfx(SND_FLOOD);
+                        messa_at_sen(MSG_FLOOD, x, y);
+                        return;
+                    }
+                }
             }
-        }
     }
 }
 
