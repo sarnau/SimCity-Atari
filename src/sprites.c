@@ -399,20 +399,23 @@ void update_airplane()
     0, -8, -6, 0, 6, 8, 6, 0, -6, 0, 0, 0
 };
 
-    short frame = g_frame_sprite[SPRITE_AIRPLANE];
+    register short frame, target;
 
+    frame = g_frame_sprite[SPRITE_AIRPLANE];
     if (g_cycle_sprite % 5 == 0) {
-        if (g_frame_sprite[SPRITE_AIRPLANE] < 9) {   /* cruising: steer toward the destination */
-            SPRITE_DIR8 target = get_sprite_dir(g_x_sprite[SPRITE_AIRPLANE], g_y_sprite[SPRITE_AIRPLANE],
-                                                g_plane_dest_x, g_pla2_y);
-            g_frame_sprite[SPRITE_AIRPLANE] = turn_toward_dir(frame, target);
-        } else {                                     /* still climbing out: wind the frame down */
-            if (--g_frame_sprite[SPRITE_AIRPLANE] < 9)
-                g_frame_sprite[SPRITE_AIRPLANE] = 3;
+        if (frame > 8) {                             /* still climbing out: wind the frame down */
+            frame--;
+            if (frame < 9)
+                frame = 3;
+            g_frame_sprite[SPRITE_AIRPLANE] = frame;
+        } else {                                     /* cruising: steer toward the destination */
+            target = get_sprite_dir(g_x_sprite[SPRITE_AIRPLANE], g_y_sprite[SPRITE_AIRPLANE],
+                                    g_plane_dest_x, g_pla2_y);
+            frame = turn_toward_dir(frame, target);
+            g_frame_sprite[SPRITE_AIRPLANE] = frame;
         }
     }
-    frame = g_frame_sprite[SPRITE_AIRPLANE];
-    if (g_dist_sprite < 0x32) {                       /* arrived: pick a fresh destination */
+    if (g_dist_sprite < 0x32) {                      /* arrived: pick a fresh destination */
         g_plane_dest_x = sprite_rand(2200);
         g_pla2_y = sprite_rand(2000);
     }

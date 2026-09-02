@@ -144,13 +144,14 @@ AES_MSG *msg;
 
 void win_event_loop()
 {
-    AES_MSG   msg;
     EVNT_MASK ev;
+    AES_MSG   msg;
     WINDOW_ID top;
 
     while (g_return_to_title == NO) {
         top = get_top_window();
-        if (top == WIN_NONE) {
+        switch (top) {
+        case WIN_NONE:
             ev = evnt_multi(MU_TIMER | MU_MESAG | MU_KEYBD, 1, 0, 1,
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                             (short *)&msg, 0, 0,
@@ -163,16 +164,21 @@ void win_event_loop()
                 menu_title_normal(g_ev_key);
             wind_update(END_UPDATE);
             if (ev == MU_TIMER)
-                task_yield(0);
-        } else if (top == WIN_EDIT) {
+                task_yield(0L);
+            break;
+        case WIN_EDIT:
             edit_window_loop();
-        } else if (top == WIN_MAPS) {
+            break;
+        case WIN_MAPS:
             maps_window_loop();
-        } else if (top == WIN_GRAPHS) {
+            break;
+        case WIN_GRAPHS:
             graphs_window_loop();
-        } else if (top == WIN_BUDGET) {
+            break;
+        case WIN_BUDGET:
             while (get_top_window() == WIN_BUDGET)     /* idle while the budget dialog is up */
-                task_yield(WIN_BUDGET);
+                task_yield_l(0);      /* the original passes a WORD here - a K&R slip it keeps */
+            break;
         }
     }
 }

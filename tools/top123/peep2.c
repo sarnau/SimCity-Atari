@@ -612,6 +612,21 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: a move already set the flags -
+	 *
+	 *	move.x	X, Dn			move.x	X, Dn
+	 *	tst.x	Dn		=>	...deleted...
+	 */
+	if (op1 == MOVE && dm1 == REG && ISD(dr1) &&
+	    op2 == TST && i2->flags == i1->flags &&
+	    i2->src.amode == REG && i2->src.areg == dr1 &&
+	    bp->last == i2 && (bp->bcode == BEQ || bp->bcode == BNE)) {
+		delinst(bp, i2);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: post-increment addressing -
 	 *
 	 *	move.l	Am, Dn			...deleted...
@@ -1636,6 +1651,7 @@ end14:
 			ni->dst.areg = i1->src.areg;
 			ni->dst.ireg = 0;
 			ni->dst.disp = 0;
+
 			ni->next = i2;
 			ni->prev = i1;
 			i1->next = ni;
