@@ -114,7 +114,8 @@ register INST	*i1;
 	    (i2->src.amode == REG) && (i2->src.areg == D0) &&
 	    (op3 == ADD) && (i3->flags & LENL) &&
 	    (i3->src.amode == IMM || i3->src.amode == (IMM|SYMB) ||
-	     (i3->src.amode == REG && i3->src.areg == D0)) &&
+	     (i3->src.amode == REG &&
+	      (i3->src.areg == D0 || ISA(i3->src.areg)))) &&
 	    (i3->dst.amode == REG) &&
 	    (i3->dst.areg == D0 || ISD(i3->dst.areg))) {
 

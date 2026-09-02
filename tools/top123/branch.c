@@ -519,6 +519,7 @@ register BLOCK	*bp;
 	}
 
 	lp->next = NULL;
+
 }
 
 /*

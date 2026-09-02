@@ -795,7 +795,8 @@ end3:
 	 *
 	 * (Ao dead after the reference, N a valid displacement.)
 	 */
-	if (op1 == LEA && sm1 == REGID && ISA(i1->src.areg) &&
+	if (op1 == LEA &&
+	    (sm1 == REGID || M(sm1) == REGIDX) && ISA(i1->src.areg) &&
 	    dm1 == REG && ISA(dr1) && dr1 != i1->src.areg &&
 	    D8OK(i1->src.disp)) {
 		register INST	*ti = i2;
@@ -820,15 +821,36 @@ end3:
 			if (uop != NULL) {
 				if ((ti->live & RM(dr1)) != 0)
 					break;		/* used again later */
-				uop->amode = REGID;
+				/* the indexed form folds for byte elements
+				 * (char-array walks); wider ones keep the
+				 * scratch address register, and so does a
+				 * memory-to-memory move (both operands
+				 * indexed keeps both leas) */
+				if (M(sm1) == REGIDX) {
+					struct opnd *oth = (uop == &ti->src)
+					    ? &ti->dst : &ti->src;
+
+					if (!(ti->flags & LENB))
+						break;
+					if (M(oth->amode) >= REGI &&
+					    M(oth->amode) <= PCDX)
+						break;
+					if (oth->amode == ABS)
+						break;
+				}
+				uop->amode = i1->src.amode;
 				uop->areg = i1->src.areg;
+				uop->ireg = i1->src.ireg;
 				uop->disp = i1->src.disp;
 				delinst(bp, i1);
 				DBG(printf("%d ", __LINE__))
 				return TRUE;
 			}
-			/* stop at anything that could disturb the base or Ao */
-			if (ti->opcode == JSR || ti->opcode == BSR ||
+			/* stop at anything that could disturb the base, the
+			 * index or Ao */
+			if ((M(sm1) == REGIDX && ti->dst.amode == REG &&
+			     ti->dst.areg == i1->src.ireg) ||
+			    ti->opcode == JSR || ti->opcode == BSR ||
 			    (ti->opcode >= BSR && ti->opcode <= BLE) ||
 			    ti->opcode == JMP || ti->opcode == RTS ||
 			    ti->opcode == UNLK ||
