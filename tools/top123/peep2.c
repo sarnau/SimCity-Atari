@@ -1389,6 +1389,44 @@ skip_stack_stuff:
 	}
 
 	/*
+	 * v123 reconstruction: name the variable, not the scratch copy -
+	 *
+	 *	move.x	d0, Dv			move.x	d0, Dv
+	 *	OP.x	d0, X		=>	OP.x	Dv, X
+	 *
+	 * hcc stores a call result into the variable and immediately reloads
+	 * it; once the reload is gone (see "Silly moves" below) the consumer
+	 * is left reading the scratch register, while the original reads the
+	 * variable.  Same length, different encoding.  Only when the
+	 * instruction does not write d0 and d0 is dead after it, so the two
+	 * registers are interchangeable at that point.
+	 *
+	 * Arithmetic and compares only.  Applied to a move as well it fights
+	 * the rules that forward a value into a push - each rewrites what the
+	 * other just changed, and top never reaches a fixed point.
+	 */
+	if (op1 == MOVE && sm1 == REG && i1->src.areg == D0 &&
+	    dm1 == REG && ISD(dr1) && dr1 >= D3 &&
+	    (op2 == ADD || op2 == SUB || op2 == AND || op2 == OR) &&
+	    i2->flags == i1->flags &&
+	    !(i2->dst.amode == REG && i2->dst.areg == D0 &&
+	      i2->opcode != CMP && i2->opcode != TST) &&
+	    (i2->live & RM(D0)) == 0) {
+
+		int hit = 0;
+
+		if (i2->src.amode == REG && i2->src.areg == D0 &&
+		    !(i2->dst.amode == REG && i2->dst.areg == dr1)) {
+			i2->src.areg = dr1;
+			hit = 1;
+		}
+		if (hit) {
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * Silly moves
 	 */
 

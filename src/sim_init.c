@@ -210,30 +210,34 @@ void decay_rate_of_growth()
 /* Bring the engine up for a brand-new (generated) city: clear the history and RCI state. */
 void sim_init_newcity()
 {
+    register short unused;      /* the original saves d3 and never uses it */
+    register short zero;
+
     sim_reinit_request &= ~SIM_NEWCITY;
     task_yield(0L);
+    zero = 0;
     init_funding_levels();
 
-    memsetw(hist_res, 0, 240);
-    memsetw(hist_com, 0, 240);
-    memsetw(hist_ind, 0, 240);
-    memsetw(hist_crime, 0, 240);
-    memsetw(hist_pollution, 0, 240);
+    memsetw(hist_res, zero, 240);
+    memsetw(hist_com, zero, 240);
+    memsetw(hist_ind, zero, 240);
+    memsetw(hist_crime, zero, 240);
+    memsetw(hist_pollution, zero, 240);
     memsetw(hist_money, 0x80, 240);                  /* money history baseline = 128 */
 
-    g_crime_ramp = 0;
-    g_pollution_ramp = 0;
-    total_pop_census = 0;
-    g_res_valve = 0;
-    g_com_valve = 0;
-    g_ind_valve = 0;
-    g_res_cap = NO;
-    g_com_cap = NO;
-    g_ind_cap = NO;
+    g_crime_ramp = zero;
+    g_pollution_ramp = zero;
+    total_pop_census = zero;
+    g_res_valve = zero;
+    g_com_valve = zero;
+    g_ind_valve = zero;
+    g_res_cap = zero;
+    g_com_cap = zero;
+    g_ind_cap = zero;
     gfloat_ext_market = 0xC0000043;                  /* FFP 6.0 - starting external market */
-    g_event_disaster = SCENARIO_NONE;
+    g_event_disaster = SCENARIO_NONE;                /* literal 0: the original clears these */
     g_sce2_active = SCENARIO_NONE;
-    stack_num_power = 0;
+    stack_num_power = zero;
     density_scan_pop();
     g_census_changed = 1;
 }
@@ -492,32 +496,34 @@ void sim_reset_counters()
 {
     static short g_unpowered_zone_count;
     static short g_powered_zone_count_x73588;
+    register short zero;
 
-    g_powered_zone_count_x73588 = 0;
-    g_unpowered_zone_count = 0;
-    fire_count = 0;
-    road_total = 0;
-    rail_total = 0;
-    res_pop = 0;
-    com_pop = 0;
-    ind_pop = 0;
-    zone_count_res = 0;
-    com_zone_count = 0;
-    ind_zone_count = 0;
-    church_count = 0;
-    hospital_count = 0;
-    station_count_police = 0;
-    fire_station_count = 0;
-    stadium_count = 0;
-    coal_plant_count = 0;
-    nuclear_plant_count = 0;
-    seaport_count = 0;
-    airport_count = 0;
-    census_busy = 0;
-    stack_num_power = 0;
+    zero = 0;
+    g_powered_zone_count_x73588 = zero;
+    g_unpowered_zone_count = zero;
+    fire_count = zero;
+    road_total = zero;
+    rail_total = zero;
+    res_pop = zero;
+    com_pop = zero;
+    ind_pop = zero;
+    zone_count_res = zero;
+    com_zone_count = zero;
+    ind_zone_count = zero;
+    church_count = zero;
+    hospital_count = zero;
+    station_count_police = zero;
+    fire_station_count = zero;
+    stadium_count = zero;
+    coal_plant_count = zero;
+    nuclear_plant_count = zero;
+    seaport_count = zero;
+    airport_count = zero;
+    census_busy = zero;
+    stack_num_power = zero;
     task_yield(0L);
-    memsetw(g_fire_map[0], 0, 195);
-    memsetw(g_police_map[0], 0, 195);
+    memsetw(g_fire_map[0], zero, 195);
+    memsetw(g_police_map[0], zero, 195);
 }
 
 void history_10yr_update()
