@@ -416,25 +416,25 @@ void calc_2_score()
     if (score < 0)    score = 0;
 
     /* each capped sector: -15% */
-    if (g_res_cap != NO) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
-    if (g_com_cap != NO) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
-    if (g_ind_cap != NO) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
+    if (g_res_cap != NO) score = fpftol(fpmul(fpltof((long)score), FFP_0_85));
+    if (g_com_cap != NO) score = fpftol(fpmul(fpltof((long)score), FFP_0_85));
+    if (g_ind_cap != NO) score = fpftol(fpmul(fpltof((long)score), FFP_0_85));
 
     if (road_effect < 32)                            /* deteriorating roads: linear hit */
         score -= 32 - road_effect;
 
     /* underfunded service: 0.9 .. 1.0 factor */
     if (police_effect < 1000)
-        score = fp_ftoi(fp_mul(fp_itof((long)score),
-                    fp_add(fp_div(fp_itof((long)police_effect), FFP_10000_1), FFP_0_9)));
+        score = fpftol(fpmul(fpltof((long)score),
+                    fpadd(fpdiv(fpltof((long)police_effect), FFP_10000_1), FFP_0_9)));
     if (fire_effect < 1000)
-        score = fp_ftoi(fp_mul(fp_itof((long)score),
-                    fp_add(fp_div(fp_itof((long)fire_effect), FFP_10000_1), FFP_0_9)));
+        score = fpftol(fpmul(fpltof((long)score),
+                    fpadd(fpdiv(fpltof((long)fire_effect), FFP_10000_1), FFP_0_9)));
 
     /* severe unmet demand: -15% */
-    if (g_res_valve < -1000) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
-    if (g_com_valve < -1000) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
-    if (g_ind_valve < -1000) score = fp_ftoi(fp_mul(fp_itof((long)score), FFP_0_85));
+    if (g_res_valve < -1000) score = fpftol(fpmul(fpltof((long)score), FFP_0_85));
+    if (g_com_valve < -1000) score = fpftol(fpmul(fpltof((long)score), FFP_0_85));
+    if (g_ind_valve < -1000) score = fpftol(fpmul(fpltof((long)score), FFP_0_85));
 
     /* population-growth factor (>1 growing, <1 shrinking) */
     if (city_pop == 0 || pop_delta_city == 0)
@@ -442,12 +442,12 @@ void calc_2_score()
     else if (pop_delta_city == city_pop)
         growth = FFP_1;
     else if (pop_delta_city > 0)
-        growth = fp_add(fp_div(fp_itof(pop_delta_city), fp_itof(city_pop)), FFP_1);
+        growth = fpadd(fpdiv(fpltof(pop_delta_city), fpltof(city_pop)), FFP_1);
     else if (pop_delta_city < 0)
-        growth = fp_add(fp_div(fp_itof(pop_delta_city),
-                               fp_itof(city_pop - pop_delta_city)), FFP_1);
+        growth = fpadd(fpdiv(fpltof(pop_delta_city),
+                               fpltof(city_pop - pop_delta_city)), FFP_1);
 
-    score = fp_ftoi(fp_mul(fp_itof((long)score), growth));
+    score = fpftol(fpmul(fpltof((long)score), growth));
     if (score > 1000) score = 1000;
     if (score < 0)    score = 0;
 

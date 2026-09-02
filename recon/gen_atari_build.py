@@ -96,5 +96,21 @@ for m in CMODULES:
 lines.append("\t$B\\ECHO.TTP CHECK_DONE")
 open(os.path.join(OUT, "MAKEFILE"), "w").write("\n".join(lines) + "\n")
 
+# The FFP routines are not reconstruction: they are library code, and the game
+# linked the same library (link.sh already passes LIBM.A to LD).  Stage the five
+# members that hold the ten fp_* functions so the object set the measure sees is
+# the object set the program is built from.
+import extract_lib
+FFP_MEMBERS = ["fpcmp.o", "fpconv.o", "fpdiv.o", "fpadd.o", "fpmul.o"]
+_lib = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "tools", "sozobon", "LIB", "LIBM.A")
+_got = 0
+for _name, _body in extract_lib.members(_lib):
+    if _name in FFP_MEMBERS:
+        open(os.path.join(OUT, _name[:-2].upper()[:8] + ".O"), "wb").write(_body)
+        _got += 1
+if _got != len(FFP_MEMBERS):
+    sys.exit("LIBM.A: wanted %d FFP members, staged %d" % (len(FFP_MEMBERS), _got))
+
 print("emitted %d modules + %d headers -> %s" % (len(CMODULES), len(HDRS), OUT))
 print("8.3 map:", ", ".join("%s->%s" % (m, short(m)) for m in CMODULES if m != short(m)))

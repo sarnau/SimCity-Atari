@@ -261,7 +261,7 @@ void init_loadcity_sim()
     sim_reinit_request &= ~SIM_LOADCITY;
     task_yield(0L);
 
-    gfloat_ext_market = fp_itof((long)misc_state.ext_market);
+    gfloat_ext_market = fpltof((long)misc_state.ext_market);
     res_pop = misc_state.total_pop;
     com_pop = misc_state.res_pop;
     ind_pop = misc_state.comind_pop;
@@ -336,7 +336,7 @@ void init_scenario()
 
 void pack_misc_state()
 {
-    misc_state.ext_market   = (short)fp_ftoi(gfloat_ext_market);   /* FFP -> int */
+    misc_state.ext_market   = (short)fpftol(gfloat_ext_market);   /* FFP -> int */
     misc_state.total_pop    = res_pop;
     misc_state.res_pop      = com_pop;
     misc_state.comind_pop   = ind_pop;
@@ -626,11 +626,11 @@ void collect_tax()
     /* department costs */
     fund_cost_police = (long)station_count_police * 100;
     fire_fund_cost   = (long)fire_station_count   * 100;
-    road_fund_cost   = fp_ftoi(fp_mul(fp_itof((long)(rail_total * 2 + road_total)),
+    road_fund_cost   = fpftol(fpmul(fpltof((long)(rail_total * 2 + road_total)),
                                       road_cost_levels[g_game_level]));   /* FFP difficulty factor */
 
     /* tax income = pop * land-value / 120 * avg-tax-rate, scaled by difficulty */
-    g_tax_fund = fp_ftoi(fp_mul(fp_itof((long)total_pop_census * g_landvalue_average / 120 * avg_tax),
+    g_tax_fund = fpftol(fpmul(fpltof((long)total_pop_census * g_landvalue_average / 120 * avg_tax),
                                 tax_income_levels[g_game_level]));
 
     if (total_pop_census != 0) {
@@ -651,17 +651,17 @@ wait_budget:
         /* service effectiveness = fraction of each department that got funded, scaled
            (FFP: road x33 [fallback 32], police/fire x1000). */
         if (road_fund_cost != 0)
-            road_effect = fp_ftoi(fp_mul(fp_div(fp_itof(g_road_fund_spent), fp_itof(road_fund_cost)),
+            road_effect = fpftol(fpmul(fpdiv(fpltof(g_road_fund_spent), fpltof(road_fund_cost)),
                                          0x84000046L));                   /* FFP 33.0 */
         else
             road_effect = 32;
         if (fund_cost_police != 0)
-            police_effect = fp_ftoi(fp_mul(fp_div(fp_itof(g_pol2_spent), fp_itof(fund_cost_police)),
+            police_effect = fpftol(fpmul(fpdiv(fpltof(g_pol2_spent), fpltof(fund_cost_police)),
                                            0xFA00004AL));                 /* FFP 1000.0 */
         else
             police_effect = 1000;
         if (fire_fund_cost != 0)
-            fire_effect = fp_ftoi(fp_mul(fp_div(fp_itof(g_fund_spent_fire), fp_itof(fire_fund_cost)),
+            fire_effect = fpftol(fpmul(fpdiv(fpltof(g_fund_spent_fire), fpltof(fire_fund_cost)),
                                          0xFA00004AL));
         else
             fire_effect = 1000;

@@ -929,21 +929,22 @@ void vs_clip();   /* 0x4371e */
 void vdi_ptsin();   /* 0x4374a */
 void v_pline();   /* 0x4376c */
 short vdi_ctrl();   /* 0x437fc */
-/* The FPLIB 2.0 entry points.  FFP floats are plain 32-bit values passed and
-   returned as longs - the original source never used a C float type (hcc
-   would have lowered those to its own fpadd/fpltof glue; the binary calls
-   these functions directly).  fp_cmp returns with the condition codes set
-   on the comparison (and top relies on the convention). */
-int  fp_cmp();    /* 0x4380a */
-long fp_neg();    /* 0x43826 */
-long fp_itof();   /* 0x43832 */
-long fp_ultof();  /* 0x4386c */
-long fp_ftoi();   /* 0x438a0 */
-ulong fp_ftoul(); /* 0x438fc */
-long fp_div();    /* 0x4394c */
-long fp_sub();    /* 0x439d4 */
-long fp_add();    /* 0x439da */
-long fp_mul();    /* 0x43a86 */
+/* The Sozobon FFP entry points, from LIBM.A (fpcmp.o, fpconv.o, fpdiv.o,
+   fpadd.o, fpmul.o) - the routines the original links, byte for byte.  FFP
+   floats are plain 32-bit values passed and returned as longs, which is how
+   these modules spell them; where the original used a C float type instead,
+   hcc lowered the operators to these same entry points (see sim_frame).
+   fpcmp returns with the condition codes set on the comparison. */
+int  fpcmp();    /* 0x4380a */
+long fpneg();    /* 0x43826 */
+long fpltof();   /* 0x43832 */
+long fputof();  /* 0x4386c */
+long fpftol();   /* 0x438a0 */
+ulong fpftou(); /* 0x438fc */
+long fpdiv();    /* 0x4394c */
+long fpsub();    /* 0x439d4 */
+long fpadd();    /* 0x439da */
+long fpmul();    /* 0x43a86 */
 
 #endif
 extern BOOL g_cursor_box_blink;   /* referenced from hand-asm - must stay global */

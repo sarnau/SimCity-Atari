@@ -89,6 +89,26 @@ ABSENT = {
 }
 ABSENT_SYMS = set(('_' + MMAP.get(n, n))[:8] for n in ABSENT)
 
+# The ten fp_* functions in SIMCITY.PRG are Sozobon library routines, not
+# reconstructed C: LIBM.A's fpcmp.o, fpconv.o, fpdiv.o, fpadd.o and fpmul.o hold
+# them, at offsets and sizes matching the original's function boundaries exactly.
+# gen_atari_build.py stages those members and link.sh already links LIBM.A, so
+# these bytes are ones the build really does produce - from the same library the
+# original was linked against.  (Each routine has an alias at the same offset;
+# the underscored one is the symbol whose extent comes out right.)
+LIB_FWD = {
+    ("FPCMP.O",  "_fpcmp"):  "fp_cmp",
+    ("FPCMP.O",  "_fpneg"):  "fp_neg",
+    ("FPCONV.O", "_fpltof"): "fp_itof",
+    ("FPCONV.O", "_fputof"): "fp_ultof",
+    ("FPCONV.O", "_fpftol"): "fp_ftoi",
+    ("FPCONV.O", "_fpftou"): "fp_ftoul",
+    ("FPDIV.O",  "_fpdiv"):  "fp_div",
+    ("FPADD.O",  "_fpsub"):  "fp_sub",
+    ("FPADD.O",  "_fpadd"):  "fp_add",
+    ("FPMUL.O",  "fpmul"):   "fp_mul",
+}
+
 FWD = {}                 # (OBJ basename, 8-char symbol) -> original function name
 UNPAIRED = []            # recon functions with no original counterpart
 _defs = []
@@ -115,6 +135,7 @@ for _stem, _obj, _rn in _defs:
         else:
             continue
     FWD.setdefault((_obj, _sym), _orig)
+FWD.update(LIB_FWD)
 
 def defined_text(path):
     b = open(path, "rb").read()
