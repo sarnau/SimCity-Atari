@@ -52,6 +52,25 @@ def compound_shifts(text):
             if cur: out[cur].add(sm.group(1))
     return out
 
+def _declarators(decl):
+    """split a declarator list on TOP-LEVEL commas and drop any initialiser.
+
+    "parent = obj_get_next(tree, obj)" is ONE declarator, not two: a naive split on
+    commas picks up `obj` - an argument inside the initialiser - as a second
+    register-declared name, and top then hands it a register the original never gave it.
+    """
+    out, depth, cur = [], 0, ""
+    for ch in decl:
+        if ch in "([": depth += 1
+        elif ch in ")]": depth -= 1
+        if ch == ',' and depth == 0:
+            out.append(cur); cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    return [d.split('=')[0] for d in out]
+
+
 def register_shorts(text):
     """{function: set(register-declared 2-byte local names)}"""
     out = {}
@@ -78,7 +97,7 @@ def register_shorts(text):
         for pl in lines[i+1:j]:                 # K&R parameter declarations
             dm = re.match(r'\s*register\s+((?:unsigned\s+)?\w+)\s+([^;]+);', pl)
             if dm and dm.group(1) not in LONGISH:
-                for part in dm.group(2).split(','):
+                for part in _declarators(dm.group(2)):
                     pm = re.match(r'\s*(\**)\s*(\w+)', part)
                     if pm and not pm.group(1):
                         names.add(pm.group(2))
@@ -86,7 +105,7 @@ def register_shorts(text):
             depth += lines[k].count('{') - lines[k].count('}')
             dm = re.match(r'\s*register\s+((?:unsigned\s+)?\w+)\s+([^;]+);', lines[k])
             if dm and dm.group(1) not in LONGISH:
-                for part in dm.group(2).split(','):
+                for part in _declarators(dm.group(2)):
                     pm = re.match(r'\s*(\**)\s*(\w+)', part)
                     if pm and not pm.group(1):          # not a pointer
                         names.add(pm.group(2))

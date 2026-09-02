@@ -325,7 +325,7 @@ int size;
 
 /* Footprint size of the zone a tile belongs to (3, 4, or 0 for a single tile). */
 short get_zone_size(tile)
-int tile;
+register int tile;                       /* d3 */
 {
     if ((tile >= RESBASE - 1 && tile <= INDLAST) ||        /* residential/commercial/industrial */
         (tile >= FIRESTBASE && tile <= STADIUMBASE - 1))   /* fire/police service buildings */

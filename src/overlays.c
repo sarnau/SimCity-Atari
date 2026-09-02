@@ -86,7 +86,7 @@ void growth_rate_scan()
    Land with no value has no crime.  Also updates the city crime average and copies the police
    map to its view. */
 int get_t2_population(tile)
-TILE_TYPE tile;
+register TILE_TYPE tile;                 /* d3 */
 {
     if (tile == FREEZ)      return res_zone_pop();
     if (tile < COMBASE)     return res_tile_density(tile);   /* residential */
