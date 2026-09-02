@@ -94,23 +94,26 @@ register long amount;
 int width;
 int abbreviate;
 {
-    char *start = buf, *p;
-    register int group = 0;
+    register int i;                                   /* d4 */
+    register int group;                               /* d5 */
+    register char *p;                                 /* a4 */
 
+    /* No separate "start": the original advances buf itself past the sign. */
     if (amount < 0) {
         amount = -amount;
-        *buf = '-';
-        start = buf + 1;
+        *buf++ = '-';
         width--;
     }
-    p = start;
-    while (width-- > 0) *p++ = ' ';                   /* pad the field with spaces */
+    p = buf;
+    for (i = 0; i < width; i++)
+        *p++ = ' ';                                   /* pad the field with spaces */
     *p = '\0';
 
     if (amount > 999999 && abbreviate) {              /* abbreviate millions as "<n>M" */
         amount = (amount / 1000000);
         *--p = 'M';
     }
+    group = 0;
     do {                                             /* write digits + commas right-to-left */
         if (group == 3) {
             *--p = ',';
@@ -120,33 +123,35 @@ int abbreviate;
             amount = (amount / 10);
             group++;
         }
-    } while (amount != 0 && start < p);
-    while ((*start++ = *p++) != '\0')                 /* compact left over the padding */
+    } while (amount != 0 && buf < p);
+    while ((*buf++ = *p++) != '\0')                 /* compact left over the padding */
         ;
 }
 
 
 char *int_rjust_format(dest, value, width)
-char *dest;
-register long value;
+register char *dest;                                  /* a3 */
+register long value;                                  /* d3 */
 short width;
 {
-    char *start = dest, *p;
+    register int i;                                   /* d4 */
+    register char *p;                                 /* a4 */
 
+    /* No separate "start": the original advances dest itself past the sign. */
     if (value < 0) {
         value = -value;
-        *dest = '-';
-        start = dest + 1;
+        *dest++ = '-';
         width--;
     }
-    p = start;
-    while (width-- > 0) *p++ = ' ';
+    p = dest;
+    for (i = 0; i < width; i++)
+        *p++ = ' ';
     *p = '\0';
     do {
         *--p = (char)(value % 10) + '0';
         value = (value / 10);
-    } while (value != 0 && start < p);
-    while ((*start++ = *p++) != '\0')
+    } while (value != 0 && dest < p);
+    while ((*dest++ = *p++) != '\0')
         ;
     return (char *)value;
 }
