@@ -154,25 +154,29 @@ int redraw;
 void graphs_window_loop()
 {
     AES_MSG msg;
+    short   obj;
+    register EVNT_MASK ev;
 
     obj_calc_offset(window_tree_graph, 0xb, &g_clipwin2_rect);
 
     while (get_top_window() == WIN_GRAPHS && g_return_to_title == NO) {
-        EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
-                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
-                                  &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks);
+        ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
+                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
+                        &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         wind_update(BEG_UPDATE);
 
         if (ev & MU_MESAG) {
-            win_message_handle(&msg);
-            if (msg.msg_type == WM_MOVED)                       /* moving shifts the clip rect */
+            if (msg.msg_type == WM_MOVED) {                     /* moving shifts the clip rect */
+                win_message_handle(&msg);
                 obj_calc_offset(window_tree_graph, 0xb, &g_clipwin2_rect);
+            } else
+                win_message_handle(&msg);
         }
         if (ev & MU_KEYBD)
             menu_title_normal(g_ev_key);
         if (ev & MU_BUTTON) {
-            int obj = objc_find(window_tree_graph, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
+            obj = objc_find(window_tree_graph, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
             if (obj != -1 && form_object_handle(window_tree_graph, &obj) != NO) {
                 if (is_selected_obj(window_tree_graph, obj) != NO)
                     g_active_obj_graph = obj;
@@ -181,6 +185,6 @@ void graphs_window_loop()
         }
         wind_update(END_UPDATE);
         if (ev == MU_TIMER)
-            task_yield(0);
+            task_yield(0L);
     }
 }

@@ -312,40 +312,39 @@ void do_fire()
     0, -1, 0, 1
 };
 
-    int i, cover;
-    short rate;
+    register short i;                                /* then the fire-station coverage */
+    register short x, y;
+    register short rate;
+    register TILE_TYPE tile;
+    register TILE_TYPE *t;
 
-    for (i = 0; i < 4; i++) {
-        if (sim_rand(8) != 0)
-            continue;                                /* 1-in-8 per neighbour */
-        {
-            int x = fire_spread_dx[i] + sim_x;
-            int y = fire_spread_dy[i] + sim_y;
-            TILE_TYPE *t;
-
-            if (in_map_bounds(x, y) == NO)
-                continue;
-            t = &map_col_ptrs[x][y];
-            if (!(*t & TILE_BURNABLE))
-                continue;
-            if (*t & TILE_ZONE) {                    /* a zone building: damage it */
-                fire_zone(x, y, *t);
-                if ((*t & TILE_TYPEMASK) > IZB) {    /* large building: throw an explosion */
-                    g_x_sprite[SPRITE_EXPLOSION] = x * 8;
-                    g_y_sprite[SPRITE_EXPLOSION] = y * 8;
-                    g_frame_sprite[SPRITE_EXPLOSION] = 1;
+    for (i = 0; i < 4; i++)
+        if (sim_rand(8) == 0) {                      /* 1-in-8 per neighbour */
+            x = sim_x + fire_spread_dx[i];
+            y = sim_y + fire_spread_dy[i];
+            if (in_map_bounds(x, y) != NO) {
+                t = &map_col_ptrs[x][y];
+                tile = *t;
+                if (tile & TILE_BURNABLE) {
+                    if (tile & TILE_ZONE) {          /* a zone building: damage it */
+                        fire_zone(x, y, tile);
+                        if ((tile & TILE_TYPEMASK) > IZB) {   /* large: throw an explosion */
+                            g_x_sprite[SPRITE_EXPLOSION] = x * 8;
+                            g_y_sprite[SPRITE_EXPLOSION] = y * 8;
+                            g_frame_sprite[SPRITE_EXPLOSION] = 1;
+                        }
+                    }
+                    *t = (FIRE | TILE_ANIM) + sim_rand(3);    /* ignite the neighbour */
                 }
             }
-            *t = (FIRE | TILE_ANIM) + sim_rand(3);       /* ignite the neighbour */
         }
-    }
 
-    cover = g_fir2_view[sim_x >> 3][sim_y >> 3];
+    i = g_fir2_view[sim_x >> 3][sim_y >> 3];
     rate = 10;                                       /* no fire coverage: slow burn-out */
-    if (cover != 0) {
+    if (i != 0) {
         rate = 3;
-        if (cover > 20)  rate = 2;
-        if (cover > 100) rate = 1;                   /* well-covered: burns out fast */
+        if (i > 20)  rate = 2;
+        if (i > 100) rate = 1;                       /* well-covered: burns out fast */
     }
     if (sim_rand(rate) == 0)
         map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);

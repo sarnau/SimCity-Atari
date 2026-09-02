@@ -69,6 +69,7 @@ static void ck_aliases();
 static void lassign();
 static void ckref();
 static void lcheck();
+static void renumber();
 
 #define	MAXLOCALS	100
 
@@ -96,6 +97,8 @@ static	int	omask;		/* old register mask */
 int	nmask;			/* new register mask (promoted vars) */
 
 int	shf_mask;		/* regs holding compound-shifted vars */
+static int	dperm;		/* a d-register permutation is pending */
+static int	dmap[16];	/* old register -> new register */
 bool	f_framed;		/* fn still has its LINK after droplink */
 
 /*
@@ -179,6 +182,9 @@ clrvar()
 	paddr = FALSE;
 	rcnt = lcnt = 0;
 	shf_mask = 0;
+	dperm = 0;
+	for (i = 0; i < 16; i++)
+		dmap[i] = 0;
 }
 
 /*
@@ -206,6 +212,8 @@ BLOCK	*bp;
 		lrewrite(bp);
 		shrinkframe(bp);
 	}
+	if (dperm)
+		renumber(bp);
 	droplink(bp);
 
 	s_reg += rcnt;		/* keep totals for accounting */
@@ -484,6 +492,77 @@ lassign()
 		i++;
 	}
 	rcnt = i;
+
+	/*
+	 * v123 reconstruction: v121 numbers ALL register-declared variables
+	 * in declaration order, but our hcc grabs the low data registers
+	 * for the ones it registerizes itself (the last declared).  Work
+	 * out the permutation that puts the promoted locals first and
+	 * hcc's own picks after them; renumber() applies it.
+	 */
+	dperm = 0;
+	if (rcnt > 0 && (omask & (RM(D3)|RM(D4)|RM(D5)|RM(D6)|RM(D7)))) {
+		int	from[8], to[8], nf = 0, nt = 0, k;
+
+		for (r = D3; r <= D7; r++)		/* hcc's own, in order */
+			if (omask & RM(r))
+				from[nf++] = r;
+		for (i = 0; i < rcnt; i++)		/* ours, in decl order */
+			from[nf++] = locals[i].reg;
+
+		for (r = D3; r <= D7; r++)		/* the slots in use */
+			if ((nmask & RM(r)))
+				to[nt++] = r;
+
+		if (nf == nt) {
+			/* ours take the low slots, hcc's the high ones */
+			for (i = 0; i < rcnt; i++)
+				dmap[locals[i].reg] = to[i];
+			for (k = 0; k < nf - rcnt; k++)
+				dmap[from[k]] = to[rcnt + k];
+			dperm = 1;
+		}
+	}
+}
+
+/*
+ * renumber(bp) - apply the pending d-register permutation
+ *
+ * Only registers that already hold variables are touched, so the scratch
+ * registers (d0-d2) and every address register are left alone.
+ */
+static void
+renumber(bp)
+BLOCK	*bp;
+{
+	register BLOCK	*cb;
+	register INST	*ci;
+
+	{	/* the masks describe registers too */
+		int	om = shf_mask, r;
+
+		shf_mask = 0;
+		for (r = D3; r <= D7; r++)
+			if (om & RM(r))
+				shf_mask |= RM(dmap[r] ? dmap[r] : r);
+	}
+
+	for (cb = bp; cb != NULL ;cb = cb->next) {
+		for (ci = cb->first; ci != NULL ;ci = ci->next) {
+			if (ci->src.amode == REG && ISD(ci->src.areg) &&
+			    dmap[ci->src.areg])
+				ci->src.areg = dmap[ci->src.areg];
+			if (ci->dst.amode == REG && ISD(ci->dst.areg) &&
+			    dmap[ci->dst.areg])
+				ci->dst.areg = dmap[ci->dst.areg];
+			if (M(ci->src.amode) == REGIDX && ISD(ci->src.ireg) &&
+			    dmap[ci->src.ireg])
+				ci->src.ireg = dmap[ci->src.ireg];
+			if (M(ci->dst.amode) == REGIDX && ISD(ci->dst.ireg) &&
+			    dmap[ci->dst.ireg])
+				ci->dst.ireg = dmap[ci->dst.ireg];
+		}
+	}
 }
 
 /*
