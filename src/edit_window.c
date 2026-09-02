@@ -24,22 +24,25 @@ WINDOW_ID win;
     static short g_title_last_year;
     static char * g_month_names[12] = { "  Jan ", "  Feb ", "  Mar ", "  Apr ", "  May ", "  Jun ", "  Jul ", "  Aug ", "  Sep ", "  Oct ", "  Nov ", "  Dec " };
 
-    int  year  = sim_clock / 48 + 1900;
-    int  month = (sim_clock % 48) >> 2;              /* 0..11 */
-    char funds[20];
+    char funds[20];                                  /* -20 .. -1 */
+    int  year;                                       /* -22 */
+    int  month;                                      /* -24 */
+
+    year  = sim_clock / 48 + 1900;
+    month = (sim_clock % 48) >> 2;                   /* 0..11 */
 
     if (g_title_last_month != month || g_title_last_funds != g_total_funds ||
         g_title_last_year  != year) {
         format_dollars(funds, g_total_funds, 15, 1);
-        g_title_last_funds = g_total_funds;
         g_title_last_month = month;
         g_title_last_year  = year;
+        g_title_last_funds = g_total_funds;
 
         strcpy(g_win_title_main, city_name);
         strcat(g_win_title_main, g_month_names[month]);
         int_rjust_format(g_win_title_main + strlen(g_win_title_main), (long)year, 5);
         strcat(g_win_title_main, "  ");
-        strcat(g_win_title_main, funds);
+        strcat(g_win_title_main, funds, 15);     /* K&R: the stray third argument is real */
         wind_set(g_window_table[0].handle, WF_NAME, g_win_title_main, 0, 0);
     }
     tool_affordability_update(win);

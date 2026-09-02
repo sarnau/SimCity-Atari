@@ -160,12 +160,14 @@ register int y;
     -1, -1, 0, 0
 };
 
-    register short *pdx = powerplant_anim_dx;        /* a3 */
-    register short *pdy = powerplant_anim_dy;        /* a4 */
+    register short *pdx;                             /* a3 - an initialiser here would */
+    register short *pdy;                             /* a4   make these frame slots */
     register int i;                                  /* d5 */
 
+    pdx = powerplant_anim_dx;
+    pdy = powerplant_anim_dy;
     for (i = 0; i < 4; i++)
-        map_col_ptrs[pdx[i] + x][pdy[i] + y] =
+        map_col_ptrs[x + pdx[i]][y + pdy[i]] =
             powerplant_anim_tile[i] + (TILE_POWERED | TILE_CONDUCT | TILE_ANIM);
 }
 

@@ -142,21 +142,22 @@ void save_misc_state()
    then "*.<ext>").  A path with no '\' or ':' is a bare filename: `name` = path, `dir` left as is. */
 BOOL confirm_save()
 {
-    register BOOL result = YES;              /* the original leaves this uninitialised when not dirty */
-
+    /* No variable and no frame: when the city is not dirty the original just
+       returns, leaving in d0 whatever the caller's last call put there. */
     if (g_dirty_city != NO) {
-        do {
-            short choice;
-            for (;;) {
-                choice = form_alert(1, rsc_string_get(RSTR_ABANDON_CITY));
-                if (choice == 1) break;         /* Save */
-                if (choice == 2) return YES;     /* Abandon (discard, proceed) */
-                if (choice == 3) return NO;      /* Cancel */
+        for (;;) {
+            switch (form_alert(1, rsc_string_get(RSTR_ABANDON_CITY))) {
+            case 1:                                      /* Save */
+                if (save_city(g_filename_city) != 0)
+                    return YES;
+                break;                                   /* failed: prompt again */
+            case 2:                                      /* Abandon: discard, proceed */
+                return YES;
+            case 3:                                      /* Cancel */
+                return NO;
             }
-        } while (save_city(g_filename_city) == 0);   /* re-prompt until the save succeeds */
-        result = YES;
+        }
     }
-    return result;
 }
 
 /* Run the GEM file selector for "*.<ext>" files.  `path` is both the seed (an existing path,

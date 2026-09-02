@@ -27,8 +27,11 @@ void sim_task()
     1, 1, 6, 20
 };
 
-    register long ticks_slow, ticks_avg;
-    register short frame, speed;
+    register short speed;                            /* d3 */
+    register short unused;                           /* d4 - saved, never used */
+    register short frame;                            /* d5 */
+    register long ticks_slow;                        /* d6 */
+    register long ticks_avg;                         /* d7 */
 
     if (g_is_pal != 0) { ticks_slow = 0x38; ticks_avg = 0x20; }   /* 50 Hz PAL  */
     else               { ticks_slow = 0x43; ticks_avg = 0x26; }   /* 60 Hz NTSC */

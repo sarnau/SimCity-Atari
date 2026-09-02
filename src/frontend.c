@@ -86,14 +86,18 @@ SCENARIO_ID load_scenario()
 {
     static char * scenario_file_table[8] = { "dullsvil.psn", "sanfran.psn", "hamburg.psn", "bern.psn", "tokyo.psn", "detroit.psn", "boston.psn", "rio.psn" };
 
-    SCENARIO_ID scene = select_scenario();
+    SCENARIO_ID scene;                                   /* -2 */
+    short unused[3];                                     /* -8: the original's frame is
+                                                            8 bytes and touches only -2 */
 
-    if (load_city(scenario_file_table[scene - SCENARIO_DULLSVILLE], scene) == 0)
-        return SCENARIO_NONE;
-
-    show_notice(-scene);                                 /* scenario intro (negative MSG) */
-    strcpy(g_filename_city + strlen(g_filename_city) - 3, "CTY");   /* save as .CTY, not the scenario */
-    g_aut2_budget = NO;
-    menu_check_item();
+    scene = select_scenario();
+    if (load_city(scenario_file_table[scene - SCENARIO_DULLSVILLE], scene) != 0) {
+        show_notice(-scene);                             /* scenario intro (negative MSG) */
+        strcpy(g_filename_city + strlen(g_filename_city) - 3, "CTY");  /* save as .CTY */
+        g_aut2_budget = NO;
+        menu_check_item();
+    } else {
+        scene = SCENARIO_NONE;                           /* one return, at the end */
+    }
     return scene;
 }
