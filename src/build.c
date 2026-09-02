@@ -295,20 +295,28 @@ register short y;
    if selected, 0 if unaffordable. */
 /* Reduce a size x size zone to animated rubble (skipping radioactive/fire/empty tiles). */
 void put_rubble(x, y, size)
-register int x;
-int y;
-register int size;
+register int x;                          /* d3, reused as the outer countdown */
+register int y;                          /* d4, reused as the inner countdown */
+int size;
 {
-    register int dx, dy;
+    register uint type;                  /* d5 */
+    register TILE_TYPE *p, *q;
 
     play_sfx(SND_RUBBLE);
-    for (dx = 0; dx < size; dx++)
-        for (dy = 0; dy < size; dy++) {
-            TILE_TYPE *t = &map_col_ptrs[x + dx][y + dy];
-            uint type = *t & TILE_TYPEMASK;
+    p = &map_col_ptrs[x][y];
+
+    x = size;
+    while (x-- != 0) {
+        y = size;
+        q = p;
+        while (y-- != 0) {
+            type = *q & TILE_TYPEMASK;
             if (type != RADIOACTIVE && type != DIRT && type != FIRE)
-                *t = (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP) + sim_rand(2);
+                *q = sim_rand(2) | (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP);
+            q++;                         /* next row within the column */
         }
+        p += 100;                        /* next column */
+    }
 }
 
 /* Apply the current tool at the map position `rect` (screen x,y in g_x/g_y).  Central

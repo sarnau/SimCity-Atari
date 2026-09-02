@@ -394,7 +394,8 @@ register int x;
 register int y;
 TILE_TYPE tile;
 {
-    register int size, dx, dy;
+    register int size;                   /* d5 */
+    register TILE_TYPE *p, *q;
 
     COVERAGE(g_rate_of_growth, x >> 3, y >> 3) -= 20;
 
@@ -402,10 +403,16 @@ TILE_TYPE tile;
     else if ((tile & TILE_TYPEMASK) == AIRPORT) size = 6;   /* airport is 6x6         */
     else                                        size = 5;   /* port/power/stadium 5x5 */
 
-    for (dx = 0; dx < size; dx++)
-        for (dy = 0; dy < size; dy++) {
-            TILE_TYPE *t = &map_col_ptrs[x - 1 + dx][y - 1 + dy];
-            if ((*t & TILE_TYPEMASK) > 0x3f)                /* skip water/rubble/fire */
-                *t |= TILE_BULLDOZABLE;
+    p = &map_col_ptrs[x - 1][y - 1];
+    x = size;                            /* x and y become the two countdowns */
+    while (x-- != 0) {
+        y = size;
+        q = p;
+        while (y-- != 0) {
+            if ((*q & TILE_TYPEMASK) > 0x3f)                /* skip water/rubble/fire */
+                *q |= TILE_BULLDOZABLE;
+            q++;                         /* next row within the column */
         }
+        p += 100;                        /* next column */
+    }
 }

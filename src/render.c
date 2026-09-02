@@ -227,18 +227,29 @@ register short y;
 /* Flash the map at the current notice location for ~250 ticks (the "go-to" attention
    blink), then restore the view. */
 void draw_zone_area(base_tile, size)
-TILE_TYPE base_tile;
-register int size;
+register TILE_TYPE base_tile;            /* d3, stepped in place */
+register int size;                       /* d4 */
 {
-    int tile = base_tile - (size + 1);
-    register int dx, dy;
+    register int x, y;                   /* reused as the two countdowns */
+    register TILE_TYPE *p, *q;
 
-    for (dy = 0; dy < size; dy++)
-        for (dx = 0; dx < size; dx++, tile++) {
-            TILE_TYPE *t = &map_col_ptrs[sim_x - 1 + dx][sim_y - 1 + dy];
-            if (!(*t & TILE_TYPEMASK))           /* only fill empty ground */
-                *t = tile + (TILE_CONDUCT | TILE_BURNABLE);
+    base_tile -= size + 1;
+    x = sim_x - 1;
+    y = sim_y - 1;
+    p = &map_col_ptrs[x][y];
+
+    y = size;
+    while (y-- != 0) {
+        x = size;
+        q = p;
+        while (x-- != 0) {
+            if (!(*q & TILE_TYPEMASK))       /* only fill empty ground */
+                *q = base_tile + (TILE_CONDUCT | TILE_BURNABLE);
+            base_tile++;
+            q += 100;                        /* next column */
         }
+        p++;                                 /* next row */
+    }
 }
 
 /* Stamp a service/special zone's building tiles into the size x size block around the
