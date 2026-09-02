@@ -13,10 +13,11 @@ short move_sim_pos(dir)
 int dir;
 {
     switch (dir) {
-    case 0: if (--sim_y < 0)    { sim_y = 0;   return 0; } return 1;
-    case 1: if (++sim_x >= 120) { sim_x = 119; return 0; } return 1;
-    case 2: if (++sim_y >= 100) { sim_y = 99;  return 0; } return 1;
-    case 3: if (--sim_x < 0)    { sim_x = 0;   return 0; } return 1;
+    /* The "return 1" is the fall-through and the clamp is out of line. */
+    case 0: if (--sim_y >= 0)   return 1; sim_y = 0;   return 0;
+    case 1: if (++sim_x <= 119) return 1; sim_x = 119; return 0;
+    case 2: if (++sim_y <= 99)  return 1; sim_y = 99;  return 0;
+    case 3: if (--sim_x >= 0)   return 1; sim_x = 0;   return 0;
     case 4: return 1;
     default: return 0;
     }

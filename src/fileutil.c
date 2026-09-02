@@ -9,6 +9,45 @@
  */
 #include "../include/simcity.h"
 
+/* Fopen the file, retrying for as long as the user answers the error alert. */
+short dos_open(name)
+char *name;
+{
+    short h;                                     /* -2 */
+
+    for (;;) {
+        h = gemdos(0x3D, name, 0);               /* Fopen, read */
+        if (h >= 0) return h;
+        if (file_error_alert(h) == 0) return -1;
+    }
+}
+
+/* Fcreate, with the same retry. */
+short dos_create(name)
+char *name;
+{
+    short h;                                     /* -2 */
+
+    for (;;) {
+        h = gemdos(0x3C, name, 0);               /* Fcreate */
+        if (h >= 0) return h;
+        if (file_error_alert(h) == 0) return -1;
+    }
+}
+
+/* Show the AES error box for a GEMDOS error code.  Codes above -50 are GEMDOS's own
+   and map onto the AES numbering as -(err + 31); the rest are already AES codes. */
+short file_error_alert(err)
+short err;
+{
+    graf_mouse(ARROW, 0L);
+    if (err > -50) {
+        err += 31;                               /* compound: in-place addi */
+        err = -err;                              /* and the negate through d0 */
+    }
+    return form_error(err);
+}
+
 BOOL file_selector(ext, path, title)
 char *ext;
 register char *path;
@@ -85,7 +124,7 @@ char *ext;
 
 /* Build a "<cwd>*.<ext>" wildcard path for the file selector. */
 void build_fsel_path(path, ext)
-char *path;
+register char *path;                             /* a3 */
 char *ext;
 {
     get_cwd(path);
@@ -96,3 +135,13 @@ char *ext;
 
 /* Save the current city.  With no name, prompt via the file selector (defaulting to the
    city name, spaces stripped, + ".CTY").  Returns 1 on success. */
+
+/* "X:\<path>\" for the current drive and directory. */
+void get_cwd(buf)
+register char *buf;                                                         /* a3 */
+{
+    buf[0] = 'A' + (short)gemdos(0x19);                                     /* Dgetdrv */
+    buf[1] = ':';
+    gemdos(0x47, &buf[2], 0);                                               /* Dgetpath cur */
+    strcat(buf, "\\");
+}

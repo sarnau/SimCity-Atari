@@ -57,13 +57,14 @@ register MSG msg_code;                   /* d3 */
    resets) - a periodic rate limiter on the frame counter. */
 void flush_pending_message()
 {
-    if (g_message == MSG_NONE)
-        return;
-    if (task_current_task_index() == g_main_task_id) {
-        messa_sen();
-    } else {
-        while (g_message != MSG_NONE && sim_reinit_request == SIM_NONE)
-            task_yield(2);
+    /* Nested: one exit at the end, and the yield takes a long. */
+    if (g_message != MSG_NONE) {
+        if (task_current_task_index() == g_main_task_id) {
+            messa_sen();
+        } else {
+            while (g_message != MSG_NONE && sim_reinit_request == SIM_NONE)
+                task_yield(2L);
+        }
     }
 }
 

@@ -52,17 +52,6 @@ long Fread(h, cnt, buf) short h; long cnt; char *buf; { return gemdos(0x3F, h, c
 long Fwrite(h, cnt, buf) short h; long cnt; char *buf; { return gemdos(0x40, h, cnt, buf); }
 
 /* ---- 2a. GEMDOS file helpers the reconstruction calls (dos_open @0x311bc, etc.) ------- */
-short dos_open(name) char *name; { return (short)gemdos(0x3D, name, 0); }   /* Fopen read  */
-short dos_create(name) char *name; { return (short)gemdos(0x3C, name, 0); } /* Fcreate     */
-/* "X:\<path>\" for the current drive and directory. */
-void get_cwd(buf)
-register char *buf;                                                         /* a3 */
-{
-    buf[0] = 'A' + (short)gemdos(0x19);                                     /* Dgetdrv */
-    buf[1] = ':';
-    gemdos(0x47, &buf[2], 0);                                               /* Dgetpath cur */
-    strcat(buf, "\\");
-}
 
 /* ---- 2b. tiny libc helpers ------------------------------------------------------------ */
 
