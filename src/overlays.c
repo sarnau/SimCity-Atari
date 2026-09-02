@@ -270,17 +270,18 @@ void map_smooth_pollution()
 {
     register byte *src = terrain_mem_ptrs[0];
     register byte *dst = g_terrain_ptrs[0];
-    int x, y;
+    register int x, y;
+    register int sum;
 
     for (x = 0; x < 30; x++) {
         if ((x & 0xf) == 0xf) task_yield(0);
-        for (y = 0; y < 25; y++, src++, dst++) {
-            uint sum = 0;
-            if (x > 0)  sum += terrain_mem_ptrs[x - 1][y];
+        for (y = 0; y < 25; y++) {
+            sum = 0;
+            if (x)      sum += terrain_mem_ptrs[x - 1][y];
             if (x < 29) sum += terrain_mem_ptrs[x + 1][y];
-            if (y > 0)  sum += terrain_mem_ptrs[x][y - 1];
+            if (y)      sum += terrain_mem_ptrs[x][y - 1];
             if (y < 24) sum += terrain_mem_ptrs[x][y + 1];
-            *dst = (byte)((*src + (sum >> 2)) >> 1);
+            *dst++ = (byte)(((sum >> 2) + *src++) >> 1);
         }
     }
 }
@@ -351,18 +352,21 @@ void coverage_map_smooth()
 
 void polic_map_smo()
 {
-    short *dst = (short *)&cityfile_buf;
+    register short *self = (short *)g_police_map;
+    register short *dst = (short *)&cityfile_buf;
     register int x, y;
+    register int sum;
 
     for (x = 0; x < 15; x++) {
         if ((x & 7) == 7) task_yield(0);
-        for (y = 0; y < 13; y++, dst++) {
-            int sum = 0;
-            if (x > 0)  sum += g_police_map[x - 1][y];
+        for (y = 0; y < 13; y++) {
+            sum = 0;
+            if (x)      sum += g_police_map[x - 1][y];
             if (x < 14) sum += g_police_map[x + 1][y];
-            if (y > 0)  sum += g_police_map[x][y - 1];
+            if (y)      sum += g_police_map[x][y - 1];
             if (y < 12) sum += g_police_map[x][y + 1];
-            *dst = (g_police_map[x][y] + (sum >> 2)) >> 1;
+            sum = (sum >> 2) + *self++;
+            *dst++ = sum >> 1;
         }
     }
     memcpy((char *)g_police_map, (char *)&cityfile_buf, 0x186);   /* 195 shorts */
