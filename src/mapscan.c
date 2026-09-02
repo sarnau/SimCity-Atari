@@ -50,12 +50,12 @@ void init_map_pointers()
     static byte g_map_tem2[3000];
     static byte g_terrain_mem2[750];
 
-    int i, offs;
+    register short i, offs;
 
-    for (i = 0, offs = 0; i < 120; i++, offs += 100)     /* main map, 100 rows per column */
+    for (offs = 0, i = 0; i < 120; i++, offs += 100)     /* main map, 100 rows per column */
         map_col_ptrs[i] = sim_map + offs;
 
-    for (i = 0, offs = 0; i < 60; i++, offs += 50) {     /* the 60x50 overlays + smooth scratch */
+    for (offs = 0, i = 0; i < 60; i++, offs += 50) {     /* the 60x50 overlays + smooth scratch */
         pop_density_ptrs[i]     = g_pop_density + offs;
         densi_ptrs_tra[i] = g_traffic_density + offs;
         pollution_ptrs[i]       = g_pollution + offs;
@@ -65,7 +65,7 @@ void init_map_pointers()
         tem2_ptrs_map[i]        = g_map_tem2 + offs;
     }
 
-    for (i = 0, offs = 0; i < 30; i++, offs += 25) {     /* the 30x25 terrain maps */
+    for (offs = 0, i = 0; i < 30; i++, offs += 25) {     /* the 30x25 terrain maps */
         g_terrain_ptrs[i]   = g_terrain_mem + offs;
         terrain_mem_ptrs[i] = g_terrain_mem2 + offs;
     }

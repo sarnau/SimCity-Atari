@@ -68,6 +68,45 @@ register INST	*i1;
 	}
 
 	/*
+	 * v123 reconstruction: a word register variable widened for a
+	 * long add extends IN PLACE -
+	 *
+	 *	move.w	Dv, d0			ext.l	Dv
+	 *	ext.l	d0		=>	move.l	#imm, d0
+	 *	add.l	#imm, d0		add.l	Dv, d0
+	 */
+	if ((op1 == MOVE) && (i1->flags == LENW) &&
+	    (i1->src.amode == REG) && ISD(i1->src.areg) &&
+	    (i1->src.areg >= D3) &&
+	    (i1->dst.amode == REG) && (i1->dst.areg == D0) &&
+	    (op2 == EXT) && (i2->flags & LENL) &&
+	    (i2->src.amode == REG) && (i2->src.areg == D0) &&
+	    (op3 == ADD) && (i3->flags & LENL) &&
+	    (i3->src.amode == IMM || i3->src.amode == (IMM|SYMB)) &&
+	    (i3->dst.amode == REG) && (i3->dst.areg == D0)) {
+
+		int	dv = i1->src.areg;
+
+		i1->opcode = EXT;		/* ext.l Dv */
+		i1->flags = LENL;
+		i1->src.amode = REG;
+		i1->src.areg = dv;
+		i1->dst.amode = NONE;
+
+		i2->opcode = MOVE;		/* move.l #imm, d0 */
+		i2->flags = LENL;
+		i2->src = i3->src;
+		i2->dst.amode = REG;
+		i2->dst.areg = D0;
+
+		i3->src.amode = REG;		/* add.l Dv, d0 */
+		i3->src.areg = dv;
+		i3->src.disp = 0;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 *	move.l	Am, Dn		=>	lea	N(Am), Ao
 	 *	add.l	#N, Dn
 	 *	move.l	Dn, Ao
