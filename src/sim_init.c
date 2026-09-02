@@ -153,15 +153,16 @@ void sim_control()
    bit, recompute whether it is powered.  Frameless C - no LINK frame. */
 void init_power_scan()
 {
-    register TILE_TYPE *p = map_col_ptrs[0];                   /* flat walk over sim_map */
-    register uint x;
-    register int y;
-    register TILE_TYPE t;
+    register TILE_TYPE *p;                                     /* a3 */
+    register int x;                                            /* d3 - signed */
+    register int y;                                            /* d4 */
+    register TILE_TYPE t;                                      /* d5 */
 
+    p = map_col_ptrs[0];                                       /* flat walk over sim_map */
     for (x = 0; x < 120; x++) {
         if ((x & 0x3f) == 0x3f) task_yield(0L);
-        for (y = 0; y < 100; y++, p++) {
-            t = *p;
+        for (y = 0; y < 100; y++) {
+            t = *p++;
             if (t & TILE_ZONE) {
                 sim_x = x;
                 sim_y = y;
@@ -174,17 +175,20 @@ void init_power_scan()
 
 void decay_traffic()
 {
-    register byte *p = densi_ptrs_tra[0];
-    register int i;
-    register short v;
+    register byte *p;                                /* a3 */
+    register int i;                                  /* d3 */
+    register short v;                                /* d4 */
 
+    p = densi_ptrs_tra[0];
     for (i = 0; i < 3000; i++, p++) {
-        v = *p;
         if ((i & 0x7f) == 0x7f) task_yield(0L);
+        v = *p;
         if (v != 0) {
-            if (v < 25)        *p = 0;
-            else if (v < 201)  *p = v - 24;
-            else               *p = v - 34;
+            if (v > 24) {                            /* one store: a ternary, not if/else */
+                *p = (v > 200) ? v - 34 : v - 24;
+            } else {
+                *p = 0;
+            }
         }
     }
 }
@@ -308,7 +312,7 @@ void init_funding_levels()
     budget_pending = 0;
     census_busy    = 0;
     g_tax_fund     = 0;
-    if (g_game_level < GAME_LEVEL_EASY || g_game_level > GAME_LEVEL_HARD)
+    if (g_game_level > GAME_LEVEL_HARD || g_game_level < GAME_LEVEL_EASY)
         g_game_level = GAME_LEVEL_EASY;
 }
 
@@ -324,14 +328,15 @@ void init_scenario()
 
     if (g_scenario_id > 8)
         g_scenario_id = SCENARIO_NONE;
-    if (g_scenario_id == SCENARIO_NONE) {
-        g_sce2_active = SCENARIO_NONE;
+    if (g_scenario_id != SCENARIO_NONE) {
+        g_sce2_active = g_scenario_id;               /* everything indexes off this copy */
+        g_disaster_wait = scenario_disaster_wait[g_sce2_active];
+        g_event_disaster = g_sce2_active;
+        g_score_wait = scenario_score_wait[g_sce2_active];
     } else {
-        g_disaster_wait = scenario_disaster_wait[g_scenario_id];
-        g_sce2_active = g_scenario_id;
-        g_score_wait = scenario_score_wait[g_scenario_id];
+        g_sce2_active = SCENARIO_NONE;
+        g_event_disaster = SCENARIO_NONE;
     }
-    g_event_disaster = g_sce2_active;
 }
 
 void pack_misc_state()
