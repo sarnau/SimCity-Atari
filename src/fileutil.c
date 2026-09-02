@@ -55,24 +55,30 @@ char *title;
    bytes at a time via Fread) whenever the LZSS decompressor runs dry.  Returns the number of
    bytes produced (short of `len` only at end-of-file). */
 void split_path(path, dir, name, ext)
-register char *path;
+register char *path;                     /* a3 */
 char *dir;
-register char *name;
+char *name;
 char *ext;
 {
-    register short i, sep;
+    register short i;                    /* d3 - index of the separator, -1 if none */
+    register short j;                    /* d4 */
+    register char *p;                    /* a4 */
+    register char *q;                    /* a5 */
 
-    for (i = strlen(path); i != 0 && path[i - 1] != '\\' && path[i - 1] != ':'; i--)
+    i = strlen(path);
+    while (i-- != 0 && path[i] != '\\' && path[i] != ':')
         ;
-    if (i == 0) {                          /* no separator: the whole path is the name */
+    if (i == -1) {                       /* no separator: the whole path is the name */
         strcpy(name, path);
         return;
     }
-    sep = i;                               /* i = index one past the '\' or ':' */
-    strcpy(name, path + sep);
-    for (i = 0; i < sep; i++)              /* dir = path up to and including the separator */
-        dir[i] = path[i];
-    strcpy(dir + sep, "*.");
+    strcpy(name, &path[i + 1]);
+    p = path;
+    q = dir;
+    j = 0;
+    while (j++ < i + 1)                  /* dir = path up to and including the separator */
+        *q++ = *p++;
+    strcpy(&dir[i + 1], "*.");
     strcat(dir, ext);
 }
 

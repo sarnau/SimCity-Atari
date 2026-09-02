@@ -326,6 +326,56 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: the address of an indexed element passed as an
+	 * argument -
+	 *
+	 *	ext.l	Dn			...deleted...
+	 *	add.l	Am, Dn		=>	...deleted...
+	 *	movea.l	Dn, Ao			...deleted...
+	 *	move.l	Ao, -(sp)		pea	0(Am,Dn.w)
+	 *
+	 * This is "&array[i]" handed to a call.  The ext.l is what proves the
+	 * word index, exactly as in the other indexed rewrites, and Dn and Ao
+	 * must both be dead after the push so nothing observes the address
+	 * that is no longer formed.
+	 */
+	if (op1 == EXT && (i1->flags & LENL) &&
+	    i1->src.amode == REG && ISD(i1->src.areg) &&
+	    op2 == ADD && (i2->flags & LENL) &&
+	    i2->src.amode == REG && ISA(i2->src.areg) &&
+	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg &&
+	    i2->next != NULL && i2->next->opcode == MOVE &&
+	    (i2->next->flags & LENL) &&
+	    i2->next->src.amode == REG && i2->next->src.areg == i1->src.areg &&
+	    i2->next->dst.amode == REG && ISA(i2->next->dst.areg) &&
+	    i2->next->next != NULL) {
+
+		register INST	*i3 = i2->next;
+		register INST	*i4 = i3->next;
+		int	dn = i1->src.areg, am = i2->src.areg, ao = i3->dst.areg;
+
+		if (i4->opcode == MOVE && (i4->flags & LENL) &&
+		    i4->src.amode == REG && i4->src.areg == ao &&
+		    i4->dst.amode == (REGI|DEC) && i4->dst.areg == SP &&
+		    (i4->live & RM(dn)) == 0 && (i4->live & RM(ao)) == 0) {
+
+			i4->opcode = PEA;
+			freeop(&i4->src);
+			i4->src.amode = REGIDX;
+			i4->src.areg = am;
+			i4->src.ireg = dn;
+			i4->src.disp = 0;
+			i4->dst.amode = NONE;
+			i4->flags = 0;
+			delinst(bp, i1);
+			delinst(bp, i2);
+			delinst(bp, i3);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * v123 reconstruction: adjacent frame word clears merge -
 	 *
 	 *	clr.w	-N(a6)		=>	clr.l	-(N+2)(a6)

@@ -174,9 +174,11 @@ APP_INIT_STATE state;
 void mainloop()
 {
     BOOL started = NO;
+    short choice;
 
     while (!started) {
-        switch (run_title_screen()) {
+        choice = run_title_screen();
+        switch (choice) {
         case 1:                                              /* New City */
             start_new_city(YES);
             started = YES;
