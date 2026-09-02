@@ -158,6 +158,44 @@ register INST	*i1;
 	}
 
 	/*
+	 * v123 reconstruction: the same widening, but feeding a long STORE
+	 * rather than an add -
+	 *
+	 *	move.w	Dv, d0			ext.l	Dv
+	 *	ext.l	d0		=>	move.l	Dv, MEM
+	 *	move.l	d0, MEM
+	 *
+	 * Extending Dv in place clobbers its high word, which is exactly why
+	 * this is safe: Dv holds a word-sized register variable, so nothing
+	 * ever reads the high half.  Restricted to a memory destination -
+	 * widening into another data register is a different idiom and the
+	 * add rule above already covers it.
+	 */
+	if ((op1 == MOVE) && (i1->flags == LENW) &&
+	    (i1->src.amode == REG) && ISD(i1->src.areg) &&
+	    (i1->src.areg >= D3) &&
+	    (i1->dst.amode == REG) && (i1->dst.areg == D0) &&
+	    (op2 == EXT) && (i2->flags & LENL) &&
+	    (i2->src.amode == REG) && (i2->src.areg == D0) &&
+	    (op3 == MOVE) && (i3->flags & LENL) &&
+	    (i3->src.amode == REG) && (i3->src.areg == D0) &&
+	    (i3->dst.amode != REG)) {
+
+		int	dv = i1->src.areg;
+
+		i1->opcode = EXT;		/* ext.l Dv */
+		i1->flags = LENL;
+		i1->src.amode = REG;
+		i1->src.areg = dv;
+		i1->dst.amode = NONE;
+
+		i3->src.areg = dv;		/* move.l Dv, MEM */
+		delinst(bp, i2);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 *	move.l	Am, Dn		=>	lea	N(Am), Ao
 	 *	add.l	#N, Dn
 	 *	move.l	Dn, Ao

@@ -62,6 +62,7 @@ void compute_history_scale()
 void reset_sim_state()
 {
     static short g_sim_reset_flag;
+    register short zero;
 
     g_sim_rng[1] = Random();                         /* reseed from the hardware RNG */
     compute_history_scale();
@@ -69,27 +70,28 @@ void reset_sim_state()
     police_effect = 1000;
     fire_effect = 1000;
     city_score = 500;
+    zero = 0;
     g_dirty_city = NO;
-    g_sim_reset_flag = 0;
-    g_message = MSG_NONE;
-    road_fund_cost = 0;
-    fund_cost_police = 0;
-    fire_fund_cost = 0;
-    memsetw(g_frame_sprite, 0, 9);                   /* all sprites off */
-    g_event_disaster = SCENARIO_NONE;
-    budget_pending = 0;
+    g_sim_reset_flag = zero;
+    g_message = zero;
+    road_fund_cost = zero;
+    fund_cost_police = zero;
+    fire_fund_cost = zero;
+    memsetw(g_frame_sprite, zero, 9);                /* all sprites off */
+    g_event_disaster = zero;
+    budget_pending = zero;
 
-    memset((char *)pop_density_ptrs[0],     0, 3000);    /* the five 60x50 overlays */
-    memset((char *)densi_ptrs_tra[0], 0, 3000);
-    memset((char *)pollution_ptrs[0],       0, 3000);
-    memset((char *)land_value_ptrs[0],      0, 3000);
-    memset((char *)crime_ptrs[0],           0, 3000);
-    memset((char *)g_terrain_ptrs[0],       0, 750);     /* the 30x25 terrain map */
+    memset((char *)pop_density_ptrs[0],     zero, 3000); /* the five 60x50 overlays */
+    memset((char *)densi_ptrs_tra[0], zero, 3000);
+    memset((char *)pollution_ptrs[0],       zero, 3000);
+    memset((char *)land_value_ptrs[0],      zero, 3000);
+    memset((char *)crime_ptrs[0],           zero, 3000);
+    memset((char *)g_terrain_ptrs[0],       zero, 750);  /* the 30x25 terrain map */
 
-    memsetw(g_rate_of_growth[0],  0, 195);               /* the six 15x13 coverage maps */
-    memsetw(g_fire_map[0],        0, 195);
-    memsetw(g_police_map[0],      0, 195);
-    memsetw(g_polmap_view[0], 0, 195);
-    memsetw(g_fir2_view[0],   0, 195);
-    memsetw(g_com_rate_map[0],    0, 195);
+    memsetw(g_rate_of_growth[0],  zero, 195);            /* the six 15x13 coverage maps */
+    memsetw(g_fire_map[0],        zero, 195);
+    memsetw(g_police_map[0],      zero, 195);
+    memsetw(g_polmap_view[0], zero, 195);
+    memsetw(g_fir2_view[0],   zero, 195);
+    memsetw(g_com_rate_map[0],    zero, 195);
 }
