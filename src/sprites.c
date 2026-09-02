@@ -292,11 +292,13 @@ void do_tornado_sprite()
     -2, 0, 2, 3, 2, 0, 0, 0, 0
 };
 
-    short r;
+    register short r;                                /* the frame, then the step index */
 
-    if (g_frame_sprite[SPRITE_TORNADO] < 3) g_frame_sprite[SPRITE_TORNADO]++;
-    else                                    g_frame_sprite[SPRITE_TORNADO] = 1;
+    r = g_frame_sprite[SPRITE_TORNADO];
+    if (r < 3) r++;
+    else       r = 1;
     if (g_tornado_count != 0) g_tornado_count--;
+    g_frame_sprite[SPRITE_TORNADO] = r;
 
     if (sprit_colli_che(SPRITE_TORNADO, SPRITE_AIRPLANE))   do_sprite_crash(SPRITE_AIRPLANE);
     if (sprit_colli_che(SPRITE_TORNADO, SPRITE_HELICOPTER)) do_sprite_crash(SPRITE_HELICOPTER);

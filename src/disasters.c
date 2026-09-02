@@ -301,33 +301,29 @@ void do_flood()
     -1, 0, 1, 0
 };
 
-    int i;
+    register short i, tile, x, y, type;
+    register TILE_TYPE *t;
 
-    if (g_flood_timer == 0) {
-        if (!(mix_rand_sim() & 7))
-            map_col_ptrs[sim_x][sim_y] = DIRT;
-        return;
-    }
-    g_flood_timer--;
-    for (i = 0; i < 4; i++) {
-        int x, y;
-        TILE_TYPE *t;
-        short type;
-
-        if (mix_rand_sim() & 7)
-            continue;
-        x = flood_spread_dx[i] + sim_x;
-        y = flood_spread_dy[i] + sim_y;
-        if (in_map_bounds(x, y) == NO)
-            continue;
-        t = &map_col_ptrs[x][y];
-        type = *t & TILE_TYPEMASK;
-        if ((*t & TILE_BURNABLE) || *t == DIRT || (type > PARK4 && type < FLOOD)) {
-            if (*t & TILE_ZONE)
-                fire_zone(x, y, *t);
-            *t = (FLOOD | TILE_ANIM) + sim_rand(3);
-        }
-    }
+    if (g_flood_timer != 0) {
+        g_flood_timer--;
+        for (i = 0; i < 4; i++)
+            if (!(mix_rand_sim() & 7)) {
+                x = sim_x + flood_spread_dx[i];
+                y = sim_y + flood_spread_dy[i];
+                if (in_map_bounds(x, y) != NO) {
+                    t = &map_col_ptrs[x][y];
+                    tile = *t;
+                    type = tile & TILE_TYPEMASK;
+                    if ((tile & TILE_BURNABLE) || tile == DIRT ||
+                        (type >= PARK4 + 1 && type < FLOOD)) {
+                        if (tile & TILE_ZONE)
+                            fire_zone(x, y, tile);
+                        *t = sim_rand(3) | (FLOOD | TILE_ANIM);
+                    }
+                }
+            }
+    } else if (!(mix_rand_sim() & 7))
+        map_col_ptrs[sim_x][sim_y] = DIRT;           /* the water recedes */
 }
 
 
