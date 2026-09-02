@@ -171,27 +171,38 @@ register int y;
 /* Move/redraw the dashed rubber-band box that shows the current tool footprint on the
    map, snapped to the 8px grid and clipped to the map view. */
 void do_meltdown(x, y)
-short x;
-short y;
+register short x;
+register short y;
 {
-    register int i, dx, dy;
+    TILE_TYPE tile;
+    register short tx, ty, i;
+    register TILE_TYPE *p, *q;
 
     g_frame_sprite[7] = 1;
     g_x_sprite[7] = x << 3;
     g_y_sprite[7] = y << 3;
-    for (dx = 0; dx < 4; dx++)                           /* 4x4 fire core */
-        for (dy = 0; dy < 4; dy++)
-            map_col_ptrs[x - 1 + dx][y - 1 + dy] = FIRE_TILE(sim_rand(3));
+
+    p = &map_col_ptrs[x - 1][y];
+    p--;
+    tx = 4;                                              /* 4x4 fire core */
+    while (tx-- != 0) {
+        ty = 4;
+        q = p;
+        while (ty-- != 0)
+            *q++ = FIRE_TILE(sim_rand(3));
+        p += 100;
+    }
 
     for (i = 0; i < 200; i++) {                          /* scatter fallout */
-        int tx, ty;
-        if ((i & 0x1f) == 0x1f) task_yield(0);
-        tx = sim_rand(40) + x - 20;
-        ty = sim_rand(30) + y - 15;
-        if (tx >= 0 && tx < 0x77 && ty >= 0 && ty < 99) {
-            TILE_TYPE *t = &map_col_ptrs[tx][ty];
-            if (!(*t & TILE_ZONE) && ((*t & TILE_BURNABLE) || *t == DIRT))
-                *t = RADIATION_TILE;
+        if ((i & 0x1f) == 0x1f) task_yield(0L);
+        tx = x - 20 + sim_rand(40);
+        ty = y - 15 + sim_rand(30);
+        if (tx >= 0 && tx <= 118 && ty >= 0 && ty <= 98) {
+            q = &map_col_ptrs[tx][ty];
+            tile = *q;
+            if (!(tile & TILE_ZONE) &&
+                ((tile & TILE_BURNABLE) || tile == DIRT))
+                *q = RADIATION_TILE;
         }
     }
     g_x_message = x;

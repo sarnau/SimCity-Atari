@@ -987,6 +987,11 @@ INST	*ip;			/* instruction before the moves */
 			bp->last = ni;
 		else
 			ni->next->prev = ni;
+
+		/* v123 reconstruction: the loads come out in declaration
+		 * order, so walk the insertion point forward rather than
+		 * stacking each new one ahead of the last */
+		ip = ni;
 	}
 }
 
