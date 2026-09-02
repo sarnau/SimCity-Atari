@@ -68,6 +68,32 @@ register INST	*i1;
 	}
 
 	/*
+	 * v123 reconstruction: a byte widened straight into a masked long -
+	 *
+	 *	clr.w	Dn			...deleted...
+	 *	move.b	X, Dn		=>	move.b	X, Dn
+	 *	and.l	#m, Dn			and.l	#m, Dn
+	 *
+	 * where m <= 0xff.  hcc clears the word before loading the byte, to
+	 * make the promotion to int; the and then discards every bit the clr
+	 * had set to zero, so it is dead.  The original does not emit it.
+	 */
+	if (op1 == CLR && (i1->flags == LENW) &&
+	    i1->src.amode == REG && ISD(i1->src.areg) &&
+	    (op2 == MOVE) && (i2->flags & LENB) &&
+	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg &&
+	    !(i2->src.amode == REG && i2->src.areg == i1->src.areg) &&
+	    (op3 == AND) && (i3->flags & LENL) &&
+	    i3->src.amode == IMM &&
+	    i3->src.disp >= 0 && i3->src.disp <= 0xff &&
+	    i3->dst.amode == REG && i3->dst.areg == i1->src.areg) {
+
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: a pointer global loaded and adjusted goes
 	 * straight into the address register -
 	 *

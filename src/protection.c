@@ -95,7 +95,7 @@ void copy_protection_check_task()
         obj_deselect(tree, run_centered_dialog(tree, 6, &g_dialog_grow_rect, 7));
         all_windows_redraw();
 
-        protection_answer(challenge, answer_str, (uint *)&answer_val);
+        protection_answer(challenge, answer_str, (ulong *)&answer_val);
 
         if (coin == 0) {                 /* numeric: the population figure */
             k = 0;
@@ -140,7 +140,7 @@ check:
 void protection_answer(challenge, out_str, out_val)
 short challenge;
 char *out_str;
-uint *out_val;
+ulong *out_val;                          /* a long: the original stores all four bytes */
 {
     static byte protection_seed_table[4397] = {
     0x67, 0x9D, 0x64, 0x34, 0x57, 0xC7, 0x7F, 0x5B, 0x55, 0x4E, 0x07, 0xA7, 0xD1, 0x75, 0x4B, 0x42,
@@ -421,23 +421,35 @@ uint *out_val;
 };
 
     byte  buf[50];                       /* [0..3] = value, [4..] = string (cipher spills over) */
-    byte  prev2 = 0;                     /* carries across iterations */
-    byte *seed = protection_seed_table;
-    int   iter;
+    register int   b;                    /* d3 - the byte just produced */
+    register int   prev = 0;             /* d4 - both carry across iterations */
+    register int   prev2;                /* d5 */
+    register int   i;                    /* d6 */
+    register byte *out;                  /* a3 */
+    register byte *seed = protection_seed_table;   /* a4 */
 
-    for (iter = 0; iter <= challenge; iter++) {
-        byte *out = buf;
-        byte  prev = 0;
-        int   i = 0;
-        while (i < 5 || prev != 0) {      /* >=5 bytes, then run to the NUL */
-            byte b = (byte)((prev2 + prev + 0x55) ^ *seed++);
-            *out++ = b;
+    /* The outer loop counts the parameter itself down; there is no iteration
+       variable.  The two carries shift BEFORE the byte is computed, and only b
+       is reset per iteration - prev and prev2 run on across the whole table. */
+    do {
+        out = buf;
+        i = 0;
+        b = 0;
+        while (i <= 4 || b != 0) {        /* >=5 bytes, then run to the NUL */
             prev2 = prev;
             prev = b;
+            b = (*seed++ ^ (prev + prev2 + 0x55)) & 0xff;
+            *out++ = b;
             i++;
         }
-    }
+    } while (challenge-- != 0);
 
-    *out_val = buf[0] | (buf[1] << 8) | ((ulong)buf[2] << 16) | ((ulong)buf[3] << 24);
+    /* Four separate adds with explicit masks - the original emits add.l into
+       *out_val each time, and a 16-bit shift for byte 1 against long shifts
+       for bytes 2 and 3. */
+    *out_val  = buf[0] & 0xffL;
+    *out_val += (buf[1] << 8) & 0xff00L;
+    *out_val += ((ulong)buf[2] << 16) & 0xff0000L;
+    *out_val += ((ulong)buf[3] << 24) & 0xff000000L;
     strcpy(out_str, (char *)&buf[4]);
 }

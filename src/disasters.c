@@ -179,10 +179,12 @@ void make_explosion(x, y)
 int x;
 int y;
 {
+    register int ex, ey;
+
     for (;;) {
         if (g_frame_sprite[SPRITE_EXPLOSION] == 0) {
-            int ex = sim_rand(15) + x - 7;               /* jitter +-7 tiles horizontally */
-            int ey = sim_rand(10) + y - 5;               /* jitter -5..+4 tiles vertically */
+            ex = sim_rand(15) + x - 7;                   /* jitter +-7 tiles horizontally */
+            ey = sim_rand(10) + y - 5;                   /* jitter -5..+4 tiles vertically */
             if (ex >= 0 && ex < 120 && ey >= 0 && ey < 100) {
                 g_frame_sprite[SPRITE_EXPLOSION] = 1;
                 g_x_sprite[SPRITE_EXPLOSION] = ex << 4;

@@ -234,20 +234,22 @@ register int size;
    graphics) and mark the centre powered.  The per-tile word carries its animation/power
    flags; the -0x2000 adjustment folds them in (16-bit wrap). */
 void box_map_view_draw(rect)
-GRECT *rect;
+register GRECT *rect;
 {
     static short unused_conn_flags_table[17] = {
     8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,
     8
 };
 
+    register GRECT *box = &g_vie2_rect;
+
     erase_map_view_box();
-    g_vie2_rect.g_x = rect->g_x & 0xfff8;
-    g_vie2_rect.g_y = rect->g_y & 0xfff8;
-    g_vie2_rect.g_w = unused_conn_flags_table[g_tool];   /* tool footprint (px) */
-    g_vie2_rect.g_h = g_vie2_rect.g_w;
-    if (rect_to_bounds_clip(&g_vie2_rect.g_x, &g_win0_clip_rect.g_x) != NO) {
-        draw_graph(g_window_table[0].handle, &g_vie2_rect.g_x, &g_win0_clip_rect);
+    box->g_x = rect->g_x & 0xfff8;
+    box->g_y = rect->g_y & 0xfff8;
+    box->g_w = unused_conn_flags_table[g_tool];          /* tool footprint (px) */
+    box->g_h = box->g_w;
+    if (rect_to_bounds_clip(&box->g_x, &g_win0_clip_rect.g_x) != NO) {
+        draw_graph(g_window_table[0].handle, &box->g_x, &g_win0_clip_rect);
         g_view_box_drawn = YES;
     } else {
         g_view_box_drawn = NO;
