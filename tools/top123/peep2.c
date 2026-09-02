@@ -20,6 +20,21 @@ static bool ipeep2();
 static bool widened();
 static int  opnd_refs();
 
+/*
+ * reached(bp) - does any block branch to or fall into 'bp'?
+ */
+static	bool
+reached(bp)
+register BLOCK	*bp;
+{
+	register BLOCK	*b;
+
+	for (b = fhead; b != NULL; b = b->chain)
+		if (b->bcond == bp || b->bfall == bp)
+			return TRUE;
+	return FALSE;
+}
+
 
 /*
  * ipeep2(bp, i1) - look for 2-instruction optimizations at the given inst.
@@ -1553,6 +1568,82 @@ skip_stack_stuff:
 	     	delinst(bp, i2);
 	    	DBG(printf("%d ", __LINE__))
 	     	return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: spend a kept reload on the next zero test -
+	 *
+	 *	move.w	Dn, M			move.w	Dn, M
+	 *	move.w	M, Dn			...deleted...
+	 *	cmp.w	#k, Dn		=>	cmp.w	#k, Dn
+	 *	bcc	L			bcc	L
+	 * L2:	tst.w	Dn		     L2:	move.w	M, Dn
+	 *
+	 * The rule above keeps store+reload for a memory destination, which
+	 * is what v121 does.  But hcc loads a switch value once and tests it
+	 * against zero with tst, while SIMCITY.PRG lets the reload carry
+	 * those flags instead - the same two instructions, two bytes shorter.
+	 *
+	 * The reload is a no-op on every path out of this block (Dn already
+	 * holds M), so it may move into a successor as long as that successor
+	 * is reached from nowhere else and nothing in between disturbs either
+	 * Dn or M.  Empty blocks that nothing reaches are label stubs bopt
+	 * left behind, and do not count as a way in.
+	 */
+	if ((op1 == MOVE) && (op2 == MOVE) &&
+	    (i1->flags & LENW) && (i2->flags & LENW) &&
+	    i1->src.amode == REG && ISD(i1->src.areg) &&
+	    M(i1->dst.amode) == REGID && !is_astr(i1->dst.amode) &&
+	    opeq(&i1->src, &i2->dst) && opeq(&i1->dst, &i2->src)) {
+		register int	dn = i1->src.areg;
+		register INST	*ti;
+		register BLOCK	*b, *tb;
+		int		k;
+
+		for (k = 0; k < 2; k++) {
+			int	preds = 0;
+
+			tb = k ? bp->bcond : bp->bfall;
+			if (tb == NULL || tb->first == NULL ||
+			    (tb->flags & B_ISREACHED))
+				continue;
+			if (tb->first->opcode != TST ||
+			    (tb->first->flags & LENW) == 0 ||
+			    tb->first->src.amode != REG ||
+			    tb->first->src.areg != dn)
+				continue;
+
+			/* nothing after the reload may disturb Dn or M */
+			for (ti = i2->next; ti != NULL; ti = ti->next)
+				if ((reg_set(ti) & RM(dn)) != 0 ||
+				    opeq(&ti->dst, &i1->dst))
+					break;
+			if (ti != NULL)
+				continue;
+
+			/* and this block must be the only way in */
+			for (b = fhead; b != NULL; b = b->chain) {
+				int	c = (b->bcond == tb) + (b->bfall == tb);
+
+				if (c == 0)
+					continue;
+				if (b->first == NULL && !reached(b))
+					continue;	/* dead label stub */
+				preds += c;
+			}
+			if (preds != 1)
+				continue;
+
+			tb->first->opcode = MOVE;
+			tb->first->flags = LENW;
+			tb->first->src = i1->dst;
+			tb->first->dst.amode = REG;
+			tb->first->dst.areg = dn;
+			tb->first->dst.disp = 0;
+			delinst(bp, i2);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
 	}
 
 	/*
