@@ -127,9 +127,10 @@ SPRITE_DIR8 dir;
 SPRITE_DIR8 new_dir;
 {
     SPRITE_DIR8 reverse = dir + DIR8_SE;             /* +4 = the opposite of an 8-way heading */
-    if (reverse > DIR8_NW) reverse = dir - DIR8_SE;
-    if (new_dir != reverse) return NO;
-    return (tile == HPOWER || tile == VPOWER || tile == HRAIL || tile == VRAIL) ? YES : NO;
+    if (reverse > DIR8_NW) reverse -= 8;         /* in place, not dir - DIR8_SE */
+    if (new_dir == reverse)
+        return (tile == HPOWER || tile == VPOWER || tile == HRAIL || tile == VRAIL) ? YES : NO;
+    return NO;
 }
 
 /* Spawn the monster (GodZilla) on a random water tile, heading in from the nearest
@@ -654,14 +655,15 @@ int y;
 /* Spawn a tornado at a random spot if none is active. */
 void make_tornado()
 {
-    if (g_frame_sprite[SPRITE_TORNADO] != 0)
-        return;
-    g_x_sprite[SPRITE_TORNADO] = sprite_rand(1000) + 400;
-    g_y_sprite[SPRITE_TORNADO] = sprite_rand(600) + 100;
-    g_tornado_count = 200;
-    g_frame_sprite[SPRITE_TORNADO] = 1;
-    play_sfx(SND_TORNADO);
-    set_disaster_message(MSG_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 4, g_y_sprite[SPRITE_TORNADO] >> 4);
+    /* Nested: the original keeps the return at the end. */
+    if (g_frame_sprite[SPRITE_TORNADO] == 0) {
+        g_x_sprite[SPRITE_TORNADO] = sprite_rand(1000) + 400;
+        g_y_sprite[SPRITE_TORNADO] = sprite_rand(600) + 100;
+        g_tornado_count = 200;
+        g_frame_sprite[SPRITE_TORNADO] = 1;
+        play_sfx(SND_TORNADO);
+        set_disaster_message(MSG_TORNADO, g_x_sprite[SPRITE_TORNADO] >> 4, g_y_sprite[SPRITE_TORNADO] >> 4);
+    }
 }
 
 /* Airplane crash disaster: if no plane is flying, drop an explosion at a random spot; otherwise

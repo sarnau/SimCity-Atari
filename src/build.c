@@ -19,11 +19,13 @@ short abs(x) short x; { return x < 0 ? -x : x; }
 
 /* Tiles the auto-bulldozer is allowed to build over. */
 BOOL is_auto_bulldozable(tile)
-TILE_TYPE tile;
+register TILE_TYPE tile;                 /* d3 */
 {
-    if (tile >= FIRSTRIVEDGE && tile <= LASTRUBBLE)   return YES;   /* river edges .. rubble  */
-    if (tile >= LHPOWER && tile < RAILHPOWERV)        return YES;   /* power-line crossings   */
-    if (tile >= TINYEXP + 1 && tile <= TINYEXP + 9)   return YES;   /* tiny-explosion debris  */
+    /* One shared "return YES": the original branches all three arms to it. */
+    if ((tile >= FIRSTRIVEDGE && tile <= LASTRUBBLE) ||       /* river edges .. rubble  */
+        (tile >= LHPOWER      && tile <= RAILHPOWERV - 1) ||  /* power-line crossings   */
+        (tile >= TINYEXP + 1  && tile <= TINYEXP + 9))        /* tiny-explosion debris  */
+        return YES;
     return NO;
 }
 
