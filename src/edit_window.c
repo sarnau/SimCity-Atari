@@ -628,33 +628,32 @@ BOOL ask_type;
     static IMAGE_USERBLK * g_tool_preview_ptrs[17] = { &tool_bulldozer_userblk, &tool_bulldozer_userblk, &tool_road_userblk, &tool_power_userblk, &tool_rail_userblk, &tool_park_userblk, &resid_userb_too, &tool_commercial_userblk, &tool_industrial_userblk, &tool_police_userblk, &tool_fire_userblk, &tool_stadium_userblk, &tool_nuclear_userblk, &tool_seaport_userblk, &tool_airport_userblk, &tool_coal_userblk, &tool_query_userblk };
 
     for (;;) {
-        if (tool_cost_table[0][tool] <= g_total_funds) {
-            g_tool = tool;
-            if (tool == TOOL_NUCLEAR && ask_type != NO) {   /* which power plant? */
-                GRECT rect;
-                short sel;
-                obj_calc_offset(main_window_tree, 0xe, &rect);
-                sel = run_window_dialog(get_tree(TREE_POWER_PLANT_TYPE), 0x1e, &rect, 7);
-                if (sel == 0 || sel == 4)
-                    g_tool = TOOL_COAL;
+        if (tool_cost_table[0][tool] > g_total_funds) {   /* can't afford it */
+            if (tool == TOOL_NUCLEAR) {
+                tool = TOOL_COAL;                    /* nuclear too dear: fall back to coal */
+                continue;
             }
-            main_window_tree[0x12].ob_spec = (void *)g_tool_preview_ptrs[g_tool];   /* cursor preview */
-            obj_draw1(main_window_tree, 0x12);
-            if (g_tool != TOOL_QUERY) {      /* light up the palette button */
-                short obj;
-                if (g_tool == TOOL_COAL)
-                    obj = TOOL_AIRPORT;              /* coal shares the airport radio slot */
-                else
-                    obj = g_tool + TOOL_ROAD;
-                find_selected_radio(main_window_tree, obj);
-            }
-            return 1;
+            return 0;
         }
-        if (tool != TOOL_NUCLEAR)                     /* can't afford it */
-            break;
-        tool = TOOL_COAL;                            /* nuclear too dear: fall back to coal */
+        g_tool = tool;
+        if (g_tool == TOOL_NUCLEAR && ask_type != NO) {   /* which power plant? */
+            GRECT rect;
+            obj_calc_offset(main_window_tree, 0xe, &rect);
+            tool = run_window_dialog(get_tree(TREE_POWER_PLANT_TYPE), 0x1e, &rect, 7);
+            if (tool == 0 || tool == 4)
+                g_tool = TOOL_COAL;
+        }
+        main_window_tree[0x12].ob_spec = (void *)g_tool_preview_ptrs[g_tool]; /* cursor preview */
+        obj_draw1(main_window_tree, 0x12);
+        if (g_tool != TOOL_QUERY) {                  /* light up the palette button */
+            if (g_tool == TOOL_COAL)
+                tool = TOOL_AIRPORT;                 /* coal shares the airport radio slot */
+            else
+                tool = g_tool - 1 + 3;
+            find_selected_radio(main_window_tree, tool);
+        }
+        return 1;
     }
-    return 0;
 }
 
 void refresh_window(rect)

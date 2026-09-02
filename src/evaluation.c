@@ -105,12 +105,12 @@ void announce_city_growth()
     static long g_last_city_pop;
     static MSG g_last_milestone;
 
-    long pop = g_last_city_pop;
+    register long pop;
+    register short msg;
 
-    if ((sim_clock & 3) == 0) {
-        MSG msg = MSG_NONE;
-
-        pop = (long)(res_pop + com_pop * 8 + ind_pop * 8) * 20;
+    if (!(sim_clock & 3)) {
+        msg = MSG_NONE;
+        pop = (long)(com_pop * 8 + res_pop + ind_pop * 8) * 20;
         if (g_last_city_pop != 0) {
             if (g_last_city_pop < 2000   && pop >= 2000)   msg = MSG_POP_2000;
             if (g_last_city_pop < 10000  && pop >= 10000)  msg = MSG_POP_10000;
@@ -123,8 +123,8 @@ void announce_city_growth()
             play_sfx(SND_MILESTONE);
             g_last_milestone = msg;
         }
+        g_last_city_pop = pop;
     }
-    g_last_city_pop = pop;
 }
 
 void check_scenario_result(scenario)
