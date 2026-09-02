@@ -36,30 +36,28 @@ void terra_gen()
    river_edge_table, and dither non-solid edges for a natural shoreline. */
 void make_island()
 {
-    TILE_TYPE *p;
-    register int x, y;
+    register short x, y;
+    register TILE_TYPE *p, *q;
 
-    memsetw(map_col_ptrs[0], RIVER, 12000);         /* whole map to water */
-    p = map_col_ptrs[5] + 5;                         /* carve the dirt interior (5..0x72, 5..0x5e) */
-    for (x = 5; x < 115; x++) {
-        TILE_TYPE *q = p;
+    memsetw(map_col_ptrs[0], RIVER, 12000);          /* whole map to water */
+    for (x = 5, p = map_col_ptrs[5] + 5; x < 115; x++, p += 100) {
+        q = p;                                       /* carve the dirt interior */
         for (y = 5; y < 95; y++)
             *q++ = DIRT;
-        p += 100;
     }
-    for (x = 0; x < 115; x += 2) {                  /* rivers along the top and bottom edges */
+    for (x = 0; x < 115; x += 2) {                   /* rivers along the top and bottom edges */
         g_gen_x = x;
-        g_gen_y = rand_min2(18);        plot_big_river();
-        g_gen_y = 90 - rand_min2(18); plot_big_river();
-        g_gen_y = 0;                      plot_small_river();
-        g_gen_y = 94;                   plot_small_river();
+        g_gen_y = rand_min2(18);       plot_big_river();
+        g_gen_y = 90 - rand_min2(18);  plot_big_river();
+        g_gen_y = 0;                   plot_small_river();
+        g_gen_y = 94;                  plot_small_river();
     }
-    for (y = 0; y < 95; y += 2) {                  /* rivers along the left and right edges */
+    for (y = 0; y < 95; y += 2) {                    /* rivers along the left and right edges */
         g_gen_y = y;
-        g_gen_x = rand_min2(18);        plot_big_river();
+        g_gen_x = rand_min2(18);       plot_big_river();
         g_gen_x = 110 - rand_min2(18); plot_big_river();
-        g_gen_x = 0;                      plot_small_river();
-        g_gen_x = 114;                   plot_small_river();
+        g_gen_x = 0;                   plot_small_river();
+        g_gen_x = 114;                 plot_small_river();
     }
     river_smooth();
     do_trees();

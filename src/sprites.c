@@ -685,34 +685,35 @@ register int y;
 
 void spawn_monster()
 {
-    int i;
+    TILE_TYPE tile;
+    register short x, y, i;
 
-    if (g_frame_sprite[SPRITE_MONSTER] != 0)
-        return;
+    if (g_frame_sprite[SPRITE_MONSTER] == 0)
+        for (i = 0; i < 300; i++) {
+            x = sim_rand(100) + 10;
+            y = sim_rand(90) + 5;
+            tile = map_col_ptrs[x][y];
+            if (tile == RIVER || tile == (TILE_BULLDOZABLE | RIVER)) {  /* open water */
+                g_x_sprite[SPRITE_MONSTER] = x << 4;
+                g_y_sprite[SPRITE_MONSTER] = y << 4;
+                g_monster_count = 1000;
+                g_mon7_count = 0;
+                g_mon2_x = g_max_pol_x << 4;             /* head for the pollution peak */
+                g_mon3_y = g_max_pol_y << 4;
+                g_mon5_x = g_x_sprite[SPRITE_MONSTER];   /* remember where it came ashore */
+                g_mon6_y = g_y_sprite[SPRITE_MONSTER];
+                g_mon4_flag = 0;
 
-    for (i = 0; i < 300; i++) {
-        int x = sim_rand(100) + 10;
-        int y = sim_rand(90) + 5;
-        TILE_TYPE tile = map_col_ptrs[x][y];
-        if (tile != RIVER && tile != (TILE_BULLDOZABLE | RIVER))   /* must be open water */
-            continue;
-
-        g_mon5_x = x * 0x10;
-        g_mon6_y = y * 0x10;
-        g_monster_count = 1000;
-        g_mon7_count = 0;
-        g_mon2_x = g_max_pol_x << 4;
-        g_mon3_y = g_max_pol_y << 4;
-        g_mon4_flag = 0;
-
-        /* initial heading frame by which quadrant it entered from */
-        if (x < 0x3d)      g_frame_sprite[SPRITE_MONSTER] = (y < 0x33) ? 4 : 1;
-        else               g_frame_sprite[SPRITE_MONSTER] = (y < 0x33) ? 7 : 10;
-        g_x_sprite[SPRITE_MONSTER] = g_mon5_x;
-        g_y_sprite[SPRITE_MONSTER] = g_mon6_y;
-        set_disaster_message(MSG_NOTICE_MONSTER, x, y);
-        return;
-    }
+                /* initial heading frame by which quadrant it entered from */
+                if (x > 60)
+                    i = (y > 50) ? 10 : 7;
+                else
+                    i = (y > 50) ? 1 : 4;
+                g_frame_sprite[SPRITE_MONSTER] = i;
+                set_disaster_message(MSG_NOTICE_MONSTER, x, y);
+                return;
+            }
+        }
 }
 
 void make_air_crash()

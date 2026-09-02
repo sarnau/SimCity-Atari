@@ -416,7 +416,7 @@ TILE_TYPE tile;
 }
 
 void eval_lot(value)
-int value;
+short value;
 {
     static short lot_scan_dx[8] = {
     -1, 0, 1, -1, 1, -1, 0, 1
@@ -425,20 +425,32 @@ int value;
     -1, -1, -1, 0, 0, 1, 1, 1
 };
 
-    int best_score = 0, best_pos = 0, i;
+    short best_pos;
+    register short i, px, py, s, best;
+    register short *sdx, *sdy;
 
+    sdx = lot_scan_dx;
+    sdy = lot_scan_dy;
+    best_pos = 0;
+    best = 0;
     for (i = 1; i < 9; i++) {
-        short s = lot_tile_eval(lot_scan_dx[i - 1] + sim_x, lot_scan_dy[i - 1] + sim_y);
+        px = sim_x + *sdx++;
+        py = sim_y + *sdy++;
+        s = lot_tile_eval(px, py);
         if (s != 0) {
-            if (best_score < s) { best_score = s; best_pos = i; }
-            if (s == best_score && sim_rand(7) == 0) best_pos = i;   /* random tiebreak */
+            if (s > best) {
+                best = s;
+                best_pos = i;
+            }
+            if (s == best && sim_rand(7) == 0)
+                best_pos = i;                            /* random tiebreak */
         }
     }
     if (best_pos != 0) {
-        int px = lot_scan_dx[best_pos - 1] + sim_x;
-        int py = lot_scan_dy[best_pos - 1] + sim_y;
+        px = sim_x + (lot_scan_dx - 1)[best_pos];    /* the table is indexed from 1 here */
+        py = sim_y + (lot_scan_dy - 1)[best_pos];
         map_col_ptrs[px][py] =
-            ((ZONE_FLAGS | HOUSE) + value * 3 + sim_rand(2)) | get_power_bit(px, py);
+            (sim_rand(2) + value * 3 + (ZONE_FLAGS | HOUSE)) | get_power_bit(px, py);
     }
 }
 
