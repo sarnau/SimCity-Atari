@@ -60,19 +60,15 @@ void reset_main_window()
 /* Toggle the map (edit) window between its current size and full-screen. */
 void zoom_window()
 {
-    GRECT full, curr, prev;
+    GRECT prev;                                             /* -8  */
+    GRECT curr;                                             /* -16 */
+    GRECT full;                                             /* -24 */
 
     hide_mouse();
     win_get(WIN_EDIT, WF_FULLXYWH, &full);
     win_get(WIN_EDIT, WF_CURRXYWH, &curr);
 
-    if (rect_equal(&curr, &full) == NO) {                   /* not full -> grow to full */
-        graf_growbox(curr.g_x, curr.g_y, curr.g_w, curr.g_h,
-                     full.g_x, full.g_y, full.g_w, full.g_h);
-        calc_window_work_area(WIN_EDIT, &full);
-        win_set(WIN_EDIT, WF_CURRXYWH, &full);
-        map_sliders_update(NO);
-    } else {                                                /* full -> shrink to previous */
+    if (rect_equal(&curr, &full) != NO) {                   /* full -> shrink to previous */
         win_get(WIN_EDIT, WF_PREVXYWH, &prev);
         if (rect_equal(&prev, &full) == NO) {
             graf_shrinkbox(prev.g_x, prev.g_y, prev.g_w, prev.g_h,
@@ -81,6 +77,12 @@ void zoom_window()
             win_set(WIN_EDIT, WF_CURRXYWH, &prev);
             map_sliders_update(NO);
         }
+    } else {                                                /* not full -> grow to full */
+        graf_growbox(curr.g_x, curr.g_y, curr.g_w, curr.g_h,
+                     full.g_x, full.g_y, full.g_w, full.g_h);
+        calc_window_work_area(WIN_EDIT, &full);
+        win_set(WIN_EDIT, WF_CURRXYWH, &full);
+        map_sliders_update(NO);
     }
     show_mouse();
 }
@@ -287,7 +289,7 @@ WINDOW_ID redraw;
 /* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
 void tick_status_messages()
 {
-    static short g_title_last_tick;
+    static long g_title_last_tick;               /* a long: the compare is cmp.l */
 
     messa_sen();
     if (sim_clock >> 2 != g_title_last_tick) {
@@ -299,29 +301,27 @@ void tick_status_messages()
 void tool_affordability_update(redraw)
 WINDOW_ID redraw;
 {
-    register WINDOW_ID top;
-    register int i;
-    register int cost_idx;
-    register int changed;
-    register OBJECT *btn;
+    register short i;                                /* d3 */
+    register short cost_idx;                         /* d4 */
+    register short objidx;                           /* d5 */
+    register WINDOW_ID top;                          /* d6 */
+    register OBJECT *btn;                            /* a3 */
 
+    /* No "changed" flag: both state changes fall into the shared redraw test. */
     top = get_top_window();
     for (i = 1; i <= 14; i++) {
         cost_idx = (i == 12) ? 15 : i;               /* palette slot 12 = coal (cost index 15) */
-        btn = &main_window_tree[i + 2];              /* the tool buttons are objects 3..16 */
-        changed = 0;
-
-        if (g_total_funds < tool_cost_table[0][cost_idx]) {   /* can't afford: disable */
-            if ((btn->ob_state & OS_DISABLED) == 0) {
-                btn->ob_state |= OS_DISABLED;
-                changed = 1;
-            }
-        } else if (btn->ob_state & OS_DISABLED) {             /* affordable again: enable */
+        objidx = i - 1 + 3;                          /* the tool buttons are objects 3..16 */
+        btn = &main_window_tree[objidx];
+        if (tool_cost_table[0][cost_idx] <= g_total_funds) {  /* affordable again: enable */
+            if ((btn->ob_state & OS_DISABLED) == 0) continue;
             btn->ob_state &= ~OS_DISABLED;
-            changed = 1;
+        } else {                                              /* can't afford: disable */
+            if (btn->ob_state & OS_DISABLED) continue;
+            btn->ob_state |= OS_DISABLED;
         }
-        if (changed && redraw != WIN_EDIT && top == WIN_EDIT)
-            obj_draw1(main_window_tree, i + 2);
+        if (redraw != WIN_EDIT && top == WIN_EDIT)
+            obj_draw1(main_window_tree, objidx);
     }
 }
 
@@ -666,19 +666,20 @@ BOOL ask_type;
 void refresh_window(rect)
 GRECT *rect;
 {
-    TOOL_TYPE tool = g_tool;
+    TOOL_TYPE tool;                                     /* -2, saved only on the else path */
 
-    if (!(g_ev_mbutton & 2) || g_tool == TOOL_BULLDOZER) {
-        wind_update(BEG_MCTRL);
-        dialog_interact(1);
-        wind_update(END_MCTRL);
-    } else {
+    if ((g_ev_mbutton & 2) && g_tool != TOOL_BULLDOZER) {
+        tool = g_tool;
         ask_power_plant_type(TOOL_BULLDOZER, NO);           /* temporarily switch tool */
         wind_update(BEG_MCTRL);
         box_map_view_draw(rect);
         dialog_interact(2);
         wind_update(END_MCTRL);
         ask_power_plant_type(tool, NO);                     /* restore it */
+    } else {
+        wind_update(BEG_MCTRL);
+        dialog_interact(1);
+        wind_update(END_MCTRL);
     }
 }
 
