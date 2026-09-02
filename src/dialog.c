@@ -90,12 +90,18 @@ register short start_obj;
 /* Handle a keypress in a dialog: Enter triggers the default button; '0'..'3' pick a speed
    in the speed dialog.  Returns 1 (with the object in *out_obj) if the key was consumed. */
 BOOL form_object_handle(tree, obj)
-register int *obj;
 OBJECT *tree;
+int *obj;
 {
-    register ushort flags = tree[*obj].ob_flags;
+    register OBJECT *ob;                 /* a3 - the object, resolved once */
+    register ushort flags;               /* d3 */
+    register ushort state;               /* d4 */
 
-    if ((tree[*obj].ob_state & OS_DISABLED) != 0 ||
+    ob = &tree[*obj];
+    flags = ob->ob_flags;
+    state = ob->ob_state;
+
+    if ((state & OS_DISABLED) != 0 ||
         (flags & (OF_SELECTABLE | OF_EXIT | OF_TOUCHEXIT)) == 0) {
         *obj = 0;
         return NO;
