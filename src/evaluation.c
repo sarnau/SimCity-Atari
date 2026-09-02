@@ -216,16 +216,17 @@ void city_evaluation()
     static BOOL g_eval_valid_b;
 
     g_eval_valid = NO;
-    if (total_pop_census == 0) {
-        eval_init();
-    } else {
+    if (total_pop_census != 0) {
         city_value_calc();
         calc_city_pop();
         eval_problems();
         calc_2_score();
         eval_vote();
+        g_eval_valid_b = YES;
+    } else {
+        eval_init();
+        g_eval_valid_b = YES;                        /* set in both arms, not after */
     }
-    g_eval_valid_b = YES;
     g_eval_valid = YES;
 }
 
@@ -327,13 +328,17 @@ void eval_problems()
 
 void vote_problems()
 {
-    register int idx, votes, round;
-    register short *vp = g_votes_problem;
-    register short *tp = g_table_problem;
+    register int idx;                                /* d3 */
+    register int votes;                              /* d4 */
+    register int round;                              /* d5 */
+    register short *vp;                              /* a3 */
+    register short *tp;                              /* a4 */
 
+    vp = g_votes_problem;
+    tp = g_table_problem;
+    memsetw(vp, 0, 10);
     idx = 0;
     votes = 0;
-    memsetw(g_votes_problem, 0, 10);
     for (round = 0; votes < 100 && round < 600; round++) {
         if (sim_rand(300) < tp[idx]) {
             vp[idx]++;
@@ -386,9 +391,10 @@ int calc_unemployment()
 /* Fire-incidence gauge 0..255 (fire tiles x5). */
 int get_fire_rate()
 {
-    int rate = fire_count * 5;
-    if (rate > 0xff)
-        rate = 0xff;
+    int rate;                                        /* -2, a frame word */
+
+    rate = (fire_count << 2) + fire_count;           /* x5 as shifts, not a multiply */
+    if (rate > 0xff) return 0xff;
     return rate;
 }
 
@@ -460,8 +466,10 @@ void calc_2_score()
 /* Approval poll: 100 citizens each vote yes if a random 0..999 roll falls under the city score. */
 void eval_vote()
 {
-    register int yes, no, i;
-    register short score;
+    register int i;                                  /* d3 */
+    register int yes;                                /* d4 */
+    register int no;                                 /* d5 */
+    register short score;                            /* d6 */
 
     yes = 0;
     no = 0;
