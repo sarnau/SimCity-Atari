@@ -68,6 +68,37 @@ register INST	*i1;
 	}
 
 	/*
+	 * v123 reconstruction: a pointer global loaded and adjusted goes
+	 * straight into the address register -
+	 *
+	 *	move.l	MEM, d0			movea.l	MEM, Ao
+	 *	add[q].l #N, d0		=>	add[q].l #N, Ao
+	 *	movea.l	d0, Ao
+	 */
+	if ((op1 == MOVE) && (i1->flags & LENL) &&
+	    (i1->src.amode == ABS || M(i1->src.amode) == REGI ||
+	     M(i1->src.amode) == REGID) &&
+	    (i1->src.amode & (INC|DEC)) == 0 &&
+	    (i1->dst.amode == REG) && ISD(i1->dst.areg) &&
+	    ((op2 == ADD) || (op2 == ADDQ)) && (i2->flags & LENL) &&
+	    (i2->src.amode == IMM) &&
+	    (i2->dst.amode == REG) && (i2->dst.areg == i1->dst.areg) &&
+	    (op3 == MOVE) && (i3->flags & LENL) &&
+	    (i3->src.amode == REG) && (i3->src.areg == i1->dst.areg) &&
+	    (i3->dst.amode == REG) && ISA(i3->dst.areg) &&
+	    /* the d0 temp only feeds this address computation, so the rts
+	     * return-value convention does not keep it alive */
+	    (i3->next == NULL || (reg_ref(i3->next) & RM(i1->dst.areg)) == 0 ||
+	     (reg_set(i3->next) & RM(i1->dst.areg)))) {
+
+		i1->dst = i3->dst;		/* movea.l MEM, Ao */
+		i2->dst = i3->dst;		/* add[q].l #N, Ao */
+		delinst(bp, i3);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: a word register variable widened for a
 	 * long add extends IN PLACE -
 	 *

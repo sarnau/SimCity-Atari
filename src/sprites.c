@@ -729,20 +729,37 @@ void make_air_crash()
    background refresh task.  Frameless C - no LINK frame. */
 void spawn_ship()
 {
-    register int i;
+    register short i, j;
+    register TILE_TYPE *p;
 
-    if (sim_rand(3) == 0)                                /* top edge -> heading south */
-        for (i = 4; i < 0x76; i++)
-            if (map_col_ptrs[i][0] == CHANNEL) { sprit_spa(i, 0, DIR8_S); return; }
-    if (sim_rand(3) == 0)                                /* left edge -> heading east */
-        for (i = 1; i < 0x62; i++)
-            if (map_col_ptrs[0][i] == CHANNEL) { sprit_spa(0, i, DIR8_E); return; }
-    if (sim_rand(3) == 0)                                /* bottom edge -> heading north */
-        for (i = 4; i < 0x76; i++)
-            if (map_col_ptrs[i][99] == CHANNEL) { sprit_spa(i, 99, DIR8_N); return; }
-    if (sim_rand(3) == 0)                                /* right edge -> heading west */
-        for (i = 1; i < 0x62; i++)
-            if (map_col_ptrs[0x77][i] == CHANNEL) { sprit_spa(0x77, i, DIR8_W); return; }
+    if (sim_rand(3) == 0) {                              /* top edge -> heading south */
+        for (i = 4, p = map_col_ptrs[4]; i < 118; i++, p += 100)
+            if (*p == CHANNEL) {
+                sprit_spa(i, 0, DIR8_S);
+                return;
+            }
+    }
+    if (sim_rand(3) == 0) {                              /* left edge -> heading east */
+        for (j = 1, p = map_col_ptrs[0] + 1; j < 98; j++)
+            if (*p++ == CHANNEL) {
+                sprit_spa(0, j, DIR8_E);
+                return;
+            }
+    }
+    if (sim_rand(3) == 0) {                              /* bottom edge -> heading north */
+        for (i = 4, p = map_col_ptrs[4] + 99; i < 118; i++, p += 100)
+            if (*p == CHANNEL) {
+                sprit_spa(i, 99, DIR8_N);
+                return;
+            }
+    }
+    if (sim_rand(3) == 0) {                              /* right edge -> heading west */
+        for (j = 1, p = map_col_ptrs[119] + 1; j < 98; j++)
+            if (*p++ == CHANNEL) {
+                sprit_spa(119, j, DIR8_W);
+                return;
+            }
+    }
 }
 
 

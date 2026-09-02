@@ -612,6 +612,63 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: post-increment addressing -
+	 *
+	 *	move.l	Am, Dn			...deleted...
+	 *	addq.l	#k, Am		=>	...deleted...
+	 *	movea.l	Dn, Ao			...deleted...
+	 *	???	(Ao)			???	(Am)+
+	 *
+	 * (k is the operand size; Dn and Ao dead afterwards.)
+	 */
+	if (op1 == MOVE && (i1->flags & LENL) &&
+	    sm1 == REG && ISA(i1->src.areg) &&
+	    dm1 == REG && ISD(dr1) &&
+	    (op2 == ADDQ || op2 == ADD) && (i2->flags & LENL) &&
+	    i2->src.amode == IMM &&
+	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg &&
+	    i2->next != NULL && i2->next->opcode == MOVE &&
+	    (i2->next->flags & LENL) &&
+	    i2->next->src.amode == REG && i2->next->src.areg == dr1 &&
+	    i2->next->dst.amode == REG && ISA(i2->next->dst.areg) &&
+	    i2->next->next != NULL) {
+
+		register INST	*i3 = i2->next;
+		register INST	*i4 = i3->next;
+		int	am = i1->src.areg;
+		int	ao = i3->dst.areg;
+		int	size = (i4->flags & LENL) ? 4 :
+			       ((i4->flags & LENB) ? 1 : 2);
+		struct opnd *uop = NULL;
+
+		if (i2->src.disp == size && (i4->live & RM(ao)) == 0 &&
+		    (i4->next == NULL || (reg_ref(i4->next) & RM(dr1)) == 0 ||
+		     (reg_set(i4->next) & RM(dr1)))) {
+			if (i4->src.amode == REGI && i4->src.areg == ao)
+				uop = &i4->src;
+			else if (i4->dst.amode == REGI && i4->dst.areg == ao)
+				uop = &i4->dst;
+
+			if (uop == &i4->src && M(i4->dst.amode) >= REGI &&
+			    M(i4->dst.amode) <= REGIDX && i4->dst.areg == ao)
+				uop = NULL;
+			if (uop == &i4->dst && M(i4->src.amode) >= REGI &&
+			    M(i4->src.amode) <= REGIDX && i4->src.areg == ao)
+				uop = NULL;
+
+			if (uop != NULL) {
+				uop->amode = REGI|INC;
+				uop->areg = am;
+				delinst(bp, i3);
+				delinst(bp, i2);
+				delinst(bp, i1);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
+	}
+
+	/*
 	 * v123 reconstruction: pre-decrement addressing -
 	 *
 	 *	subq.l	#n, Am			...deleted...
