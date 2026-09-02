@@ -125,9 +125,16 @@ short timeout_sec;
 void *arg3;
 ushort phase;
 {
-    register WINDOW *w = &g_window_table[WIN_BUDGET];
-    long  timeout = (long)timeout_sec * (g_is_pal ? 50L : 60L); /* seconds -> VBL ticks */
+    long  timeout;
+    long  start;
+    EVNT_MASK ev;
+    short msg_buf[8];
     short obj;
+    short type;
+    register WINDOW *w;
+
+    w = &g_window_table[WIN_BUDGET];
+    timeout = (long)timeout_sec * (g_is_pal ? 50L : 60L); /* seconds -> VBL ticks */
 
     if (phase & 1) {                                     /* open */
         w->tree = tree;
@@ -138,12 +145,9 @@ ushort phase;
     }
 
     if (phase & 2) {                                     /* run */
-        short msg_buf[8];
         for (;;) {
-            long start = g_vbl_ticks;
-            uint type;
+            start = g_vbl_ticks;
             while ((ulong)(g_vbl_ticks - start) < (ulong)timeout) {
-                EVNT_MASK ev;
                 obj = 0;
                 ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, msg_buf, 0, 0,
@@ -161,8 +165,10 @@ ushort phase;
                 task_yield(0);
             }
             type = tree[obj].ob_type;
-            if ((type & 0xff00) == 0) break;             /* no auto-advance: done */
-            event2_wait(tree, obj, type >> 8);
+            if (type & 0xff00)                           /* auto-advance to the next field */
+                event2_wait(tree, obj, ((uint)type >> 8) & 0xff);
+            else
+                break;
         }
     }
 

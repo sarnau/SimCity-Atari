@@ -2004,7 +2004,8 @@ end14:
 	if ((op1 == MULS) &&
 	    (op2 == ADD) && (i2->flags & LENL) &&
 	    (i2->src.amode == IMM || i2->src.amode == (IMM|SYMB) ||
-	     M(i2->src.amode) == REGID || M(i2->src.amode) == REGI) &&
+	     M(i2->src.amode) == REGID || M(i2->src.amode) == REGI ||
+	     (i2->src.amode == REG && ISA(i2->src.areg))) &&
 	    (i2->dst.amode == REG) && ISD(i2->dst.areg) &&
 	    (dm1 == REG) && (dr1 == i2->dst.areg)) {
 
