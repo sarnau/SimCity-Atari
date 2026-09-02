@@ -1048,6 +1048,15 @@ struct	opnd	*op;
 			op->areg = locals[i].reg;
 			return;
 		}
+		/* v123 reconstruction: hcc truncates a word to a byte by
+		 * reading the odd half of its frame slot; once the slot is
+		 * a register that is just the register's low byte. */
+		if (locals[i].size == 2 &&
+		    locals[i].offset + 1 == op->disp) {
+			op->amode = REG;
+			op->areg = locals[i].reg;
+			return;
+		}
 	}
 }
 

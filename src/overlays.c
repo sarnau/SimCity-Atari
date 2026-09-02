@@ -221,35 +221,44 @@ int y;
    discards it, so the falloff is along the x axis only. */
 void crime_scan()
 {
-    register long sum = 0;
-    register byte *pop   = pop_density_ptrs[0];
-    register byte *lval  = land_value_ptrs[0];
-    register byte *crime = crime_ptrs[0];
-    register int  count = 0, x, y;
+    register short count;
+    register long  sum;
+    register short x, y, c;
+    register byte *lval, *pop, *crime;
+
+    lval  = land_value_ptrs[0];
+    pop   = pop_density_ptrs[0];
+    crime = crime_ptrs[0];
 
     polic_map_smo();
     polic_map_smo();
     polic_map_smo();
 
+    sum = 0;
+    count = 0;
     for (x = 0; x < 60; x++) {
-        if ((x & 0x1f) == 0x1f) task_yield(0);
-        for (y = 0; y < 50; y++, crime++, lval++, pop++) {
-            if (*lval == 0) {
-                *crime = 0;
-            } else {
-                int c = *pop + (128 - *lval);
+        if ((x & 0x1f) == 0x1f) task_yield(0L);
+        for (y = 0; y < 50; y++, pop++) {
+            c = *lval++;
+            if (c != 0) {
                 count++;
+                c = 128 - c;
+                c += *pop;
                 if (c > 300) c = 300;
                 c -= g_police_map[x >> 2][y >> 2];   /* 8x police coverage cuts crime */
                 if (c > 250) c = 250;
                 if (c < 0)   c = 0;
-                *crime = (byte)c;
+                *crime++ = c;
                 sum += c;
-            }
+            } else
+                *crime++ = 0;
         }
     }
-    g_average_crime = count ? (short)(sum / count) : 0;
-    task_yield(0);
+    if (count != 0)
+        g_average_crime = sum / count;
+    else
+        g_average_crime = 0;
+    task_yield(0L);
     memcpy((char *)g_polmap_view, (char *)g_police_map, 0x186);
     g_new_map_flags[6] = 1;                           /* crime + police minimaps dirty */
     g_new_map_flags[8] = 1;
