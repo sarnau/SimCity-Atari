@@ -368,6 +368,11 @@ void pack_misc_state()
 #define FFP_1_1      0x8CCCCD41L        /* 1.1  */
 #define FFP_1_2      0x99999941L        /* 1.2  */
 
+/* 2% birth rate.  Spelled as a quotient the compiler folds: this hcc turns
+   the decimal ".02" into a3d70b3b, one ulp above the a3d70a3b the original
+   holds - which is exactly what folding 1.0/50.0 yields. */
+#define BIRTH_RATE   (1.0/50.0)
+
 void sim_frame()
 {
     static short tax_demand_table[21] = {
@@ -376,120 +381,111 @@ void sim_frame()
 };
     static short g_prev_total_pop;
 
-    long employment;                    /* jobs available per resident        */
-    long migration;                     /* residents drawn in by those jobs   */
-    long births;                        /* 2% natural growth                  */
-    long labor;                         /* labour per existing job, 0..1.3    */
-    long market;                        /* internal market size               */
-    long r, c, ind;                     /* demand ratios, then valve deltas   */
-    long t;                             /* scratch: job counts, level factor  */
-    long norm_res;                      /* residential population, /8 scale   */
-    long proj_res, proj_com, proj_ind;  /* projected populations              */
-    long t2;
+    float employment;                   /* jobs available per resident        */
+    float migration;                    /* residents drawn in by those jobs   */
+    float births;                       /* 2% natural growth                  */
+    float labor;                        /* labour per existing job, 0..1.3    */
+    float market;                       /* internal market size               */
+    float r, c, ind;                    /* demand ratios, then valve deltas   */
+    float t;                            /* scratch: job counts, level factor  */
+    float norm_res;                     /* residential population, /8 scale   */
+    float proj_res, proj_com, proj_ind; /* projected populations              */
+    float t2;
     register short i;
 
     census_busy = 1;
     pack_misc_state();                              /* snapshot game state for saving */
     census_busy = 0;
 
-    norm_res = fp_itof((long)(res_pop >> 3));
+    norm_res = (float)(res_pop >> 3);
     g_prev_total_pop = total_pop_census;
-    total_pop_census = fp_ftoi(fp_add(fp_add(norm_res, fp_itof((long)com_pop)),
-                                      fp_itof((long)ind_pop)));
+    total_pop_census = (int)(norm_res + (float)com_pop + (float)ind_pop);
 
     /* jobs (commercial+industrial, last month) available per resident */
-    if (norm_res != 0)
-        employment = fp_div(fp_itof((long)(hist_com[1] + hist_ind[1])), norm_res);
+    if (norm_res)
+        employment = (float)(hist_com[1] + hist_ind[1]) / norm_res;
     else
-        employment = FFP_1;
+        employment = 1.0;
 
     /* projected residents = current + migration (jobs pull) + a 2% birth rate */
-    migration = fp_mul(norm_res, fp_sub(employment, FFP_1));
-    births    = fp_mul(norm_res, FFP_0_02);
-    proj_res  = fp_add(fp_add(norm_res, migration), births);
+    migration = norm_res * (employment - 1.0);
+    births    = norm_res * BIRTH_RATE;
+    proj_res  = norm_res + migration + births;
 
     /* available labour per existing job, clamped to 0..1.3 */
-    t = fp_itof((long)(hist_com[1] + hist_ind[1]));
-    if (t != 0)
-        labor = fp_div(fp_itof((long)hist_res[1]), t);
+    t = (float)(hist_com[1] + hist_ind[1]);
+    if (t)
+        labor = (float)hist_res[1] / t;
     else
-        labor = FFP_1;
-    if (fp_cmp(labor, FFP_1_3) > 0) labor = FFP_1_3;
-    if (fp_cmp(labor, FFP_0) < 0)   labor = FFP_0;
+        labor = 1.0;
+    if (labor > 1.3) labor = 1.3;
+    if (labor < 0.0) labor = 0.0;
 
     /* the binary sums the last two years of R+C+I history here and discards it */
     for (i = 0; i < 2; i++)
-        t = fp_itof((long)(hist_res[i] + hist_com[i] + hist_ind[i]));
+        t = (float)(hist_res[i] + hist_com[i] + hist_ind[i]);
 
     /* projected commercial pop from the internal-market size */
-    market   = fp_div(fp_add(fp_add(norm_res, fp_itof((long)com_pop)),
-                             fp_itof((long)ind_pop)), FFP_3_7);
-    proj_com = fp_mul(market, labor);
+    market   = (norm_res + (float)com_pop + (float)ind_pop) / 3.7;
+    proj_com = market * labor;
 
     i = g_game_level;                               /* industry factor by difficulty */
-    t = FFP_1;
-    if      (i == 0) t = FFP_1_2;
-    else if (i == 1) t = FFP_1_1;
-    else if (i == 2) t = FFP_0_98;
+    t = 1.0;
+    switch (i) {
+    case 0: t = 1.2;  break;
+    case 1: t = 1.1;  break;
+    case 2: t = 0.98; break;
+    }
 
-    proj_ind = fp_mul(fp_mul(fp_itof((long)ind_pop), labor), t);
-    if (fp_cmp(proj_ind, FFP_5) < 0) proj_ind = FFP_5;
+    proj_ind = (float)ind_pop * labor * t;
+    if (proj_ind < 5.0) proj_ind = 5.0;
 
     /* demand = projected / current population, each capped at 2.0 */
-    if (norm_res != 0)
-        r = fp_div(proj_res, norm_res);
+    if (norm_res)
+        r = proj_res / norm_res;
     else
-        r = FFP_1_3;
+        r = 1.3;
     if (com_pop != 0)
-        c = fp_div(proj_com, fp_itof((long)com_pop));
+        c = proj_com / (float)com_pop;
     else
         c = proj_com;
     if (ind_pop != 0)
-        ind = fp_div(proj_ind, fp_itof((long)ind_pop));
+        ind = proj_ind / (float)ind_pop;
     else
         ind = proj_ind;
 
-    if (fp_cmp(r, FFP_2) > 0)   r = FFP_2;
-    if (fp_cmp(c, FFP_2) > 0)   c = FFP_2;
-    if (fp_cmp(ind, FFP_2) > 0) ind = FFP_2;
+    if (r > 2.0)   r = 2.0;
+    if (c > 2.0)   c = 2.0;
+    if (ind > 2.0) ind = 2.0;
 
     /* tax (plus difficulty) drags demand down via the lookup table */
     i = g_city_tax + g_game_level;
     if (i > 20) i = 20;
 
-    r   = fp_add(fp_mul(fp_sub(r, FFP_1), FFP_600),
-                 fp_itof((long)tax_demand_table[i]));
-    c   = fp_add(fp_mul(fp_sub(c, FFP_1), FFP_600),
-                 fp_itof((long)tax_demand_table[i]));
-    ind = fp_add(fp_mul(fp_sub(ind, FFP_1), FFP_600),
-                 fp_itof((long)tax_demand_table[i]));
+    r   = (r - 1.0) * 600.0 + (float)tax_demand_table[i];
+    c   = (c - 1.0) * 600.0 + (float)tax_demand_table[i];
+    ind = (ind - 1.0) * 600.0 + (float)tax_demand_table[i];
 
     /* nudge each valve by its delta while it stays inside the limit */
-    if (fp_cmp(r, FFP_0) > 0 && fp_cmp(fp_itof((long)g_res_valve), FFP_2000) < 0)
-        g_res_valve += fp_ftoi(r);
-    if (fp_cmp(r, FFP_0) < 0 && fp_cmp(fp_itof((long)g_res_valve), FFP_N2000) > 0)
-        g_res_valve += fp_ftoi(r);
-    if (fp_cmp(c, FFP_0) > 0 && fp_cmp(fp_itof((long)g_com_valve), FFP_1500) < 0)
-        g_com_valve += fp_ftoi(c);
-    if (fp_cmp(c, FFP_0) < 0 && fp_cmp(fp_itof((long)g_com_valve), FFP_N1500) > 0)
-        g_com_valve += fp_ftoi(c);
-    if (fp_cmp(ind, FFP_0) > 0 && fp_cmp(fp_itof((long)g_ind_valve), FFP_1500) < 0)
-        g_ind_valve += fp_ftoi(ind);
-    if (fp_cmp(ind, FFP_0) < 0 && fp_cmp(fp_itof((long)g_ind_valve), FFP_N1500) > 0)
-        g_ind_valve += fp_ftoi(ind);
+    if (r > 0.0 && (float)g_res_valve < 2000.0)    g_res_valve += (int)r;
+    if (r < 0.0 && (float)g_res_valve > -2000.0)   g_res_valve += (int)r;
+    if (c > 0.0 && (float)g_com_valve < 1500.0)    g_com_valve += (int)c;
+    if (c < 0.0 && (float)g_com_valve > -1500.0)   g_com_valve += (int)c;
+    if (ind > 0.0 && (float)g_ind_valve < 1500.0)  g_ind_valve += (int)ind;
+    if (ind < 0.0 && (float)g_ind_valve > -1500.0) g_ind_valve += (int)ind;
 
     /* hard-clamp the valves to their ranges */
-    if (fp_cmp(fp_itof((long)g_res_valve), FFP_2000) > 0)  g_res_valve = 2000;
-    if (fp_cmp(fp_itof((long)g_res_valve), FFP_N2000) < 0) g_res_valve = -2000;
-    if (fp_cmp(fp_itof((long)g_com_valve), FFP_1500) > 0)  g_com_valve = 1500;
-    if (fp_cmp(fp_itof((long)g_com_valve), FFP_N1500) < 0) g_com_valve = -1500;
-    if (fp_cmp(fp_itof((long)g_ind_valve), FFP_1500) > 0)  g_ind_valve = 1500;
-    if (fp_cmp(fp_itof((long)g_ind_valve), FFP_N1500) < 0) g_ind_valve = -1500;
+    if ((float)g_res_valve > 2000.0)  g_res_valve = 2000;
+    if ((float)g_res_valve < -2000.0) g_res_valve = -2000;
+    if ((float)g_com_valve > 1500.0)  g_com_valve = 1500;
+    if ((float)g_com_valve < -1500.0) g_com_valve = -1500;
+    if ((float)g_ind_valve > 1500.0)  g_ind_valve = 1500;
+    if ((float)g_ind_valve < -1500.0) g_ind_valve = -1500;
 
     /* a zone type capped for want of a special building can't show positive demand */
-    if (g_res_cap != NO && fp_cmp(fp_itof((long)g_res_valve), FFP_0) > 0) g_res_valve = 0;
-    if (g_com_cap != NO && fp_cmp(fp_itof((long)g_com_valve), FFP_0) > 0) g_com_valve = 0;
-    if (g_ind_cap != NO && fp_cmp(fp_itof((long)g_ind_valve), FFP_0) > 0) g_ind_valve = 0;
+    if (g_res_cap != NO && (float)g_res_valve > 0.0) g_res_valve = 0;
+    if (g_com_cap != NO && (float)g_com_valve > 0.0) g_com_valve = 0;
+    if (g_ind_cap != NO && (float)g_ind_valve > 0.0) g_ind_valve = 0;
 
     g_rci_valves_changed = 1;
 }
