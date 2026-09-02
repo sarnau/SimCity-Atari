@@ -20,15 +20,6 @@
 #define SMOKE_ANIM_FLAGS    (TILE_POWERED | TILE_CONDUCT | TILE_BURNABLE | TILE_ANIM)
 
 /* Stamp the 3x3 building whose size/grade select the tile group. */
-void res_plop(value, grade)
-int value;
-int grade; { drop_service_effect((value + grade * 4) * 9 + RZB - 4); }
-void com_plop(value, grade)
-int value;
-int grade; { drop_service_effect((value + grade * 5) * 9 + CZB - 4); }
-void ind_plop(value, grade)
-int value;
-int grade; { drop_service_effect((value + grade * 4) * 9 + IZB - 4); }
 
 /* Dispatch one zone-centre tile to its handler, after updating the power counters. */
 void process_map_tile()
@@ -456,6 +447,15 @@ short value;
             (sim_rand(2) + value * 3 + (ZONE_FLAGS | HOUSE)) | get_power_bit(px, py);
     }
 }
+void res_plop(value, grade)
+int value;
+int grade; { drop_service_effect((value + grade * 4) * 9 + RZB - 4); }
+void com_plop(value, grade)
+int value;
+int grade; { drop_service_effect((value + grade * 5) * 9 + CZB - 4); }
+void ind_plop(value, grade)
+int value;
+int grade; { drop_service_effect((value + grade * 4) * 9 + IZB - 4); }
 
 short lot_tile_eval(x, y)
 int x;

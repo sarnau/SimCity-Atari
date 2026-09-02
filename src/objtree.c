@@ -111,33 +111,6 @@ short index;
     return addr;
 }
 
-/* Walk the tree from `startob` down to `depth`, calling callback(tree, obj) on each
-   object in GEM's ob_head/ob_next/ob_tail order; a callback returning 0 prunes that
-   subtree.  Used to draw or reset a whole dialog tree. */
-void draw_tree_obj(tree, startob, depth, callback)
-OBJECT *tree;
-short startob;
-short depth;
-short (*callback)();
-{
-    short last = startob;
-    short cur;
-
-    while ((cur = startob) != depth && cur != -1) {
-        if (tree[cur].ob_tail == last) {         /* came back up from the last child */
-            startob = tree[cur].ob_next;
-        } else {
-            if ((*callback)(tree, cur) == 0)     /* pruned: skip the subtree */
-                startob = -1;
-            else
-                startob = tree[cur].ob_head;     /* descend into the children */
-            if (startob == -1)                   /* leaf or pruned: advance to sibling */
-                startob = tree[cur].ob_next;
-        }
-        last = cur;
-    }
-}
-
 /* ---- RSC resource + VDI clip helpers ---- */
 
 /* Deselect `obj` (with redraw) if it is currently selected. */
@@ -164,6 +137,33 @@ short obj;
             next = tree[next].ob_next;
         }
     return next;
+}
+
+/* Walk the tree from `startob` down to `depth`, calling callback(tree, obj) on each
+   object in GEM's ob_head/ob_next/ob_tail order; a callback returning 0 prunes that
+   subtree.  Used to draw or reset a whole dialog tree. */
+void draw_tree_obj(tree, startob, depth, callback)
+OBJECT *tree;
+short startob;
+short depth;
+short (*callback)();
+{
+    short last = startob;
+    short cur;
+
+    while ((cur = startob) != depth && cur != -1) {
+        if (tree[cur].ob_tail == last) {         /* came back up from the last child */
+            startob = tree[cur].ob_next;
+        } else {
+            if ((*callback)(tree, cur) == 0)     /* pruned: skip the subtree */
+                startob = -1;
+            else
+                startob = tree[cur].ob_head;     /* descend into the children */
+            if (startob == -1)                   /* leaf or pruned: advance to sibling */
+                startob = tree[cur].ob_next;
+        }
+        last = cur;
+    }
 }
 
 short run_centered_dialog(tree, start_obj, rect, flags)

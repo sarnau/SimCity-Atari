@@ -28,6 +28,36 @@ short obj;
     obj_check_selected(tree, obj);
 }
 
+/* Drive a modal dialog in the shared dialog window (WIN_BUDGET slot).  phase bits:
+   1 = open, 2 = run the event loop, 4 = close.  The loop auto-closes after timeout_sec
+   seconds of inactivity, and objects with a non-zero ob_type high byte auto-advance via
+   event2_wait.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
+   power-plant/notice/copy-protection dialogs. */
+short dialo_key_han(tree, out_obj)
+OBJECT *tree;
+short *out_obj;
+{
+    static short g_default_dialog_obj;
+
+    uint key = g_ev_key & 0xff;
+
+    if (key == 0xd) {                                    /* Enter -> the DEFAULT object */
+        g_default_dialog_obj = -1;
+        draw_tree_obj(tree, 0, -1, obj_is_visible);      /* locates the default object */
+        if (g_default_dialog_obj != -1) {
+            obj_check_selected(tree, g_default_dialog_obj);
+            *out_obj = g_default_dialog_obj;
+            return 1;
+        }
+    } else if ((key == '0' || key == '1' || key == '2' || key == '3') &&
+               tree == get_tree(TREE_SELECT_SPEED)) {
+        *out_obj = 0x36 - (g_ev_key & 0x7f);             /* '0'..'3' -> objects 6..3 */
+        find_selected_radio(tree, *out_obj);
+        return 1;
+    }
+    return 0;
+}
+
 /* Process an interaction with form object *obj; returns YES if it should exit the dialog.
    Disabled or non-interactive objects reset *obj to the root and return NO. */
 BOOL wait_event(form, start_obj)
@@ -86,36 +116,6 @@ OBJECT *tree;
         }
     }
     return (flags & (OF_EXIT | OF_TOUCHEXIT)) ? YES : NO;
-}
-
-/* Drive a modal dialog in the shared dialog window (WIN_BUDGET slot).  phase bits:
-   1 = open, 2 = run the event loop, 4 = close.  The loop auto-closes after timeout_sec
-   seconds of inactivity, and objects with a non-zero ob_type high byte auto-advance via
-   event2_wait.  Returns the selected object.  Used by budget/evaluation/zone-query/legend/
-   power-plant/notice/copy-protection dialogs. */
-short dialo_key_han(tree, out_obj)
-OBJECT *tree;
-short *out_obj;
-{
-    static short g_default_dialog_obj;
-
-    uint key = g_ev_key & 0xff;
-
-    if (key == 0xd) {                                    /* Enter -> the DEFAULT object */
-        g_default_dialog_obj = -1;
-        draw_tree_obj(tree, 0, -1, obj_is_visible);      /* locates the default object */
-        if (g_default_dialog_obj != -1) {
-            obj_check_selected(tree, g_default_dialog_obj);
-            *out_obj = g_default_dialog_obj;
-            return 1;
-        }
-    } else if ((key == '0' || key == '1' || key == '2' || key == '3') &&
-               tree == get_tree(TREE_SELECT_SPEED)) {
-        *out_obj = 0x36 - (g_ev_key & 0x7f);             /* '0'..'3' -> objects 6..3 */
-        find_selected_radio(tree, *out_obj);
-        return 1;
-    }
-    return 0;
 }
 
 
