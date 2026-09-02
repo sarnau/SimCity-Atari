@@ -1887,6 +1887,64 @@ end14:
 	}
 
 	/*
+	 * v123 reconstruction: the two-dimensional variant, where the row
+	 * base lands in Am first and the scaled column index is added to it -
+	 *
+	 *	ext.l	Dn			...deleted...
+	 *	 ...  (base -> Am)		 ...  (unchanged)
+	 *	add.l	Dn, Am		=>	...deleted...
+	 *	???	(Am)			???	0(Am,Dn.w)
+	 *
+	 * The ext.l is what proves a word index is enough, exactly as in the
+	 * constant-base rewrite below; it need not be adjacent, since the row
+	 * base is computed in between.  Both registers must be dead after the
+	 * reference, so nothing can observe the address we no longer form.
+	 */
+	if ((op1 == ADD) && (i1->flags & LENL) &&
+	    (sm1 == REG) && ISD(i1->src.areg) &&
+	    (dm1 == REG) && ISA(dr1) &&
+	    (M(i2->src.amode) == REGI || M(i2->dst.amode) == REGI)) {
+
+		register INST	*pv;
+		int	dn = i1->src.areg;
+		int	is_src = (M(i2->src.amode) == REGI &&
+				  i2->src.areg == dr1 &&
+				  (i2->src.amode & (INC|DEC)) == 0);
+		int	is_dst = (M(i2->dst.amode) == REGI &&
+				  i2->dst.areg == dr1 &&
+				  (i2->dst.amode & (INC|DEC)) == 0);
+
+		/* walk back to the ext.l that widened Dn, refusing if anything
+		 * in between writes it (the value would no longer be that
+		 * sign-extended word) */
+		for (pv = i1->prev; pv != NULL; pv = pv->prev) {
+			if (pv->opcode == EXT && (pv->flags & LENL) &&
+			    pv->src.amode == REG && pv->src.areg == dn)
+				break;
+			if (pv->dst.amode == REG && pv->dst.areg == dn)
+				{ pv = NULL; break; }
+			if (pv->opcode == JSR || pv->opcode == BSR)
+				{ pv = NULL; break; }
+		}
+
+		if (pv != NULL && (is_src != is_dst) &&
+		    (i2->live & RM(dr1)) == 0 && (i2->live & RM(dn)) == 0) {
+
+			struct opnd *op = is_src ? &i2->src : &i2->dst;
+
+			op->amode = REGIDX | (op->amode & (SYMB|INC|DEC));
+			op->areg = dr1;
+			op->ireg = dn;
+			op->disp = 0;
+
+			delinst(bp, pv);
+			delinst(bp, i1);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * v123 reconstruction (the Nisimura/Lepore rewrite): hcc computes a
 	 * constant-base array reference arithmetically -
 	 *
@@ -2543,6 +2601,14 @@ INST	*ip;
 	     (ni->src.amode == REG && ISA(ni->src.areg)) ||
 	     M(ni->src.amode) == REGI || M(ni->src.amode) == REGID) &&
 	    ni->dst.amode == REG && ni->dst.areg == ip->dst.areg)
+		return TRUE;
+
+	/* adda.l Dn, Am - the shifted value added INTO an address register.
+	 * This is address arithmetic by construction: nothing else adds a
+	 * scaled index to an An. */
+	if (ni->opcode == ADD && (ni->flags & LENL) &&
+	    ni->src.amode == REG && ni->src.areg == ip->dst.areg &&
+	    ni->dst.amode == REG && ISA(ni->dst.areg))
 		return TRUE;
 
 	/* indexed lea (frame arrays and register pointers) */
