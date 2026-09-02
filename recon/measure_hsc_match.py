@@ -52,6 +52,70 @@ _by_words = {}
 for n in addr:
     _by_words.setdefault(frozenset(n.split('_')), []).append(n)
 
+# ---------------------------------------------------------------- forward map
+# Reversing an 8-char DRI symbol is ambiguous: `_smooth_` alone is the truncation
+# of eight different original names.  Going FORWARDS is not.  For each module we
+# read its own src/*.c, take the functions it defines, and compute both the symbol
+# the staged build will emit (via mangle_syms) and the original the function stands
+# for (via name_map.json).  That pairing is exact and scoped to one object file, so
+# no filtering or guessing is needed - and a symbol it resolves is trusted outright.
+def _module_defs(cpath):
+    """recon function names defined at column 0 in a source file, in order"""
+    names = []
+    for line in open(cpath, errors="replace"):
+        if line[:1] in (' ', '\t', '\n', '#', '/', '*', '{', '}'):
+            continue
+        m = re.match(r'[A-Za-z_][\w ]*?[ \t\*]([a-z_]\w+)\s*\(', line)
+        if m and m.group(1) not in mangle_syms.KW:
+            names.append(m.group(1))
+    return names
+
+# Functions the reconstruction has but SIMCITY.PRG genuinely does not, so there is
+# nothing to score them against.  Listing them here keeps them out of the "unpaired"
+# report, which is meant to flag broken NAME MAPPINGS - a real defect - rather than
+# these, which are a known and deliberate difference in program structure.
+ABSENT = {
+    # osbind.c spells the OS calls as functions; the original uses the trap macros
+    # inline, so no Fopen/Super/... exists as a callable in the image.
+    "Fopen", "Fclose", "Fread", "Fwrite", "Kbrate", "Keytbl", "Physbase",
+    "Random", "Setcolor", "Setpallete", "Super",   # Setpallete: Atari's own spelling
+    # Sozobon FFP library entry points: the original links the library routine
+    # itself under the fp_* names, with no second-level fpltof/fpftol wrapper.
+    "fpltof", "fpftol",
+    # helpers the original writes inline at each use site
+    "outcode",        # Cohen-Sutherland outcode, inlined twice in clip_draw_line
+    "apply_valve",    # RCI valve clamp, inlined in sim_frame's FFP math
+    "rsrc_addr",      # rsrc_gaddr + deref, inlined in each objtree.c caller
+}
+ABSENT_SYMS = set(('_' + MMAP.get(n, n))[:8] for n in ABSENT)
+
+FWD = {}                 # (OBJ basename, 8-char symbol) -> original function name
+UNPAIRED = []            # recon functions with no original counterpart
+_defs = []
+for _c in sorted(glob.glob(os.path.join(REPO, "src", "*.c"))):
+    _stem = os.path.basename(_c)[:-2]
+    for _rn in _module_defs(_c):
+        _defs.append((_stem, _stem[:8].upper() + ".O", _rn))
+_claimed = set(NAME_MAP.get(rn, rn) for _, _, rn in _defs) & set(addr)
+for _stem, _obj, _rn in _defs:
+    _sym = ('_' + MMAP.get(_rn, _rn))[:8]
+    _orig = NAME_MAP.get(_rn, _rn)
+    if _orig not in addr:
+        # Reconstruction names are frequently the original's words in another
+        # order (map2_smooth for smooth_map2).  Accept that as a pairing when the
+        # word multiset picks out exactly one original that nothing else claims.
+        _c2 = [c for c in _by_words.get(frozenset(_rn.split('_')), [])
+               if c not in _claimed]
+        if len(_c2) == 1:
+            _orig = _c2[0]
+            _claimed.add(_orig)
+        elif _rn not in ABSENT:
+            UNPAIRED.append((_stem, _rn))
+            continue
+        else:
+            continue
+    FWD.setdefault((_obj, _sym), _orig)
+
 def defined_text(path):
     b = open(path, "rb").read()
     if len(b) < 28: return b"", {}, b""
@@ -84,6 +148,8 @@ def defined_text(path):
 
 tot = match = 0
 per = []
+UNRESOLVED = []          # object symbols no mapping could pair with an original
+COVERED = {}             # original function name -> its size in the PRG
 for p in sorted(glob.glob(os.path.join(OBJS, "*.O"))):
     if os.path.basename(p).startswith("DATA"): continue
     text, funcs, mask = defined_text(p)
@@ -93,26 +159,35 @@ for p in sorted(glob.glob(os.path.join(OBJS, "*.O"))):
     if os.path.exists(srcpath):
         src = open(srcpath, errors="replace").read()
     for k, (n, off) in enumerate(items):
-        cands = REV.get(n, [])
-        if not cands and src is not None:
-            # recover the full recon identifier from the source, then fuzzy-match
-            stem = n[1:]
-            mm = re.findall(r'\b(%s\w*)\s*\(' % re.escape(stem), src)
-            for full in set(mm):
-                c2 = _by_words.get(frozenset(full.split('_')), [])
-                if len(c2) == 1:
-                    cands = c2; break
-        if len(cands) > 1 and src is not None:
-            cands = [c for c in cands
-                     if re.search(r"\b%s\b" % re.escape(MMAP.get(c, c)), src)]
-        if len(cands) != 1: continue
-        g = cands[0]
+        g = FWD.get((os.path.basename(p), n))
+        trusted = g is not None            # forward map: exact, needs no sanity check
+        if g is None:
+            cands = REV.get(n, [])
+            if not cands and src is not None:
+                # recover the full recon identifier from the source, then fuzzy-match
+                stem = n[1:]
+                mm = re.findall(r'\b(%s\w*)\s*\(' % re.escape(stem), src)
+                for full in set(mm):
+                    c2 = _by_words.get(frozenset(full.split('_')), [])
+                    if len(c2) == 1:
+                        cands = c2; break
+            if len(cands) > 1 and src is not None:
+                cands = [c for c in cands
+                         if re.search(r"\b%s\b" % re.escape(MMAP.get(c, c)), src)]
+            if len(cands) != 1:
+                if n not in ABSENT_SYMS:
+                    UNRESOLVED.append((os.path.basename(p), n, len(cands)))
+                continue
+            g = cands[0]
         if g not in addr: continue
         end = items[k + 1][1] if k + 1 < len(items) else len(text)
         size = end - off
-        if not (4 <= size <= 2000): continue
+        if size < 4: continue
         osz = orig_size(addr[g])
-        if osz and not (0.5 <= size / osz <= 2.0):
+        # A size guard protects a GUESSED pairing from scoring noise.  Applying it
+        # to a known-good pairing would silently drop the worst-matching functions
+        # and flatter the total, so the forward map bypasses it.
+        if not trusted and osz and not (0.5 <= size / osz <= 2.0):
             continue                       # sizes wildly apart: distrust the name mapping
         o = orig(addr[g], max(size, osz) if osz else size)
         ours = text[off:off + size]
@@ -121,7 +196,15 @@ for p in sorted(glob.glob(os.path.join(OBJS, "*.O"))):
         if not pairs: continue
         m = sum(x == y for x, y in pairs)
         sim = difflib.SequenceMatcher(None, ours, o[:size]).ratio()
-        tot += len(pairs); match += m; per.append((g, len(pairs), m / len(pairs), sim))
+        # zip() stops at our function's end, so a reconstruction shorter than the
+        # original would be scored only on the prefix it does emit - a 40-byte stub
+        # of a 200-byte function could read 100%.  Count the bytes we never emitted
+        # as misses.  Overshoot needs no such term: those bytes are already in
+        # `pairs`, compared against whatever the original has there.
+        short = max(0, osz - size) if osz else 0
+        den = len(pairs) + short
+        tot += den; match += m; per.append((g, den, m / den, sim))
+        COVERED[g] = osz or size
 if not tot:
     print("no functions compared"); sys.exit(1)
 per.sort(key=lambda x: -x[2])
@@ -135,7 +218,23 @@ print(">90%%               : %d" % sum(r > 0.9 for _, _, r, _ in per))
 print(">80%%               : %d" % sum(r > 0.8 for _, _, r, _ in per))
 print(">50%%               : %d" % sum(r > 0.5 for _, _, r, _ in per))
 print("best: " + ", ".join("%s %.0f%%" % (n, 100 * r) for n, _, r, _ in per[:8]))
+# The percentage above is over the functions that HAVE a reconstruction.  Print the
+# reach of that denominator too, so it is never mistaken for a share of the whole
+# program: an unreconstructed function contributes nothing either way.
+print("TEXT covered       : %d / %d bytes (%.1f%%) in %d / %d original functions"
+      % (sum(COVERED.values()), ts, 100.0 * sum(COVERED.values()) / ts,
+         len(COVERED), len(addr)))
+# Coverage: anything unpaired is work that silently escapes the percentage above.
+_cov = len(UNRESOLVED) + len(UNPAIRED)
+if _cov:
+    print("unpaired symbols   : %d (%d object symbols, %d recon functions with "
+          "no original) - set SHOW_UNPAIRED=1 to list" % (_cov, len(UNRESOLVED), len(UNPAIRED)))
 import os as _os
+if _os.environ.get("SHOW_UNPAIRED"):
+    for m, s, c in sorted(UNRESOLVED):
+        print("UNRESOLVED %-14s %-10s %s" % (m, s, "ambiguous" if c > 1 else "no candidate"))
+    for m, r in sorted(UNPAIRED):
+        print("UNPAIRED   %-14s %s" % (m + ".c", r))
 if _os.environ.get("DUMP_ALL"):
     for n, sz, r, sim in sorted(per):
         print("PF %-30s %5.1f %5.1f" % (n, 100*r, 100*sim))
