@@ -138,16 +138,21 @@ short try_drive()
 
     g_last_drive_dir = 5;                 /* 5 = "none" so the first step is free */
     step = 0;
+    /* Nested, like scan_traffic: the out-of-moves return sits at the end. */
     for (;;) {
-        if (step >= 30) return 0;         /* out of moves */
-        if (try_go(step)) {               /* moved (pushes pos on odd steps) */
-            if (drive_done()) return 1;
-        } else {                          /* dead end: pop and take a penalty */
-            if (g_stack_ptr_traffic == 0) return 0;
-            g_stack_ptr_traffic--;
-            step += 3;
+        if (step < 30) {
+            if (try_go(step)) {           /* moved (pushes pos on odd steps) */
+                if (drive_done()) return 1;
+            } else if (g_stack_ptr_traffic != 0) {   /* dead end: pop and take a penalty */
+                g_stack_ptr_traffic--;
+                step += 3;
+            } else {
+                return 0;
+            }
+            step++;
+        } else {
+            return 0;                     /* out of moves */
         }
-        step++;
     }
 }
 

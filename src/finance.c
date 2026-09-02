@@ -41,16 +41,21 @@ void init_rci_demand()
 /* Convert the three service budgets (0..65500 money units) into funding percentages (0..100)
    for display; 655 = 65500 / 100. */
 /* Split a percentage into a 16.16 fixed-point fraction {integer, fraction}. */
+/* The 16.16 funding fraction: a whole part and a 1/65536 remainder, written as the
+   two halves of the long the caller hands us. */
+typedef struct { short whole; short frac; } FUNDFRAC;
+
 void calc_demand_fraction(percent, out)
 int percent;
-register short *out;
+register FUNDFRAC *out;                          /* a3 - a struct, so both stores are
+                                                    displacements off a3 */
 {
     if (percent == 100) {
-        out[0] = 1;                          /* exactly 1.0 */
-        out[1] = 0;
+        out->whole = 1;                          /* exactly 1.0 */
+        out->frac  = 0;
     } else {
-        out[0] = 0;
-        out[1] = (short)((long)percent * 0x10000 / 100);
+        out->whole = 0;
+        out->frac  = (short)((long)percent * 0x10000 / 100);
     }
 }
 
@@ -69,8 +74,8 @@ void calc_rci_percent()
 /* Recompute each service's funded fraction (drives the budget-dialog bar graphics). */
 void rci_bar_fractions_calc()
 {
-    calc_demand_fraction(row_police_budget.percent, (short *)&misc_state.police_fund);
-    calc_demand_fraction(row_fire_budget.percent,   (short *)&misc_state.fire_fund);
-    calc_demand_fraction(row_road_budget.percent,   (short *)&misc_state.road_fund);
+    calc_demand_fraction(row_police_budget.percent, (FUNDFRAC *)&misc_state.police_fund);
+    calc_demand_fraction(row_fire_budget.percent,   (FUNDFRAC *)&misc_state.fire_fund);
+    calc_demand_fraction(row_road_budget.percent,   (FUNDFRAC *)&misc_state.road_fund);
 }
 

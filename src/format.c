@@ -69,21 +69,19 @@ GRECT *rect;
 
 /* Format `value` as "$<amount>" with commas (and a leading '-' for negatives). */
 void format_dollars(dest, value, width, flags)
-char *dest;
+register char *dest;                             /* a3 - walked, no separate cursor */
 long value;
 short width;
 short flags;
 {
-    register char *p = dest;
-
     if (value < 0) {
         value = -value;
-        *dest = '-';
-        p = dest + 1;
+        *dest++ = '-';
         width--;
     }
-    *p = '$';
-    money_commas_format(p + 1, value, width - 1, flags);
+    width--;
+    *dest++ = '$';
+    money_commas_format(dest, value, width, flags);
 }
 
 /* Format `value` as a plain base-10 number in a `width` field (leading '-' for
