@@ -1796,9 +1796,14 @@ end14:
 		      pv->prev->src.amode == REG && pv->prev->src.areg == dr1 &&
 		      pv->prev->dst.amode == REG && pv->prev->dst.areg == dr1 &&
 		      ((i3->opcode == MOVE &&
-		        (M(i3->dst.amode) == REGI || M(i3->dst.amode) == REGID) &&
-		        (i3->dst.amode & (INC|DEC)) == 0 &&
-		        i3->dst.areg == am) ||
+		        (((M(i3->dst.amode) == REGI || M(i3->dst.amode) == REGID) &&
+		          (i3->dst.amode & (INC|DEC)) == 0 &&
+		          i3->dst.areg == am) ||
+		         /* a load into a frame slot folds too (trees_smooth's
+		          * edge lookup); a load into a register or a global
+		          * keeps its chain */
+		         (M(i3->src.amode) == REGI && i3->src.areg == am &&
+		          M(i3->dst.amode) == REGID && i3->dst.areg == A6))) ||
 		       ((i3->opcode == TST || i3->opcode == CMP) &&
 		        (M(i3->src.amode) == REGI || M(i3->src.amode) == REGID) &&
 		        (i3->src.amode & (INC|DEC)) == 0 &&

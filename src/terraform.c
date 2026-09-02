@@ -179,31 +179,39 @@ void trees_smooth()
     0, 0, 0, 34, 0, 0, 36, 35, 0, 32, 0, 33, 30, 31, 29, 37
 };
 
-    TILE_TYPE *tile = map_col_ptrs[0];
-    int x, y, i;
+    short edge;
+    short ny;
+    register short mask, i, nx, x, y;
+    register TILE_TYPE *tile;
+    register short *tdx, *tdy;
+
+    tile = map_col_ptrs[0];
+    tdx = tree_smooth_dx;
+    tdy = tree_smooth_dy;
 
     for (x = 0; x < 120; x++)
-        for (y = 0; y < 100; y++, tile++) {
-            uint mask = 0;                               /* K&R: declarations before statements */
-            short edge;
-            if ((*tile & PARK_FLAGS) != PARK_FLAGS)    /* only actual woods tiles */
-                continue;
-            for (i = 0; i < 4; i++) {
-                int nx = tree_smooth_dx[i] + x;
-                int ny = tree_smooth_dy[i] + y;
-                mask <<= 1;
-                if (in_map_bounds(nx, ny) && (map_col_ptrs[nx][ny] & TILE_BURNABLE))
-                    mask |= 1;                           /* neighbour is also woods */
+        for (y = 0; y < 100; y++)
+            if ((*tile++ & PARK_FLAGS) == PARK_FLAGS) {   /* only actual woods tiles */
+                mask = 0;
+                for (i = 0; i < 4; i++) {
+                    mask += mask;
+                    nx = x + tdx[i];
+                    ny = y + tdy[i];
+                    if (in_map_bounds(nx, ny) &&
+                        (map_col_ptrs[nx][ny] & TILE_BURNABLE))
+                        mask++;                           /* neighbour is also woods */
+                }
+                edge = tree_edge_table[mask & 0xf];
+                if (edge != 0) {
+                    if (edge != PARK && ((x + y) & 1))    /* checkerboard variant */
+                        edge -= 8;
+                    *--tile = edge + PARK_FLAGS;
+                    tile++;
+                } else {
+                    *--tile = edge;                       /* lone tree: clear it */
+                    tile++;
+                }
             }
-            edge = tree_edge_table[mask & 0xf];
-            if (edge == 0) {
-                *tile = DIRT;                            /* no neighbours: clear the lone tree */
-            } else {
-                if (edge != PARK && ((x + y) & 1))      /* checkerboard variant */
-                    edge -= 8;
-                *tile = edge + PARK_FLAGS;
-            }
-        }
 }
 
 /* Random-walk a big river across the map: plot the brush, wobble the heading, and occasionally
