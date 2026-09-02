@@ -1723,7 +1723,16 @@ end14:
 		      * do_rad_tile keep the arithmetic chain), and only for
 		      * the word-element idiom whose index was doubled with
 		      * add.w (wider scales - delete_window's *32 - keep it) */
-		     (f_framed &&
+		     ((f_framed ||
+		       /* a register-sourced index folds even without a frame
+			* (eval_problems); a memory-loaded one in a frameless
+			* function keeps its chain (do_rail) */
+		       (pv->prev != NULL && pv->prev->prev != NULL &&
+		        pv->prev->prev->opcode == MOVE &&
+		        pv->prev->prev->src.amode == REG &&
+		        ISD(pv->prev->prev->src.areg) &&
+		        pv->prev->prev->dst.amode == REG &&
+		        pv->prev->prev->dst.areg == dr1)) &&
 		      pv->prev != NULL && pv->prev->opcode == ADD &&
 		      (pv->prev->flags & LENW) &&
 		      pv->prev->src.amode == REG && pv->prev->src.areg == dr1 &&

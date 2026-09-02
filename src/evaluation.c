@@ -249,32 +249,37 @@ void eval_problems()
 {
     static short g_problem_taken[7];
 
-    int i, j, best, best_idx = 0;
+    register short j, i, best_idx, best;
+    register short *tbl, *taken, *votes;
 
-    memsetw(g_table_problem, 0, 10);
-    g_table_problem[0] = g_average_crime;
-    g_table_problem[1] = g_pol3_average;
-    g_table_problem[2] = (short)(g_landvalue_average * 0.7);   /* FFP 0xB3333340 = 0.7 */
-    g_table_problem[3] = g_city_tax * 10;
-    g_table_problem[4] = calc_traffic_average();
-    g_table_problem[5] = calc_unemployment();
-    g_table_problem[6] = get_fire_rate();
+    tbl   = g_table_problem;
+    taken = g_problem_taken;
+    votes = g_votes_problem;
+
+    memsetw(tbl, 0, 10);
+    tbl[0] = g_average_crime;
+    tbl[1] = g_pol3_average;
+    tbl[2] = g_landvalue_average * 0.7;              /* FFP 0xB3333340 = 0.7 */
+    tbl[3] = g_city_tax * 10;
+    tbl[4] = calc_traffic_average();
+    tbl[5] = calc_unemployment();
+    tbl[6] = get_fire_rate();
     vote_problems();
 
-    memsetw(g_problem_taken, 0, 10);
-    for (i = 0; i < 4; i++) {                         /* take the 4 highest vote counts */
+    memsetw(taken, 0, 10);
+    for (i = 0; i < 4; i++) {                        /* take the 4 highest vote counts */
         best = 0;
         for (j = 0; j < 7; j++)
-            if (g_votes_problem[j] > best && g_problem_taken[j] == 0) {
-                best = g_votes_problem[j];
+            if (votes[j] > best && taken[j] == 0) {
                 best_idx = j;
+                best = votes[j];
             }
-        if (best == 0) {                             /* fewer than 4 problems: pad with "none" */
-            g_problem_order[i] = 7;
-            g_table_problem[7] = 0;
-        } else {
-            g_problem_taken[best_idx] = 1;
+        if (best != 0) {
+            taken[best_idx] = 1;
             g_problem_order[i] = best_idx;
+        } else {                                     /* fewer than 4 problems: pad with "none" */
+            g_problem_order[i] = 7;
+            tbl[7] = 0;
         }
     }
 }
