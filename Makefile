@@ -56,7 +56,7 @@ CMODULES = \
 	frontend rect viewbox \
 	edit_window eval evaluation fileutil finance format graphs history map_view \
 	map_window mapscan menu messages notice objtree overlays problems protection \
-	rci render scheduler sim_init sound special_zones spritedraw sprites terraform \
+	rci render scheduler sim_init taskstack sound special_zones spritedraw sprites terraform \
 	traffic window window_events zone_build zones \
 	osbind \
 	data title_screen scenario_select \

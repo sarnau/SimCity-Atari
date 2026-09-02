@@ -550,25 +550,22 @@ void destroy_tile_at(x, y)
 uint x;
 uint y;
 {
-    register uint tx, ty;
-    register TILE_TYPE *p;
-    register TILE_TYPE raw, type;
+    register TILE_TYPE type, raw;                /* d3, d4 */
+    register uint tx, ty;                        /* d5, d6 */
+    register TILE_TYPE *p;                       /* a3 */
 
     tx = x >> 4;
     ty = y >> 4;
 
-    if (tx >= 0x78 || ty >= 100)
+    if (tx > 119 || ty > 99)
         return;
     p = &map_col_ptrs[tx][ty];
     raw = *p;
     type = raw & TILE_TYPEMASK;
-    if (type <= LASTRIVEDGE)                         /* water / edges: nothing to destroy */
+    if (type < TREEBASE)                             /* water / edges: nothing to destroy */
         return;
 
-    if ((raw & TILE_BURNABLE) == 0) {                /* non-flammable */
-        if (type > LASTFIRE && type < 0x65)          /* a bridge/wire over water -> river */
-            *p = RIVER;
-    } else {                                         /* flammable */
+    if (raw & TILE_BURNABLE) {                       /* flammable */
         if (raw & TILE_ZONE) {
             fire_zone(tx, ty, raw);
             if (type > RZB) {                        /* big building: throw an explosion */
@@ -578,6 +575,9 @@ uint y;
             }
         }
         *p = is_transit_tile(type) ? RIVER : (TILE_BULLDOZABLE | TILE_ANIM | TINYEXP);
+    } else {                                         /* non-flammable */
+        if (type > LASTFIRE && type < 0x65)          /* a bridge/wire over water -> river */
+            *p = RIVER;
     }
 }
 

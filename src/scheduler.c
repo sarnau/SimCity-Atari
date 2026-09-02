@@ -85,30 +85,32 @@ TASK_QUEUE_MODE queue_mode;
 short start_delay;
 void *entry;
 {
-    TASK *task = task_next_ptr;
-    short id;
+    register TASK *task;                                     /* a3 */
+    register TASK_QUEUE *q;                                  /* a4 - never assigned here:
+                                                                the wait-queue arrives in A4 */
+    long newtop;
 
-    task->saved_sp = (void *)task_stack_top;                  /* top of this task's stack */
-    task_stack_top -= (stack_size & 0xfffe) + 0x24;          /* reserve stack + 0x24 frame */
-    *(void **)((char *)task->saved_sp + 0x24) = entry;       /* first resume jumps to entry */
+    task = task_next_ptr;
+    task->saved_sp = (void *)task_stack_top;                 /* top of this task's stack */
+    stack_size &= 0xfffe;                                    /* in place, on the parameter */
+    newtop = task_stack_top - (stack_size + 0x24);           /* reserve stack + 0x24 frame */
+    task_stack_top = newtop;
+    ((TASK_FRAME *)task->saved_sp)->entry = entry;           /* first resume jumps to entry */
 
-    if (queue_mode == TASK_ENQUEUED) {                       /* block on a wait-queue */
-        TASK_QUEUE *q;                                       /* the wait-queue arrives in reg A4 */
+    if (queue_mode) {                                        /* block on a wait-queue */
         q->tasks[q->count++] = task;
         task->wait_obj = (void *)q;
         task->reserved = 0;
         task->state = TASK_BLOCKED;
-    } else if (start_delay == -1) {                          /* created but not scheduled */
+    } else if (start_delay != -1) {                          /* wake after start_delay ticks */
+        sched_timer_task(task, (long)start_delay);           /* K&R: cast to the long param */
+    } else {                                                 /* created but not scheduled */
         task->state = TASK_SUSPENDED;
-    } else {                                                 /* wake after start_delay ticks */
-        sched_timer_task(task, (long)start_delay);           /* K&R: cast to the long param (see task_yield note) */
     }
 
     task->retval = 0;
-    id = task_count;
     task_next_ptr++;
-    task_count++;
-    return id;
+    return task_count++;
 }
 
 /* Approximate the current stack pointer as the address of a local frame buffer - used to
@@ -262,7 +264,7 @@ void task_init()
 {
     static void * task_stack_limit;
 
-    g_old_vbl_task = vbl_install_task(task_vbl_tick, NULL, 1);
+    g_old_vbl_task = vbl_install_task(task_vbl_tick, (void *)0, 1);
     task_stack_top = (long)task_get_stack_ptr();
     task_stack_limit = _break;                        /* heap break = bottom of task stacks */
     g_vbl_ticks = Random();
@@ -279,8 +281,3 @@ void task_shutdown()
     g_task_quit = YES;
 }
 
-void *task_get_stack_ptr()
-{
-    char frame[128];
-    return frame;
-}

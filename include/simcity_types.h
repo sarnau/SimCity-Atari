@@ -903,6 +903,14 @@ typedef struct TASK {
     void * saved_sp;   /* +0x0c */
 } TASK;   /* 16B */
 
+/* The stack frame a task resumes from.  The context switch in sched.s pops
+   d3-d7/a3-a6 - nine longs - and then returns, so a freshly created task's
+   entry point goes at offset 36, where the rts will find it. */
+typedef struct TASK_FRAME {
+    long   regs[9];              /* +0x00  d3-d7/a3-a6, restored by the switch */
+    void * entry;                /* +0x24  the rts target */
+} TASK_FRAME;
+
 typedef struct TASK_QUEUE {
     short capacity;   /* +0x00 */
     short count;   /* +0x02 */
