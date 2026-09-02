@@ -317,21 +317,22 @@ void vote_problems()
 /* Average traffic density over developed land (Micropolis AverageTrf), scaled by 2.4. */
 ulong calc_traffic_average()
 {
-    register long sum = 0;
-    register byte *traf = densi_ptrs_tra[0];
-    register byte *lval = land_value_ptrs[0];
-    register int  count = 1, i;
-    long avg;
+    register byte *lval = land_value_ptrs[0];    /* a3 */
+    register byte *traf = densi_ptrs_tra[0];     /* a4 */
+    register long sum = 0;                       /* d3 */
+    register int  i;                             /* d4 */
+    register int  count = 1;                     /* d5 */
 
-    for (i = 3000; i != 0; i--, lval++, traf++) {
-        if (((i - 1) & 0x7f) == 0x7f) task_yield(0);
-        if (*lval != 0) {                            /* only count developed tiles */
-            sum += *traf;
+    i = 3000;
+    while (i-- != 0) {
+        if ((i & 0x7f) == 0x7f) task_yield(0);
+        if (*lval++ != 0) {                          /* only count developed tiles */
+            sum += (long)*traf;
             count++;
         }
+        traf++;
     }
-    avg = (sum / count);
-    average_traffic = (short)((double)avg * 2.4);    /* FFP 0x9999A442 = 2.4 */
+    average_traffic = (short)((double)(sum / count) * 2.4);   /* FFP 0x9999A442 = 2.4 */
     return average_traffic;
 }
 

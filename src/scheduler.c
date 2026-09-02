@@ -131,25 +131,28 @@ short task_current_task_index()
    key click, and add `old_handler` to the system VBL queue.  do_save_state == 0: restore all
    of that and swap `old_handler` out of the queue for `new_handler`.  Runs supervisor-mode. */
 TASK *task_park(delay)
-register long delay;
+long delay;                              /* stays in the frame */
 {
-    register TASK *self = g_current_task;
+    register TASK_TIMER *tt = task_timer_table;   /* a3 */
+    register TASK *self = g_current_task;         /* a4 */
+    register int i;                               /* d3 */
+    TASK *ret;                                    /* frame -4 */
 
     if (delay == -1) {
         self->state = TASK_SUSPENDED;
     } else {
-        short i;
         self->state = TASK_SLEEPING;
-        for (i = 0; i < 5 && task_timer_table[i].task != NULL; i++)
+        for (i = 0; i < 5 && tt->task != NULL; i++, tt++)
             ;
-        task_timer_table[i].task = self;
-        task_timer_table[i].countdown = delay;
-        self->wait_obj = (void *)&task_timer_table[i];
+        tt->task = self;
+        tt->countdown = delay;
+        self->wait_obj = (void *)tt;
     }
     self->retval = 0;
     task_tcb_array[0].state = TASK_RUNNING;                  /* the scheduler runs next */
+    ret = self;                                              /* staged in the frame */
     g_current_task = task_tcb_array;
-    return self;
+    return ret;
 }
 
 /* ------------------------------------------------------------- scheduler management (C) */
