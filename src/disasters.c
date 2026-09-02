@@ -31,9 +31,9 @@ void do_disasters()
     480, 240, 60
 };
 
-    DISASTER_REQ req;
+    register short req;                              /* then the difficulty level */
 
-    if (g_quake_key_count > 3) {
+    if (g_quake_key_count >= 4) {
         make_earthquake();
         g_quake_key_count = 0;
     }
@@ -42,24 +42,17 @@ void do_disasters()
     if (g_event_disaster != SCENARIO_NONE)
         do_scenario_disaster();
 
-    req = disaster_request;
-    if (g_disabled_disasters != NO && failed_flag_protect != PROTECT_FAILED) {
-        disaster_request = 0;                        /* disasters off (and not the crack punish) */
-        return;
-    }
-    if (disaster_request == 0) {                     /* no explicit request: roll the dice */
-        GAME_LEVEL level = g_game_level;
-        if (level > GAME_LEVEL_HARD) level = GAME_LEVEL_EASY;
-        if (sim_rand(disaster_chance_table[level]) == 0 || failed_flag_protect == PROTECT_FAILED) {
-            int which = sim_rand(63) >> 3;             /* 0..7 */
-            if (which == 0 || which == 1)      make_fire();
-            else if (which == 2 || which == 3) make_flood();
-            else if (which == 5)               make_tornado();
-            else if (which == 6)               make_earthquake();
-            else if (g_pol3_average > 0x50)             /* which 4 or 7 */
-                spawn_monster();
+    if (g_disabled_disasters != NO) {
+        if (failed_flag_protect == PROTECT_FAILED)
+            ;                                        /* the crack punish runs anyway */
+        else {
+            disaster_request = 0;                    /* disasters off */
+            return;
         }
-    } else {                                         /* service the explicit request bits */
+    }
+
+    req = disaster_request;
+    if (req != 0) {                                  /* service the explicit request bits */
         if (req & DISASTER_FIRE)       start_fire();
         if (req & DISASTER_FLOOD)      make_flood();
         if (req & DISASTER_AIR_CRASH)  make_air_crash();
@@ -67,6 +60,32 @@ void do_disasters()
         if (req & DISASTER_EARTHQUAKE) make_earthquake();
         if (req & DISASTER_MONSTER)    spawn_monster();
         disaster_request = 0;
+        return;
+    }
+
+    req = g_game_level;                              /* no request: roll the dice */
+    if (req > GAME_LEVEL_HARD)
+        req = GAME_LEVEL_EASY;
+    if (sim_rand(disaster_chance_table[req]) != 0 && failed_flag_protect != PROTECT_FAILED)
+        return;
+
+    switch (sim_rand(63) >> 3) {                     /* 0..7 */
+    case 0: case 1:
+        make_fire();
+        break;
+    case 2: case 3:
+        make_flood();
+        break;
+    case 4: case 7:
+        if (g_pol3_average > 0x50)
+            spawn_monster();
+        break;
+    case 5:
+        make_tornado();
+        break;
+    case 6:
+        make_earthquake();
+        break;
     }
 }
 

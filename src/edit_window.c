@@ -243,38 +243,42 @@ WINDOW_ID redraw;
     1500, 2000, 1500
 };
 
-    int i, row;
+    short val;
+    short i;
+    register short len, x, y, dir;
+    register COLOR color;
 
-    if (g_rci_valves_changed == 0)
-        return;
+    if (g_rci_valves_changed != 0) {
+        set_blit_source(rci_graph_param.mfdb.fd_addr, 5, 32L);
 
-    set_blit_source(rci_graph_param.mfdb.fd_addr, 5, 0x20);
-
-    for (row = 3; row < 13; row++) {                          /* two grey grid bands */
-        draw_line(11, row, 39, row, COLOR_LIGHT_GRAY);
-        draw_line(11, row + 18, 39, row + 18, COLOR_LIGHT_GRAY);
-    }
-
-    for (i = 0; i < 3; i++) {                                  /* R, C, I bars */
-        int val = *rci_graph_valve_ptrs[i];
-        int x = rci_graph_bar_x[i];
-        int y, dir, len;
-        COLOR color;
-
-        if (val < 0) { y = 21; val = -val; dir = 1; }        /* negative: grow downward */
-        else         { y = 12;  dir = -1; }                   /* positive: grow upward   */
-
-        len = (val * 10) / rci_graph_scale[i];
-        color = rci_graph_color[i];
-        while (len-- != 0) {
-            draw_line(x, y, x + 3, y, color);                  /* a 4px-wide bar segment */
-            y += dir;
+        for (y = 3; y < 13; y++) {                            /* two grey grid bands */
+            draw_line(11, y, 39, y, COLOR_LIGHT_GRAY);
+            draw_line(11, y + 18, 39, y + 18, COLOR_LIGHT_GRAY);
         }
-    }
 
-    if (redraw == WIN_EDIT) obj_draw1(main_window_tree, 0x11);
-    else                    draw_window_object(0, 0x11);
-    g_rci_valves_changed = 0;
+        for (i = 0; i < 3; i++) {                              /* R, C, I bars */
+            val = *rci_graph_valve_ptrs[i];
+            x = rci_graph_bar_x[i];
+            if (val < 0) {                                     /* negative: grow downward */
+                y = 21;
+                val = -val;
+                dir = 1;
+            } else {                                           /* positive: grow upward   */
+                y = 12;
+                dir = -1;
+            }
+            len = 10 * val / rci_graph_scale[i];
+            color = rci_graph_color[i];
+            while (len-- != 0) {
+                draw_line(x, y, x + 3, y, color);              /* a 4px-wide bar segment */
+                y += dir;
+            }
+        }
+
+        if (redraw == WIN_EDIT) obj_draw1(main_window_tree, 0x11);
+        else                    draw_window_object(0, 0x11);
+        g_rci_valves_changed = 0;
+    }
 }
 
 /* Scroll the status ticker and, four times a second, refresh the editor window's title bar. */
