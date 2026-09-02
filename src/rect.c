@@ -1,15 +1,18 @@
 /*
- * rect.c - GRECT intersection  (Phase 4)
+ * rect.c - Geometry helpers: rectangle intersection and the map-bounds test  (Phase 4)
  *
- * rc_intersect sits at 0x319e6 in the original, among the runtime library (rect_equal,
- * strcpy, memset, the RNG core) and nowhere near objtree's own run at 0x303c6 - so it
- * belongs to a support unit we have otherwise not reconstructed, not to objtree.c.
- * Its sibling rect_equal @0x31a44 is still unreconstructed and belongs here too.
+ * One original translation unit at 0x319e6..0x31a58, wedged between the RNG core and the
+ * dLibs string routines.  Three functions: rc_intersect @0x319e6 and in_map_bounds
+ * @0x31a58 are here, and rect_equal @0x31a44 - which sits between them - is hand-written
+ * assembly, already byte-exact in asm/geom.s.
+ *
+ * Neither of these belongs where it had been filed: rc_intersect was in objtree.c and
+ * in_map_bounds in tiles.c, but the addresses put them in a support unit of their own,
+ * nowhere near either.
  *
  * Sozobon C: int = 16-bit.
  */
 #include "../include/simcity.h"
-
 
 BOOL rc_intersect(r1, r2)
 GRECT *r1;
@@ -33,4 +36,11 @@ GRECT *r2;
         return NO;
     r2->g_h = b - t;
     return YES;
+}
+
+BOOL in_map_bounds(x, y)
+short x;
+short y;
+{
+    return ((uint)x < 120 && (uint)y < 100) ? YES : NO;
 }

@@ -576,6 +576,20 @@ int res_zone_pop()
     return count;
 }
 
+
+
+
+/* Set or clear the TILE_POWERED bit on the current tile from check_power();
+   returns the power state verbatim (the truthy power bit, not 0/1 - see check_power). */
+
+/* Zone-class predicates: is a tile in the residential / commercial / industrial range. */
+BOOL is_residential_tile(tile)
+TILE_TYPE tile; { return (tile >= FREEZ   && tile < COMBASE) ? YES : NO; }
+BOOL is_commercial_tile(tile)
+TILE_TYPE tile;  { return (tile >= COMBASE && tile < INDBASE) ? YES : NO; }
+BOOL is_industrial_tile(tile)
+TILE_TYPE tile;  { return (tile >= INDBASE && tile <= INDLAST) ? YES : NO; }
+
 short updat6_power()
 {
     uint powered = check_power();

@@ -1,7 +1,12 @@
 /*
- * bridge.c - Drawbridge animation  (Track B reconstruction, Phase 4)
+ * bridge.c - Road, bridge and fire tile handlers  (Track B reconstruction, Phase 4)
  *
- * Hand-cleaned from the Ghidra decompile (do_bridge is C - it opens with LINK).
+ * One original translation unit at 0x38be2..0x392f0: do_road, do_bridge, dist_to_sprite,
+ * do_fire and fire_zone, contiguous with nothing else between them.  The name is
+ * historical - the unit is the map-scan handlers for road, bridge and fire tiles plus
+ * the ship-distance helper the drawbridge needs; do_fire and fire_zone were in
+ * disasters.c until the addresses showed they belong here.
+ *
  * Micropolis DoBridge: raise a road bridge into an open drawbridge as a ship nears the
  * shipping channel, and lower it again once the ship has passed.  Called from the road
  * tile handler for bridge/road tiles that border a CHANNEL.
@@ -168,4 +173,82 @@ int to_sprite_dist()
     if (sy > dy) dy = sy - dy;
     else         dy = dy - sy;
     return dx + dy;
+}
+
+
+
+
+void do_fire()
+{
+    static short fire_spread_dx[4] = {
+    -1, 0, 1, 0
+};
+    static short fire_spread_dy[4] = {
+    0, -1, 0, 1
+};
+
+    register short i;                                /* then the fire-station coverage */
+    register short x, y;
+    register short rate;
+    register TILE_TYPE tile;
+    register TILE_TYPE *t;
+
+    for (i = 0; i < 4; i++)
+        if (sim_rand(8) == 0) {                      /* 1-in-8 per neighbour */
+            x = sim_x + fire_spread_dx[i];
+            y = sim_y + fire_spread_dy[i];
+            if (in_map_bounds(x, y) != NO) {
+                t = &map_col_ptrs[x][y];
+                tile = *t;
+                if (tile & TILE_BURNABLE) {
+                    if (tile & TILE_ZONE) {          /* a zone building: damage it */
+                        fire_zone(x, y, tile);
+                        if ((tile & TILE_TYPEMASK) > IZB) {   /* large: throw an explosion */
+                            g_x_sprite[SPRITE_EXPLOSION] = x * 8;
+                            g_y_sprite[SPRITE_EXPLOSION] = y * 8;
+                            g_frame_sprite[SPRITE_EXPLOSION] = 1;
+                        }
+                    }
+                    *t = (FIRE | TILE_ANIM) + sim_rand(3);    /* ignite the neighbour */
+                }
+            }
+        }
+
+    i = g_fir2_view[sim_x >> 3][sim_y >> 3];
+    rate = 10;                                       /* no fire coverage: slow burn-out */
+    if (i != 0) {
+        rate = 3;
+        if (i > 20)  rate = 2;
+        if (i > 100) rate = 1;                       /* well-covered: burns out fast */
+    }
+    if (sim_rand(rate) == 0)
+        map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
+}
+
+void fire_zone(x, y, tile)
+register int x;
+register int y;
+TILE_TYPE tile;
+{
+    register int size;                   /* d5 */
+    register TILE_TYPE *p, *q;
+
+    COVERAGE(g_rate_of_growth, x >> 3, y >> 3) -= 20;
+
+    if      ((tile & TILE_TYPEMASK) < PORTBASE) size = 3;   /* ordinary 3x3 zone      */
+    else if ((tile & TILE_TYPEMASK) == AIRPORT) size = 6;   /* airport is 6x6         */
+    else                                        size = 5;   /* port/power/stadium 5x5 */
+
+    p = &map_col_ptrs[x - 1][y - 1];
+    x = size;                            /* x and y become the two countdowns */
+    while (x-- != 0) {
+        y = size;
+        q = p;
+        while (y-- != 0) {
+            if ((*q & TILE_TYPEMASK) > 0x3f)                /* skip water/rubble/fire */
+                *q |= TILE_BULLDOZABLE;
+            q++;                         /* next row within the column */
+        }
+        p += 100;                        /* next column */
+    }
 }
