@@ -450,8 +450,8 @@ void obj_toggle_redraw();   /* 0x30506 */
 void obj_check_selected();   /* 0x30532 */
 void check_deselected_obj();   /* 0x3055c */
 short obj_get_next();   /* 0x30586 */
-void menu_enable_item();   /* 0x305d6 */
-void menu_disable_item();   /* 0x305f2 */
+short menu_enable_item();   /* 0x305d6 */
+short menu_disable_item();   /* 0x305f2 */
 void draw_tree_obj();   /* 0x3060e */
 short run_centered_dialog();   /* 0x3068a */
 void xywh_to_corners();   /* 0x3078e */

@@ -8,11 +8,8 @@
  */
 #include "../include/simcity.h"
 
-/* Grey out / re-enable a menu entry (OS_DISABLED on the menu tree). */
-void menu_enable_item(item)
-MENU_ITEM item;  { obj_clr_state(g_menu_tree, item, OS_DISABLED); }
-void menu_disable_item(item)
-MENU_ITEM item; { obj_set_state(g_menu_tree, item, OS_DISABLED); }
+/* Grey out / re-enable a menu entry (OS_DISABLED on the menu tree).  Both return 1;
+   no caller uses it, but the original emits the moveq. */
 
 /* Act on a menu selection (title, item) and un-highlight the menu title afterwards. */
 void menu_select_handle(title, item)

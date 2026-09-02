@@ -139,6 +139,11 @@ short obj;
     return next;
 }
 
+short menu_enable_item(item)
+MENU_ITEM item;  { obj_clr_state(g_menu_tree, item, OS_DISABLED); return 1; }
+short menu_disable_item(item)
+MENU_ITEM item; { obj_set_state(g_menu_tree, item, OS_DISABLED); return 1; }
+
 /* Walk the tree from `startob` down to `depth`, calling callback(tree, obj) on each
    object in GEM's ob_head/ob_next/ob_tail order; a callback returning 0 prunes that
    subtree.  Used to draw or reset a whole dialog tree. */
