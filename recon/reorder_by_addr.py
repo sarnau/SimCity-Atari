@@ -67,6 +67,10 @@ def end_of(lines, i):
 
 def reorder(path):
     lines = open(path).readlines()
+    # A last line with no trailing newline would fuse with whatever follows it
+    # once the block moves, so normalise before splitting anything.
+    if lines and not lines[-1].endswith('\n'):
+        lines[-1] += '\n'
     defs = find_defs(lines)
     if len(defs) < 2:
         return "skipped (fewer than two functions)"

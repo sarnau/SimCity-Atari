@@ -166,6 +166,9 @@ MSG msg;
     return 0;
 }
 
+void set_message(msg)
+MSG msg; { g_message = msg; }
+
 /* At a scenario's deadline, decide win vs lose by that scenario's goal, announce it, and
    play the matching jingle. */
 /* Post a message unless it's the same one we last posted (de-dupes repeats). */
@@ -178,6 +181,21 @@ MSG msg;
         g_message = msg;
         g_last_message = msg;
     }
+}
+
+
+
+
+/* Post a message tied to a map location. */
+void messa_at_sen(msg, x, y)
+MSG msg;
+short x;
+short y;
+{
+    flush_pending_message();
+    g_x_message = x;
+    g_y_message = y;
+    g_message = msg;
 }
 
 /* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the

@@ -13,22 +13,6 @@
 
 /* --------------------------------------------------------------- simple setters */
 
-void set_message(msg)
-MSG msg; { g_message = msg; }
-
-
-
-/* Post a message tied to a map location. */
-void messa_at_sen(msg, x, y)
-MSG msg;
-short x;
-short y;
-{
-    flush_pending_message();
-    g_x_message = x;
-    g_y_message = y;
-    g_message = msg;
-}
 
 
 void show_notice(msg_code)
