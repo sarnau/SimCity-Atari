@@ -123,7 +123,7 @@ void *msg;
     } else {
         g_total_funds += g_tax_fund - g_funding_cost_total;
     }
-    update_main_win_title(1);
+    updat4_title(WIN_MAPS);
 }
 
 

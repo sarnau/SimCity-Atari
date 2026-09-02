@@ -76,7 +76,7 @@ GRECT *rect;
         vx = connect_tile(x, y, tile, g_tool);        /* vx reused for the result */
         if (vx == 0) break;
         if (vx == MSG_INSUFFICIENT_FUNDS)
-            update_main_win_title(1);
+            updat4_title(WIN_MAPS);
         return vx;
 
     case TOOL_PARK:
@@ -135,7 +135,7 @@ GRECT *rect;
         break;
     }
 
-    update_main_win_title(1);
+    updat4_title(WIN_MAPS);
     return 1;
 }
 

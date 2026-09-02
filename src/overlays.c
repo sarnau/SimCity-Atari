@@ -182,7 +182,7 @@ void landvalue_scan_pollution()
         g_pol3_average = poll_count ? poll_sum / poll_count : 0;
     }
 
-    smooth_pollution_map();                              /* terrain scratch -> g_terrain */
+    map_smooth_pollution();                              /* terrain scratch -> g_terrain */
     g_new_map_flags[5] = 1;                              /* pollution + land-value dirty */
     g_new_map_flags[7] = 1;
 }

@@ -189,7 +189,7 @@ register short y;
         ty = 4;
         q = p;
         while (ty-- != 0)
-            *q++ = FIRE_TILE(sim_rand(3));
+            *q++ = (TILE_ANIM | FIRE | sim_rand(3));
         p += 100;
     }
 
