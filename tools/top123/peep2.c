@@ -1635,6 +1635,34 @@ end14:
 	}
 
 	/*
+	 * v123 reconstruction: a word index used straight in an EA needs no
+	 * extension -
+	 *
+	 *	ext.l	Dn			...deleted...
+	 *	???	0(Am,Dn.l)	=>	???	0(Am,Dn.w)
+	 */
+	if ((op1 == EXT) && (i1->flags & LENL) &&
+	    i1->src.amode == REG && ISD(i1->src.areg)) {
+		struct opnd *uop = NULL;
+
+		if (i2->src.amode == (REGIDX|XLONG) &&
+		    i2->src.ireg == i1->src.areg)
+			uop = &i2->src;
+		else if (i2->dst.amode == (REGIDX|XLONG) &&
+		    i2->dst.ireg == i1->src.areg)
+			uop = &i2->dst;
+
+		if (uop != NULL &&
+		    !(i2->next != NULL &&
+		      (reg_ref(i2->next) & RM(i1->src.areg)))) {
+			uop->amode = REGIDX;
+			delinst(bp, i1);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * v123 reconstruction (the Nisimura/Lepore rewrite): hcc computes a
 	 * constant-base array reference arithmetically -
 	 *
@@ -2233,9 +2261,13 @@ INST	*ip;
 		return TRUE;
 
 	/* indexed lea (frame arrays and register pointers) */
-	return ni->opcode == LEA &&
-	       M(ni->src.amode) == REGIDX &&
-	       ni->src.ireg == ip->dst.areg;
+	if (ni->opcode == LEA && M(ni->src.amode) == REGIDX &&
+	    ni->src.ireg == ip->dst.areg)
+		return TRUE;
+
+	/* the shifted value used straight as an EA index */
+	return (M(ni->src.amode) == REGIDX && ni->src.ireg == ip->dst.areg) ||
+	       (M(ni->dst.amode) == REGIDX && ni->dst.ireg == ip->dst.areg);
 }
 
 /*

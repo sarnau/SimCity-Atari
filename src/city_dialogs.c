@@ -87,34 +87,33 @@ OVERLAY_TYPE overlay;
 short x;
 short y;
 {
-    int hx = x >> 1, hy = y >> 1;                     /* 2x-reduced overlay coords */
-    int val;
+    register short val;
 
     switch (overlay) {
     case OVERLAY_POP_DENSITY:
-        return pop_density_ptrs[hx][hy] >> 6;                          /* 0..3 */
+        return pop_density_ptrs[x >> 1][y >> 1] >> 6;                  /* 0..3 */
 
     case OVERLAY_LAND_VALUE:
-        val = land_value_ptrs[hx][hy];
+        val = land_value_ptrs[x >> 1][y >> 1];
         if (val < 50)  return QUERY_VALUE_LOW;
         if (val < 150) return QUERY_VALUE_MEDIUM;
         if (val < 250) return QUERY_VALUE_HIGH;
         return QUERY_VALUE_TOP;
 
     case OVERLAY_CRIME:
-        return (crime_ptrs[hx][hy] >> 6) + QUERY_CRIME_LITTLE;         /* 8..11 */
+        val = crime_ptrs[x >> 1][y >> 1];
+        return (val >> 6) + QUERY_CRIME_LITTLE;                        /* 8..11 */
 
     case OVERLAY_POLLUTION:
-        val = pollution_ptrs[hx][hy];
-        if (val != 0 && val < 0x40) return QUERY_POLLUTION_SOME;
+        val = pollution_ptrs[x >> 1][y >> 1];
+        if (val < 0x40 && val > 0) return QUERY_POLLUTION_SOME;
         return (val >> 6) + QUERY_POLLUTION_LITTLE;                    /* 12..15 */
 
     case OVERLAY_GROWTH:
         val = g_rate_of_growth[x >> 3][y >> 3];
         if (val < 0)    return QUERY_GROWTH_LOSS;
         if (val == 0)   return QUERY_GROWTH_NONE;
-        if (val < 0x65) return QUERY_GROWTH_SOME;
-        return QUERY_GROWTH_RAPID;
+        if (val > 100)  return QUERY_GROWTH_RAPID;
+        return QUERY_GROWTH_SOME;
     }
-    return overlay;
 }
