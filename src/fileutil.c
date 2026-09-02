@@ -30,25 +30,26 @@ char *title;
 
     fsel_exinput(fpath, ffile, &fbutton, title);
     all_windows_redraw();                       /* the selector covered our windows */
-    if (fbutton == 0)
-        return NO;
+    /* Nested: the one "return NO" sits at the end, after the whole body. */
+    if (fbutton != 0) {
+        strcpy(path, fpath);                        /* fpath looks like "A:\DIR\*.EXT" */
+        for (i = 0; path[i] != '\0' && path[i] != '*'; i++)
+            ;
+        path[i - 1] = '\0';                         /* drop "*.EXT" and its trailing '\' */
+        strcat(path, "\\");
+        strcat(path, ffile);                        /* append the chosen file name */
 
-    strcpy(path, fpath);                        /* fpath looks like "A:\DIR\*.EXT" */
-    for (i = 0; path[i] != '\0' && path[i] != '*'; i++)
-        ;
-    path[i - 1] = '\0';                         /* drop "*.EXT" and its trailing '\' */
-    strcat(path, "\\");
-    strcat(path, ffile);                        /* append the chosen file name */
-
-    i = strlen(path);
-    while (i-- != 0 && path[i] != '.')           /* locate the extension dot */
-        ;
-    if (i == -1) {                              /* no '.' : add ".EXT" */
-        strcat(path, ".");
-        strcat(path, ext);
-    } else
-        strcpy(path + i + 1, ext);              /* force the extension to <ext> */
-    return YES;
+        i = strlen(path);
+        while (i-- != 0 && path[i] != '.')           /* locate the extension dot */
+            ;
+        if (i == -1) {                              /* no '.' : add ".EXT" */
+            strcat(path, ".");
+            strcat(path, ext);
+        } else
+            strcpy(path + i + 1, ext);              /* force the extension to <ext> */
+        return YES;
+    }
+    return NO;
 }
 
 /* Read `len` decompressed bytes into `buf`, refilling the staging buffer (g_graph_bitmap, 5000

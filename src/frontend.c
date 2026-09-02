@@ -34,14 +34,14 @@ short run_title_screen()
     form_dial(FMD_START,  160, 100, 0, 0, 0, 0, 320, 200);
     form_dial(FMD_GROW,   160, 100, 0, 0, 0, 0, 320, 200);
     objc_draw(dlg_title_screen, 0, 8, 0, 0, 320, 200);
-    sel = form_do(dlg_title_screen, 0);
+    sel = form_do(dlg_title_screen, 0) & 0x7fff;             /* masked once, here */
     form_dial(FMD_SHRINK, 160, 100, 0, 0, 0, 0, 320, 200);
     menu_bar(g_menu_tree, 1);                                     /* restore the game menu bar */
     form_dial(FMD_FINISH, 160, 100, 0, 0, 0, 0, 320, 200);
-    obj_deselect(dlg_title_screen, sel & 0x7fff);            /* clear the clicked button's state */
+    obj_deselect(dlg_title_screen, sel);                     /* clear the clicked button's state */
     Setpallete(game_palette);                                /* restore the in-game colours */
     all_windows_redraw();
-    return sel & 0x7fff;
+    return sel;
 }
 SCENARIO_ID select_scenario()
 {

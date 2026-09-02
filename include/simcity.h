@@ -513,7 +513,7 @@ long i_lmul();   /* 0x31c08 */
 ulonglong i_ldiv();   /* 0x31c24 */
 void blit_bitmap();   /* 0x31cc2 */
 APP_INIT_STATE gem_init();   /* 0x32254 */
-void app_shutdown();   /* 0x325ca */
+APP_INIT_STATE app_shutdown();   /* 0x325ca */
 void mainloop();   /* 0x32686 */
 void main_task();   /* 0x326f4 */
 void main();   /* 0x3272c */

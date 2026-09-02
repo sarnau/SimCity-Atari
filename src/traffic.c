@@ -52,20 +52,24 @@ short scan_traffic()
         if ((n & 0xf) == 0xf) task_yield(0L);
         x = sim_x;
         y = sim_y;
-        if (in_map_bounds(x, y) == NO)
-            return 0;
-        d = map_col_ptrs[x][y] & TILE_TYPEMASK;
-        if (d >= 64 && d < HPOWER) {                 /* a road tile */
-            d = densi_ptrs_tra[x >> 1][y >> 1];
-            d += 50;
-            if (d > 240) {
-                d = 240;
-                g_chopper_dest_x = x << 4;           /* remember the worst jam */
-                g_dest_y_chopper = y << 4;
+        /* Nested: the only "return 0" sits after the body, just before the
+           epilogue, and the normal loop exit skips over it. */
+        if (in_map_bounds(x, y) != NO) {
+            d = map_col_ptrs[x][y] & TILE_TYPEMASK;
+            if (d >= 64 && d < HPOWER) {             /* a road tile */
+                d = densi_ptrs_tra[x >> 1][y >> 1];
+                d += 50;
+                if (d > 240) {
+                    d = 240;
+                    g_chopper_dest_x = x << 4;       /* remember the worst jam */
+                    g_dest_y_chopper = y << 4;
+                }
+                densi_ptrs_tra[x >> 1][y >> 1] = d;
             }
-            densi_ptrs_tra[x >> 1][y >> 1] = d;
+            n--;
+        } else {
+            return 0;
         }
-        n--;
     }
 }
 

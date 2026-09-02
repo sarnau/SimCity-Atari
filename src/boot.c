@@ -106,7 +106,7 @@ APP_INIT_STATE gem_init()
 }
 
 /* Unwind whatever gem_init managed to set up (fall-through ladder). */
-void app_shutdown(state)
+APP_INIT_STATE app_shutdown(state)
 APP_INIT_STATE state;
 {
     switch (state) {
@@ -134,9 +134,10 @@ APP_INIT_STATE state;
         wind_update(END_UPDATE);
         appl_exit();
         break;
-    default:                                             /* GEM_INIT_ERR_APPL: nothing opened */
+    case GEM_INIT_ERR_APPL:                              /* nothing opened */
         break;
     }
+    return state;
 }
 
 /* New-city flow: pick difficulty + name, reset the sim, generate fresh terrain (behind
