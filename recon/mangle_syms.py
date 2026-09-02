@@ -118,8 +118,28 @@ def build_map():
             mp[nm] = "Q%03x" % n; n += 1
     return mp
 
+STATIC_FN = re.compile(r'^static(\s+[A-Za-z_][\w \t]*[ \t\*]\**\w+\s*\([\w\s,]*\)\s*)$',
+                       re.M)
+
+
+def unstatic_functions(text):
+    """drop `static` from function definitions.
+
+    hcc emits no symbol for a static function, so its bytes fall inside the
+    extent the measure computes for whichever function precedes it - the
+    preceding function then reads as far longer than the original and scores
+    near zero for reasons that have nothing to do with its code.  Linkage does
+    not change the generated instructions, only the symbol table, so the
+    staged copy makes them global and the bounds come out right.  Static
+    *variables* are untouched: this only matches a definition whose parameter
+    list is followed by end-of-line, i.e. K&R.
+    """
+    return STATIC_FN.sub(lambda m: m.group(1).lstrip(), text)
+
+
 def apply_c(text, mp):
     """rewrite C identifiers (bare names) to their mangled form."""
+    text = unstatic_functions(text)
     if not mp:
         return text
     rx = re.compile(r'\b(' + '|'.join(re.escape(k) for k in sorted(mp, key=len, reverse=True)) + r')\b')
