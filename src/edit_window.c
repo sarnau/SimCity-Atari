@@ -296,13 +296,17 @@ void tick_status_messages()
 void tool_affordability_update(redraw)
 WINDOW_ID redraw;
 {
-    WINDOW_ID top = get_top_window();
-    int i;
+    register WINDOW_ID top;
+    register int i;
+    register int cost_idx;
+    register int changed;
+    register OBJECT *btn;
 
+    top = get_top_window();
     for (i = 1; i <= 14; i++) {
-        int cost_idx = (i == 12) ? 15 : i;           /* palette slot 12 = coal (cost index 15) */
-        OBJECT *btn = &main_window_tree[i + 2];      /* the tool buttons are objects 3..16 */
-        int changed = 0;
+        cost_idx = (i == 12) ? 15 : i;               /* palette slot 12 = coal (cost index 15) */
+        btn = &main_window_tree[i + 2];              /* the tool buttons are objects 3..16 */
+        changed = 0;
 
         if (g_total_funds < tool_cost_table[0][cost_idx]) {   /* can't afford: disable */
             if ((btn->ob_state & OS_DISABLED) == 0) {

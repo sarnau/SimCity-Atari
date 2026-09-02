@@ -535,8 +535,12 @@ void destroy_tile_at(x, y)
 uint x;
 uint y;
 {
-    register uint tx = x >> 4, ty = y >> 4;
-    TILE_TYPE *p, raw, type;
+    register uint tx, ty;
+    register TILE_TYPE *p;
+    register TILE_TYPE raw, type;
+
+    tx = x >> 4;
+    ty = y >> 4;
 
     if (tx >= 0x78 || ty >= 100)
         return;

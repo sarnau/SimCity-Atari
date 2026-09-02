@@ -149,6 +149,9 @@ void make_meltdown()
 void make_earthquake()
 {
     register short count, i;
+    register int x;
+    register TILE_TYPE *p;
+    int y;
 
     g_earthquake_shake = 1;
     send_message(MSG_EARTHQUAKE);
@@ -157,8 +160,9 @@ void make_earthquake()
 
     count = sim_rand(700) + 300;
     for (i = 0; i < count; i++) {
-        int x = sim_rand(119), y = sim_rand(99);
-        TILE_TYPE *p = &map_col_ptrs[x][y];
+        x = sim_rand(119);
+        y = sim_rand(99);
+        p = &map_col_ptrs[x][y];
         if (is_vulnerable_tile(*p)) {
             if (!(i & 3))
                 *p = FIRE_TILE(sim_rand(7));                 /* 1-in-4: catch fire */
@@ -219,11 +223,15 @@ void make_fire()
 void start_fire()
 {
     register int tries;
+    register short x, y;
+    register short type;
+    register TILE_TYPE *t;
 
     for (tries = 0; tries <= 39; tries++) {
-        short x = sim_rand(119), y = sim_rand(99);
-        TILE_TYPE *t = &map_col_ptrs[x][y];
-        short type = *t & TILE_TYPEMASK;
+        x = sim_rand(119);
+        y = sim_rand(99);
+        t = &map_col_ptrs[x][y];
+        type = *t & TILE_TYPEMASK;
         if (!(*t & TILE_ZONE) && (*t & TILE_BURNABLE) && type > TREEBASE && type < LASTZONE) {
             *t = (FIRE | TILE_ANIM) + sim_rand(7);
             play_sfx(SND_FIRE);

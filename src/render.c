@@ -396,9 +396,7 @@ COLOR color;
         } else if (c1 & 4) {                         /* right */
             y1 += (short)((long)(y2 - y1) * (g_clip_xmax - x1) / (x2 - x1));
             x1 = g_clip_xmax;
-        } else if (c1 & 8) {                         #define LZSS_RING  ((byte *)g_minimap_bitmap)   /* 4 KB ring buffer @0x87138 (minimap scratch) */
-
-/* bottom */
+        } else if (c1 & 8) {                         /* bottom */
             x1 += (short)((long)(x2 - x1) * (g_ymax_clip - y1) / (y2 - y1));
             y1 = g_ymax_clip;
         }
@@ -418,6 +416,9 @@ short ymax;
     g_clip_xmax = xmax;
     g_ymax_clip = ymax;
 }
+
+/* 4 KB LZSS ring buffer @0x87138 - the minimap scratch bitmap, reused. */
+#define LZSS_RING  ((byte *)g_minimap_bitmap)
 
 void decompress_init_lzss(src, nbytes)
 register void *src;
