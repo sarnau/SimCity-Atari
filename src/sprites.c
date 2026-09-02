@@ -442,25 +442,28 @@ void update_airplane()
 
 SPRITE_DIR8 get_sprite_dir(x1, y1, x2, y2)
 int x1;
-register int y1;
-register int x2;
-register int y2;
+int y1;
+int x2;
+int y2;
 {
     static SPRITE_DIR8 sprite_dir_to_frame[13] = { 0, 3, 2, 1, 3, 4, 5, 7, 6, 5, 7, 8, 1 };
 
-    int dx = x2 - x1, dy = y2 - y1;
-    int absX, absY, dir;
+    register int dx, dy;               /* become the absolute values in place */
+    register int dir;
+
+    dx = x2 - x1;
+    dy = y2 - y1;
 
     /* base 12-way direction for the quadrant (refined by +/-1 below) */
     if (dx < 0) dir = (dy < 0) ? 11 : 8;
     else        dir = (dy < 0) ? 2  : 5;
 
-    absX = (dx < 0) ? -dx : dx;
-    absY = (dy < 0) ? -dy : dy;
-    g_dist_sprite = absX + absY;
+    if (dx < 0) dx = -dx;
+    if (dy < 0) dy = -dy;
+    g_dist_sprite = dx + dy;
 
-    if      (absX * 2 < absY) dir++;   /* mostly vertical: bias toward the N/S axis  */
-    else if (absY * 2 < absY) dir--;   /* BUG in the original: absY compared to itself,
+    if      (dx * 2 < dy) dir++;       /* mostly vertical: bias toward the N/S axis  */
+    else if (dy * 2 < dy) dir--;       /* BUG in the original: dy compared to itself,
                                           so this "mostly horizontal" bias never fires */
 
     if (dir < 0 || dir > 12) dir = 0;

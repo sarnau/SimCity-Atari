@@ -39,18 +39,19 @@ void updat5_title()
     { "Population Growth",  MAP_VIEW_POP_GROWTH }
 };
 
-    int i;
+    register int i;
 
-    if (g_last_map_view_mode == g_map_view_mode)
-        return;
-    g_last_map_view_mode = g_map_view_mode;
-    for (i = 0; i < 11; i++)
-        if (g_map_view_mode == g_map_legends[i].view_mode) {
-            g_map3_index = i;
-            strcpy(g_map_win_title, g_map_legends[i].title);
-            wind_set(g_window_table[1].handle, WF_NAME, g_map_win_title, 0, 0);
-            return;
-        }
+    /* Nested rather than an early return, so the guard shares the epilogue. */
+    if (g_last_map_view_mode != g_map_view_mode) {
+        g_last_map_view_mode = g_map_view_mode;
+        for (i = 0; i < 11; i++)
+            if (g_map_view_mode == g_map_legends[i].view_mode) {
+                g_map3_index = i;
+                strcpy(g_map_win_title, g_map_legends[i].title);
+                wind_set(g_window_table[1].handle, WF_NAME, g_map_win_title, 0, 0);
+                return;
+            }
+    }
 }
 
 /* Redraw the minimap for the current view mode.  When called from the minimap window (win !=

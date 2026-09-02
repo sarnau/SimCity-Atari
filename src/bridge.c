@@ -157,9 +157,15 @@ short do_bridge()
 /* Manhattan distance (in pixels) from the current scan tile to the ship sprite. */
 int to_sprite_dist()
 {
-    int dx = (sim_x * 16 < g_x_sprite[SPRITE_SHIP]) ? g_x_sprite[SPRITE_SHIP] - sim_x * 16
-                                                    : sim_x * 16 - g_x_sprite[SPRITE_SHIP];
-    int dy = (sim_y * 16 < g_y_sprite[SPRITE_SHIP]) ? g_y_sprite[SPRITE_SHIP] - sim_y * 16
-                                                    : sim_y * 16 - g_y_sprite[SPRITE_SHIP];
+    register int dx, dy;                 /* start as the tile position, then the distance */
+    register int sx = g_x_sprite[SPRITE_SHIP];
+    register int sy = g_y_sprite[SPRITE_SHIP];
+
+    dx = sim_x * 16;
+    dy = sim_y * 16;
+    if (sx > dx) dx = sx - dx;
+    else         dx = dx - sx;
+    if (sy > dy) dy = sy - dy;
+    else         dy = dy - sy;
     return dx + dy;
 }
