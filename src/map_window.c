@@ -165,15 +165,17 @@ void handl2_click()
 void maps_window_loop()
 {
     AES_MSG msg;
+    short   obj;
+    register EVNT_MASK ev;
 
     obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
     draw_editor_cursor_box(&g_map_cursor);
 
     while (get_top_window() == WIN_MAPS && g_return_to_title == NO) {
-        EVNT_MASK ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
-                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
-                                  &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks);
+        ev = evnt_multi(MU_TIMER | MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1,
+                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (short *)&msg, 0, 0,
+                        &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         wind_update(BEG_UPDATE);
 
         if (ev & MU_MESAG) {
@@ -182,26 +184,26 @@ void maps_window_loop()
                 win_message_handle(&msg);
                 obj_calc_offset(overview_tree_map, 0xb, &g_win1_clip_rect);
                 draw_editor_cursor_box(&g_map_cursor);
-            } else {
+            } else
                 win_message_handle(&msg);
-            }
         }
         if (ev & MU_KEYBD)
             menu_title_normal(g_ev_key);
         if (ev & MU_BUTTON) {
-            int obj = objc_find(overview_tree_map, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
+            obj = objc_find(overview_tree_map, 0, 8, g_ev_mouse_x, g_mouse_y_ev);
             if (obj != -1) {
-                if (obj == 0xb) {                        /* the map area itself */
-                    handl2_click();
-                } else if (form_object_handle(overview_tree_map, &obj) != NO) {
-                    g_map_view_mode = obj;               /* a legend button: switch overlay */
-                    setup_map_legends(WIN_MAPS);
-                }
+                if (obj != 0xb) {
+                    if (form_object_handle(overview_tree_map, &obj) != NO) {
+                        g_map_view_mode = obj;           /* a legend button: switch overlay */
+                        setup_map_legends(WIN_MAPS);
+                    }
+                } else
+                    handl2_click();                      /* the map area itself */
             }
         }
         wind_update(END_UPDATE);
         if (ev == MU_TIMER)
-            task_yield(0);
+            task_yield(0L);
     }
     erase_editor_cursor_box();
 }

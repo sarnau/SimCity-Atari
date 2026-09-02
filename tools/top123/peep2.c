@@ -500,6 +500,57 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: a second test of the same frame slot reuses
+	 * the value already sitting in d0 -
+	 *
+	 *	move.x	SLOT, d0		move.x	SLOT, d0
+	 *	cmp.x	#a, d0			cmp.x	#a, d0
+	 *	...				...
+	 *	cmp.x	#b, SLOT	=>	cmp.x	#b, d0
+	 *
+	 * (nothing between writes d0 or the slot.)
+	 */
+	if (op1 == MOVE && dm1 == REG && dr1 == D0 &&
+	    M(sm1) == REGID && i1->src.areg == A6 &&
+	    (i1->flags == LENW || i1->flags == LENL)) {
+		register INST	*ti = i2;
+		int		limit = 8;
+		int		slot = i1->src.disp;
+		int		hopped = FALSE;
+
+		while (limit-- > 0) {
+			if (ti == NULL) {
+				if (hopped || bp->last == NULL ||
+				    bp->bfall == NULL)
+					break;
+				hopped = TRUE;
+				ti = bp->bfall->first;
+				continue;
+			}
+			if (ti->opcode == CMP && ti->flags == i1->flags &&
+			    ti->src.amode == IMM &&
+			    M(ti->dst.amode) == REGID &&
+			    ti->dst.areg == A6 && ti->dst.disp == slot) {
+				ti->dst.amode = REG;
+				ti->dst.areg = D0;
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+			if (ti->opcode == JSR || ti->opcode == BSR ||
+			    ti->opcode == JMP || ti->opcode == RTS ||
+			    ti->opcode == UNLK ||
+			    /* a compare reads its destination, it does not
+			     * write it - only a real write kills d0 */
+			    (ti->opcode != CMP && ti->opcode != TST &&
+			     ti->dst.amode == REG && ti->dst.areg == D0) ||
+			    (M(ti->dst.amode) >= REGI && M(ti->dst.amode) <= REGIDX &&
+			     ti->dst.areg == A6 && ti->dst.disp == slot))
+				break;
+			ti = ti->next;
+		}
+	}
+
+	/*
 	 * v123 reconstruction: pre-decrement addressing -
 	 *
 	 *	subq.l	#n, Am			...deleted...
@@ -1413,6 +1464,67 @@ end14:
 	    (sm1 == REG) && ISD(i1->src.areg) &&
 	    (dm1 == REGID) && (dr1 == A6) &&
 	    opeq(&i1->dst, &i2->dst) && ((dm1 & (INC|DEC)) == 0)) {
+
+		/* v123 reconstruction: when the slot is tested AGAIN further
+		 * on, v121 reloads it once and compares the register both
+		 * times instead of fusing (maps_window_loop's object id) -
+		 * insert the reload and leave both compares to the
+		 * register-reuse rule above. */
+		register INST	*ti = i2->next;
+		int		limit = 8;
+		int		again = FALSE;
+		int		hopped = FALSE;
+
+		while (limit-- > 0) {
+			if (ti == NULL) {	/* the block ended at its
+						 * branch - the second test
+						 * lives in the fall-through */
+				if (hopped || bp->last != i2 ||
+				    bp->bfall == NULL)
+					break;
+				hopped = TRUE;
+				ti = bp->bfall->first;
+				continue;
+			}
+			if (ti->opcode == CMP && ti->flags == i1->flags &&
+			    ti->src.amode == IMM &&
+			    M(ti->dst.amode) == REGID &&
+			    ti->dst.areg == A6 &&
+			    ti->dst.disp == i1->dst.disp) {
+				again = TRUE;
+				break;
+			}
+			if (ti->opcode == JSR || ti->opcode == BSR ||
+			    ti->opcode == JMP || ti->opcode == RTS ||
+			    ti->opcode == UNLK ||
+			    (ti->dst.amode == REG &&
+			     ti->dst.areg == i1->src.areg) ||
+			    (M(ti->dst.amode) >= REGI && M(ti->dst.amode) <= REGIDX &&
+			     ti->dst.areg == A6 && ti->dst.disp == i1->dst.disp))
+				break;
+			ti = ti->next;
+		}
+
+		if (again) {
+			register INST	*ni;
+
+			ni = (INST *) alloc(sizeof(INST));
+			ni->flags = i1->flags;
+			ni->opcode = MOVE;
+			ni->live = i1->live;
+			ni->rref = ni->rset = 0;
+			ni->src = dupop(&i1->dst);
+			ni->dst.amode = REG;
+			ni->dst.areg = i1->src.areg;
+			ni->dst.ireg = 0;
+			ni->dst.disp = 0;
+			ni->next = i2;
+			ni->prev = i1;
+			i1->next = ni;
+			i2->prev = ni;
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
 
 		freeop(&i2->dst);
 		i2->dst.amode = REG;

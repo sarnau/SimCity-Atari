@@ -243,47 +243,41 @@ uint do_train_sprite()
     1, 2, 1, 2, 5
 };
 
-    uint result = g_cycle_sprite & 3;
-    TRAIN_DIR start, d;
+    TILE_TYPE tile;
+    register TRAIN_DIR d, start, dir;
 
-    if (g_frame_sprite[SPRITE_TRAIN] == 3 || g_frame_sprite[SPRITE_TRAIN] == 4)   /* clear a turn frame */
-        g_frame_sprite[SPRITE_TRAIN] = train_frame_tab[g_train_dir];
+    if (g_frame_sprite[SPRITE_TRAIN] == 3 || g_frame_sprite[SPRITE_TRAIN] == 4)
+        g_frame_sprite[SPRITE_TRAIN] = train_frame_tab[g_train_dir];   /* clear a turn frame */
     g_x_sprite[SPRITE_TRAIN] += train_move_dx[g_train_dir];
     g_y_sprite[SPRITE_TRAIN] += train_move_dy[g_train_dir];
 
-    if ((g_cycle_sprite & 3) != 0)
-        return result;
-
-    start = sprite_rand(3);
-    for (d = start; d < start + TRAIN_DIR_STOPPED; d++) {     /* try 4 directions from a random start */
-        TRAIN_DIR dir = d & TRAIN_DIR_WEST;                  /* & 3 */
-        TILE_TYPE tile;
-        /* never reverse: skip the opposite of the current heading */
-        if (g_train_dir != TRAIN_DIR_STOPPED &&
-            dir == ((g_train_dir + TRAIN_DIR_SOUTH) & TRAIN_DIR_WEST))    /* (dir + 2) & 3 */
-            continue;
-        tile = get_tile_at_pixel(g_x_sprite[SPRITE_TRAIN] + train_probe_dx[dir],
-                                 g_y_sprite[SPRITE_TRAIN] + train_probe_dy[dir]);
-        if (!is_rail_tile(tile))
-            continue;
-        if (g_train_dir == dir || g_train_dir == TRAIN_DIR_STOPPED) {
-            g_frame_sprite[SPRITE_TRAIN] = train_frame_tab[dir];  /* straight ahead */
-            result = dir * 2;   /* original returns the byte offset here (return value is unused) */
-        } else {
-            result = (dir + g_train_dir == 3) ? 3 : 4;            /* turning frame */
-            g_frame_sprite[SPRITE_TRAIN] = result;
+    if (!(g_cycle_sprite & 3)) {                             /* only every 4th cycle */
+        start = sprite_rand(3);
+        for (d = start; d < start + TRAIN_DIR_STOPPED; d++) {     /* try 4 directions from a random start */
+            dir = d & TRAIN_DIR_WEST;                            /* & 3 */
+            /* never reverse: skip the opposite of the current heading */
+            if (g_train_dir != TRAIN_DIR_STOPPED &&
+                dir == ((g_train_dir + TRAIN_DIR_SOUTH) & TRAIN_DIR_WEST))    /* (dir + 2) & 3 */
+                continue;
+            tile = get_tile_at_pixel(g_x_sprite[SPRITE_TRAIN] + train_probe_dx[dir],
+                                     g_y_sprite[SPRITE_TRAIN] + train_probe_dy[dir]);
+            if (is_rail_tile(tile) == NO)
+                continue;
+            if (g_train_dir != dir && g_train_dir != TRAIN_DIR_STOPPED)
+                g_frame_sprite[SPRITE_TRAIN] = (g_train_dir + dir == 3) ? 3 : 4;  /* turning frame */
+            else
+                g_frame_sprite[SPRITE_TRAIN] = train_frame_tab[dir];   /* straight ahead */
+            if (tile == HRAIL || tile == VRAIL)
+                g_frame_sprite[SPRITE_TRAIN] = 5;   /* on plain track: use the tunnel/pass frame */
+            g_train_dir = dir;
+            return;
         }
-        g_train_dir = dir;
-        if (tile == HRAIL || tile == VRAIL)
-            g_frame_sprite[SPRITE_TRAIN] = 5;   /* on plain track: use the tunnel/pass frame */
-        return result;
-    }
 
-    if (g_train_dir == TRAIN_DIR_STOPPED)
-        g_frame_sprite[SPRITE_TRAIN] = 0;       /* no rail while stopped: despawn */
-    else
-        g_train_dir = TRAIN_DIR_STOPPED;
-    return result;
+        if (g_train_dir == TRAIN_DIR_STOPPED)
+            g_frame_sprite[SPRITE_TRAIN] = 0;       /* no rail while stopped: despawn */
+        else
+            g_train_dir = TRAIN_DIR_STOPPED;
+    }
 }
 
 /* Composite one sprite frame into the map offscreen, clipped to the visible view
