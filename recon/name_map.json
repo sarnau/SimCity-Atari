@@ -30,5 +30,6 @@
  "event2_wait": "wait_event2",
  "map_sliders_update": "update_map_sliders",
  "window2_task_refresh": "refresh_window2_task",
- "map_scroll_message_handle": "handle_map_scroll_message"
+ "map_scroll_message_handle": "handle_map_scroll_message",
+ "vbl_install_task": "task_vbl_install"
 }

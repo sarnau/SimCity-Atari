@@ -500,6 +500,41 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: pre-decrement addressing -
+	 *
+	 *	subq.l	#n, Am			...deleted...
+	 *	???	(Am)		=>	???	-(Am)
+	 *
+	 * (n is the operand size, so the two forms address the same word.)
+	 */
+	if ((op1 == SUBQ || op1 == SUB) && (i1->flags & LENL) &&
+	    sm1 == IMM && dm1 == REG && ISA(dr1)) {
+		struct opnd *uop = NULL;
+		int size = (i2->flags & LENL) ? 4 : ((i2->flags & LENB) ? 1 : 2);
+
+		if (i1->src.disp == size) {
+			if (i2->src.amode == REGI && i2->src.areg == dr1)
+				uop = &i2->src;
+			else if (i2->dst.amode == REGI && i2->dst.areg == dr1)
+				uop = &i2->dst;
+
+			if (uop == &i2->src && M(i2->dst.amode) >= REGI &&
+			    M(i2->dst.amode) <= REGIDX && i2->dst.areg == dr1)
+				uop = NULL;
+			if (uop == &i2->dst && M(i2->src.amode) >= REGI &&
+			    M(i2->src.amode) <= REGIDX && i2->src.areg == dr1)
+				uop = NULL;
+
+			if (uop != NULL) {
+				uop->amode = REGI|DEC;
+				delinst(bp, i1);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
+	}
+
+	/*
 	 * v123 reconstruction: v121 addresses a fixed element off the
 	 * pointer directly rather than through a scratch address reg -
 	 *

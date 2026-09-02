@@ -190,38 +190,32 @@ short do_save_state;
     static short g_old_kbrate;
     static short g_old_palette[16];
 
+    ushort n;
+    void  *ret;
     long   ssp;
-    uint   n, i;
-    ulong *q;
-    void  *ret = NULL;
+    register short i;
+    register ulong *q;
 
     sound_stop();
-    if (do_save_state == 0) {
-        Kbrate((uint)g_old_kbrate >> 8, g_old_kbrate & 0xff);          /* restore key repeat */
-        Setpallete(g_old_palette);
-    } else {
+    if (do_save_state != 0) {
         g_old_kbrate = Kbrate(-1, -1);                                 /* snapshot key repeat */
         Kbrate(0x10, 6);                                               /* slow it right down */
         for (i = 0; i < 16; i++)                                       /* snapshot the palette */
             g_old_palette[i] = Setcolor(i, -1);
+    } else {
+        Kbrate((uint)g_old_kbrate >> 8, g_old_kbrate & 0xff);          /* restore key repeat */
+        Setpallete(g_old_palette);
     }
 
-    ssp = Super(0);                                   /* enter supervisor mode */
-    g_is_pal = (vid_sync_mode & 2) != 0;             /* Shifter sync: 50Hz PAL vs 60Hz NTSC */
+    ssp = Super(0L);                                  /* enter supervisor mode */
+    if (vid_sync_mode & 2)                            /* Shifter sync: 50Hz PAL vs 60Hz NTSC */
+        g_is_pal = 1;
+    else
+        g_is_pal = 0;
     q = (ulong *)_vblqueue;
     n = nvbls;
 
-    if (do_save_state == 0) {                         /* --- uninstall --- */
-        conterm = g_task_old_conterm;                /* restore key click / bell */
-        for (i = 0; i < n; i++, q++) {
-            ret = (void *)*q;
-            if (ret == old_handler) {                /* found our slot: put new_handler back */
-                *q = (ulong)new_handler;
-                Super(ssp);                          /* back to user mode */
-                return NULL;
-            }
-        }
-    } else {                                          /* --- install --- */
+    if (do_save_state != 0) {                         /* --- install --- */
         g_task_old_conterm = conterm;
         conterm = g_task_old_conterm & 0xfe;         /* silence the key click */
         for (i = 0; i < n; i++, q++)
@@ -230,11 +224,20 @@ short do_save_state;
                 Super(ssp);                          /* back to user mode */
                 return NULL;
             }
-        ret = (void *)q[-1];                          /* queue full: reuse the last slot */
-        q[-1] = (ulong)old_handler;
+        ret = (void *)*--q;                           /* queue full: reuse the last slot */
+        *q = (ulong)old_handler;
         Super(ssp);                                   /* back to user mode */
+        return ret;
     }
-    return ret;
+
+    conterm = g_task_old_conterm;                     /* --- uninstall --- */
+    for (i = 0; i < n; i++, q++)
+        if (*q == (ulong)old_handler) {                /* found our slot: put new_handler back */
+            *q = (ulong)new_handler;
+            Super(ssp);                               /* back to user mode */
+            return NULL;
+        }
+    return;                        /* no value: the original falls out with d0 as it lies */
 }
 
 /* Bring the cooperative scheduler up: install the VBL tick handler (saving the old one),

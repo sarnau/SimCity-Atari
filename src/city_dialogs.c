@@ -16,8 +16,8 @@
 /* Yearly evaluation dialog: fill in the public opinion, the four top problems (coloured
    by severity), the city statistics and the mayor score, then show it modally. */
 void run_zone_query_dialog(x, y)
-uint x;
-register uint y;
+short x;
+short y;
 {
     static TILE_TYPE tile_query_bounds[37] = {
     DIRT, RIVER, TREEBASE, PARK2, RUBBLE, FLOOD, RADIOACTIVE, RADIOACTIVE+1,
@@ -32,44 +32,48 @@ register uint y;
     7, 8, 9, 10, 11
 };
 
-    OBJECT *tree = get_tree(TREE_ZONE_QUERY);
-    GRECT grow;
-    OVERLAY_TYPE overlay;
-    int tx, ty;
-    QUERY_TILE_TYPE query_type;
-    uint tile;
+    short  tx, ty;
+    EVNT_MASK ev;
+    short  evbuf[8];
+    OBJECT *tree;
+    GRECT  grow;
+    register short query_type;                           /* then the overlay index */
+    register short tile;
+    register short level;
 
-    grow.g_x = x & 0xfff8;
-    grow.g_y = y & 0xfff8;
+    tree = get_tree(TREE_ZONE_QUERY);
+    x &= 0xfff8;                                         /* snap to the tile grid */
+    y &= 0xfff8;
+    grow.g_x = x;
+    grow.g_y = y;
     grow.g_w = 8;
     grow.g_h = 8;
-    tx = g_map_cursor  + ((int)(grow.g_x - g_win0_clip_rect.g_x) >> 3);   /* pixel -> tile */
-    ty = g_map_view_y  + ((int)(grow.g_y - g_win0_clip_rect.g_y) >> 3);
-    tile = map_col_ptrs[tx][ty];
+    tx = g_map_cursor + ((x - g_win0_clip_rect.g_x) >> 3);   /* pixel -> tile */
+    ty = g_map_view_y + ((y - g_win0_clip_rect.g_y) >> 3);
+    tile = map_col_ptrs[tx][ty] & TILE_TYPEMASK;
 
     /* classify the tile type by its query band */
     query_type = QUERY_OPEN_LAND;
-    while (tile_query_bounds[query_type] <= (int)(tile & TILE_TYPEMASK))
+    while (tile >= tile_query_bounds[query_type])
         query_type++;
-    if (query_type == QUERY_ROAD && (tile & 0xf) == 0xf)   /* bridge over full water reads as water */
+    if (query_type == QUERY_ROAD && (tile & 0xf) == 0xf)  /* bridge over full water reads as water */
         query_type = QUERY_WATER;
     strcpy(get_spec_obj(tree, 1), tile_query_names[query_type]);
 
     /* fill the five overlay level strings */
-    for (overlay = OVERLAY_POP_DENSITY; overlay < 5; overlay++) {
-        QUERY_LEVEL level = map_overlay_level(overlay, tx, ty);
-        if ((int)level < 0)    level = QUERY_DENSITY_SPARSE;
-        if ((int)level > 0x13) level = QUERY_GROWTH_RAPID;
-        strcpy(get_spec_obj(tree, zone_query_obj_ids[overlay]), query_value_strings[level]);
+    for (query_type = 0; query_type < 5; query_type++) {
+        level = map_overlay_level(query_type, tx, ty);
+        if (level < 0)    level = 0;
+        if (level > 0x13) level = 0x13;
+        strcpy(get_spec_obj(tree, zone_query_obj_ids[query_type]), query_value_strings[level]);
     }
 
     run_window_dialog(tree, 0, &grow, 1);                /* open only (no modal loop) */
     for (;;) {                                           /* dismiss on click or key */
-        short evbuf[8];
-        EVNT_MASK ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
-                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, evbuf, 0, 0,
-                                  &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
-                                  &g_ev_kstate, &g_ev_key, &g_ev_clicks);
+        ev = evnt_multi(MU_TIMER | MU_BUTTON | MU_KEYBD, 1, 1, 1,
+                        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, evbuf, 0, 0,
+                        &g_ev_mouse_x, &g_mouse_y_ev, &g_ev_mbutton,
+                        &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         if (ev & (MU_BUTTON | MU_KEYBD))
             break;
         task_yield(0);
