@@ -296,8 +296,8 @@ void plot_big_river()
     0
 };
 
-    short *pat = big_river_pattern;
-    int dx, dy;
+    register short *pat = big_river_pattern;
+    register int dx, dy;
 
     for (dx = 0; dx < 9; dx++)
         for (dy = 0; dy < 9; dy++)
@@ -313,8 +313,8 @@ void plot_small_river()
     3, 3, 0, 0
 };
 
-    short *pat = small_river_pattern;
-    int dx, dy;
+    register short *pat = small_river_pattern;
+    register int dx, dy;
 
     for (dx = 0; dx < 6; dx++)
         for (dy = 0; dy < 6; dy++)

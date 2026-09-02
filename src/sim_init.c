@@ -170,9 +170,10 @@ void decay_traffic()
 {
     register byte *p = densi_ptrs_tra[0];
     register int i;
+    register short v;
 
     for (i = 0; i < 3000; i++, p++) {
-        short v = *p;
+        v = *p;
         if ((i & 0x7f) == 0x7f) task_yield(0L);
         if (v != 0) {
             if (v < 25)        *p = 0;

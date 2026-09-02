@@ -220,12 +220,21 @@ void eval_init()
 /* Assessed city value = (weighted infrastructure count) x 1000.  Frameless C. */
 void city_value_calc()
 {
-    city_assessed_value =
-        ((long)nuclear_plant_count  * 6000  + (long)coal_plant_count     * 3000  +
-         (long)airport_count        * 10000 + (long)seaport_count        * 5000  +
-         (long)stadium_count        * 3000  + (long)church_count         * 400   +
-         (long)fire_station_count   * 1000  + (long)station_count_police * 1000  +
-         (long)rail_total           * 10    + (long)road_total           * 5) * 1000;
+    register long v;
+
+    /* Each term is a 16-bit product widened for the long accumulator, added one
+       statement at a time - the original emits moveq/muls.w, ext.l, add.l d3. */
+    v  = (long)(5 * road_total);
+    v += (long)(10 * rail_total);
+    v += (long)(1000 * station_count_police);
+    v += (long)(1000 * fire_station_count);
+    v += (long)(400 * church_count);
+    v += (long)(3000 * stadium_count);
+    v += (long)(5000 * seaport_count);
+    v += (long)(10000 * airport_count);
+    v += (long)(3000 * coal_plant_count);
+    v += (long)(6000 * nuclear_plant_count);
+    city_assessed_value = v * 1000;
 }
 
 /* Every 4th tick, recompute total population and fire a one-time milestone notice the first

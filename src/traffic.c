@@ -191,12 +191,15 @@ short drive_done()
     NUCLEAR, PORT, COMBASE
 };
 
-    int dir;
+    register int dir;
+    register int tile;
+    register TILE_TYPE *lo = drive_dest_tile_lo;
+    register TILE_TYPE *hi = drive_dest_tile_hi;
 
     for (dir = 0; dir <= 3; dir++) {
-        int tile = get_from_map(dir);
-        if (tile >= drive_dest_tile_lo[g_tra2_type] &&
-            tile <= drive_dest_tile_hi[g_tra2_type])
+        tile = get_from_map(dir);
+        if (tile >= lo[g_tra2_type] &&
+            tile <= hi[g_tra2_type])
             return 1;
     }
     return 0;
