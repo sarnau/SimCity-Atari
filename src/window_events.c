@@ -116,7 +116,7 @@ uint key;
 
 /* Dispatch one AES window/menu message; returns YES if we handled it. */
 BOOL win_message_handle(msg)
-AES_MSG *msg;
+register AES_MSG *msg;
 {
     WINDOW_ID win;
 

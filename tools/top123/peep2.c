@@ -2030,6 +2030,14 @@ end14:
 		/* the old (extended) index value is gone after i3 either
 		 * when Dn is dead or when i3 itself overwrites Dn */
 		if (i3 != NULL &&
+		    /* a LONG element loaded into a frame slot keeps its chain:
+		     * redraw_window reads a 4-byte tree pointer out of the
+		     * window table and the original computes the address
+		     * rather than folding it into an indexed EA */
+		    !(i3->opcode == MOVE && (i3->flags & LENL) &&
+		      M(i3->dst.amode) == REGID && i3->dst.areg == A6 &&
+		      (M(i3->src.amode) == REGI || M(i3->src.amode) == REGID) &&
+		      i3->src.areg == am) &&
 		    pv != NULL && pv->opcode == EXT && (pv->flags & LENL) &&
 		    pv->src.amode == REG && pv->src.areg == dr1 &&
 		    /* muls-scaled indexes fold too when the element move is
@@ -2076,8 +2084,12 @@ end14:
 		          i3->dst.areg == am) ||
 		         /* a load into a frame slot folds too (trees_smooth's
 		          * edge lookup); a load into a register or a global
-		          * keeps its chain */
+		          * keeps its chain.  A LONG element keeps it as well -
+		          * redraw_window reads a 4-byte tree pointer out of the
+		          * window table into a frame slot and the original
+		          * computes the address rather than folding it */
 		         (M(i3->src.amode) == REGI && i3->src.areg == am &&
+		          !(i3->flags & LENL) &&
 		          M(i3->dst.amode) == REGID && i3->dst.areg == A6))) ||
 		       ((i3->opcode == TST || i3->opcode == CMP) &&
 		        (M(i3->src.amode) == REGI || M(i3->src.amode) == REGID) &&

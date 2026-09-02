@@ -150,10 +150,15 @@ WINDOW_ID win;
 void handl2_click()
 {
     short pt[2];                                          /* {x, y} in tiles */
+    register GRECT *mv = &g_mvrect;                       /* a3 */
 
-    pt[0] = (g_ev_mouse_x - g_win1_clip_rect.g_x) - (g_map_view_w >> 1);
+    /* Both subtractions first, then the half-extents; the clip rect is named
+       directly while the view rect is reached through the register. */
+    pt[0] = g_ev_mouse_x - g_win1_clip_rect.g_x;
+    pt[1] = g_mouse_y_ev - g_win1_clip_rect.g_y;
+    pt[0] = pt[0] - (mv->g_w >> 1);
     if (pt[0] < 0) pt[0] = 0;
-    pt[1] = (g_mouse_y_ev - g_win1_clip_rect.g_y) - (g_map_view_h >> 1);
+    pt[1] = pt[1] - (mv->g_h >> 1);
     if (pt[1] < 0) pt[1] = 0;
 
     obj_draw1(overview_tree_map, 0xb);

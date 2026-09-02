@@ -190,14 +190,19 @@ void redraw_window(handle, clip)
 register int handle;
 GRECT *clip;
 {
-    register OBJECT *tree = g_window_table[win_find_by_handle(handle)].tree;
-    GRECT rect;
+    short idx;                           /* -2 */
+    OBJECT *tree;                        /* -6, a frame long - not a register */
+    GRECT rect;                          /* -14 */
+    register GRECT *rp;                  /* a3 */
 
+    idx = win_find_by_handle(handle);
+    tree = g_window_table[idx].tree;
+    rp = &rect;
     hide_mouse();
     wind_get(handle, WF_FIRSTXYWH, &rect.g_x, &rect.g_y, &rect.g_w, &rect.g_h);
-    while (rect.g_w != 0 && rect.g_h != 0) {
-        if (rc_intersect(&g_desk_area, &rect) != NO && rc_intersect(clip, &rect) != NO)
-            objc_draw(tree, 0, 8, rect.g_x, rect.g_y, rect.g_w, rect.g_h);
+    while (rp->g_w != 0 && rp->g_h != 0) {
+        if (rc_intersect(&g_desk_area, rp) != NO && rc_intersect(clip, rp) != NO)
+            objc_draw(tree, 0, 8, rp->g_x, rp->g_y, rp->g_w, rp->g_h);
         wind_get(handle, WF_NEXTXYWH, &rect.g_x, &rect.g_y, &rect.g_w, &rect.g_h);
     }
     show_mouse();
