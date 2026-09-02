@@ -132,29 +132,39 @@ SCENARIO_ID scenario;
 {
     MSG msg = MSG_NOTICE_IMPEACHMENT;        /* default: failed -> impeachment */
 
+    /* The original writes out every case, with no fall-through sharing. */
     switch (scenario) {
     case SCENARIO_DULLSVILLE:                /* grow to Capital-class (>3) */
+        if (city_class >= 4)        msg = MSG_NOTICE_WINNER;
+        break;
     case SCENARIO_SAN_FRANCISCO:
+        if (city_class >= 4)        msg = MSG_NOTICE_WINNER;
+        break;
     case SCENARIO_HAMBURG:
-        if (city_class > 3)         msg = MSG_NOTICE_WINNER;
+        if (city_class >= 4)        msg = MSG_NOTICE_WINNER;
         break;
     case SCENARIO_BERN:                      /* tame the traffic */
         if (average_traffic < 0x50) msg = MSG_NOTICE_WINNER;
         break;
+    case SCENARIO_TOKYO:                     /* reach a high approval score */
+        if (city_score > 500)       msg = MSG_NOTICE_WINNER;
+        break;
     case SCENARIO_DETROIT:                   /* cut the crime */
         if (g_average_crime < 60)   msg = MSG_NOTICE_WINNER;
         break;
-    case SCENARIO_TOKYO:                     /* reach a high approval score */
     case SCENARIO_BOSTON:
-    case SCENARIO_RIO:
         if (city_score > 500)       msg = MSG_NOTICE_WINNER;
         break;
-    default:
+    case SCENARIO_RIO:
+        if (city_score > 500)       msg = MSG_NOTICE_WINNER;
         break;
     }
 
     set_message(msg);
-    play_sfx(msg == MSG_NOTICE_IMPEACHMENT ? SND_SCENARIO_LOSE : SND_SCENARIO_WIN);
+    if (msg == MSG_NOTICE_IMPEACHMENT)
+        play_sfx(SND_SCENARIO_LOSE);
+    else
+        play_sfx(SND_SCENARIO_WIN);
     flush_pending_message();
 }
 
@@ -262,10 +272,12 @@ void calc_city_pop()
 {
     long prev = city_pop;
 
-    city_pop = (long)(ind_pop * 8 + res_pop + com_pop * 8) * 20;
+    city_pop = (long)(ind_pop * 8 + res_pop + com_pop * 8);
+    city_pop = (city_pop << 4) + (city_pop << 2);    /* x20, written as shifts */
     pop_delta_city = city_pop - prev;
 
-    city_class = (city_pop > 2000);          /* 0 Village .. 5 Megalopolis */
+    city_class = 0;                          /* 0 Village .. 5 Megalopolis */
+    if (city_pop > 2000)   city_class++;
     if (city_pop > 10000)  city_class++;
     if (city_pop > 50000)  city_class++;
     if (city_pop > 100000) city_class++;

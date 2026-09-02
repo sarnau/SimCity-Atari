@@ -329,7 +329,7 @@ void do_explosion()
 {
     register short frame;
 
-    if ((g_cycle_sprite & 1) == 0) {
+    if (!(g_cycle_sprite & 1)) {             /* the and sets the flags; no tst */
         if (g_frame_sprite[SPRITE_EXPLOSION] == 1) {
             play_sfx(SND_EXPLOSION);
             send_disaster_message(MSG_EXPLOSION, g_x_sprite[SPRITE_EXPLOSION] >> 4,
