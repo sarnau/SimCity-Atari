@@ -15,7 +15,7 @@
 
 /* wind_get for window `win` (via g_window_table), returning the field's rect in `out`. */
 void win_get(win, field, out)
-register GRECT *out;
+GRECT *out;                                      /* not a register: loaded into a0 once */
 WINDOW_ID win;
 WIND_FIELD field;
 {
@@ -78,10 +78,11 @@ register GRECT *rect;
 WINDOW_ID win_find_by_handle(handle)
 short handle;
 {
-    register WINDOW_ID i;
+    register WINDOW_ID i;                            /* d3 */
+    register WINDOW *w;                              /* a3 - walked, not indexed */
 
-    for (i = WIN_EDIT; i <= WIN_BUDGET; i++)
-        if (g_window_table[i].handle == handle)
+    for (w = g_window_table, i = WIN_EDIT; i < 4; w++, i++)
+        if (w->handle == handle)
             return i;
     return WIN_NONE;
 }
@@ -92,8 +93,12 @@ short handle;
 /* Which of our windows is currently on top. */
 WINDOW_ID get_top_window()
 {
-    short handle, dummy;
-    wind_get(0, WF_TOP, &handle, &dummy, &dummy, &dummy);
+    short handle;                                    /* -2 */
+    short dummy;                                     /* -4 */
+    register short *d;                               /* a3 - the three throwaways */
+
+    d = &dummy;
+    wind_get(0, WF_TOP, &handle, d, d, d);
     return win_find_by_handle(handle);
 }
 

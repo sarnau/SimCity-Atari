@@ -58,12 +58,13 @@ short sim_request_pause()
 
 /* Put `task` on the first free timer slot with a VBL countdown. */
 void sched_timer_task(task, ticks)
-register TASK *task;
-register long ticks;
+register TASK *task;                                 /* a3 */
+long ticks;
 {
-    register TASK_TIMER *t;
+    register short i;                                /* d3 - counted, never read */
+    register TASK_TIMER *t;                          /* a4 */
 
-    for (t = task_timer_table; t->task != NULL; t++)
+    for (t = task_timer_table, i = 0; t->task != NULL; i++, t++)
         ;
     t->countdown = ticks;
     t->task = task;
@@ -118,9 +119,11 @@ void *entry;
 /* Index of the task that is currently RUNNING. */
 short task_current_task_index()
 {
-    TASK *task = task_tcb_array;
-    register short i = 0;
+    register short i;                                /* d3 */
+    register TASK *task;                             /* a3 */
 
+    task = task_tcb_array;
+    i = 0;
     while (task->state != TASK_RUNNING) {
         task++;
         i++;
@@ -163,10 +166,13 @@ long delay;                              /* stays in the frame */
 TASK *task_activate(slot)
 short slot;
 {
-    register TASK *task = task_timer_table[slot].task;
+    register TASK_TIMER *t;                          /* a3 */
+    register TASK *task;                             /* a4 */
 
+    t = &task_timer_table[slot];
+    task = t->task;
     g_current_task = task;
-    task_timer_table[slot].task = NULL;
+    t->task = NULL;
     task->state = TASK_RUNNING;
     task_tcb_array[0].state = TASK_SLEEPING;
     return task;
@@ -176,10 +182,11 @@ short slot;
    tick counter, and pump the sound driver one frame. */
 void task_vbl_tick()
 {
-    int slot;
+    register short slot;                             /* d3 */
+    register TASK_TIMER *t;                          /* a3 */
 
-    for (slot = 0; slot < 5; slot++)
-        task_timer_table[slot].countdown--;
+    for (t = task_timer_table, slot = 0; slot < 5; slot++, t++)
+        t->countdown--;
     g_vbl_ticks++;
     sound_vbl();
 }
@@ -250,11 +257,13 @@ short do_save_state;
    scheduler task itself. */
 void task_scheduler()
 {
-    int slot;
+    register short slot;                             /* d3 */
+    register TASK_TIMER *t;                          /* a3 - walked, not indexed */
+    register TASK *unused;                           /* a4 - saved, never used */
 
     while (g_task_quit == NO) {
-        for (slot = 0; slot < 5; slot++)
-            if (task_timer_table[slot].task != NULL && task_timer_table[slot].countdown < 1)
+        for (t = task_timer_table, slot = 0; slot < 5; t++, slot++)
+            if (t->task != NULL && t->countdown <= 0)
                 task_resume(slot);
     }
     vbl_install_task(task_vbl_tick, g_old_vbl_task, 0);

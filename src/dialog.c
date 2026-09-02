@@ -39,9 +39,10 @@ short *out_obj;
 {
     static short g_default_dialog_obj;
 
-    uint key = g_ev_key & 0xff;
-
-    if (key == 0xd) {                                    /* Enter -> the DEFAULT object */
+    /* No local for the key: the original re-reads g_ev_key for the second
+       test, and dispatches on the masked value with a switch. */
+    switch (g_ev_key & 0xff) {
+    case 0xd:                                            /* Enter -> the DEFAULT object */
         g_default_dialog_obj = -1;
         draw_tree_obj(tree, 0, -1, obj_is_visible);      /* locates the default object */
         if (g_default_dialog_obj != -1) {
@@ -49,11 +50,14 @@ short *out_obj;
             *out_obj = g_default_dialog_obj;
             return 1;
         }
-    } else if ((key == '0' || key == '1' || key == '2' || key == '3') &&
-               tree == get_tree(TREE_SELECT_SPEED)) {
-        *out_obj = 0x36 - (g_ev_key & 0x7f);             /* '0'..'3' -> objects 6..3 */
-        find_selected_radio(tree, *out_obj);
-        return 1;
+        break;
+    case '0': case '1': case '2': case '3':
+        if (tree == get_tree(TREE_SELECT_SPEED)) {
+            *out_obj = 0x36 - (g_ev_key & 0x7f);         /* '0'..'3' -> objects 6..3 */
+            find_selected_radio(tree, *out_obj);
+            return 1;
+        }
+        break;
     }
     return 0;
 }
