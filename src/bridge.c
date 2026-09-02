@@ -20,19 +20,19 @@ void road_do()
     HBRIDGE, LTRFBASE, HTRFBASE
 };
 
-    TILE_TYPE *t = &map_col_ptrs[sim_x][sim_y];
-    uint density_level, traffic_level;
-    TILE_TYPE newtile;
+    register short density_level, traffic_level, newtile;
+    register TILE_TYPE *t;
 
+    t = &map_col_ptrs[sim_x][sim_y];
     road_total++;
     /* starved of funding (< 30), ~1-in-512, not powered, and a second roll beats the effect:
        the road deteriorates */
     if (road_effect < 30 && !(mix_rand_sim() & 0x1ff) && !(g_cur_tile_raw & TILE_CONDUCT) &&
         road_effect < (mix_rand_sim() & 0x3f)) {
-        if ((cur_tile & 0xf) > 1 && (cur_tile & 0xf) != 0xf)
-            *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
-        else
+        if ((cur_tile & 0xf) < 2 || (cur_tile & 0xf) == 0xf)
             *t = RIVER;                                   /* a bridge span washes out to water */
+        else
+            *t = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);   /* crumble to rubble */
         return;
     }
     /* bridges (not burnable) carry extra traffic weight and get the drawbridge animation */
@@ -50,9 +50,8 @@ void road_do()
     if (density_level > 1) density_level--;
     /* repaint the tile for its congestion level if it changed */
     if (traffic_level != density_level) {
-        newtile = (g_cur_tile_raw & 0xf400)              /* keep the flag bits */
-                  + road_tile_base_by_traffic[density_level]
-                  + ((cur_tile - HBRIDGE) & 0xf);        /* keep the orientation */
+        newtile = ((cur_tile - HBRIDGE) & 0xf) + road_tile_base_by_traffic[density_level];
+        newtile += g_cur_tile_raw & 0xf400;              /* keep the flag bits */
         if (density_level != 0)
             newtile += 0x800;                            /* heavy-traffic variant */
         *t = newtile;

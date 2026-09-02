@@ -490,6 +490,9 @@ end3:
 	 */
 	if (op1 == MOVE && sm1 == REG && ISD(i1->src.areg) &&
 	    dm1 == REG && ISD(dr1) && dr1 != i1->src.areg &&
+	    /* a copy into the d0 temp is dead once the compare is
+	     * retargeted - the cmp-in-place rule below deletes it */
+	    dr1 != D0 &&
 	    op2 == CMP && i2->flags == i1->flags &&
 	    i2->dst.amode == REG && i2->dst.areg == dr1 &&
 	    (i2->src.amode == IMM ||

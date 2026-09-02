@@ -93,35 +93,40 @@ void do_disasters()
    tiles scattered over the surrounding 40x30 area (non-zone burnable/empty land only). */
 void do_scenario_disaster()
 {
-    if (g_event_disaster != SCENARIO_DULLSVILLE) {       /* Dullsville has no disaster */
-        switch (g_event_disaster) {
-        case SCENARIO_SAN_FRANCISCO:
-            if (g_disaster_wait == 1) make_earthquake();
-            break;
-        case SCENARIO_HAMBURG: {                         /* firestorm: 4 explosions */
-            int x = sim_rand(100) + 10, y = sim_rand(90) + 5, n;
-            for (n = 0; n < 4; n++)
-                if ((sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY)) == SIM_NONE)
-                    make_explosion(x, y);
-            break;
-        }
-        case SCENARIO_TOKYO:
-            if (g_disaster_wait == 1) spawn_monster();
-            break;
-        case SCENARIO_BOSTON:
-            if (g_disaster_wait == 1) make_meltdown();   /* the plant-finding scanner (asm) */
-            break;
-        case SCENARIO_RIO:
-            if (g_disaster_wait % 24 == 0) make_flood();
-            break;
-        default:                                         /* Bern, Detroit: no scripted disaster */
-            break;
-        }
+    short x, y;
+
+    switch (g_event_disaster) {
+    case SCENARIO_DULLSVILLE:                            /* no scripted disaster */
+        break;
+    case SCENARIO_SAN_FRANCISCO:
+        if (g_disaster_wait == 1) make_earthquake();
+        break;
+    case SCENARIO_HAMBURG:                               /* firestorm: four explosions */
+        x = sim_rand(100) + 10;
+        y = sim_rand(90) + 5;
+        if (!(sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY))) make_explosion(x, y);
+        if (!(sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY))) make_explosion(x, y);
+        if (!(sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY))) make_explosion(x, y);
+        if (!(sim_reinit_request & (SIM_LOADCITY | SIM_NEWCITY))) make_explosion(x, y);
+        break;
+    case SCENARIO_BERN:                                  /* no scripted disaster */
+        break;
+    case SCENARIO_TOKYO:
+        if (g_disaster_wait == 1) spawn_monster();
+        break;
+    case SCENARIO_DETROIT:                               /* no scripted disaster */
+        break;
+    case SCENARIO_BOSTON:
+        if (g_disaster_wait == 1) make_meltdown();       /* the plant-finding scanner (asm) */
+        break;
+    case SCENARIO_RIO:
+        if (g_disaster_wait % 24 == 0) make_flood();
+        break;
     }
-    if (g_disaster_wait == 0)
-        g_event_disaster = SCENARIO_NONE;
-    else
+    if (g_disaster_wait != 0)
         g_disaster_wait--;
+    else
+        g_event_disaster = SCENARIO_NONE;
 }
 
 /* Trigger a flood (MakeFlood): find a random river-edge tile, then flood the first
