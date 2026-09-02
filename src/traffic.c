@@ -41,26 +41,28 @@ short dest_type;
     return result;
 }
 
-void scan_traffic()
+short scan_traffic()
 {
-    register int n = g_stack_ptr_traffic;
+    register short n, d, x, y;
 
-    while (n >= 1) {
-        uint type;
-
+    n = g_stack_ptr_traffic;
+    while (n > 0) {
         pull_pos();
-        if ((n & 0xf) == 0xf) task_yield(0);
-        if (in_map_bounds(sim_x, sim_y) == NO)
-            return;
-        type = map_col_ptrs[sim_x][sim_y] & TILE_TYPEMASK;
-        if (type > 0x3f && type < HPOWER) {          /* a road tile */
-            int d = densi_ptrs_tra[sim_x >> 1][sim_y >> 1] + 0x32;
-            if (d > 0xf0) {
-                d = 0xf0;
-                g_chopper_dest_x = sim_x << 4;       /* remember the worst jam */
-                g_dest_y_chopper = sim_y << 4;
+        if ((n & 0xf) == 0xf) task_yield(0L);
+        x = sim_x;
+        y = sim_y;
+        if (in_map_bounds(x, y) == NO)
+            return 0;
+        d = map_col_ptrs[x][y] & TILE_TYPEMASK;
+        if (d >= 64 && d < HPOWER) {                 /* a road tile */
+            d = densi_ptrs_tra[x >> 1][y >> 1];
+            d += 50;
+            if (d > 240) {
+                d = 240;
+                g_chopper_dest_x = x << 4;           /* remember the worst jam */
+                g_dest_y_chopper = y << 4;
             }
-            densi_ptrs_tra[sim_x >> 1][sim_y >> 1] = (char)d;
+            densi_ptrs_tra[x >> 1][y >> 1] = d;
         }
         n--;
     }

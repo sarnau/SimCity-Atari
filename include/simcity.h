@@ -548,7 +548,7 @@ BOOL is_vulnerable_tile();   /* 0x349c4 */
 void make_flood();   /* 0x349fe */
 void do_flood();   /* 0x34b30 */
 short make_traffic();   /* 0x34c3a */
-void scan_traffic();   /* 0x34c9c */
+short scan_traffic();   /* 0x34c9c */
 void push_pos();   /* 0x34d7a */
 void pull_pos();   /* 0x34dae */
 short find_perimeter_road();   /* 0x34de2 */

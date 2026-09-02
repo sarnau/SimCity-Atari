@@ -344,6 +344,74 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: an index already in d0 indexes the row
+	 * directly -
+	 *
+	 *	ext.l	d0			movea.l	(Am), Ak
+	 *	add.l	(Am), d0	=>	???	0(Ak,d0.w)
+	 *	movea.l	d0, Ak
+	 *	???	(Ak)
+	 */
+	if (op1 == EXT && (i1->flags & LENL) &&
+	    sm1 == REG && i1->src.areg == D0 &&
+	    op2 == ADD && (i2->flags & LENL) &&
+	    M(i2->src.amode) == REGI && ISA(i2->src.areg) &&
+	    (i2->src.amode & (INC|DEC)) == 0 &&
+	    i2->dst.amode == REG && i2->dst.areg == D0 &&
+	    i2->next != NULL && i2->next->opcode == MOVE &&
+	    (i2->next->flags & LENL) &&
+	    i2->next->src.amode == REG && i2->next->src.areg == D0 &&
+	    i2->next->dst.amode == REG && ISA(i2->next->dst.areg) &&
+	    i2->next->next != NULL) {
+
+		register INST	*i3 = i2->next;
+		register INST	*i4 = i3->next;
+		int	ak = i3->dst.areg;
+		struct opnd *uop = NULL;
+
+		if ((i4->live & RM(ak)) == 0 &&
+		    /* only for a BYTE element (the 2x overlay maps); the
+		     * word map keeps its arithmetic chain */
+		    (i4->flags & LENB) &&
+		    (i4->next == NULL || (reg_ref(i4->next) & RM(D0)) == 0 ||
+		     (reg_set(i4->next) & RM(D0)))) {
+			if (i4->src.amode == REGI && i4->src.areg == ak)
+				uop = &i4->src;
+			else if (i4->dst.amode == REGI && i4->dst.areg == ak)
+				uop = &i4->dst;
+
+			if (uop == &i4->src && M(i4->dst.amode) >= REGI &&
+			    M(i4->dst.amode) <= REGIDX && i4->dst.areg == ak)
+				uop = NULL;
+			if (uop == &i4->dst && M(i4->src.amode) >= REGI &&
+			    M(i4->src.amode) <= REGIDX && i4->src.areg == ak)
+				uop = NULL;
+			/* reading the element back into the index register
+			 * keeps the chain (the sim_map tile read) */
+			if (uop == &i4->src && i4->dst.amode == REG &&
+			    i4->dst.areg == D0)
+				uop = NULL;
+
+			if (uop != NULL) {
+				i2->opcode = MOVE;	/* movea.l (Am), Ak */
+				i2->flags = LENL;
+				i2->dst.amode = REG;
+				i2->dst.areg = ak;
+
+				uop->amode = REGIDX;
+				uop->areg = ak;
+				uop->ireg = D0;
+				uop->disp = 0;
+
+				delinst(bp, i3);
+				delinst(bp, i1);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
+	}
+
+	/*
 	 * v123 reconstruction: a register index into a row pointer
 	 * extends in place and the row goes straight into the address
 	 * register -

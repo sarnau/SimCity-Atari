@@ -33,5 +33,6 @@
  "map_scroll_message_handle": "handle_map_scroll_message",
  "vbl_install_task": "task_vbl_install",
  "road_do": "do_road",
- "trees_smooth": "smooth_trees"
+ "trees_smooth": "smooth_trees",
+ "scan_traffic": "traffic_scan"
 }
