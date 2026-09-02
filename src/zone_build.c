@@ -291,10 +291,14 @@ void plop_com_zone(value, grade)
 short value;
 short grade;
 {
-    if (value <= (land_value_ptrs[sim_x >> 1][sim_y >> 1] >> 5) && value < 5) {
-        com_plop(value, grade);
-        adjust_rog(8);
-    }
+    register int lv;
+
+    lv = land_value_ptrs[sim_x >> 1][sim_y >> 1];
+    lv >>= 5;
+    if (value > lv) return;
+    if (value >= 5) return;
+    com_plop(value, grade);
+    adjust_rog(8);
 }
 
 /* Grow an industrial zone one level (max 4). */
@@ -312,7 +316,10 @@ short grade;
 void adjust_rog(delta)
 int delta;
 {
-    g_rate_of_growth[sim_x >> 3][sim_y >> 3] += delta * 4;
+    register int x = sim_x >> 3;
+    register int y = sim_y >> 3;
+
+    g_rate_of_growth[x][y] += delta * 4;
 }
 
 void build_zone(value, grade)
@@ -365,13 +372,11 @@ void do_com_out(value, grade)
 int value;
 short grade;
 {
-    if (value < 2) {
-        if (value == 1) {
-            drop_service_effect(COMBASE);
-            adjust_rog(-8);
-        }
-    } else {
+    if (value > 1) {
         com_plop(value - 2, grade);
+        adjust_rog(-8);
+    } else if (value == 1) {
+        drop_service_effect(COMBASE);
         adjust_rog(-8);
     }
 }
@@ -381,13 +386,11 @@ void do_ind_out(value, grade)
 int value;
 short grade;
 {
-    if (value < 2) {
-        if (value == 1) {
-            drop_service_effect(INDBASE);
-            adjust_rog(-8);
-        }
-    } else {
+    if (value > 1) {
         ind_plop(value - 2, grade);
+        adjust_rog(-8);
+    } else if (value == 1) {
+        drop_service_effect(INDBASE);
         adjust_rog(-8);
     }
 }
@@ -465,16 +468,20 @@ int y;
     -1, 0, 1, 0
 };
 
-    uint type = map_col_ptrs[x][y] & TILE_TYPEMASK;
-    int score, i;
+    register short *dx = lot_adj_dx4;
+    register short *dy = lot_adj_dy4;
+    register int t;                 /* the tile type, then the loop index */
+    register int score;
+    register int nx, ny;
 
-    if (type != 0 && !(type >= RESBASE && type < HOUSE))   /* not empty land / zone slot */
+    t = map_col_ptrs[x][y] & TILE_TYPEMASK;
+    if (t != 0 && (t < RESBASE || t > HOUSE - 1))      /* not empty land / zone slot */
         return -1;
 
     score = 1;
-    for (i = 0; i < 4; i++) {
-        int nx = lot_adj_dx4[i] + x;
-        int ny = lot_adj_dy4[i] + y;
+    for (t = 0; t < 4; t++) {
+        nx = x + *dx++;
+        ny = y + *dy++;
         if (in_map_bounds(nx, ny) && map_col_ptrs[nx][ny] != 0 &&
             (map_col_ptrs[nx][ny] & TILE_TYPEMASK) < 0xcf)     /* road/rail (below HPOWER) */
             score++;
