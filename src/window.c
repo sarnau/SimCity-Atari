@@ -159,16 +159,19 @@ WINDOW_ID win;
 
 /* Open the window with a grow-box animation from `xywh`; if already open, top it. */
 void open_window(win, xywh)
-register GRECT *xywh;
+register GRECT *xywh;                            /* a3 */
 WINDOW_ID win;
 {
-    register WINDOW *w = &g_window_table[win];
+    register WINDOW *w;                          /* a4 */
+    register GRECT *rect;                        /* a5 */
 
+    w = &g_window_table[win];
+    rect = &w->rect;
     if (w->is_open == 0) {
         w->is_open = 1;
         graf_growbox(xywh->g_x, xywh->g_y, xywh->g_w, xywh->g_h,
-                     w->rect.g_x, w->rect.g_y, w->rect.g_w, w->rect.g_h);
-        wind_open(w->handle, w->rect.g_x, w->rect.g_y, w->rect.g_w, w->rect.g_h);
+                     rect->g_x, rect->g_y, rect->g_w, rect->g_h);
+        wind_open(w->handle, rect->g_x, rect->g_y, rect->g_w, rect->g_h);
     } else {
         wind_set(w->handle, WF_TOP, 0, 0, 0, 0);
     }
@@ -176,16 +179,19 @@ WINDOW_ID win;
 
 /* Close the window with a shrink-box animation toward `xywh`, saving its position. */
 void close_window(win, xywh)
-register GRECT *xywh;
+register GRECT *xywh;                            /* a3 */
 WINDOW_ID win;
 {
-    register WINDOW *w = &g_window_table[win];
+    register WINDOW *w;                          /* a4 */
+    register GRECT *rect;                        /* a5 */
 
+    w = &g_window_table[win];
+    rect = &w->rect;
     if (w->is_open != 0) {
-        win_get(win, WF_CURRXYWH, &w->rect);
+        win_get(win, WF_CURRXYWH, rect);
         wind_close(w->handle);
         graf_shrinkbox(xywh->g_x, xywh->g_y, xywh->g_w, xywh->g_h,
-                       w->rect.g_x, w->rect.g_y, w->rect.g_w, w->rect.g_h);
+                       rect->g_x, rect->g_y, rect->g_w, rect->g_h);
         w->is_open = 0;
     }
 }

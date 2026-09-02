@@ -125,10 +125,10 @@ short obj;
 }
 
 short obj_get_next(tree, obj)
-register OBJECT *tree;
-short obj;
+register OBJECT *tree;                           /* a3 */
+register short obj;                              /* d3 */
 {
-    register short next;
+    register short next;                         /* d4 */
 
     if (obj == -1)
         return -1;

@@ -280,10 +280,15 @@ void bring_win_to_top()
 
 void recenter_map_view()
 {
-    short x = g_notice_x, y = g_y_notice;
+    short x;                                         /* -2 */
+    short y;                                         /* -4 */
+    register short *v;                               /* a3 */
 
-    g_notice_x = g_map_cursor + (g_map_view_w >> 1);
-    g_y_notice = g_map_view_y + (g_map_view_h >> 1);
+    v = &g_map_cursor;
+    x = g_notice_x;
+    y = g_y_notice;
+    g_notice_x = (v[2] >> 1) + v[0];
+    g_y_notice = (v[3] >> 1) + v[1];
     set_map_view_pos(x, y);
 }
 
@@ -292,8 +297,13 @@ void set_map_view_pos(x, y)
 int x;
 int y;
 {
-    g_map_cursor = x - (g_map_view_w >> 1);          /* view origin = centre - half the span */
-    g_map_view_y = y - (g_map_view_h >> 1);
+    /* g_map_cursor, g_map_view_y, g_map_view_w and g_map_view_h are
+       consecutive; the original reaches all four through one register. */
+    register short *v;                               /* a3 */
+
+    v = &g_map_cursor;
+    v[0] = x - (v[2] >> 1);                          /* origin = centre - half the span */
+    v[1] = y - (v[3] >> 1);
     map_sliders_update(NO);
     draw_window_object(0, 0x13);
 }

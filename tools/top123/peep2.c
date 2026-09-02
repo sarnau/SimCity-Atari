@@ -323,6 +323,37 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: two adjacent words pushed from adjacent
+	 * memory go as one long -
+	 *
+	 *	move.w	N+2(An), -(sp)		move.l	N(An), -(sp)
+	 *	move.w	N(An), -(sp)	=>
+	 *
+	 * Arguments are pushed right to left, so the second push comes from
+	 * the lower address, and the pair lands exactly where the long push
+	 * would put it.  SIMCITY.PRG has 185 long pushes off a displacement
+	 * and does not leave a single adjacent pair unmerged.  Not off the
+	 * stack pointer: the first push moves it, so the second operand's
+	 * displacement no longer means the same thing.
+	 */
+	if (op1 == MOVE && (i1->flags & LENW) &&
+	    M(i1->src.amode) == REGID && !is_astr(i1->src.amode) &&
+	    i1->src.areg != SP &&
+	    i1->dst.amode == (REGI|DEC) && i1->dst.areg == SP &&
+	    op2 == MOVE && (i2->flags & LENW) &&
+	    M(i2->src.amode) == REGID && !is_astr(i2->src.amode) &&
+	    i2->src.areg == i1->src.areg &&
+	    i2->src.disp == i1->src.disp - 2 &&
+	    (i2->src.disp & 1) == 0 &&
+	    i2->dst.amode == (REGI|DEC) && i2->dst.areg == SP) {
+
+		i2->flags = LENL;
+		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: v121 pushes an address with pea -
 	 *
 	 *	lea	N(An), Ax	=>	pea	N(An)
