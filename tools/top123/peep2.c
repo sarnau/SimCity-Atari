@@ -515,6 +515,64 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: indexing a pointer that is ALREADY IN AN
+	 * ADDRESS REGISTER folds into a single lea, but ONLY when d0 is
+	 * reloaded from memory before the address is used -
+	 *
+	 *	ext.l	d0
+	 *	add.l	An, d0		=>	lea	0(An,d0.w), Ak
+	 *	movea.l	d0, Ak
+	 *	move.w	MEM, d0			move.w	MEM, d0
+	 *	...(Ak)...			...(Ak)...
+	 *
+	 * The guard is not a guess.  Across SIMCITY.PRG this three-instruction
+	 * chain appears 25 times and the folded lea 10 times; sorting both by
+	 * what happens between the address landing in Ak and Ak being used
+	 * separates them:
+	 *
+	 *	d0 reloaded from MEMORY  3 lea, 0 arithmetic   <- this rule
+	 *	Ak used immediately      3 lea, 9 arithmetic
+	 *	d0 reloaded from a REG   2 lea, 16 arithmetic
+	 *
+	 * Only the first is unambiguous, and it is exactly make_flood's two
+	 * sites (the third is in hand-written asm).  Folding the other two
+	 * groups as well was tried and cost 13-26 functions to win 6.
+	 */
+	if (op1 == EXT && (i1->flags & LENL) &&
+	    sm1 == REG && i1->src.areg == D0 &&
+	    op2 == ADD && (i2->flags & LENL) &&
+	    i2->src.amode == REG && ISA(i2->src.areg) &&
+	    i2->dst.amode == REG && i2->dst.areg == D0 &&
+	    i2->next != NULL && i2->next->opcode == MOVE &&
+	    (i2->next->flags & LENL) &&
+	    i2->next->src.amode == REG && i2->next->src.areg == D0 &&
+	    i2->next->dst.amode == REG && ISA(i2->next->dst.areg) &&
+	    (i2->next->live & RM(D0)) == 0 &&
+	    i2->next->next != NULL) {
+		register INST	*i3 = i2->next;
+		register INST	*i4 = i3->next;
+		int		ak = i3->dst.areg;
+		int		sm4 = M(i4->src.amode);
+
+		if (i4->opcode == MOVE &&
+		    i4->dst.amode == REG && i4->dst.areg == D0 &&
+		    (sm4 == ABS || sm4 == REGI || sm4 == REGID ||
+		     sm4 == REGIDX || sm4 == PCD) &&
+		    !(sm4 >= REGI && sm4 <= REGIDX && i4->src.areg == ak)) {
+			i3->opcode = LEA;
+			i3->flags = LENL;
+			i3->src.amode = REGIDX;
+			i3->src.areg = i2->src.areg;
+			i3->src.ireg = D0;
+			i3->src.disp = 0;
+			delinst(bp, i2);
+			delinst(bp, i1);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * v123 reconstruction: a register index into a row pointer
 	 * extends in place and the row goes straight into the address
 	 * register -
@@ -662,6 +720,30 @@ end3:
 		freeop(&i2->src);
 		i2->src = dupop(&i1->src);
 		delinst(bp, i1);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
+	 * v123 reconstruction: hcc materialises an address it has just
+	 * computed by parking it in a scratch address register and copying
+	 * that into the one the variable lives in -
+	 *
+	 *	movea.l	Dn, Am		=>	movea.l	Dn, Ak
+	 *	lea	(Am), Ak
+	 *
+	 * "lea (Am),Ak" is a register copy, so with Am dead afterwards the
+	 * pair is one move.  This is what leaves calc_window_work_area's
+	 * "add.l #g_window_table,d0 / movea.l d0,a3" the shape the original
+	 * has, instead of an indexed lea off a loaded base.
+	 */
+	if (op1 == MOVE && (i1->flags & LENL) &&
+	    dm1 == REG && ISA(dr1) &&
+	    op2 == LEA && i2->src.amode == REGI && i2->src.areg == dr1 &&
+	    i2->dst.amode == REG && ISA(i2->dst.areg) &&
+	    (i2->live & RM(dr1)) == 0) {
+		i1->dst.areg = i2->dst.areg;
+		delinst(bp, i2);
 		DBG(printf("%d ", __LINE__))
 		return TRUE;
 	}
@@ -2426,7 +2508,20 @@ end14:
 
 			struct opnd *uop = NULL;
 
-			if (i3->src.amode == REGI && i3->src.areg == am)
+			/* "lea (Am),Ak" is not an element access - it is hcc
+			 * copying the address it just built into the register
+			 * variable that holds it.  Folding the index into it
+			 * turns "add.l #base,d0 / movea.l d0,Ak" into
+			 * "movea.l #base,Am / lea 0(Am,d0.w),Ak", and for an
+			 * ABSOLUTE base that is not what the original does:
+			 * across SIMCITY.PRG the arithmetic chain appears 245
+			 * times against 2 for the indexed form (one of those
+			 * in hand-written asm).  Leave it for the lea-copy
+			 * collapse below. */
+			if (i3->opcode == LEA && i3->src.amode == REGI &&
+			    i3->src.areg == am)
+				uop = NULL;
+			else if (i3->src.amode == REGI && i3->src.areg == am)
 				uop = &i3->src;
 			else if (i3->src.amode == REGID && i3->src.areg == am &&
 			    D8OK(i3->src.disp))
