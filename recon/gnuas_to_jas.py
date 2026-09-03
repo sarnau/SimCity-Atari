@@ -129,6 +129,13 @@ for _nm, _base in (('or', 0x8000), ('sub', 0x9000), ('cmp', 0xb000),
                    ('and', 0xc000), ('add', 0xd000)):
     _EA_MACROS[_nm + 'ib_ea'] = _base + 0x003c      # <op>.b #imm,dN
     _EA_MACROS[_nm + 'iw_ea'] = _base + 0x007c      # <op>.w #imm,dN
+# The long form takes a 32-bit immediate, which in power.s is an ADDRESS (map_col_ptrs).  It
+# has to stay a symbol through to the object file so the linker can relocate it, so this one
+# expands to an opcode word plus a dc.l of the operand rather than a pair of literal words.
+_EA_MACROS_L = {}
+for _nm, _base in (('or', 0x8000), ('sub', 0x9000), ('cmp', 0xb000),
+                   ('and', 0xc000), ('add', 0xd000)):
+    _EA_MACROS_L[_nm + 'il_ea'] = _base + 0x00bc    # <op>.l #imm,dN
 
 def expand_ea_macros(lines):
     """drop the .macro/.endm definitions and expand each call to its dc.w opcode pair"""
@@ -147,6 +154,12 @@ def expand_ea_macros(lines):
             op = _EA_MACROS[m.group(1)] + int(m.group(3)) * 0x200
             imm = int(m.group(2), 0)
             out.append("\tdc.w\t%d,%d%s" % (op, imm, ("\t" + m.group(4)) if m.group(4) else ""))
+            continue
+        m = re.match(r'\s*(\w+)\s+([^,|]+?)\s*,\s*(\d)\s*(\|.*)?$', l)
+        if m and m.group(1) in _EA_MACROS_L:
+            op = _EA_MACROS_L[m.group(1)] + int(m.group(3)) * 0x200
+            out.append("\tdc.w\t%d%s" % (op, ("\t" + m.group(4)) if m.group(4) else ""))
+            out.append("\tdc.l\t%s" % m.group(2))
             continue
         out.append(l)
     return out
@@ -197,14 +210,18 @@ def stub_lines(path):
 # local definitions in the combined unit.  STATUS: rng.s + mouse.s translate & assemble; geom
 # via this shim; connect.s/render.s/sound.s still need per-module work (JAS crashes without a
 # diagnostic on any unhandled construct, so each is a bisect-debug cycle).
-SHIMS = [
-    "; ---- shims for absolute-address code shares ----",
-    "rc_intersect_ret0:",                     # geom rect_equal's shared 'return 0' tail (0x31a40)
-    "\tclr.w\td0",
-    "\trts",
-    "asm_ret_shim:",                          # bare return tail (connect.s `bcs <func>-2` targets)
-    "\trts",
-]
+#
+# Each is emitted ONLY if the translated modules did not already define that label.
+# geom.s used to be one such share; since it was rewritten to carry the whole rect
+# block - rc_intersect, rect_equal and in_map_bounds around their common
+# "clr.w d0 / rts" tail - it defines rc_intersect_ret0 itself, and emitting the shim
+# too gave JAS a duplicate label.  JAS does not diagnose that: it runs off into the
+# weeds and stemu reports a wild PC ("bad effective address mode 7 reg 7"), which
+# looks like an emulator fault rather than a source error.  Hence the guard.
+SHIMS = {
+    "rc_intersect_ret0": ["\tclr.w\td0", "\trts"],   # rect block's shared 'return 0' (0x31a40)
+    "asm_ret_shim":      ["\trts"],                  # bare return tail (connect.s `bcs <func>-2`)
+}
 
 # Line-A init (referenced by mouse.s): the 0xA000 opcode returns the line-A variable base.
 # Must be asm - it is a raw Line-A instruction, not expressible in C.  (The Atari lowmem / ST
@@ -252,7 +269,12 @@ def main():
         for p in allfiles:
             if p not in files:
                 lines += stub_lines(p)
-    lines += SHIMS
+    defined = {m.group(1) for m in
+               (re.match(r'^(\w+):', l) for l in lines) if m}
+    shims = [l for name, body in SHIMS.items() if name not in defined
+             for l in ["%s:" % name] + body]
+    if shims:
+        lines += ["; ---- shims for absolute-address code shares ----"] + shims
     lines += GLUE
     text = "\r\n".join(lines) + "\r\n"
     if out:

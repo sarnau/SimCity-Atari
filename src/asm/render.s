@@ -1470,6 +1470,46 @@ Lbb_w15:
 Lbb_jtab:
 	.long	Lbb_w0, Lbb_w0, Lbb_w1, Lbb_w2, Lbb_w3, Lbb_w4, Lbb_w5, Lbb_w6, Lbb_w7, Lbb_w8, Lbb_w9, Lbb_w10, Lbb_w11, Lbb_w12, Lbb_w13, Lbb_w14, Lbb_w15
 
+| ---- set_line_draw_mode @ 0x40390 (70 bytes) ----
+| set_line_draw_mode(xor) - rewrite draw_line's two combine sites in place.  The block is 54
+| bytes of code followed by the two 8-byte templates it copies from, which is why it measures
+| 70 bytes up to draw_line.  It has to live in this file: the destinations are labels INSIDE
+| draw_line, reached by absolute address, not through any relocatable symbol.
+	.globl	set_line_draw_mode
+set_line_draw_mode:
+	move.w	0x4(%a7),%d0
+	beq.b	Lslm_replace
+	movea.l	#Ldl_tmpl_xor,%a0
+	bra.b	Lslm_copy
+Lslm_replace:
+	movea.l	#Ldl_tmpl_rep,%a0
+Lslm_copy:
+	movea.l	%a0,%a1
+	movea.l	#Ldl_patch1,%a2
+	moveq	#0x3,%d0
+Lslm_c1:
+	move.w	(%a1)+,(%a2)+
+	dbf	%d0,Lslm_c1
+	movea.l	%a0,%a1
+	movea.l	#Ldl_patch2,%a2
+	moveq	#0x3,%d0
+Lslm_c2:
+	move.w	(%a1)+,(%a2)+
+	dbf	%d0,Lslm_c2
+	rts
+| The two 8-byte combine templates.  These are DATA, not reachable code - they are only ever
+| copied over the patch sites above.
+Ldl_tmpl_rep:				| replace: mask off, then set
+	and.l	%d5,%d2
+	and.l	%d5,%d3
+	or.l	%d6,%d2
+	or.l	%d7,%d3
+Ldl_tmpl_xor:				| xor: leave the destination, flip the colour bits in
+	nop
+	nop
+	eor.l	%d6,%d2
+	eor.l	%d7,%d3
+
 | ---- draw_line @ 0x403d6 (316 bytes) ----
 	.globl	draw_line
 	| draw_line(short x1, y1, x2, y2, color): Bresenham line into the 4-plane bitmap set by

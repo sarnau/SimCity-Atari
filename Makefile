@@ -56,7 +56,7 @@ CMODULES = \
 	frontend rect viewbox \
 	edit_window eval evaluation fileutil finance format graphs history map_view \
 	map_window mapscan menu messages notice objtree overlays problems protection \
-	rci render scheduler sim_init taskstack sound special_zones spritedraw sprites terraform \
+	rci scheduler sim_init taskstack sound special_zones spritedraw sprites terraform \
 	traffic window window_events zone_build zones \
 	osbind \
 	data title_screen scenario_select \
@@ -66,7 +66,9 @@ CSRC = $(addprefix $(SRC)/, $(addsuffix .c, $(CMODULES)))
 COBJ = $(CSRC:.c=.o)
 
 # ---- hand-written assembly modules (byte-exact; verified by verify_asm.py) ----
-ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/sound.s $(ASMDIR)/render.s $(ASMDIR)/mouse.s $(ASMDIR)/rng.s $(ASMDIR)/sched.s
+ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/gfxio.s $(ASMDIR)/mem.s \
+       $(ASMDIR)/mouse.s $(ASMDIR)/power.s $(ASMDIR)/render.s $(ASMDIR)/rng.s \
+       $(ASMDIR)/sched.s $(ASMDIR)/sound.s
 
 PRG = SIMCITY.PRG
 

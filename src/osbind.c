@@ -55,12 +55,9 @@ long Fwrite(h, cnt, buf) short h; long cnt; char *buf; { return gemdos(0x40, h, 
 
 /* ---- 2b. tiny libc helpers ------------------------------------------------------------ */
 
-/* memsetw(dst, val, nwords): fill nwords 16-bit words - the word analogue of memset. */
-void memsetw(dst, val, nwords) short *dst; short val; short nwords; {
-    short i;
-    for (i = 0; i < nwords; i++)
-        dst[i] = val;
-}
+/* memsetw @0x31b16 is hand-written assembly - src/asm/mem.s.  It has no frame at all
+   while still reading its arguments off sp, and fills a long at a time with the odd
+   leading word taken from the carry out of the count's halving shift. */
 
 /* ---- 2c. FFP (Motorola Fast Floating Point) ------------------------------------------ *
  * No wrappers here: the original has none.  Its fp_* functions ARE the Sozobon library

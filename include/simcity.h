@@ -639,8 +639,8 @@ BOOL is_residential_tile();   /* 0x38866 */
 BOOL is_commercial_tile();   /* 0x38884 */
 BOOL is_industrial_tile();   /* 0x388a2 */
 short updat6_power();   /* 0x388c0 */
-void density_scan_pop();   /* 0x38910 */
-void stack_push_power();   /* 0x38afc */
+void pop_density_scan();   /* 0x38910 */
+void push_power_stack();   /* 0x38afc */
 void set_power_bit();   /* 0x38b30 */
 short check_power();   /* 0x38b5c */
 short get_power_bit();   /* 0x38baa */
@@ -792,8 +792,8 @@ void set_graph_clip_rect();   /* 0x40650 */
 void decompress_init_lzss();   /* 0x40662 */
 long lzss_decompress();   /* 0x406a2 */
 short buffile_open();   /* 0x407c6 */
-short read_buffile();   /* 0x407f4 */
-void close_buffile();   /* 0x4085c */
+short buffile_read();   /* 0x407f4 */
+void buffile_close();   /* 0x4085c */
 void move_objects();   /* 0x4086c */
 void do_ship_sprite();   /* 0x408da */
 BOOL ship_can_turn();   /* 0x40b2e */

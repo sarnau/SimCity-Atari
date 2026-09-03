@@ -18,12 +18,12 @@
 
 /* ---- LZSS decompressor (Haruhiko Okumura variant: 4 KB ring, threshold 2, F=18) -----------
    Reconstruction of decompress_init_lzss @0x40662 and lzss_decompress @0x406a2 - the codec under
-   the buffered scenario reader (read_buffile).  A compressed .PSN scenario decodes to the flat
+   the buffered scenario reader (buffile_read).  A compressed .PSN scenario decodes to the flat
    27248-byte city image (validated against DETROIT/BOSTON/TOKYO/HAMBURG.PSN).
 
    RESUMABLE coroutine: lzss_decompress emits up to `nbytes` output bytes and PAUSES - saving its
    whole state in the g_lzss_* globals, g_state_lzss being the resume point 0..5 - whenever the
-   source runs dry (g_avail_lzss goes negative), so read_buffile can refill g_lzss_src/g_avail_lzss
+   source runs dry (g_avail_lzss goes negative), so buffile_read can refill g_lzss_src/g_avail_lzss
    from the file and call again to continue the same stream.  The 4 KB ring buffer scratch-reuses
    g_minimap_bitmap (6400 bytes, base 0x87138), exactly as the original.
 
@@ -204,10 +204,10 @@ SCENARIO_ID scene;
     sim_request_pause();
 
     nread = scene != SCENARIO_NONE
-            ? read_buffile(&cityfile_buf, 0x6a70L)       /* the full 27248-byte record */
+            ? buffile_read(&cityfile_buf, 0x6a70L)       /* the full 27248-byte record */
             : gemdos(0x3F, fh, 0x6a70L, &cityfile_buf);              /* Fread */
     if (scene != SCENARIO_NONE)
-        close_buffile();
+        buffile_close();
     else
         gemdos(0x3E, fh);                                            /* Fclose */
     if ((long)nread != 0x6a70L) {                        /* not a city file / short read */

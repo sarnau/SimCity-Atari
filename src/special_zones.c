@@ -34,7 +34,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
         }
         nuclear_plant_count++;
         if (!(sim_clock & 7)) draw_zone_area(NUCLEAR, 4);
-        stack_push_power();                              /* seed the power flood */
+        push_power_stack();                              /* seed the power flood */
         map_col_ptrs[sim_x][sim_y + 1] = NUKE_ANIM;      /* reactor swirl */
         break;
 
@@ -78,7 +78,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     case POWERPLANT:
         coal_plant_count++;
         if (!(sim_clock & 0xf)) draw_zone_area(POWERPLANT, 4);
-        stack_push_power();                              /* seed the power flood */
+        push_power_stack();                              /* seed the power flood */
         special_anim_tiles_draw(sim_x, sim_y);
         break;
 

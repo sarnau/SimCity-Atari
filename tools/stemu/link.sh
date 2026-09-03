@@ -33,7 +33,7 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # can't actually switch stacks and no game task ever runs.
 # The sound region is APPENDED into ASMJAS.S (one combined asm object) rather than linked as a
 # separate .o - Sozobon LD caps the object table at 46 and a 47th overflows it.
-ASM_ONLY="${ASM_ONLY-rng,mouse,geom,render,connect,sched}"
+ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched}"
 python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY"
 python3 "$REPO/recon/gen_sound.py"    >> "$DRIVE/ASMJAS.S"
 # de-collide 8-char symbols in the asm too, with the SAME map the C staging uses.

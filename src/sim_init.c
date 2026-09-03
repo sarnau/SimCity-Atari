@@ -82,7 +82,7 @@ void sim_task()
         g_census_changed = 0;
         speed = g_sim_speed & 3;                         /* 0..3 index into the *_scan_period tables */
         if (frame % pop_density_scan_period[speed] == 0) {
-            density_scan_pop(); g_new_map_flags[1] = 1; g_census_changed = 1; task_yield(0L);
+            pop_density_scan(); g_new_map_flags[1] = 1; g_census_changed = 1; task_yield(0L);
         }
         if (sim_reinit_request != SIM_NONE) continue;
         if (frame % pollution_scan_period[speed] == 0) { landvalue_scan_pollution(); task_yield(0L); }
@@ -121,7 +121,7 @@ void do_sim_init()
     sim_frame();
     sim_reset_counters();
     map_scan();
-    density_scan_pop();
+    pop_density_scan();
     landvalue_scan_pollution();
     g_census_changed = 1;
     crime_scan();
@@ -248,7 +248,7 @@ void sim_init_newcity()
     g_event_disaster = SCENARIO_NONE;                /* literal 0: the original clears these */
     g_sce2_active = SCENARIO_NONE;
     stack_num_power = zero;
-    density_scan_pop();
+    pop_density_scan();
     g_census_changed = 1;
 }
 

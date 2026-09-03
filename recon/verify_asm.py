@@ -12,12 +12,13 @@ and the cross-routine short branches encode exactly as in the shipped binary.
 Usage:  python3 recon/verify_asm.py src/asm/render.s [more.s ...]   (or `make verify-asm`)
 Tools:  m68k-elf-as / -ld / -objcopy (override via $AS/$LD/$OBJCOPY); GhidraMCP at :8089.
 """
-import re, sys, os, subprocess, tempfile, urllib.request, json
+import glob, re, sys, os, subprocess, tempfile, urllib.request, json
 
 AS = os.environ.get("AS", "m68k-elf-as")            # overridable from the Makefile
 LD = os.environ.get("LD", "m68k-elf-ld")
 OBJCOPY = os.environ.get("OBJCOPY", "m68k-elf-objcopy")
 B = "http://127.0.0.1:8089"
+HDR = re.compile(r"[|;]\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\((\d+)\s*bytes\)\s*----")
 def get(ep): return urllib.request.urlopen(B + "/" + ep, timeout=60).read().decode()
 
 # symbol -> address (functions + globals), for the .set prelude
@@ -29,13 +30,20 @@ def symbol_table():
     for l in get("list_globals?limit=20000").splitlines():
         m = re.search(r"(\w+) @ ([0-9a-fA-F]{5,8})", l)
         if m: syms.setdefault(m.group(1), int(m.group(2), 16))
+    # An asm module may call another module's entry point by the name THAT module exports,
+    # which is not always the name Ghidra holds: sched.s exports task_yield_l where Ghidra
+    # says task_yield (the C side reaches it through a macro that widens the argument).
+    # Register every routine header in the tree so cross-module asm calls resolve.
+    for p in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                    "src", "asm", "*.s")):
+        for line in open(p, errors="replace"):
+            m = HDR.match(line)
+            if m: syms.setdefault(m.group(1), int(m.group(2), 16))
     return syms
 
 def orig_bytes(addr, n):
     d = json.loads(get("read_memory?address=0x%x&length=%d" % (addr, n)))
     return bytes.fromhex(d["hex"])
-
-HDR = re.compile(r"[|;]\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\((\d+)\s*bytes\)\s*----")
 
 def preamble(path):
     """file-level lines BEFORE the first routine header - .macro definitions live here and must

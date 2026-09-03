@@ -78,113 +78,12 @@ void init_map_pointers()
 /* The per-tick full map sweep (Micropolis MapScan): for every non-empty tile, refresh its
    power bit (if conductive) and dispatch by type - flood/radioactive/fire, roads, rail, zone
    centres, or the tiny-explosion animation.  Frameless C - no LINK frame. */
-void density_scan_pop()
-{
-    int  sp = stack_num_power;
-    register long budget = 0;
-    register long capacity = (long)nuclear_plant_count * 2000 + (long)coal_plant_count * 700;
-
-    memsetw(g_power_map, 0, 800);
-    task_yield(0);
-
-    while (sp >= 1) {
-        int x = power_stack_x[sp];
-        int y = stack_y_power[sp];
-        int dir = 4;                                 /* 4 = don't move on the first step */
-        int count;
-        sp--;
-        do {
-            int d;
-
-            if (++budget > capacity) {               /* out of generating capacity: brownout */
-                if (g_message == MSG_NONE)
-                    g_message = MSG_BROWNOUTS;
-                stack_num_power = sp;
-                return;
-            }
-            if ((char)budget == -1) task_yield(0);   /* yield every 256 tiles */
-
-            switch (dir) {                            /* step one tile along the wire */
-            case 0: if (--y < 0)     y = 0;    break; /* up    */
-            case 1: if (++x > 0x77)  x = 0x77; break; /* right */
-            case 2: if (++y > 99)    y = 99;   break; /* down  */
-            case 3: if (--x < 0)     x = 0;    break; /* left  */
-            }                                         /* case 4: stay put (first tile) */
-
-            g_power_map[y * 8 + (x >> 4)] |= 1 << (x & 0xf);   /* power this tile */
-
-            count = 0;                                /* find unpowered conductive neighbours */
-            for (d = 0; d < 4 && count < 2; d++) {
-                int nx = x, ny = y;
-                switch (d) {
-                case 0: if (y < 1)     continue; ny = y - 1; break;
-                case 1: if (x + 1 >= 0x78) continue; nx = x + 1; break;
-                case 2: if (y + 1 >= 100)  continue; ny = y + 1; break;
-                case 3: if (x < 1)     continue; nx = x - 1; break;
-                }
-                if (g_power_map[ny * 8 + (nx >> 4)] & (1 << (nx & 0xf)))
-                    continue;                         /* already powered */
-                if (map_col_ptrs[nx][ny] & TILE_CONDUCT) {
-                    count++;
-                    dir = d;                          /* walk this way next step */
-                }
-            }
-            if (count >= 2 && sp < 0xbb6) {            /* junction: save it to branch from later */
-                sp++;
-                power_stack_x[sp] = x;
-                stack_y_power[sp] = y;
-            }
-        } while (count != 0);                          /* keep walking until a dead end */
-    }
-    stack_num_power = sp;
-}
-
-/* Push the current scan position onto the power-flood stack (bounded). */
-void stack_push_power()
-{
-    if (stack_num_power < 2998) {
-        stack_num_power++;
-        power_stack_x[stack_num_power] = (byte)sim_x;
-        stack_y_power[stack_num_power] = (byte)sim_y;
-    }
-}
-
-/* Set the power bit for the current tile in the g_power_map bitmap (8 words per row). */
-void set_power_bit()
-{
-    g_power_map[sim_y * 8 + (sim_x >> 4)] |= 1 << (sim_x & 0xf);
-}
-
-/* Is the current tile powered?  Power plants always are; otherwise test the g_power_map bit.
-   WARNING: the result is a TRUTHY value, not a canonical 0/1.  For a normal tile it is the raw
-   masked power bit `g_power_map[i] & (1 << (sim_x & 0xf))` - a single set bit up to 0x8000 (it is
-   1 only for the power-plant special case).  It flows verbatim through updat6_power() into
-   the `powered` parameter of road_tile_do/do_commercial/do_industrial/do_special_zone.  Test it
-   zero/non-zero only; NEVER compare it `== YES`/`== 1` (that would fail on most powered tiles).
-   This is why `powered` is typed `int`/`short`, not BOOL. */
-short check_power()
-{
-    register int idx;
-
-    if (cur_tile == NUCLEAR || cur_tile == POWERPLANT)
-        return 1;
-    idx = sim_y * 8 + (sim_x >> 4);
-    if (idx > 799)
-        return 0;
-    return g_power_map[idx] & (1 << (sim_x & 0xf));
-}
-
-/* Power-map bit test at (x,y): the sign bit (0x8000) if powered, 0 otherwise. */
-short get_power_bit(x, y)
-uint x;
-register int y;
-{
-    int idx = y * 8 + ((int)x >> 4);
-
-    if (idx > 799)
-        return 0;
-    return (g_power_map[idx] & (1 << (x & 0xf))) ? -0x8000 : 0;
-}
+/* The power-grid block - do_power_scan (Ghidra: pop_density_scan), push_power_stack,
+   set_power_bit, check_power and get_power_bit, 0x38910-0x38be2 - is hand-written
+   assembly and lives in src/asm/power.s.  It sets and tests the g_power_map bits with
+   bset/btst on a register bit number, keeps the two coordinate stacks in a1/a2 across a
+   task_yield (saving those caller-saved registers itself), and uses a4/a5/a6 as
+   variables - none of which hcc + top123 can produce. */
 
 /* Build the column-pointer tables over the flat backing arrays: map_col_ptrs[x] = &sim_map[x*100]
    for the 120x100 map, plus the 60x50 half-overlays and the 30x25 terrain scratch maps.
