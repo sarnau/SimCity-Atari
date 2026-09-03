@@ -74,7 +74,7 @@ ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/gfxio.s $(ASMDIR)/mem.s \
 PRG = SIMCITY.PRG
 
 # ---- rules -------------------------------------------------------------------
-.PHONY: all check verify-asm asm functions architecture datamodel docs link clean
+.PHONY: all check verify-asm verify-relocs asm functions architecture datamodel docs link clean
 
 # Default: run the asm byte-exact verification (the one build step that runs on the host).
 asm: verify-asm
@@ -88,6 +88,13 @@ verify-asm:
 # via a ROM-free 68000 emulator (no Hatari), and exits non-zero if the build is not clean.
 check:
 	tools/stemu/build.sh
+
+# Check that the reconstruction REFERENCES the same addresses the original does.  The
+# per-function measure masks every relocated field - each call target and global reference,
+# ~17600 bytes of TEXT - so a function can be byte-identical there and still read the wrong
+# variable.  Needs a built object dir and its DUMP_ALL score file.
+verify-relocs:
+	$(PY) recon/verify_relocs.py $(OBJDIR) $(PFDUMP)
 
 # Regenerate the generated docs from recon/ghidra_export.json (+ the source tree).
 # Run `python3 recon/export_ghidra.py` first to refresh the export from the live Ghidra DB.
