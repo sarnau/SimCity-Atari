@@ -27,7 +27,14 @@ def members(archive):
         if o + 28 > len(lib):
             continue
         ts, ds, bs, ss = struct.unpack(">IIII", lib[o + 2:o + 18])
-        end = o + 28 + ts + ds + ss
+        # A DRI object ends with its RELOCATION table - one 16-bit entry per word of
+        # text+data - unless the absflag at offset 26 says otherwise.  Cutting the member
+        # short of it loses the only record of which fields the linker fills in, and then
+        # comparing a member against the shipped binary counts every jmp/jsr target as a
+        # mismatch: the archive holds zero there, the binary a real address.  That is
+        # exactly three bytes per call, which is what made every GEM binding look wrong.
+        absflag = struct.unpack(">H", lib[o + 26:o + 28])[0]
+        end = o + 28 + ts + ds + ss + (0 if absflag else ts + ds)
         if not ts or end > len(lib) or max(ts, ds, ss) >= 0x4000:
             continue
         nm = re.findall(rb'([A-Za-z_0-9]{2,12}\.o)', lib[max(0, o - 40):o])

@@ -120,16 +120,30 @@ regs = register_shorts(_ctext)
 srets = short_returners(_ctext)
 shifts = compound_shifts(_ctext)
 
+# The staged source has its 8-char-colliding symbols renamed (mangle_syms), so the labels in
+# the .s read "_Q013:" where this file's tables are keyed by "strnicmp".  Without the reverse
+# map every mangled function silently loses its ";rgs" hints and its register variables fall
+# back into the frame - which is what made strnicmp compile 92 bytes against the original's
+# 74, with d3/d4/d5 spilled.
+try:
+    import os
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mangle_syms
+    _UNMANGLE = {v: k for k, v in mangle_syms.build_map().items()}
+except Exception:
+    _UNMANGLE = {}
+
 out = []
 cur = set()
 curshf = set()
 for line in open(sfile, errors="replace").read().split("\n"):
     lm = re.match(r'^_(\w+):', line)
     if lm:
-        cur = regs.get(lm.group(1), set())
-        curshf = shifts.get(lm.group(1), set())
+        _nm = _UNMANGLE.get(lm.group(1), lm.group(1))
+        cur = regs.get(_nm, set())
+        curshf = shifts.get(_nm, set())
     out.append(line)
-    if lm and lm.group(1) in srets and (len(out) < 2 or out[-2] != ";sret"):
+    if lm and _UNMANGLE.get(lm.group(1), lm.group(1)) in srets and (len(out) < 2 or out[-2] != ";sret"):
         out.append(";sret")
     if line.startswith(';rgs'):
         continue

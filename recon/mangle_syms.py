@@ -71,6 +71,35 @@ _CRITICAL_GROUPS = ('_task_st', '_g_curre', '_g_task_', '_g_main_', '_g_sim_r', 
 _PRIORITY_PREFIXES = ('_task_', '_g_', '_gl_', '_wind', '_win_', '_sim_', '_snd', '_sound',
                       '_blit', '_plane', '_map_', '_dlg', '_tree', '_menu')
 
+
+def _library_keys():
+    """the 8-char linker keys every symbol in the linked archives occupies"""
+    import struct
+    keys = set()
+    try:
+        import extract_lib
+    except ImportError:
+        return keys
+    for rel in ("tools/sozobon/LIB/DLIBS.A", "tools/sozobon/LIB/LIBM.A",
+                "tools/sozobon/GEMFST12/LIB/AESFAST.A",
+                "tools/sozobon/GEMFST12/LIB/VDIFAST.A"):
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            continue
+        for _m, body in extract_lib.members(path):
+            try:
+                _, t2, d2, _b, s2 = struct.unpack(">HIIII", body[:18])
+            except Exception:
+                continue
+            sym = body[28 + t2 + d2:28 + t2 + d2 + s2]
+            for i in range(0, len(sym) - 13, 14):
+                e = sym[i:i + 14]
+                typ = struct.unpack(">H", e[8:10])[0]
+                if (typ & 0x8000) and not (typ & 0x0800):
+                    keys.add(e[:8].rstrip(b"\0").decode("latin1"))
+    return keys
+
+
 def build_map():
     """{full name -> unique <=8-char mangled name}.  Deterministic.
 
@@ -87,6 +116,15 @@ def build_map():
     groups = defaultdict(list)
     for n in allsym:
         groups[('_' + n)[:8]].append(n)        # linker key: '_'+name truncated to 8 chars
+    # The LIBRARIES are in the link too, so an 8-char slot one of THEIR symbols occupies is
+    # just as taken as one of ours.  graf_movebox and GEM Fast's graf_mouse are both
+    # "_graf_mo"; with nothing in our own tree to collide with, graf_movebox kept the plain
+    # name and LD reported a double definition against the archive.  Seed the groups with the
+    # library symbols - as a name that can never be chosen, so ours is the one renamed.
+    for key in _library_keys():
+        if key in groups and not any(x in callable_ for x in groups[key]):
+            continue                            # data group: leave the priority logic alone
+        groups[key].insert(0, "\x00lib")
     mp, n = {}, 0
     data_groups = []
     for key in sorted(groups):

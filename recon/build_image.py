@@ -155,24 +155,71 @@ def lib_members():
 TRUNC = {}
 for g in M.addr:
     TRUNC.setdefault(("_" + g)[:8], []).append(g)
+AMBIG = {k: v for k, v in TRUNC.items() if len(v) > 1}
 TRUNC = {k: v[0] for k, v in TRUNC.items() if len(v) == 1}
+
+
+def disambiguate(nm, blob, mk):
+    """which of several originals sharing this 8-char truncation is this member?
+
+    graf_mouse and graf_movebox are both "_graf_mo", so the name alone cannot say which
+    routine an archive member holds.  Compare the bytes: exactly one of the candidates is
+    the code in the member.  Only used for LIBRARY placement, where the question is which
+    shipped routine a library object IS, not whether our reconstruction is right."""
+    best = None
+    for g in AMBIG.get(nm, []):
+        a = M.addr[g]
+        n = min(len(blob), M.orig_size(a) or len(blob))
+        if n < 2 or a - BASE + n > SIZE:
+            continue
+        cmpn = [i for i in range(n) if not mk[i]]
+        if not cmpn:
+            continue
+        same = sum(1 for i in cmpn if blob[i] == orig[a - BASE + i])
+        if best is None or same > best[1]:
+            best = (g, same, len(cmpn))
+    return best[0] if best and best[1] == best[2] else None
+
+def lib_mask(body, ts, ds, ss):
+    """which bytes of a member's text are relocated fields the linker fills in"""
+    rel = body[28 + ts + ds + ss:28 + ts + ds + ss + ts + ds]
+    mask = bytearray(ts)
+    i = 0
+    while 2 * i < ts and 2 * i < len(rel):
+        rw = struct.unpack(">H", rel[2 * i:2 * i + 2])[0]
+        t = rw & 7
+        if t == 5:
+            mask[2*i:2*i+4] = b"\x01\x01\x01\x01"
+            i += 2
+            continue
+        if t in (1, 2, 3, 4, 6):
+            mask[2*i:2*i+2] = b"\x01\x01"
+        i += 1
+    return bytes(mask)
+
 
 placed_lib = 0
 for who, body in lib_members():
-    ts = struct.unpack(">I", body[2:6])[0]
+    ts, ds, bs, ss = struct.unpack(">IIII", body[2:18])
     text = body[28:28 + ts]
+    mask = lib_mask(body, ts, ds, ss)
     defs = extract_lib.symbols(body)
     for k, (nm, off) in enumerate(defs):
         end = defs[k + 1][1] if k + 1 < len(defs) else ts
-        g = M.addr.get(nm.lstrip("_")) is not None and nm.lstrip("_") or TRUNC.get(nm)
+        g = (M.addr.get(nm.lstrip("_")) is not None and nm.lstrip("_")) or TRUNC.get(nm)
+        if g is None:
+            g = disambiguate(nm, text[off:off + 64], mask[off:off + 64])
         a = M.addr.get(g) if g else None
         if a is None:
             continue
+        # Take the ORIGINAL routine's size, not the span to the next symbol in the member:
+        # vdicntl1.o has a symbol four bytes into v_opnvwk, and stopping there would leave
+        # the other 62 bytes of it unplaced.
         osz = M.orig_size(a)
-        n = min(end - off, osz) if osz else end - off
+        n = min(osz, ts - off) if osz else end - off
         if n < 2 or have[a - BASE]:              # already covered by C or asm
             continue
-        place(a, text[off:off + n], None, g, "lib:" + who)
+        place(a, text[off:off + n], mask[off:off + n], g, "lib:" + who)
         placed_lib += n
 print("library code placed : %d bytes" % placed_lib)
 
