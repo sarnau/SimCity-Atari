@@ -10,40 +10,76 @@ bytes at ADDR in the Ghidra image.  Real addresses make both the absolute-addres
 and the cross-routine short branches encode exactly as in the shipped binary.
 
 Usage:  python3 recon/verify_asm.py src/asm/render.s [more.s ...]   (or `make verify-asm`)
-Tools:  m68k-elf-as / -ld / -objcopy (override via $AS/$LD/$OBJCOPY); GhidraMCP at :8089.
-"""
-import glob, re, sys, os, subprocess, tempfile, urllib.request, json
+Tools:  m68k-elf-as / -ld / -objcopy (override via $AS/$LD/$OBJCOPY).  No Ghidra needed.
 
+Symbols and original bytes come from the tree, not from a running Ghidra: the addresses out of
+recon/ghidra_export.json and the bytes out of simcity/SIMCITY.PRG with its GEMDOS relocation
+chain applied.  This used to query GhidraMCP, which made the result depend on which program the
+GUI happened to have open - and when that silently became a different binary, every symbol
+resolved to garbage and the whole run failed at the link step.  Refresh the export with
+recon/export_ghidra.py when names change in Ghidra.
+"""
+import glob, json, os, re, struct, subprocess, sys, tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AS = os.environ.get("AS", "m68k-elf-as")            # overridable from the Makefile
 LD = os.environ.get("LD", "m68k-elf-ld")
 OBJCOPY = os.environ.get("OBJCOPY", "m68k-elf-objcopy")
-B = "http://127.0.0.1:8089"
 HDR = re.compile(r"[|;]\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\((\d+)\s*bytes\)\s*----")
-def get(ep): return urllib.request.urlopen(B + "/" + ep, timeout=60).read().decode()
-
 # symbol -> address (functions + globals), for the .set prelude
 def symbol_table():
+    d = json.load(open(os.path.join(REPO, "recon", "ghidra_export.json")))
     syms = {}
-    for l in get("list_functions?limit=8000").splitlines():
-        m = re.match(r"(\w+) at ([0-9a-fA-F]+)", l.strip())
-        if m: syms[m.group(1)] = int(m.group(2), 16)
-    for l in get("list_globals?limit=20000").splitlines():
-        m = re.search(r"(\w+) @ ([0-9a-fA-F]{5,8})", l)
-        if m: syms.setdefault(m.group(1), int(m.group(2), 16))
+    for f in d["functions"]:
+        syms[f["name"]] = int(f["addr"], 16)
+    for g in d.get("globals", []):
+        syms.setdefault(g["name"], int(g["addr"], 16))
     # An asm module may call another module's entry point by the name THAT module exports,
-    # which is not always the name Ghidra holds: sched.s exports task_yield_l where Ghidra
-    # says task_yield (the C side reaches it through a macro that widens the argument).
-    # Register every routine header in the tree so cross-module asm calls resolve.
-    for p in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                    "src", "asm", "*.s")):
+    # which is not always the name the export holds: sched.s exports task_yield_l where
+    # Ghidra says task_yield (the C side reaches it through a macro that widens the argument).
+    # The Atari hardware and lowmem registers are address MACROS in the header, not symbols in
+    # any object, so pick them up from there - sound.s reaches psg_select/psg_write/mfp_gpip
+    # by name and nothing else defines them.
+    for m in re.finditer(r'^#define\s+(\w+)\s+\(\*\([\w ]+\*\)(0x[0-9A-Fa-f]+)L?\)',
+                         open(os.path.join(REPO, "include", "simcity.h"), errors="replace").read(),
+                         re.M):
+        syms.setdefault(m.group(1), int(m.group(2), 16))
+    for p in glob.glob(os.path.join(REPO, "src", "asm", "*.s")):
         for line in open(p, errors="replace"):
             m = HDR.match(line)
-            if m: syms.setdefault(m.group(1), int(m.group(2), 16))
+            if m:
+                syms.setdefault(m.group(1), int(m.group(2), 16))
     return syms
 
+
+# The shipped image with its relocation chain applied - the same bytes Ghidra shows after
+# import, computed here so nothing has to be running.
+def _relocated_image():
+    prg = open(os.path.join(REPO, "simcity", "SIMCITY.PRG"), "rb").read()
+    _, ts, ds, bs, ss = struct.unpack(">HIIII", prg[:18])
+    img = bytearray(prg[0x1C:0x1C + ts + ds])
+    r = 0x1C + ts + ds + ss
+    first = struct.unpack(">I", prg[r:r + 4])[0]
+    r += 4
+    if first:
+        off = first
+        img[off:off+4] = struct.pack(">I", struct.unpack(">I", img[off:off+4])[0] + BASE)
+        while r < len(prg):
+            b = prg[r]; r += 1
+            if b == 0:
+                break
+            if b == 1:
+                off += 254; continue
+            off += b
+            img[off:off+4] = struct.pack(">I", struct.unpack(">I", img[off:off+4])[0] + BASE)
+    return bytes(img)
+
+
+BASE = 0x30000
+IMG = _relocated_image()
+
 def orig_bytes(addr, n):
-    d = json.loads(get("read_memory?address=0x%x&length=%d" % (addr, n)))
-    return bytes.fromhex(d["hex"])
+    return IMG[addr - BASE:addr - BASE + n]
 
 def preamble(path):
     """file-level lines BEFORE the first routine header - .macro definitions live here and must

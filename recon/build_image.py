@@ -109,9 +109,15 @@ for p in sorted(glob.glob(os.path.join(REPO, "src", "asm", "*.s"))):
     with tempfile.TemporaryDirectory() as td:
         s, o, e, b = td + "/a.s", td + "/a.o", td + "/a.elf", td + "/a.bin"
         open(s, "w").write("\n".join(srclines) + "\n")
-        if subprocess.run([V.AS, "-m68000", "-o", o, s], capture_output=True).returncode:
-            print("  ASM FAILED: %s" % p); continue
-        subprocess.run([V.LD, "-Ttext=0", "-e", "0", "-o", e, o], capture_output=True)
+        r = subprocess.run([V.AS, "-m68000", "-o", o, s], capture_output=True, text=True)
+        if r.returncode:
+            print("  ASM FAILED: %s\n    %s" % (p, r.stderr.strip().splitlines()[-1][:120]))
+            continue
+        r = subprocess.run([V.LD, "-Ttext=0", "-e", "0", "-o", e, o],
+                           capture_output=True, text=True)
+        if r.returncode:
+            print("  LD FAILED: %s\n    %s" % (p, r.stderr.strip().splitlines()[-1][:120]))
+            continue
         subprocess.run([V.OBJCOPY, "-O", "binary", "--only-section=.text", e, b], check=True)
         img = open(b, "rb").read()
     for name, a, ln, body in funcs:

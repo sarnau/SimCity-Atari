@@ -21,6 +21,11 @@ extern long Physbase();
 #define _vblqueue      (*(void **)0x456L)    /* 0x00000456  VBL handler table pointer */
 #define conterm        (*(byte *)0x484L)     /* 0x00000484  console attribute bits */
 #define vid_sync_mode  (*(byte *)0xFF820AL)  /* 0x00FF820A - ST Shifter sync mode (bit 1 = 50Hz PAL) */
+/* The three the sound driver touches directly.  They were only ever Ghidra labels, which meant
+   src/asm/sound.s could not be assembled without a running Ghidra to supply their addresses. */
+#define psg_select     (*(byte *)0xFF8800L)  /* 0x00FF8800 - YM2149 register select */
+#define psg_write      (*(byte *)0xFF8802L)  /* 0x00FF8802 - YM2149 register data   */
+#define mfp_gpip       (*(byte *)0xFFFA01L)  /* 0x00FFFA01 - MFP GPIP (bit 7 = mono monitor) */
 extern byte snd_tempo_step;   /* 0x000426bc */
 extern byte snd_tempo_accum;   /* 0x000426bd */
 extern byte psg_toneA_shadow;   /* 0x000428da */
