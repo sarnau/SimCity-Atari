@@ -292,7 +292,7 @@ void make_flood()
         sx = sim_rand(119);
         sy = sim_rand(99);
         tile = map_col_ptrs[sx][sy] & TILE_TYPEMASK;
-        if (tile > FIRSTRIVEDGE && tile < LASTRIVEDGE + 1)      /* must be a water edge */
+        if (tile > CHANNEL && tile < TREEBASE)      /* must be a water edge */
             for (i = 0; i < 4; i++) {
                 x = sx + sdx[i];
                 y = sy + sdy[i];

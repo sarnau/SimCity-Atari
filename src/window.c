@@ -44,32 +44,33 @@ GRECT *out;
 
 void calc_window_work_area(win, rect)
 WINDOW_ID win;
-register GRECT *rect;
+GRECT *rect;
 {
     register WINDOW *w = &g_window_table[win];
     GRECT rr;
+    register GRECT *r = &rr;
     register short x;
 
-    win_calc(WC_WORK, w->kind, rect, &rr);
+    win_calc(WC_WORK, w->kind, rect, r);
 
-    x = rr.g_x;                                      /* round work origin up to 16px */
-    rr.g_x &= 0xfff0;
-    if (x & 0xc) rr.g_x += 0x10;
+    x = r->g_x;                                      /* round work origin up to 16px */
+    r->g_x = x & 0xfff0;
+    if (x & 0xc) r->g_x += 0x10;
 
     if (win == WIN_EDIT) {                           /* the map: align to the tile grid */
-        short wd = rr.g_w;
-        rr.g_w &= 0xfff0;
-        if (wd & 0xc) rr.g_w += 0x10;
-        rr.g_y = ((rr.g_y + 10) & 0xfff8) - 10;
-        rr.g_h = ((rr.g_h - 10) & 0xfff8) + 10;
-        w->tree->ob_width  = rr.g_w;
-        w->tree->ob_height = rr.g_h;
+        x = r->g_w;
+        r->g_w = x & 0xfff0;
+        if (x & 0xc) r->g_w += 0x10;
+        r->g_y = ((r->g_y + 10) & 0xfff8) - 10;
+        r->g_h = ((r->g_h - 10) & 0xfff8) + 10;
+        w->tree->ob_width  = r->g_w;
+        w->tree->ob_height = r->g_h;
     }
-    w->tree->ob_x = rr.g_x;
-    w->tree->ob_y = rr.g_y;
+    w->tree->ob_x = r->g_x;
+    w->tree->ob_y = r->g_y;
     w->work = rr;
 
-    win_calc(WC_BORDER, w->kind, &rr, rect);         /* work -> full border rect */
+    win_calc(WC_BORDER, w->kind, r, rect);           /* work -> full border rect */
 }
 
 /* Create a window for `win`: record its tree/spec, size it to fit the dialog tree

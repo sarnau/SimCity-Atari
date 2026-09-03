@@ -667,16 +667,23 @@ end3:
 	}
 
 	/*
-	 * v123 reconstruction: v121 keeps a pointer parameter cached in
-	 * a0 across adjacent statements - delete a reload of the same
-	 * frame slot when nothing has touched a0 in between:
+	 * v123 reconstruction: v121 keeps a pointer cached in a0 across
+	 * adjacent statements - delete a reload of the same location when
+	 * nothing has touched a0 in between:
 	 *
-	 *	movea.l	N(a6), a0
+	 *	movea.l	N(An), a0
 	 *	... no a0 writes, no calls ...
-	 *	movea.l	N(a6), a0	=>	...deleted...
+	 *	movea.l	N(An), a0	=>	...deleted...
+	 *
+	 * The base is any address register, not just the frame pointer:
+	 * calc_window_work_area reloads w->tree - 22(a3) - for each of the
+	 * four object fields it sets, where the original loads it once per
+	 * pair.  A store THROUGH a0 in between does not stop it; that was
+	 * already true of the a6 form, and matching the original means
+	 * assuming the two do not alias.
 	 */
 	if (op1 == MOVE && (i1->flags == LENL) &&
-	    sm1 == REGID && i1->src.areg == A6 &&
+	    sm1 == REGID && ISA(i1->src.areg) &&
 	    dm1 == REG && dr1 == A0) {
 		register INST	*ti;
 		register BLOCK	*cb = bp;
@@ -687,7 +694,8 @@ end3:
 			if (ti == NULL)
 				break;		/* stay within the block */
 			if (ti->opcode == MOVE && ti->flags == LENL &&
-			    ti->src.amode == REGID && ti->src.areg == A6 &&
+			    ti->src.amode == REGID &&
+			    ti->src.areg == i1->src.areg &&
 			    ti->src.disp == i1->src.disp &&
 			    ti->dst.amode == REG && ti->dst.areg == A0) {
 				delinst(cb, ti);
@@ -699,11 +707,14 @@ end3:
 			    ti->opcode == JMP ||
 			    ti->opcode == RTS || ti->opcode == UNLK ||
 			    (ti->dst.amode == REG && ti->dst.areg == A0) ||
-			    (ti->opcode == LEA && ti->dst.areg == A0))
+			    (ti->opcode == LEA && ti->dst.areg == A0) ||
+			    /* the base the reload reads through must survive too */
+			    (ti->dst.amode == REG && ti->dst.areg == i1->src.areg) ||
+			    (ti->opcode == LEA && ti->dst.areg == i1->src.areg))
 				break;
 			if (ti->dst.amode != NONE &&
 			    M(ti->dst.amode) >= REGI && M(ti->dst.amode) <= REGIDX &&
-			    ti->dst.areg == A6 &&
+			    ti->dst.areg == i1->src.areg &&
 			    ti->dst.disp == i1->src.disp)
 				break;
 			ti = ti->next;
