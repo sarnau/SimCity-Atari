@@ -47,6 +47,18 @@ for _g in _exp.get("globals", []):
 for _rn, _en in M.NAME_MAP.items():
     if _en in M.addr:
         BYSYM[("_" + _MG.get(_rn, _rn))[:8]].add(M.addr[_en])
+# ...and the header's externs, which is where a lot of the DATA/BSS globals get their
+# addresses.  Leaving them out made "_g_win_t" resolve to the export's g_win_tree0 when the
+# reference was really to g_win_title_main - two different globals sharing one 8-char
+# truncation - and reported eight perfectly good references as wrong.
+import re as _re
+for _m in _re.finditer(r'extern\s+[^;]*?\b(\w+)\s*(?:\[[^\]]*\])?\s*;\s*/\*\s*(0x[0-9a-fA-F]+)',
+                       open(os.path.join(REPO, "include", "simcity.h"), errors="replace").read()):
+    for _n in (_m.group(1), _MG.get(_m.group(1), _m.group(1))):
+        BYSYM[("_" + _n)[:8]].add(int(_m.group(2), 16))
+# An 8-char name two different symbols share cannot be resolved from the name alone; counting
+# it as a mismatch would be inventing a defect, so those are reported as unresolvable.
+AMBIG = {k for k, v in BYSYM.items() if len(v) > 1}
 BYSYM = {k: list(v)[0] for k, v in BYSYM.items() if len(v) == 1}
 
 exact = set()
@@ -140,6 +152,7 @@ print("   target DIFFERS         : %d in byte-exact functions, %d elsewhere"
       % (len(bad_exact), len(bad_other)))
 print("   not resolvable here    : %d  (ambiguous 8-char name, or an unpaired function)"
       % unresolved)
+print("   8-char names shared by two symbols, so never resolvable: %d" % len(AMBIG))
 if bad_exact:
     print("\nREFERENCES THE WRONG ADDRESS (byte-exact functions - the offsets do line up):")
     for f, g, oa, nm, got, want in bad_exact:

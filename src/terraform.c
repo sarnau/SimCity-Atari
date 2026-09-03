@@ -235,14 +235,14 @@ void trees_smooth()
    snap back to the base direction, until the pen leaves the map. */
 void do_rivers()
 {
-    g_river_dir = mapgen_rand(3);
-    g_dir2_river = g_river_dir;
+    g_dir2_river = mapgen_rand(3);                   /* this is the one that is assigned; */
+    g_river_dir = g_dir2_river;                      /* g_river_dir is the copy of it */
     do_big_river();
 
     g_gen_x = g_start_x_river;
     g_gen_y = g_riv2_y;
-    g_river_dir = g_river_dir ^ 4;                   /* opposite heading; through d0, not in place */
-    g_dir2_river = g_river_dir;
+    g_dir2_river = g_dir2_river ^ 4;                 /* opposite heading; through d0, not in place */
+    g_river_dir = g_dir2_river;
     do_big_river();
 
     g_gen_x = g_start_x_river;

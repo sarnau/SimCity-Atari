@@ -33,7 +33,7 @@ BOOL redraw;
 {
     format_dollars(get_spec_obj(g_budget_tree, 0x31), g_tax_fund - g_funding_cost_total, 10, 1);
     format_dollars(get_spec_obj(g_budget_tree, 0x33),
-                   g_tax_fund + g_total_funds - g_funding_cost_total, 10, 1);
+                   g_total_funds + g_tax_fund - g_funding_cost_total, 10, 1);
     if (redraw) {
         obj_draw1(g_budget_tree, 0x31);
         obj_draw1(g_budget_tree, 0x33);

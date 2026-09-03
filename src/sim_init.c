@@ -281,14 +281,14 @@ void init_loadcity_sim()
 
     if (sim_clock < 0) sim_clock = 0;
     if (gfloat_ext_market == 0) gfloat_ext_market = 0x80000043;   /* FFP 4.0 fallback */
-    if (misc_state.game_level > GAME_LEVEL_HARD || misc_state.game_level < GAME_LEVEL_EASY)
+    if (g_game_level > GAME_LEVEL_HARD || g_game_level < GAME_LEVEL_EASY)
         g_game_level = GAME_LEVEL_EASY;
 
     init_funding_levels();
     city_class = misc_state.city_class;
     city_score = misc_state.city_score;
-    if (misc_state.city_class > 5 || misc_state.city_class < 0) city_class = 0;
-    if (misc_state.city_score > 999 || misc_state.city_score < 1) city_score = 500;
+    if (city_class > 5 || city_class < 0) city_class = 0;
+    if (city_score > 999 || city_score < 1) city_score = 500;
 
     g_res_cap = NO;
     g_com_cap = NO;
@@ -329,13 +329,13 @@ void init_scenario()
     if (g_scenario_id > 8)
         g_scenario_id = SCENARIO_NONE;
     if (g_scenario_id != SCENARIO_NONE) {
-        g_sce2_active = g_scenario_id;               /* everything indexes off this copy */
-        g_disaster_wait = scenario_disaster_wait[g_sce2_active];
-        g_event_disaster = g_sce2_active;
-        g_score_wait = scenario_score_wait[g_sce2_active];
+        g_event_disaster = g_scenario_id;            /* everything indexes off this copy */
+        g_disaster_wait = scenario_disaster_wait[g_event_disaster];
+        g_sce2_active = g_event_disaster;
+        g_score_wait = scenario_score_wait[g_event_disaster];
     } else {
-        g_sce2_active = SCENARIO_NONE;
         g_event_disaster = SCENARIO_NONE;
+        g_sce2_active = SCENARIO_NONE;
     }
 }
 
