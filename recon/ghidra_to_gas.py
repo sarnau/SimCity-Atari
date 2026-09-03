@@ -90,6 +90,12 @@ def conv_operand(op, lo, hi):
         d, an, xn, xsz = m.group(1), m.group(2), m.group(3), m.group(4)
         base = reg(an)
         if not xn:
+            # A displacement of zero still occupies an extension word - "move.l a1,(0,a0)" is
+            # 2149 0000, four bytes - but gas folds 0(a0) to the two-byte (a0).  Ghidra keeps
+            # the two apart (it prints "(A0)" for the register-indirect form), so where it
+            # gives an explicit zero, force the displacement form with a ".w" on it.
+            if int(d, 16) == 0:
+                return "0.w(%s)" % base
             return "%s(%s)" % (d, base)
         return "%s(%s,%s.%s)" % (d, base, reg(xn), 'w' if xsz == 'w' else 'l')
     # predecrement / postincrement / indirect
@@ -206,8 +212,19 @@ def emit(addr):
             mt = BRANCH.match(mnem) and re.match(r'(0x[0-9a-fA-F]+)(?:\.[wl])?$', op)
             if mt:
                 v = int(mt.group(1), 16)
-                if lo <= v <= hi: newargs.append("L%05x" % v)
-                else: newargs.append(sym(v) or op)
+                if lo <= v <= hi:
+                    newargs.append("L%05x" % v)
+                else:
+                    s = sym(v) or op
+                    # jmp/jsr to a symbol that ends up in the SAME assembly unit: gas would
+                    # pick the shorter (d16,pc) form (0x4efa/0x4eba) where the original used
+                    # absolute long (0x4ef9/0x4eb9).  A ".l" on the operand forces it, and
+                    # the two differ by exactly one byte - which is how this was found.
+                    if (mnem.split('.')[0] in ('jmp', 'jsr') and len(ibytes) >= 2
+                            and (ibytes[0] << 8 | ibytes[1]) in (0x4ef9, 0x4eb9)
+                            and not s.startswith('0x')):
+                        s += ".l"
+                    newargs.append(s)
             elif re.match(r'-?0x[0-9a-fA-F]+$', op) and (mnem.split('.')[0] in QUICK or (mnem.startswith('link'))):
                 newargs.append("#" + op)                # quick-op immediate needs '#'
             else:
@@ -223,7 +240,14 @@ if __name__ == "__main__":
         addr = next((a for a, f in funcs.items() if f == n), None)
         if addr is None:
             print("| MISSING %s" % n); continue
-        first = get("disassemble_function?address=0x%x" % addr).splitlines()[0]
+        lines = get("disassemble_function?address=0x%x" % addr).splitlines()
+        if not lines:
+            # Ghidra has the symbol but no instructions there - a data thunk, or a body it
+            # never disassembled.  Say so and carry on rather than dying mid-batch.
+            sys.stderr.write("SKIP: %s has no disassembly at 0x%x\n" % (n, addr))
+            print("| SKIPPED %s @ 0x%x - no disassembly" % (n, addr))
+            continue
+        first = lines[0]
         if n in C_NO_LINK:
             sys.stderr.write("WARN: %s is a known no-LINK C function - reconstruct it as C, not asm.\n" % n)
         elif first.split(": ", 1)[1].strip().lower().startswith("link"):

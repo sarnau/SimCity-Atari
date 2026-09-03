@@ -15,6 +15,25 @@
    inside it (a completed click), NO if the pointer leaves its rectangle first (cancel, with
    the object popped back up).  Yields to the sim on each timer tick so the city keeps running
    under the dialog. */
+/* Shared with handle_dialog_key: obj_is_visible records the last selectable, enabled object
+   it walks past, which is how the Enter key finds the dialog's default button. */
+static short g_default_dialog_obj;
+
+/* draw_tree_obj() callback: stop descending at a hidden branch, and remember any object that
+   could take the keyboard focus.  Returns 0 to prune the walk, 1 to continue. */
+short obj_is_visible(tree, obj)
+OBJECT *tree;
+short obj;
+{
+    register OBJECT *o = &tree[obj];
+
+    if (o->ob_flags & OF_HIDETREE)
+        return 0;
+    if ((o->ob_flags & OF_SELECTABLE) && !(o->ob_state & OS_DISABLED))
+        g_default_dialog_obj = obj;
+    return 1;
+}
+
 void find_selected_radio(tree, obj)
 register OBJECT *tree;
 short obj;
@@ -37,7 +56,6 @@ short dialo_key_han(tree, out_obj)
 OBJECT *tree;
 short *out_obj;
 {
-    static short g_default_dialog_obj;
 
     /* No local for the key: the original re-reads g_ev_key for the second
        test, and dispatches on the masked value with a switch. */

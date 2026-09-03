@@ -33,7 +33,7 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # can't actually switch stacks and no game task ever runs.
 # The sound region is APPENDED into ASMJAS.S (one combined asm object) rather than linked as a
 # separate .o - Sozobon LD caps the object table at 46 and a 47th overflows it.
-ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched}"
+ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched,libc,libgem}"
 python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY"
 python3 "$REPO/recon/gen_sound.py"    >> "$DRIVE/ASMJAS.S"
 # de-collide 8-char symbols in the asm too, with the SAME map the C staging uses.
@@ -63,7 +63,8 @@ out.append("\t$B\\ECHO.TTP LINKING")
 out.append("\t-$B\\LD.TTP -b -m -t -o SIMCITY.PRG -f LDFILE")   # -b: low-memory mode (large link)
 out.append("\t$B\\ECHO.TTP LINK_DONE")
 open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
-ld_items = ([r"C:\SOZOBON\LIB\DSTART.O"] + ["%s.O" % m for m in mods] +
+# crt0 comes from src/asm/libc.s now (_start/chkstk/dlibs_version), not DSTART.O
+ld_items = (["%s.O" % m for m in mods] +
             (["ASMJAS.O"] if has_asm else []) +
             [r"C:\SOZOBON\LIB\DLIBS.A", r"C:\SOZOBON\LIB\LIBM.A",
              r"C:\SOZOBON\LIB\AESFAST.A", r"C:\SOZOBON\LIB\VDIFAST.A"])

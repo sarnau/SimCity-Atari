@@ -98,7 +98,15 @@ def translate_line(l, prefix):
             code = re.sub(r'\.word', 'dc.w', code)
     # directive fixups
     code = re.sub(r'\.long\b', 'dc.l', code)
+    code = re.sub(r'\.byte\b', 'dc.b', code)
     code = re.sub(r'\.dc\.([bwl])\b', r'dc.\1', code)
+    # gas writes an absolute-long jmp/jsr as "jsr sym.l" to stop it choosing the shorter
+    # PC-relative form; jas has no such suffix and assembles a symbol operand as absolute
+    # long anyway, so drop it or the symbol becomes "sym.l" and never resolves.
+    code = re.sub(r'\b(jmp|jsr)(\s+)([A-Za-z_]\w*)\.l\b', r'\1\2\3', code)
+    # "0.w(An)" is the gas spelling that stops it folding a zero displacement away; jas does
+    # not fold in the first place, so plain "0(An)" assembles to the same four bytes.
+    code = re.sub(r'\b0\.w\(', '0(', code)
     # instruction-level fixups
     code = abs_call(code)
     code = abs_branch(code)                                 # b<cc> 0xADDR (return-tail) -> shared rts shim
@@ -228,13 +236,11 @@ SHIMS = {
 # hardware globals - nvbls, _vblqueue, conterm, vid_sync_mode - are absolute-address MACROS in
 # simcity.h, not symbols here: JAS accepts `sym .equ value`, but Sozobon LD then truncates the
 # output when an object exports absolute equ symbols, so the C-side macro is the way.)
-GLUE = [
-    "; ---- Line-A init (referenced by mouse.s) ----",
-    ".globl _linea_init",
-    "_linea_init:",
-    "\tdc.w\t40960",         # 0xA000  Line-A init opcode: returns the line-A variable base
-    "\trts",
-]
+# Emitted only if no translated module defines it - mouse.s now carries the real routine.
+GLUE = {
+    "_linea_init": ["\tdc.w\t40960",   # 0xA000  Line-A init: returns the line-A variable base
+                    "\trts"],
+}
 
 def main():
     # args: [outpath] [--only mod1,..] [--stub-rest]
@@ -275,7 +281,10 @@ def main():
              for l in ["%s:" % name] + body]
     if shims:
         lines += ["; ---- shims for absolute-address code shares ----"] + shims
-    lines += GLUE
+    glue = [l for name, body in GLUE.items() if name not in defined
+            for l in ["%s:" % name, ".globl %s" % name] + body]
+    if glue:
+        lines += ["; ---- glue for entry points no module defines ----"] + glue
     text = "\r\n".join(lines) + "\r\n"
     if out:
         open(out, "w", newline="").write(text)
