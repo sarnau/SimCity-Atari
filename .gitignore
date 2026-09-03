@@ -9,3 +9,7 @@ __pycache__/
 # Regenerable raw-band Ghidra dumps (recon/gen_source.py)
 src/[0-9][0-9]_*.c
 tools/top123/top123dbg
+
+# Ghidra project lock files - transient, and they were tracked by accident
+SimCity.lock
+SimCity.lock~
