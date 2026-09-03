@@ -21,9 +21,9 @@ is kept only as verbatim layout padding so the `lea -0x69c(pc),a3` still compute
 
 The region spans 0x42026..0x430bc (covers the max a3 access 0x430ba, i.e. through sound_lfsr).
 
-Usage:  python3 recon/gen_sound.py [out.s]   (needs GhidraMCP at 127.0.0.1:8089 to read the bytes)
+Usage:  python3 recon/gen_sound.py [out.s]   (reads SIMCITY.PRG directly; nothing needs to run)
 """
-import sys, urllib.request, json
+import sys
 
 BASE, END = 0x42026, 0x430bc
 
@@ -41,13 +41,33 @@ PATCHES = {0x425ac:'_g_sound_enabled',0x425b8:'_sound_voice_free',0x425ca:'_play
  0x4260a:'_play_sound',0x42614:'_g_sound_enabled',0x42622:'_play_sound'}
 
 def read_region():
-    out = b''; a = BASE
-    while a < END:
-        k = min(END - a, 4096)
-        out += bytes(json.load(urllib.request.urlopen(
-            "http://127.0.0.1:8089/read_memory?address=0x%x&length=%d" % (a, k)))['data'])
-        a += k
-    return out
+    """The shipped bytes for BASE..END, straight out of SIMCITY.PRG with its GEMDOS
+    relocation chain applied.
+
+    This used to read from GhidraMCP, which meant `make link` produced whatever program the
+    Ghidra GUI happened to have open - and when that became a different binary it failed with
+    a KeyError, having come within one response-shape change of writing another program's
+    bytes into the sound driver.  Nothing here needs to be running now."""
+    import os, struct
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    prg = open(os.path.join(repo, "simcity", "SIMCITY.PRG"), "rb").read()
+    _, ts, ds, bs, ss = struct.unpack(">HIIII", prg[:18])
+    img = bytearray(prg[0x1C:0x1C + ts + ds])
+    r = 0x1C + ts + ds + ss
+    first = struct.unpack(">I", prg[r:r + 4])[0]
+    r += 4
+    if first:
+        off = first
+        img[off:off+4] = struct.pack(">I", struct.unpack(">I", img[off:off+4])[0] + 0x30000)
+        while r < len(prg):
+            b = prg[r]; r += 1
+            if b == 0:
+                break
+            if b == 1:
+                off += 254; continue
+            off += b
+            img[off:off+4] = struct.pack(">I", struct.unpack(">I", img[off:off+4])[0] + 0x30000)
+    return bytes(img[BASE - 0x30000:END - 0x30000])
 
 def main():
     r = read_region()

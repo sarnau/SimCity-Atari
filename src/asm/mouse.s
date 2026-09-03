@@ -38,13 +38,12 @@ Lhide_have:
 	movea.l	(%sp)+,%a2
 	rts
 
-| ---- linea_vars @ 0x430b8 (12 bytes) ----
-| The module's own storage, sitting in TEXT ahead of the code that uses it: six bytes of
-| filler, then the Line-A variable base that linea_init caches and show_mouse/hide_mouse read
-| PC-relative.  Emitted verbatim - it is data, but it is inside the module's image.
-	.globl	linea_vars
-linea_vars:
-	.byte	0x21, 0x2f, 0xae, 0x6a, 0x4e, 0x71
+| ---- g_linea_base @ 0x430be (6 bytes) ----
+| The module's own storage, sitting in TEXT ahead of the code that uses it: the Line-A
+| variable base that linea_init caches and show_mouse/hide_mouse read PC-relative.
+| (The six bytes below it, 0x430b8-0x430be, are g_snd_voice_noise and belong to the sound
+| driver - they are in sound.s, not here.)
+	.globl	g_linea_base
 g_linea_base:
 	.long	0				| filled in by linea_init on first use
 	.word	1
