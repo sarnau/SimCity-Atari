@@ -2469,6 +2469,70 @@ end14:
 	}
 
 	/*
+	 * v123 reconstruction: a CONSTANT offset off a pointer already in an
+	 * address register becomes a displacement -
+	 *
+	 *	move.l	An, Dn
+	 *	add.l	#k, Dn		=>	???	k(An)
+	 *	movea.l	Dn, Am
+	 *	???	(Am)
+	 *
+	 * "tbl[7] = 0" with tbl in a3 is "clr.w 14(a3)" in SIMCITY.PRG; hcc
+	 * builds the address instead.  The chain this replaces appears ZERO
+	 * times in the original - it always folds - so there is no case to
+	 * exclude.  Dn and Am must both be dead after the access.
+	 */
+	if (op1 == MOVE && (i1->flags & LENL) &&
+	    sm1 == REG && ISA(i1->src.areg) &&
+	    dm1 == REG && ISD(dr1) &&
+	    op2 == ADD && (i2->flags & LENL) &&
+	    i2->src.amode == IMM && DOK(i2->src.disp) &&
+	    i2->dst.amode == REG && i2->dst.areg == dr1 &&
+	    i2->next != NULL && i2->next->opcode == MOVE &&
+	    (i2->next->flags & LENL) &&
+	    i2->next->src.amode == REG && i2->next->src.areg == dr1 &&
+	    i2->next->dst.amode == REG && ISA(i2->next->dst.areg) &&
+	    i2->next->next != NULL) {
+		register INST	*i3 = i2->next;
+		register INST	*i4 = i3->next;
+		int		am = i3->dst.areg;
+		int		an = i1->src.areg;
+		long		k = i2->src.disp;
+		struct opnd	*uop = NULL;
+
+		if (i4->src.amode == REGI && i4->src.areg == am)
+			uop = &i4->src;
+		else if (i4->dst.amode == REGI && i4->dst.areg == am)
+			uop = &i4->dst;
+		/* the other operand must not also go through Am */
+		if (uop == &i4->src && M(i4->dst.amode) >= REGI &&
+		    M(i4->dst.amode) <= REGIDX && i4->dst.areg == am)
+			uop = NULL;
+		if (uop == &i4->dst && M(i4->src.amode) >= REGI &&
+		    M(i4->src.amode) <= REGIDX && i4->src.areg == am)
+			uop = NULL;
+
+		/* Am must be dead - the address is not reused - but Dn need not
+		 * be.  hcc uses d0 as its universal scratch and the liveness at
+		 * a branch is conservative: eval_problems shows d0 "live" after
+		 * the chain when the very next thing at the branch target
+		 * rewrites it.  The chain exists only to build this address.
+		 * Restricted to d0 so the relaxation cannot touch a register
+		 * variable, where a live-out value would be real. */
+		if (uop != NULL && (i4->live & RM(am)) == 0 && an != am &&
+		    dr1 == D0) {
+			uop->amode = REGID;
+			uop->areg = an;
+			uop->disp = k;
+			delinst(bp, i3);
+			delinst(bp, i2);
+			delinst(bp, i1);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
+	/*
 	 * v123 reconstruction (the Nisimura/Lepore rewrite): hcc computes a
 	 * constant-base array reference arithmetically -
 	 *
