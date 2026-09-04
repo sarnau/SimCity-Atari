@@ -127,12 +127,12 @@ void *spec;
 
     full = g_desk_area;
     win_calc(WC_WORK, kind, &full, wk);              /* work area for this window kind */
-    if ((uint)wk->g_w >= (uint)tree->ob_width) {     /* shrink to the tree, centred */
+    if ((uint)wk->g_w > (uint)tree->ob_width) {      /* shrink to the tree, centred */
         over = f->g_w - wk->g_w;
         f->g_x += (uint)(f->g_w - tree->ob_width - over) >> 1;
         f->g_w = tree->ob_width + over;
     }
-    if ((uint)wk->g_h >= (uint)tree->ob_height) {
+    if ((uint)wk->g_h > (uint)tree->ob_height) {
         over = f->g_h - wk->g_h;
         f->g_y += (uint)(f->g_h - tree->ob_height - over) >> 1;
         f->g_h = tree->ob_height + over;
@@ -140,7 +140,7 @@ void *spec;
     calc_window_work_area(win, f);
     w->rect = full;
 
-    w->handle = wind_create(kind, full.g_x, full.g_y, full.g_w, full.g_h);
+    w->handle = wind_create(kind, f->g_x, f->g_y, f->g_w, f->g_h);
     if (w->handle == -1)
         return 0;
     if (kind & WA_NAME)                              /* has a title bar */

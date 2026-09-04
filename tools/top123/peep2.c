@@ -354,6 +354,36 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: a run of address pushes ends with pea (An), not
+	 * a register push -
+	 *
+	 *	pea	N(An)			pea	N(An)
+	 *	move.l	An, -(sp)	=>	pea	(An)
+	 *
+	 * "&r->g_x" has offset zero, so hcc collapses it to pushing the pointer
+	 * itself; v121 keeps it in the pea form the neighbouring members use.
+	 * Counting SIMCITY.PRG: "pea (An)" occurs 3 times in the whole program
+	 * and ALL THREE directly follow a "pea d(An)" on the same register
+	 * (obj_calc_offset, win_get, win_calc), while "move.l An,-(sp)" occurs
+	 * 107 times with exactly one in that position - inside v_opnvwk, which
+	 * is GEM Fast library code and not compiled here.
+	 */
+	if (op1 == PEA && sm1 == REGID && ISA(i1->src.areg) &&
+	    op2 == MOVE && i2->flags == LENL &&
+	    i2->src.amode == REG && i2->src.areg == i1->src.areg &&
+	    i2->dst.amode == (REGI|DEC) && i2->dst.areg == SP) {
+		i2->opcode = PEA;
+		freeop(&i2->src);
+		i2->src.amode = REGI;
+		i2->src.areg = i1->src.areg;
+		i2->src.disp = 0;
+		i2->dst.amode = NONE;
+		i2->flags = 0;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: v121 pushes an address with pea -
 	 *
 	 *	lea	N(An), Ax	=>	pea	N(An)
@@ -1674,6 +1704,36 @@ skip_stack_stuff:
 	}
 
 	/*
+	 * v123 reconstruction: a value just stored is compared in the REGISTER,
+	 * not read back out of memory -
+	 *
+	 *	move.w	Dn, M			move.w	Dn, M
+	 *	cmp.w	#k, M		=>	cmp.w	#k, Dn
+	 *
+	 * hcc re-reads the destination; v121 compares what it still has.
+	 * Counting SIMCITY.PRG: a store followed by an immediate compare tests
+	 * the register 13 times and the memory 3 times.
+	 */
+	if (op1 == MOVE && sm1 == REG && ISD(i1->src.areg) &&
+	    /* Only a store THROUGH A POINTER - a struct member, like
+	     * "w->handle" in create_window.  Stores to a global or a frame
+	     * slot re-read: gem_init, do_ship_sprite and do_road_tile all
+	     * compare the memory back, which is what the 3 counter-examples
+	     * in the count are. */
+	    (M(dm1) == REGI || M(dm1) == REGID || M(dm1) == REGIDX) &&
+	    ISA(i1->dst.areg) && i1->dst.areg != A6 && i1->dst.areg != SP &&
+	    (i1->dst.amode & (INC|DEC)) == 0 &&
+	    op2 == CMP && i2->flags == i1->flags &&
+	    i2->src.amode == IMM && opeq(&i1->dst, &i2->dst)) {
+		freeop(&i2->dst);
+		i2->dst.amode = REG;
+		i2->dst.areg = i1->src.areg;
+		i2->dst.disp = 0;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * Silly moves
 	 */
 
@@ -2436,6 +2496,34 @@ end14:
 		register INST *pv = i1->prev;
 		register INST *i3 = i2->next;
 		int am = i2->dst.areg;
+		register INST *sh;
+		int	bigscale = 0;
+		int	limit;
+
+		/* A 32-BYTE ELEMENT never folds.  Counting the constant-base
+		 * sites in SIMCITY.PRG by the shift that produced the index:
+		 *
+		 *	asl.w #2   12 folded / 128 not
+		 *	add.w Dn   78 / 90
+		 *	asl.w #4    3 / 1
+		 *	asl.w #5    0 / 10      <- never
+		 *
+		 * The ten are the g_window_table accessors - win_get, win_set,
+		 * delete_window, redraw_all_windows, create_window - which is
+		 * why they were the worst-scoring group left in window.c. */
+		limit = 6;			/* the shift that made THIS index is close by */
+		for (sh = pv; sh != NULL && limit-- > 0; sh = sh->prev) {
+			if (sh->opcode == ASL && (sh->flags & LENW) &&
+			    sh->src.amode == IMM &&
+			    sh->dst.amode == REG && sh->dst.areg == dr1) {
+				bigscale = (sh->src.disp >= 5);
+				break;
+			}
+			if (sh->dst.amode == REG && sh->dst.areg == dr1)
+				break;			/* something else made the index */
+		}
+		if (bigscale)
+			goto not_constbase;
 
 		/* the old (extended) index value is gone after i3 either
 		 * when Dn is dead or when i3 itself overwrites Dn */
@@ -2629,6 +2717,7 @@ end14:
 			}
 		}
 	}
+not_constbase:
 
 	/*
 	 * v123 reconstruction: v121 treats a muls.w result as an int and
