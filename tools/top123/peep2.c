@@ -2753,7 +2753,19 @@ end14:
 		       /* ...or the ADDRESS itself pushed as a call argument */
 		       (i3->opcode == MOVE && (i3->flags & LENL) &&
 		        i3->src.amode == REG && i3->src.areg == am &&
-		        i3->dst.amode == (REGI|DEC) && i3->dst.areg == SP))))) {
+		        i3->dst.amode == (REGI|DEC) && i3->dst.areg == SP)))) ||
+		     /* A MULS-SCALED index (a struct array: obj_draw_tree's
+		      * 24-byte OBJECT) folds only when the element is read at
+		      * offset 0 into a register variable - 5 sites, all of that
+		      * shape.  Every muls-scaled access at a NONZERO offset
+		      * keeps the chain (4 sites), which is why the two forms
+		      * sit side by side in obj_draw_tree. */
+		     (pv->prev != NULL && pv->prev->opcode == MULS &&
+		      i3->opcode == MOVE &&
+		      M(i3->src.amode) == REGI && i3->src.areg == am &&
+		      (i3->src.amode & (INC|DEC)) == 0 &&
+		      i3->dst.amode == REG && ISD(i3->dst.areg) &&
+		      i3->dst.areg >= D0 + 3)) {
 
 			struct opnd *uop = NULL;
 
