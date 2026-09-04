@@ -61,6 +61,41 @@ INST	*ip;
 }
 
 /*
+ * atepilogue(bp, ip) - is everything after ip just the function epilogue?
+ * Skips the movem/unlk that restore the frame and follows the fall-through
+ * edge, so a return value computed in the last statement is recognised.
+ */
+static	bool
+atepilogue(bp, ip)
+BLOCK	*bp;
+INST	*ip;
+{
+	register INST	*p;
+	register BLOCK	*b;
+
+	p = ip->next;
+	for (;;) {
+		while (p != NULL) {
+			if (p->opcode == RTS)
+				return TRUE;
+			if (p->opcode != MOVEM && p->opcode != UNLK)
+				return FALSE;
+			p = p->next;
+		}
+		for (b = bp->bfall; b != NULL ;b = b->bfall) {
+			if (b->bcond != NULL)
+				return FALSE;
+			if (b->first != NULL)
+				break;
+		}
+		if (b == NULL)
+			return FALSE;
+		bp = b;
+		p = b->first;
+	}
+}
+
+/*
  * ipeep2(bp, i1) - look for 2-instruction optimizations at the given inst.
  */
 static	bool
@@ -2695,7 +2730,18 @@ end14:
 		       ((i3->opcode == TST || i3->opcode == CMP) &&
 		        (M(i3->src.amode) == REGI || M(i3->src.amode) == REGID) &&
 		        (i3->src.amode & (INC|DEC)) == 0 &&
-		        i3->src.areg == am))))) {
+		        i3->src.areg == am) ||
+		       /* a plain indexed load into a REGISTER VARIABLE folds
+		        * (4 sites in SIMCITY.PRG, none keep the chain); the
+		        * same load into scratch d0 keeps it (40 sites) unless
+		        * it is the return value handed straight to the
+		        * epilogue - get_sprite_dir, and no site with the
+		        * chain sits there. */
+		       (i3->opcode == MOVE &&
+		        M(i3->src.amode) == REGI && i3->src.areg == am &&
+		        (i3->src.amode & (INC|DEC)) == 0 &&
+		        i3->dst.amode == REG && ISD(i3->dst.areg) &&
+		        (i3->dst.areg >= D0 + 3 || atepilogue(bp, i3))))))) {
 
 			struct opnd *uop = NULL;
 
