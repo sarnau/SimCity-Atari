@@ -529,7 +529,7 @@ short base_tile;
     for (i = 0; i < 9; i++) {
         bx = x + ddx[i];
         by = y + ddy[i];
-        map_col_ptrs[bx][by] = get_power_bit(bx, by) | (base_tile + (TILE_CONDUCT | TILE_BURNABLE));
+        map_col_ptrs[bx][by] = (base_tile + (TILE_CONDUCT | TILE_BURNABLE)) | get_power_bit(bx, by);
         base_tile++;
     }
     g_cur_tile_raw = map_col_ptrs[x][y];

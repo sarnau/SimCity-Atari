@@ -187,10 +187,11 @@ register short row;                              /* the arrow object, then the b
                         &g_ev_kstate, &g_ev_key, &g_ev_clicks);
         if (ev & (MU_M1 | MU_BUTTON))            /* pointer left or button released: stop */
             break;
-        if (row == 3)
-            task_yield(1L);                      /* tax row runs a touch slower */
-        else
+        if (row != 3)                        /* the != form: the original puts
+                                                the task_yield(0) inline */
             task_yield(0L);
+        else
+            task_yield(1L);                      /* tax row runs a touch slower */
     }
     check_deselected_obj(tree, obj);             /* pop the arrow back up */
 }
