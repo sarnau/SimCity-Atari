@@ -365,7 +365,7 @@ int grade;
                 type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
                 if (type >= HOUSE && type <= LASTHOUSE) {      /* a house tile */
                     map_col_ptrs[dx][dy] =
-                        (zone_fill_tile_order[i] + (ZONE_FLAGS | RESBASE) - 4)
+                        (zone_fill_tile_order[i] + (ZONE_FLAGS | FREEZ) - 4)
                         | get_power_bit(dx, dy);
                     return;
                 }
