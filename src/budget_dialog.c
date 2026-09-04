@@ -161,12 +161,12 @@ register short row;                              /* the arrow object, then the b
                     r->percent = 100;
                 r->alloc = r->cost * (long)r->percent / 100L;
                 *budget_fund_dest_ptrs[row] = r->alloc;
-                g_funding_cost_total = g_pol2_spent + g_fund_spent_fire + g_road_fund_spent;
-                if (g_funding_cost_total > g_tax_fund + g_total_funds) {   /* over budget: undo */
+                g_funding_cost_total = g_road_fund_spent + g_fund_spent_fire + g_pol2_spent;
+                if (g_funding_cost_total > g_total_funds + g_tax_fund) {   /* over budget: undo */
                     r->percent -= delta;
                     r->alloc = r->cost * (long)r->percent / 100L;
                     *budget_fund_dest_ptrs[row] = r->alloc;
-                    g_funding_cost_total = g_pol2_spent + g_fund_spent_fire + g_road_fund_spent;
+                    g_funding_cost_total = g_road_fund_spent + g_fund_spent_fire + g_pol2_spent;
                 } else
                     draw_budget_balance(YES);
             } else {                             /* tax rate: clamp 0..20% */
