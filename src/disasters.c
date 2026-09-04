@@ -136,9 +136,10 @@ void make_meltdown()
     register TILE_TYPE *p = map_col_ptrs[0];                   /* sim_map is contiguous, column-major */
     register int x, y;
 
-    for (x = 0; x <= 118; x++)
-        for (y = 0; y < 99; y++, p++)
-            if ((*p & TILE_TYPEMASK) == NUCLEAR) {
+    for (x = 0; x < 119; x++)
+        for (y = 0; y < 99; y++)
+            if ((*p++ & TILE_TYPEMASK) == NUCLEAR) {   /* the step is in the
+                                                          dereference: (a3)+ */
                 do_meltdown(x, y);
                 return;
             }

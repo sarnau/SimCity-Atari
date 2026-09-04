@@ -710,10 +710,11 @@ void map_scan()
                         if (tile >= 56) {             /* fire */
                             fire_count++;
                             if (!(mix_rand_sim() & 3)) do_fire();
-                        } else if (tile >= 52)
-                            do_rad_tile();
-                        else
+                        } else if (tile < 52)    /* the original tests <52 and
+                                                    puts do_flood inline */
                             do_flood();
+                        else
+                            do_rad_tile();
                     } else if (tile >= HBRIDGE && tile < HPOWER)
                         road_do();                    /* roads (HBRIDGE..HPOWER-1) */
                     else if (raw & TILE_ZONE)
