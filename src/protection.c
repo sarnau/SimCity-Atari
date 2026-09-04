@@ -51,7 +51,9 @@ register short n;
     do {
         c1 = toupper(*s1++);
         c2 = toupper(*s2++);
-        if (c1 != c2 || --n == 0)
+        if (c1 == c2 && --n != 0)
+            ;                            /* keep going */
+        else
             return c1 - c2;
     } while (c1 != 0);
     return 0;

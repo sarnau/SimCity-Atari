@@ -147,8 +147,9 @@ long delay;                              /* stays in the frame */
         self->state = TASK_SUSPENDED;
     } else {
         self->state = TASK_SLEEPING;
-        for (i = 0; i < 5 && tt->task != NULL; i++, tt++)
-            ;
+        for (i = 0; i < 5; i++, tt++)     /* first free timer slot */
+            if (tt->task == NULL)
+                break;
         tt->task = self;
         tt->countdown = delay;
         self->wait_obj = (void *)tt;

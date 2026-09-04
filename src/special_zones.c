@@ -232,7 +232,9 @@ register int size;                       /* d4 */
         x = size;
         q = p;
         while (x-- != 0) {
-            if (!(*q & TILE_TYPEMASK))       /* only fill empty ground */
+            if (*q & TILE_TYPEMASK)          /* occupied: leave it alone */
+                ;
+            else                             /* only fill empty ground */
                 *q = base_tile + (TILE_CONDUCT | TILE_BURNABLE);
             base_tile++;
             q += 100;                        /* next column */
