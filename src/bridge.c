@@ -168,10 +168,9 @@ int to_sprite_dist()
 
     dx = sim_x * 16;
     dy = sim_y * 16;
-    if (sx > dx) dx = sx - dx;
-    else         dx = dx - sx;
-    if (sy > dy) dy = sy - dy;
-    else         dy = dy - sy;
+    /* ternaries, not if/else: the original stores once at the join */
+    dx = (sx > dx) ? sx - dx : dx - sx;
+    dy = (sy > dy) ? sy - dy : dy - sy;
     return dx + dy;
 }
 

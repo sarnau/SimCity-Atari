@@ -222,11 +222,11 @@ void trees_smooth()
                 if (edge != 0) {
                     if (edge != PARK && ((x + y) & 1))    /* checkerboard variant */
                         edge -= 8;
-                    *--tile = edge + PARK_FLAGS;
-                    tile++;
+                    tile[-1] = edge + PARK_FLAGS;     /* the step back folds into
+                                                         a pre-decrement through a
+                                                         copy of the pointer */
                 } else {
-                    *--tile = edge;                       /* lone tree: clear it */
-                    tile++;
+                    tile[-1] = edge;                      /* lone tree: clear it */
                 }
             }
 }
