@@ -185,8 +185,8 @@ register short y;
     g_x_sprite[7] = x << 3;
     g_y_sprite[7] = y << 3;
 
-    p = &map_col_ptrs[x - 1][y];
-    p--;
+    p = map_col_ptrs[x - 1] + y - 1;   /* the step back is part of the address:
+                                          subq.l #2 before the movea */
     tx = 4;                                              /* 4x4 fire core */
     while (tx-- != 0) {
         ty = 4;

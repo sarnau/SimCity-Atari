@@ -30,8 +30,8 @@ register GRECT *rect;
     erase_map_view_box();
     box->g_x = rect->g_x & 0xfff8;
     box->g_y = rect->g_y & 0xfff8;
-    box->g_w = unused_conn_flags_table[g_tool];          /* tool footprint (px) */
-    box->g_h = box->g_w;
+    box->g_h = unused_conn_flags_table[g_tool];          /* tool footprint (px) */
+    box->g_w = box->g_h;                                 /* height first, then copied */
     if (rect_to_bounds_clip(&box->g_x, &g_win0_clip_rect.g_x) != NO) {
         draw_graph(g_window_table[0].handle, &box->g_x, &g_win0_clip_rect);
         g_view_box_drawn = YES;

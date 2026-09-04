@@ -17,6 +17,8 @@ void row_update_budget(row, redraw)
 int row;
 BOOL redraw;
 {
+    long unused;                                     /* the original reserves four
+                                                        bytes it never touches */
     register BUDGET_ROW *r = row_ptrs_budget[row];
 
     if (row != 3) {                                  /* row 3 = tax rate: no dollar field */

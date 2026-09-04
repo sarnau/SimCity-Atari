@@ -120,7 +120,7 @@ int abbreviate;
             *--p = (char)(amount % 10 + '0');
             amount = (amount / 10);
         }
-    } while (amount != 0 && buf < p);
+    } while (amount != 0 && p > buf);    /* this way round - cmp.l a3,a4 / bhi */
     while ((*buf++ = *p++) != '\0')                 /* compact left over the padding */
         ;
 }
