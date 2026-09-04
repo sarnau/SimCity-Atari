@@ -117,25 +117,21 @@ short redraw;
     }
 
     v = (long)view[0] * 1000 / (120 - view[2]);   /* horizontal thumb position */
-    if (v != g_last_hslide) {
-        g_last_hslide = v;
-        wind_set(handle, WF_HSLIDE, g_last_hslide, 0, 0, 0);
-    }
+    /* the store is the ARGUMENT itself, so the zeros are pushed first */
+    if (v != g_last_hslide)
+        wind_set(handle, WF_HSLIDE, g_last_hslide = v, 0, 0, 0);
     v = (long)view[1] * 1000 / (100 - view[3]);   /* vertical thumb position */
-    if (v != g_last_vslide) {
-        g_last_vslide = v;
-        wind_set(handle, WF_VSLIDE, g_last_vslide, 0, 0, 0);
-    }
+    /* the store is the ARGUMENT itself, so the zeros are pushed first */
+    if (v != g_last_vslide)
+        wind_set(handle, WF_VSLIDE, g_last_vslide = v, 0, 0, 0);
     v = (long)view[2] * 1000 / 120;               /* horizontal thumb size */
-    if (v != g_last_hslsize) {
-        g_last_hslsize = v;
-        wind_set(handle, WF_HSLSIZE, g_last_hslsize, 0, 0, 0);
-    }
+    /* the store is the ARGUMENT itself, so the zeros are pushed first */
+    if (v != g_last_hslsize)
+        wind_set(handle, WF_HSLSIZE, g_last_hslsize = v, 0, 0, 0);
     v = (long)view[3] * 1000 / 100;               /* vertical thumb size */
-    if (v != g_last_vslsize) {
-        g_last_vslsize = v;
-        wind_set(handle, WF_VSLSIZE, g_last_vslsize, 0, 0, 0);
-    }
+    /* the store is the ARGUMENT itself, so the zeros are pushed first */
+    if (v != g_last_vslsize)
+        wind_set(handle, WF_VSLSIZE, g_last_vslsize = v, 0, 0, 0);
 
     if (redraw != NO) obj_draw1(main_window_tree, 0x13);
 }
