@@ -126,7 +126,7 @@ int abbreviate;
 }
 
 
-char *int_rjust_format(dest, value, width)
+void int_rjust_format(dest, value, width)
 register char *dest;                                  /* a3 */
 register long value;                                  /* d3 */
 short width;
@@ -145,10 +145,10 @@ short width;
         *p++ = ' ';
     *p = '\0';
     do {
-        *--p = (char)(value % 10) + '0';
+        *--p = (value % 10) + '0';       /* no (char) cast: the original adds
+                                            48 to the LONG remainder */
         value = (value / 10);
-    } while (value != 0 && dest < p);
+    } while (value != 0 && p > dest);    /* written this way round - cmp.l a3,a4 / bhi */
     while ((*dest++ = *p++) != '\0')
         ;
-    return (char *)value;
 }

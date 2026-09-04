@@ -730,7 +730,7 @@ void win_event_loop();   /* 0x3ce62 */
 void run_evaluation_dialog();   /* 0x3cf72 */
 void format_dollars();   /* 0x3d286 */
 void money_commas_format();   /* 0x3d2c6 */
-char * int_rjust_format();   /* 0x3d372 */
+void int_rjust_format();     /* 0x3d372 */
 short abs();   /* 0x3d3e4 */
 BOOL is_auto_bulldozable();   /* 0x3d3fe */
 /* do_tool(pos): applies the current build tool (g_tool) at a map position. Reads the 16-byte tool descriptor at tool_table (0x5cfb0)[tool] = {cost, tile id, footprint size @+3, flags @+4, ...}, checks funds (tool_cost_table[tool]) and terrain, auto-bulldozes if needed, stamps the tile(s), and charges the cost. Returns a placement result code. Central handler for all palette + keyboard build actions. */

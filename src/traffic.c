@@ -102,15 +102,17 @@ short find_perimeter_road()
     -2, -2, -2, -1, 0, 1, 2, 2, 2, 1, 0, -1
 };
 
-    register short cx, cy;
-    register int i;
-    register int x, y;
-    register short *pdx = perimeter_dx;
-    register short *pdy = perimeter_dy;
+    register int x, y;                 /* d3, d4 */
+    register int i;                    /* d5 */
+    register short cx, cy;             /* d6, d7 */
+    register short *pdx;
+    register short *pdy;
 
-    cx = sim_x;
+    cx = sim_x;                        /* the original sets these two first */
     cy = sim_y;
-    for (i = 0; i <= 11; i++) {
+    pdx = perimeter_dx;
+    pdy = perimeter_dy;
+    for (i = 0; i < 12; i++) {
         if ((i & 7) == 7) task_yield(0);
         x = cx + *pdx++;
         y = cy + *pdy++;
