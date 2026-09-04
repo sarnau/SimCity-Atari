@@ -196,7 +196,8 @@ void restore_message()
 {
     if (g_prev_notice_code != MSG_NONE) {
         g_cur2_notice = g_prev_notice_code;
-        bring_win_to_top();
+        bring_win_to_top(0);             /* the argument is ignored, but the
+                                            original pushes one */
     }
 }
 
@@ -204,7 +205,7 @@ void restore_message()
 void notice_window_refresh()
 {
     if (timer_expired(&g_time_notice, 300) != NO || g_cur_notice_code == MSG_NONE)
-        bring_win_to_top();
+        bring_win_to_top(1);
 }
 
 void bring_win_to_top()
