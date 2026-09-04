@@ -2709,6 +2709,7 @@ end14:
 		          * 13 sites in SIMCITY.PRG (cmpi/ori/addq/addi/subi/
 		          * add), and not one keeps the arithmetic chain. */
 		         i3->opcode == ADD || i3->opcode == SUB ||
+		         i3->opcode == ADDQ || i3->opcode == SUBQ ||
 		         i3->opcode == AND || i3->opcode == OR ||
 		         i3->opcode == EOR || i3->opcode == CMP) &&
 		        (((M(i3->dst.amode) == REGI || M(i3->dst.amode) == REGID) &&
