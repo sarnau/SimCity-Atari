@@ -428,6 +428,76 @@ end3:
 	 * is GEM Fast library code and not compiled here.
 	 */
 	/*
+	 * v123 reconstruction: hcc stacks the left operand of a binary
+	 * expression and pops it back into a scratch register -
+	 *
+	 *	move.w	Ds, -(sp)		move.w	Ds, Dv
+	 *	... (nothing touches sp) ...  =>	...
+	 *	move.w	(sp)+, Dt		<op>.w	Du, Dv
+	 *	<op>.w	Du, Dt
+	 *	move.w	Dt, Dv
+	 *
+	 * v121 accumulates in the destination register instead.  SIMCITY.PRG
+	 * never leaves an expression temporary on the stack: every
+	 * `move.w (sp)+,Dn' in the whole image is a d3 restore in a function
+	 * epilogue (36 of them, all move.l (sp)+,d3).
+	 */
+	if (op1 == MOVE && (i1->flags & LENW) &&
+	    i1->src.amode == REG && ISD(i1->src.areg) &&
+	    i1->dst.amode == (REGI|DEC) && i1->dst.areg == SP) {
+		register INST	*p, *pop, *opi, *mv;
+		int		dt, dv, ok;
+
+		pop = NULL;
+		for (p = i2; p != NULL ;p = p->next) {
+			if (p->opcode == MOVE && (p->flags & LENW) &&
+			    p->src.amode == (REGI|INC) && p->src.areg == SP &&
+			    p->dst.amode == REG && ISD(p->dst.areg)) {
+				pop = p;
+				break;
+			}
+			/* the slot must still be where we left it */
+			if (((reg_ref(p) | reg_set(p)) & RM(SP)) != 0)
+				break;
+		}
+		opi = (pop != NULL) ? pop->next : NULL;
+		mv  = (opi != NULL) ? opi->next : NULL;
+		if (pop != NULL && mv != NULL &&
+		    (dt = pop->dst.areg, TRUE) &&
+		    (opi->opcode == SUB || opi->opcode == ADD ||
+		     opi->opcode == AND || opi->opcode == OR ||
+		     opi->opcode == EOR) &&
+		    (opi->flags & LENW) &&
+		    opi->src.amode == REG && ISD(opi->src.areg) &&
+		    opi->src.areg != dt &&
+		    opi->dst.amode == REG && opi->dst.areg == dt &&
+		    mv->opcode == MOVE && (mv->flags & LENW) &&
+		    mv->src.amode == REG && mv->src.areg == dt &&
+		    mv->dst.amode == REG && ISD(mv->dst.areg) &&
+		    (dv = mv->dst.areg, TRUE) &&
+		    dv != dt && dv != opi->src.areg &&
+		    (mv->live & RM(dt)) == 0) {
+
+			/* Dv must be free for the whole span */
+			ok = 1;
+			for (p = i1; p != opi ;p = p->next)
+				if (((reg_ref(p) | reg_set(p)) & RM(dv)) != 0) {
+					ok = 0;
+					break;
+				}
+			if (ok) {
+				i1->dst.amode = REG;
+				i1->dst.areg = dv;
+				opi->dst.areg = dv;
+				delinst(bp, mv);
+				delinst(bp, pop);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+		}
+	}
+
+	/*
 	 * v123 reconstruction: hcc zero-extends a byte before widening it,
 	 * but when the value is then shifted LEFT into a field that the
 	 * following and.l keeps, the cleared bits land outside the mask and
