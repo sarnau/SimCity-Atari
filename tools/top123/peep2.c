@@ -1278,12 +1278,29 @@ end3:
 	    dm1 == REG && ISD(dr1) &&
 	    op2 == MOVE && (i2->flags == LENB) &&
 	    i2->dst.amode == REG && i2->dst.areg == dr1) {
-		i1->opcode = CLR;
-		i1->flags = LENW;
-		i1->src = i1->dst;
-		i1->dst.amode = NONE;
-		DBG(printf("%d ", __LINE__))
-		return TRUE;
+		register INST	*u;
+		register int	i, longuse = 0;
+
+		/* ...but only when the byte is then used as a WORD.  clr.w
+		 * leaves bits 16..31 alone, so a LONG use of Dn needs the
+		 * moveq - and that is what the original does: 42 clr.w sites
+		 * in SIMCITY.PRG all feed a word operation, and the one moveq
+		 * that survives (calc_traffic_average's `sum += (long)*traf')
+		 * feeds an add.l. */
+		for (u = i2->next, i = 0; u != NULL && i < 6 ;u = u->next, i++) {
+			if (((reg_ref(u) | reg_set(u)) & RM(dr1)) == 0)
+				continue;
+			longuse = (u->flags & LENL) != 0;
+			break;
+		}
+		if (!longuse) {
+			i1->opcode = CLR;
+			i1->flags = LENW;
+			i1->src = i1->dst;
+			i1->dst.amode = NONE;
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
 	}
 
 	/*

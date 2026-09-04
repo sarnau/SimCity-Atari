@@ -77,16 +77,23 @@ register INST	*i1;
 	 * where m <= 0xff.  hcc clears the word before loading the byte, to
 	 * make the promotion to int; the and then discards every bit the clr
 	 * had set to zero, so it is dead.  The original does not emit it.
+	 *
+	 * `moveq #0, Dn' counts as the same clear: it is what hcc writes,
+	 * and it survives to here whenever the byte is used as a LONG (see
+	 * the gate on the moveq->clr.w rewrite in peep2).
 	 */
-	if (op1 == CLR && (i1->flags == LENW) &&
-	    i1->src.amode == REG && ISD(i1->src.areg) &&
+	if (((op1 == CLR && (i1->flags == LENW) &&
+	      i1->src.amode == REG && ISD(i1->src.areg)) ||
+	     (op1 == MOVEQ && i1->src.amode == IMM && i1->src.disp == 0 &&
+	      i1->dst.amode == REG && ISD(i1->dst.areg))) &&
 	    (op2 == MOVE) && (i2->flags & LENB) &&
-	    i2->dst.amode == REG && i2->dst.areg == i1->src.areg &&
-	    !(i2->src.amode == REG && i2->src.areg == i1->src.areg) &&
+	    i2->dst.amode == REG &&
+	    i2->dst.areg == (op1 == CLR ? i1->src.areg : i1->dst.areg) &&
+	    !(i2->src.amode == REG && i2->src.areg == i2->dst.areg) &&
 	    (op3 == AND) && (i3->flags & LENL) &&
 	    i3->src.amode == IMM &&
 	    i3->src.disp >= 0 && i3->src.disp <= 0xff &&
-	    i3->dst.amode == REG && i3->dst.areg == i1->src.areg) {
+	    i3->dst.amode == REG && i3->dst.areg == i2->dst.areg) {
 
 		delinst(bp, i1);
 		DBG(printf("%d ", __LINE__))

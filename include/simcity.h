@@ -593,7 +593,7 @@ void city_value_calc();   /* 0x36378 */
 void calc_city_pop();   /* 0x3641c */
 void eval_problems();   /* 0x364d4 */
 void vote_problems();   /* 0x365e4 */
-ulong calc_traffic_average();   /* 0x3664a */
+short calc_traffic_average();   /* 0x3664a */
 int calc_unemployment();   /* 0x366d2 */
 int get_fire_rate();   /* 0x3675e */
 void calc_2_score();   /* 0x36788 */

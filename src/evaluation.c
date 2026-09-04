@@ -350,7 +350,7 @@ void vote_problems()
 }
 
 /* Average traffic density over developed land (Micropolis AverageTrf), scaled by 2.4. */
-ulong calc_traffic_average()
+short calc_traffic_average()
 {
     register byte *lval = land_value_ptrs[0];    /* a3 */
     register byte *traf = densi_ptrs_tra[0];     /* a4 */
