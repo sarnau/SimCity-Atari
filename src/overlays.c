@@ -392,7 +392,7 @@ void calc_com_rate()
             dx = 15 - dx;
             dy = pop / 300;                     /* dy now serves as the rate */
             if (dy > 30) dy = 30;
-            dx = dy * dx;
+            dx = dx * dy;
             if (dx > 500) dx = 500;
             *p++ = dx;
         }

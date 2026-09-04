@@ -183,7 +183,8 @@ void clear_messages()
     g_text_ptr_ticker = " ";
     g_cur2_notice = MSG_NONE;
     g_cur_notice_code = MSG_NONE;
-    strcpy(g_mes2_text, " ");
+    strcpy(g_mes2_text, g_text_ptr_ticker);   /* the pointer just set, not a
+                                                 fresh literal */
     obj_set_state(main_window_tree, 0x15, OS_DISABLED);   /* grey out the ticker object */
 }
 

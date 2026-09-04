@@ -29,7 +29,7 @@ short obj;
 
     if (o->ob_flags & OF_HIDETREE)
         return 0;
-    if ((o->ob_flags & OF_SELECTABLE) && !(o->ob_state & OS_DISABLED))
+    if ((o->ob_flags & OF_DEFAULT) && !(o->ob_state & OS_DISABLED))
         g_default_dialog_obj = obj;
     return 1;
 }

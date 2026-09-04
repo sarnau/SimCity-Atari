@@ -227,7 +227,7 @@ short do_save_state;
 
     if (do_save_state != 0) {                         /* --- install --- */
         g_task_old_conterm = conterm;
-        conterm = g_task_old_conterm & 0xfe;         /* silence the key click */
+        conterm = g_task_old_conterm & ~1;           /* silence the key click */
         for (i = 0; i < n; i++, q++)
             if (*q == 0) {                           /* first free slot */
                 *q = (ulong)old_handler;
