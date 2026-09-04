@@ -2749,9 +2749,44 @@ end14:
 		        M(i3->src.amode) == REGI && i3->src.areg == am &&
 		        (i3->src.amode & (INC|DEC)) == 0 &&
 		        i3->dst.amode == REG && ISD(i3->dst.areg) &&
-		        (i3->dst.areg >= D0 + 3 || atepilogue(bp, i3))))))) {
+		        (i3->dst.areg >= D0 + 3 || atepilogue(bp, i3))) ||
+		       /* ...or the ADDRESS itself pushed as a call argument */
+		       (i3->opcode == MOVE && (i3->flags & LENL) &&
+		        i3->src.amode == REG && i3->src.areg == am &&
+		        i3->dst.amode == (REGI|DEC) && i3->dst.areg == SP))))) {
 
 			struct opnd *uop = NULL;
+
+			/* The address pushed straight as a call argument
+			 * becomes `pea 0(An,Dn.w)'.  SIMCITY.PRG has three
+			 * such pea's (two of them split_path's) and not one
+			 * push of an address the arithmetic chain built. */
+			if (i3->opcode == MOVE && (i3->flags & LENL) &&
+			    i3->src.amode == REG && i3->src.areg == am &&
+			    i3->dst.amode == (REGI|DEC) && i3->dst.areg == SP &&
+			    (i3->live & RM(am)) == 0) {
+				freeop(&i3->src);
+				i3->opcode = PEA;
+				i3->flags = 0;
+				i3->src.amode = REGIDX;
+				i3->src.disp = 0;
+				i3->src.ireg = dr1;
+				i3->dst.amode = NONE;
+				if (sm1 == REG) {
+					i3->src.areg = i1->src.areg;
+					delinst(bp, i2);
+				} else {
+					i3->src.areg = am;
+					i2->src = i1->src;
+					i2->live |= RM(dr1);
+					i1->src.amode = REG;
+					i1->src.areg = 0;
+				}
+				delinst(bp, i1);
+				delinst(bp, pv);
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
 
 			/* "lea (Am),Ak" is not an element access - it is hcc
 			 * copying the address it just built into the register
