@@ -226,10 +226,11 @@ GRECT *clip;
 void all_windows_redraw()
 {
     register int i;                      /* d3 */
-    register WINDOW *w = g_window_table;  /* a3 */
+    register WINDOW *w;                  /* a3 - assigned AFTER the call */
 
     wind_update(BEG_UPDATE);
-    for (i = 0; i < 4; i++, w++)
+    w = g_window_table;
+    for (i = 0; i < 4; w++, i++)
         if (w->is_open != NO)
             redraw_window(w->handle, &w->work);
     wind_update(END_UPDATE);

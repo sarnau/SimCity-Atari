@@ -121,8 +121,9 @@ int powered;
 void do_industrial(powered)
 int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see check_power() */
 {
-    short value, traffic;
-    int score;
+    short value;                 /* -2 */
+    int score;                   /* -4 */
+    short traffic;               /* -6 */
 
     ind_zone_count++;
     draw_ind_smoke(powered);
@@ -139,7 +140,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     score = g_ind_valve + industrial_eval(traffic);
     if (powered == 0) score = -500;
 
-    if (score > -350 && mix_rand_sim() < score - 26380) {          /* grow */
+    if (score > -350 && score - 26380 > mix_rand_sim()) {          /* grow */
         plop_ind_zone(value, sim_rand(1));
         return;
     }
@@ -160,7 +161,11 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     value = pop_level_com(cur_tile);
     com_pop += value;
 
-    traffic = (value > sim_rand(5)) ? make_traffic(1) : 1;  /* dest = commercial */
+    if (value > sim_rand(5))             /* an if, not a ternary: the original
+                                            writes each arm straight into d4 */
+        traffic = make_traffic(1);       /* dest = commercial */
+    else
+        traffic = 1;
     if (traffic == -1) {
         grade = eval_land_value();
         do_com_out(value, grade);
@@ -172,7 +177,7 @@ int powered;    /* truthy power flag, not 0/1: test zero/non-zero only - see che
     score = g_com_valve + eval;
     if (powered == 0) score = -500;
 
-    if (traffic != 0 && score > -350 && mix_rand_sim() < score - 26380) {  /* grow */
+    if (traffic != 0 && score > -350 && score - 26380 > mix_rand_sim()) {  /* grow */
         grade = eval_land_value();
         plop_com_zone(value, grade);
         return;
