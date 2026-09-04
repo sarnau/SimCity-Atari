@@ -245,6 +245,8 @@ char *filename;
 {
     short fh;
     char path[82];
+    char unused[100];                /* never touched - path sits at -84 and the
+                                        original's frame is 184 bytes */
     register CITY_SECTION *cp;
     register char *p;
     register long n;                 /* the write count, reused as the name-pack index */

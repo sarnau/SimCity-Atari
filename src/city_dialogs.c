@@ -91,7 +91,9 @@ short y;
 
     switch (overlay) {
     case OVERLAY_POP_DENSITY:
-        return pop_density_ptrs[x >> 1][y >> 1] >> 6;                  /* 0..3 */
+        val = pop_density_ptrs[x >> 1][y >> 1];                        /* via val,
+                                   like every other case: the original stores d3 */
+        return val >> 6;                                               /* 0..3 */
 
     case OVERLAY_LAND_VALUE:
         val = land_value_ptrs[x >> 1][y >> 1];

@@ -361,11 +361,12 @@ int grade;
         adjust_rog(-1);
         i = 0;
         for (dx = sim_x - 1; dx <= sim_x + 1; dx++)
-            for (dy = sim_y - 1; dy <= sim_y + 1; dy++, i++) {
+            for (dy = sim_y - 1; dy <= sim_y + 1; i++, dy++) {
                 type = map_col_ptrs[dx][dy] & TILE_TYPEMASK;
                 if (type >= HOUSE && type <= LASTHOUSE) {      /* a house tile */
-                    map_col_ptrs[dx][dy] = get_power_bit(dx, dy) |
-                        (zone_fill_tile_order[i] + (ZONE_FLAGS | RESBASE) - 4);
+                    map_col_ptrs[dx][dy] =
+                        (zone_fill_tile_order[i] + (ZONE_FLAGS | RESBASE) - 4)
+                        | get_power_bit(dx, dy);
                     return;
                 }
             }
@@ -535,7 +536,8 @@ short base_tile;
     g_cur_tile_raw = map_col_ptrs[x][y];
     updat6_power();
     map_col_ptrs[x][y] |= TILE_ZONE | TILE_BULLDOZABLE;
-    return y * 2;                                    /* nonzero = placed */
+    /* falls off the end: the original branches straight to the epilogue here
+       and leaves d0 alone.  Only the early disaster abort returns a value. */
 }
 
 short eval_residential(traffic)
