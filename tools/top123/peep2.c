@@ -427,6 +427,57 @@ end3:
 	 * 107 times with exactly one in that position - inside v_opnvwk, which
 	 * is GEM Fast library code and not compiled here.
 	 */
+	/*
+	 * v123 reconstruction: hcc zero-extends a byte before widening it,
+	 * but when the value is then shifted LEFT into a field that the
+	 * following and.l keeps, the cleared bits land outside the mask and
+	 * the clear is dead -
+	 *
+	 *	moveq.l	#0, Dn		...deleted...
+	 *	move.b	m, Dn
+	 *	moveq.l	#s, Dm
+	 *	lsl.l	Dm, Dn
+	 *	and.l	#mask, Dn	(mask has no bit at or above 8+s)
+	 *
+	 * protection_answer's two long shifts are the only sites of this
+	 * shape in SIMCITY.PRG, and both drop the clear.  The WORD-shift
+	 * form beside them keeps it, which is why this is restricted to a
+	 * long shift.
+	 */
+	if (op1 == MOVEQ && sm1 == IMM && i1->src.disp == 0 &&
+	    dm1 == REG && ISD(dr1) &&
+	    op2 == MOVE && (i2->flags & LENB) &&
+	    i2->dst.amode == REG && i2->dst.areg == dr1 &&
+	    i2->src.amode != REG &&
+	    i2->next != NULL && i2->next->opcode == MOVEQ &&
+	    i2->next->src.amode == IMM &&
+	    i2->next->dst.amode == REG && ISD(i2->next->dst.areg) &&
+	    i2->next->dst.areg != dr1 &&
+	    i2->next->next != NULL &&
+	    (i2->next->next->opcode == LSL || i2->next->next->opcode == ASL) &&
+	    (i2->next->next->flags & LENL) &&
+	    i2->next->next->src.amode == REG &&
+	    i2->next->next->src.areg == i2->next->dst.areg &&
+	    i2->next->next->dst.amode == REG &&
+	    i2->next->next->dst.areg == dr1 &&
+	    i2->next->next->next != NULL &&
+	    i2->next->next->next->opcode == AND &&
+	    (i2->next->next->next->flags & LENL) &&
+	    i2->next->next->next->src.amode == IMM &&
+	    i2->next->next->next->dst.amode == REG &&
+	    i2->next->next->next->dst.areg == dr1) {
+		long		sh = i2->next->src.disp;
+		unsigned long	mask =
+		    (unsigned long)i2->next->next->next->src.disp & 0xffffffffUL;
+
+		if (sh > 0 && sh < 32 &&
+		    (sh + 8 >= 32 || (mask >> (sh + 8)) == 0)) {
+			delinst(bp, i1);
+			DBG(printf("%d ", __LINE__))
+			return TRUE;
+		}
+	}
+
 	if (op1 == PEA && sm1 == REGID && ISA(i1->src.areg) &&
 	    op2 == MOVE && i2->flags == LENL &&
 	    i2->src.amode == REG && i2->src.areg == i1->src.areg &&
