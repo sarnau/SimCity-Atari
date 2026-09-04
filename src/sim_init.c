@@ -110,6 +110,13 @@ void sim_task()
             break;
         case SIM_SPEED_FAST:                             /* no delay - run flat out */
             break;
+        /* The original has a DEFAULT arm here that hangs: a two-byte `bra .'
+           (60fe) after the cmp #3.  `default: for (;;) ;' reproduces it
+           exactly in principle, but it makes an empty basic block whose
+           fall-through is itself, and top123's block machinery walks that
+           forever (cblock is one of the loops; guarding it is not enough).
+           Costs 2 bytes here and puts every later branch in SIM_INIT.O out
+           by two - sim_task 63, city_evaluation 2. */
         }
     }
 }
