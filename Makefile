@@ -93,7 +93,11 @@ check:
 # per-function measure masks every relocated field - each call target and global reference,
 # ~17600 bytes of TEXT - so a function can be byte-identical there and still read the wrong
 # variable.  Needs a built object dir and its DUMP_ALL score file.
+#   make verify-relocs OBJDIR=<objdir> PFDUMP=<DUMP_ALL score file>
+OBJDIR  ?=
+PFDUMP  ?=
 verify-relocs:
+	@test -n "$(OBJDIR)" || { echo "verify-relocs: set OBJDIR=<dir of compiled .o> (and optionally PFDUMP=<DUMP_ALL=1 measure_hsc_match output>)"; exit 1; }
 	$(PY) recon/verify_relocs.py $(OBJDIR) $(PFDUMP)
 
 # Regenerate the generated docs from recon/ghidra_export.json (+ the source tree).

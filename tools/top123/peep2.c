@@ -37,6 +37,30 @@ register BLOCK	*bp;
 
 
 /*
+ * nextisret(bp, ip) - TRUE when the next instruction EXECUTED after ip is
+ * the function's rts.  Follows the fall-through edge when ip ends its block,
+ * so an epilogue kept in a block of its own still counts.
+ */
+static	bool
+nextisret(bp, ip)
+BLOCK	*bp;
+INST	*ip;
+{
+	register BLOCK	*b;
+
+	if (ip->next != NULL)
+		return ip->next->opcode == RTS;
+
+	for (b = bp->bfall; b != NULL ;b = b->bfall) {
+		if (b->first != NULL)
+			return b->first->opcode == RTS;
+		if (b->bcond != NULL)
+			return FALSE;
+	}
+	return FALSE;
+}
+
+/*
  * ipeep2(bp, i1) - look for 2-instruction optimizations at the given inst.
  */
 static	bool
@@ -2626,7 +2650,12 @@ end14:
 		      * do_rad_tile keep the arithmetic chain), and only for
 		      * the word-element idiom whose index was doubled with
 		      * add.w (wider scales - delete_window's *32 - keep it) */
-		     ((f_framed ||
+		     /* A CONSTANT base folds even in a frameless function whose
+		      * last statement leaves d0 formally live at rts - push_pos,
+		      * do_fire, traffic_scan.  A base read from MEMORY does not:
+		      * that is the map_col_ptrs[x][y] chain, and do_rail keeps
+		      * it. */
+		     (((sm1 == IMM || sm1 == (IMM|SYMB)) || f_framed ||
 		       /* a register-sourced index folds even without a frame
 			* (eval_problems); a memory-loaded one in a frameless
 			* function keeps its chain (do_rail) */
@@ -2652,7 +2681,17 @@ end14:
 		          * computes the address rather than folding it */
 		         (M(i3->src.amode) == REGI && i3->src.areg == am &&
 		          !(i3->flags & LENL) &&
-		          M(i3->dst.amode) == REGID && i3->dst.areg == A6))) ||
+		          ((M(i3->dst.amode) == REGID && i3->dst.areg == A6) ||
+		           /* ...or straight into a global: pull_pos reads
+		            * g_traffic_stack_x[sp] into sim_x and the original
+		            * folds it - but NOT when the load is the last thing
+		            * the function does before its rts, which is where
+		            * init_scenario and do_sim_init keep their chains.
+		            * (A STORE through the index folds even there:
+		            * push_pos.)  An interior block boundary is fine -
+		            * do_train_sprite and move_objects fold at one. */
+		           (M(i3->dst.amode) == ABS &&
+		            !nextisret(bp, i3)))))) ||
 		       ((i3->opcode == TST || i3->opcode == CMP) &&
 		        (M(i3->src.amode) == REGI || M(i3->src.amode) == REGID) &&
 		        (i3->src.amode & (INC|DEC)) == 0 &&
