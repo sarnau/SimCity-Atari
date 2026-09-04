@@ -52,11 +52,9 @@ register short n;
         c1 = toupper(*s1++);
         c2 = toupper(*s2++);
         if (c1 != c2 || --n == 0)
-            goto diff;
+            return c1 - c2;
     } while (c1 != 0);
     return 0;
-diff:
-    return c1 - c2;
 }
 
 /* Regenerate the answer for challenge index `challenge`: run the additive keystream
