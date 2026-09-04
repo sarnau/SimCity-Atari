@@ -2704,7 +2704,13 @@ end14:
 		      (pv->prev->flags & LENW) &&
 		      pv->prev->src.amode == REG && pv->prev->src.areg == dr1 &&
 		      pv->prev->dst.amode == REG && pv->prev->dst.areg == dr1 &&
-		      ((i3->opcode == MOVE &&
+		      (((i3->opcode == MOVE ||
+		         /* a read-modify-write through the element folds too:
+		          * 13 sites in SIMCITY.PRG (cmpi/ori/addq/addi/subi/
+		          * add), and not one keeps the arithmetic chain. */
+		         i3->opcode == ADD || i3->opcode == SUB ||
+		         i3->opcode == AND || i3->opcode == OR ||
+		         i3->opcode == EOR || i3->opcode == CMP) &&
 		        (((M(i3->dst.amode) == REGI || M(i3->dst.amode) == REGID) &&
 		          (i3->dst.amode & (INC|DEC)) == 0 &&
 		          i3->dst.areg == am) ||
@@ -2714,7 +2720,8 @@ end14:
 		          * redraw_window reads a 4-byte tree pointer out of the
 		          * window table into a frame slot and the original
 		          * computes the address rather than folding it */
-		         (M(i3->src.amode) == REGI && i3->src.areg == am &&
+		         (i3->opcode == MOVE &&
+		          M(i3->src.amode) == REGI && i3->src.areg == am &&
 		          !(i3->flags & LENL) &&
 		          ((M(i3->dst.amode) == REGID && i3->dst.areg == A6) ||
 		           /* ...or straight into a global: pull_pos reads

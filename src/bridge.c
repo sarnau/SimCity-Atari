@@ -235,17 +235,21 @@ TILE_TYPE tile;
 
     COVERAGE(g_rate_of_growth, x >> 3, y >> 3) -= 20;
 
-    if      ((tile & TILE_TYPEMASK) < PORTBASE) size = 3;   /* ordinary 3x3 zone      */
-    else if ((tile & TILE_TYPEMASK) == AIRPORT) size = 6;   /* airport is 6x6         */
-    else                                        size = 5;   /* port/power/stadium 5x5 */
+    tile &= TILE_TYPEMASK;               /* masked once, in place - the original
+                                            ands and compares fp@(12) directly */
+    if      (tile < PORTBASE) size = 3;  /* ordinary 3x3 zone      */
+    else if (tile == AIRPORT) size = 6;  /* airport is 6x6         */
+    else                      size = 5;  /* port/power/stadium 5x5 */
 
-    p = &map_col_ptrs[x - 1][y - 1];
+    p = map_col_ptrs[x - 1] + y - 1;     /* scale y, add the column, then step
+                                            back one element: the original's
+                                            add.w/ext.l/add.l/subq.l #2 */
     x = size;                            /* x and y become the two countdowns */
     while (x-- != 0) {
         y = size;
         q = p;
         while (y-- != 0) {
-            if ((*q & TILE_TYPEMASK) > 0x3f)                /* skip water/rubble/fire */
+            if ((*q & TILE_TYPEMASK) >= 0x40)               /* skip water/rubble/fire */
                 *q |= TILE_BULLDOZABLE;
             q++;                         /* next row within the column */
         }
