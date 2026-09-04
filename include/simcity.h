@@ -660,9 +660,9 @@ void gen_airport_sprites();   /* 0x39740 */
 void special_anim_tiles_draw();   /* 0x3978c */
 void do_meltdown();   /* 0x39802 */
 void draw_zone_area();   /* 0x3993a */
-short request_loadcity_sim();   /* 0x399ba */
-short reque_newci_sim();   /* 0x399dc */
-short sim_request_pause();   /* 0x399fe */
+void request_loadcity_sim();    /* 0x399ba */
+void reque_newci_sim();    /* 0x399dc */
+void sim_request_pause();    /* 0x399fe */
 void sched_timer_task();   /* 0x39a3c */
 short task_create();   /* 0x39a74 */
 short task_current_task_index();   /* 0x39b1a */

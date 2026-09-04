@@ -19,26 +19,24 @@
    first resume, and either block it on a wait-queue, leave it suspended, or schedule it
    after start_delay VBL ticks.  Returns the new task id. */
 /* Request a city load and block until the sim task has acknowledged it. */
-short request_loadcity_sim()
+void request_loadcity_sim()
 {
     sim_reinit_request |= SIM_LOADCITY;
     while (sim_reinit_request & SIM_LOADCITY)
         task_yield(0);
-    return 0;
 }
 
 /* Request a new city and block until the sim task has acknowledged it. */
-short reque_newci_sim()
+void reque_newci_sim()
 {
     sim_reinit_request |= SIM_NEWCITY;
     while (sim_reinit_request & SIM_NEWCITY)
         task_yield(0);
-    return 0;
 }
 
 /* Park the current task (sleep for `delay` VBLs, or suspend if delay == -1) and hand the
    CPU back to the scheduler task (slot 0).  Returns the task that was parked. */
-short sim_request_pause()
+void sim_request_pause()
 {
     SIM_SPEED saved = g_sim_speed;
 
@@ -47,7 +45,6 @@ short sim_request_pause()
     while (sim_reinit_request & SIM_PAUSE)
         task_yield(0);
     g_sim_speed = saved;
-    return 0;
 }
 
 /* Sleep the caller for `ticks` VBL ticks (yield the CPU).

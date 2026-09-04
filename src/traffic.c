@@ -217,7 +217,7 @@ short drive_done()
     register TILE_TYPE *lo = drive_dest_tile_lo;
     register TILE_TYPE *hi = drive_dest_tile_hi;
 
-    for (dir = 0; dir <= 3; dir++) {
+    for (dir = 0; dir < 4; dir++) {
         tile = get_from_map(dir);
         if (tile >= lo[g_tra2_type] &&
             tile <= hi[g_tra2_type])
