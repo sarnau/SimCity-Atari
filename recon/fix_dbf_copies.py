@@ -20,11 +20,14 @@ while i < len(lines):
                 MOVE.match(lines[i+2]) and MOVE.match(lines[i+3])):
             lab = "Ldbf%d" % n
             n += 1
-            # hcc puts the destination in a0 and the source in a1.  The
-            # original keeps that for absolute and frame sources, and
-            # reverses it when the source is off a pointer register.
+            # hcc puts the destination in a0 and the source in a1.  All seven
+            # struct copies in SIMCITY.PRG keep that, EXCEPT when the source is
+            # a pointer WITH a displacement - "6(a3)", a member of a pointed-to
+            # struct - where the two registers swap.  A plain "(a3)" does not
+            # swap: clip_rect_to_bounds copies *rect into a local and the
+            # original leaves a0 as the destination.
             src = m1.group(1)
-            if re.search(r'\(a[0-57-9]\)$', src):
+            if re.search(r'-?\d+\(a[0-57-9]\)$', src):
                 out.append("\tlea\t%s,a0" % src)
                 out.append("\tlea\t%s,a1" % m0.group(1))
                 mv = "\tmove.l\t(a0)+,(a1)+"

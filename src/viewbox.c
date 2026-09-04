@@ -85,18 +85,22 @@ void erase_editor_cursor_box()
 }
 
 BOOL rect_to_bounds_clip(rect, bounds)
-register short *rect;
-register short *bounds;
+register short *rect;                                /* a3 */
+short *bounds;                                       /* read off the frame, not a register */
 {
-    GRECT clipped = *(GRECT *)rect;
+    GRECT clipped;
+    register GRECT *c = &clipped;                    /* a4 - the local is reached through it */
 
-    if (rc_intersect((GRECT *)bounds, &clipped) == NO)
-        return NO;
-    if (rect_equal((GRECT *)rect, &clipped) == NO) {     /* partly outside: slide it inside */
-        rect[0] -= rect[2] - clipped.g_w;
-        rect[1] -= rect[3] - clipped.g_h;
+    clipped = *(GRECT *)rect;
+
+    if (rc_intersect((GRECT *)bounds, c) != NO) {
+        if (rect_equal((GRECT *)rect, c) == NO) {     /* partly outside: slide it inside */
+            rect[0] -= rect[2] - c->g_w;
+            rect[1] -= rect[3] - c->g_h;
+        }
+        return YES;
     }
-    return YES;
+    return NO;
 }
 
 
