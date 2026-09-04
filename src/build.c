@@ -268,6 +268,9 @@ register short y;
 {
     TILE_TYPE raw;
     short ox, oy;
+    short cleared;                       /* zeroed below and never read: the
+                                            original reserves the slot, which
+                                            is why the frame is 12 not 10 */
     short size;
     short result;
     register TILE_TYPE *tile;
@@ -280,7 +283,7 @@ register short y;
     if (raw & TILE_ZONE) {                           /* a zone/building: rubble it for $1 */
         if (g_total_funds > 0) {
             g_total_funds -= 1;
-            oy = 0;
+            cleared = 0;
             size = get_zone_size(type);
             if (size == 0)
                 size = zone_origin_offset_get(type, &ox, &oy);
@@ -293,7 +296,7 @@ register short y;
                 disaster_request = DISASTER_TORNADO;
         }
     } else if (type == RIVER || type == RIVER_EDGE || type == CHANNEL) {
-        if (g_total_funds > 5) {                     /* clearing water costs $5 */
+        if (g_total_funds >= 6) {                    /* clearing water costs $5 */
             result = connect_tile(x, y, tile, CONNECT_BULLDOZE);
             if (type != (*tile & TILE_TYPEMASK))
                 g_total_funds -= 5;
