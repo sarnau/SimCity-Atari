@@ -1339,6 +1339,71 @@ end3:
 	}
 
 	/*
+	 * v123 reconstruction: ...but an INDEX that was just copied into a
+	 * register variable is written with the VARIABLE's register -
+	 *
+	 *	move.w	d0, Dn			move.w	d0, Dn
+	 *	lea	X, Am		=>	lea	X, Am
+	 *	move.b	Y, 0(Am,d0.w)		move.b	Y, 0(Am,Dn.w)
+	 *
+	 * The whole image contains exactly one indexed EA reachable from such
+	 * a copy (load_city's `alert[n] = g_cwd_path[0]', where n is the
+	 * strlen just stored into d3) and it names the variable.  Same value
+	 * in both registers, so this is a rename.
+	 */
+	if (op1 == MOVE && (i1->flags & LENW) &&
+	    i1->src.amode == REG && i1->src.areg == D0 &&
+	    i1->dst.amode == REG && ISD(i1->dst.areg) &&
+	    i1->dst.areg >= D0 + 3) {
+		register INST	*p;
+		register int	k, dn = i1->dst.areg;
+
+		for (p = i2, k = 0; p != NULL && k < 3 ;p = p->next, k++) {
+			if (M(p->src.amode) == REGIDX && p->src.ireg == D0) {
+				p->src.ireg = dn;
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+			if (M(p->dst.amode) == REGIDX && p->dst.ireg == D0) {
+				p->dst.ireg = dn;
+				DBG(printf("%d ", __LINE__))
+				return TRUE;
+			}
+			/* the copy must still be valid when we get there */
+			if ((reg_set(p) & (RM(D0) | RM(dn))) != 0)
+				break;
+		}
+	}
+
+	/*
+	 * v123 reconstruction: a value copied into a register variable is
+	 * COMPARED in d0, the register it is still sitting in -
+	 *
+	 *	move.x	d0, Dn			move.x	d0, Dn
+	 *	cmp.x	X, Dn		=>	cmp.x	X, d0
+	 *
+	 * Counting SIMCITY.PRG, for the instruction right after such a copy:
+	 * a compare against MEMORY reads d0 8 times and Dn never; against an
+	 * IMMEDIATE 31 against 1.  A register-register compare gives no
+	 * signal (1 each) and `tst' goes the other way (0 against 3), so both
+	 * are excluded.  The two registers hold the same value, so this is a
+	 * rename, not a transformation.
+	 */
+	if (op1 == MOVE && (i1->flags & (LENW|LENL)) &&
+	    i1->src.amode == REG && i1->src.areg == D0 &&
+	    i1->dst.amode == REG && ISD(i1->dst.areg) &&
+	    i1->dst.areg >= D0 + 3 &&
+	    op2 == CMP && i2->flags == i1->flags &&
+	    i2->dst.amode == REG && i2->dst.areg == i1->dst.areg &&
+	    (i2->src.amode == IMM || i2->src.amode == (IMM|SYMB) ||
+	     M(i2->src.amode) == ABS || M(i2->src.amode) == REGI ||
+	     M(i2->src.amode) == REGID)) {
+		i2->dst.areg = D0;
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction: v121 zero-extends a byte load with clr.w -
 	 *
 	 *	moveq	#0, Dn			clr.w	Dn

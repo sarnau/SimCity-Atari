@@ -218,7 +218,8 @@ SCENARIO_ID scene;
     strncpy(city_name, cityfile_buf.name, 20);
     /* scatter the data sections (the 128-byte header stays in place) */
     src = (byte *)&cityfile_buf + 128;
-    cp = table_cityfile;
+    cp = &table_cityfile[1];             /* [0] is the 128-byte header, which
+                                            src has already skipped */
     while (cp->nbytes != 0) {
         memcpy(cp->data, src, cp->nbytes);
         src += cp->nbytes;
