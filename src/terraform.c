@@ -43,11 +43,9 @@ void make_island()
     register TILE_TYPE *q;                           /* a4 */
 
     memsetw(map_col_ptrs[0], RIVER, 12000);          /* whole map to water */
-    for (x = 5, p = map_col_ptrs[5] + 5; x < 115; x++, p += 100) {
-        q = p;                                       /* carve the dirt interior */
-        for (y = 5; y < 95; y++)
+    for (x = 5, p = map_col_ptrs[5] + 5; x < 115; x++, p += 100)
+        for (y = 5, q = p; y < 95; y++)              /* carve the dirt interior */
             *q++ = DIRT;
-    }
     for (x = 0; x < 115; x += 2) {                   /* rivers along the top and bottom edges */
         g_gen_x = x;
         g_gen_y = rand_min2(18);       plot_big_river();
