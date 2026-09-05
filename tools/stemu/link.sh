@@ -43,8 +43,12 @@ python3 "$REPO/recon/extract_lib.py" "$SOZO/LIB/DLIBS.A" "$DRIVE" strrchr.o lmat
 # The same goes for the other 23 members the link pulls.  They are the last 2564 bytes of TEXT
 # and the file selector (ASM13) is interleaved among them, so leaving them to the archives -
 # which LD appends in its own order, after every explicit object - cannot reproduce that.
+# fpconv.o is NOT among them.  The tree's build of that member differs from the shipped one in
+# four bytes - an add.l where the shipped code shifts, two addq.w against addq.l, and a compare
+# against the wrong register in fp_ftoul - and LD pulls a member whole, so src/asm/ffp.s carries
+# all four of its routines (ASM14) and the member is not linked at all.
 python3 "$REPO/recon/extract_lib.py" "$SOZO/LIB/LIBM.A" "$DRIVE" \
-        fpcmp.o fpconv.o fpdiv.o fpadd.o fpmul.o >/dev/null
+        fpcmp.o fpdiv.o fpadd.o fpmul.o >/dev/null
 python3 "$REPO/recon/extract_lib.py" "$SOZO/GEMFST13/AESFAST.A" "$DRIVE" \
         aesappl1.o aesappl2.o aesevnt2.o aesform1.o aesform3.o aesgraf2.o aesgraf3.o \
         aesmenu1.o aesobjc1.o aesobjc2.o aesrsrc1.o aeswind1.o aeswind2.o aescomn.o >/dev/null
@@ -76,7 +80,7 @@ done
 # not reconstruct - so fpconv.o is pulled whatever we do, and renaming ours to match would only
 # turn the waste into a Double def.  ffp.s exists for build_prg, which places it instead of the
 # archive and is how the last 4 bytes of the byte-exact image close.
-ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched,libc,libgem}"
+ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched,libc,libgem,ffp}"
 # libgem.s and libc.s reconstruct 14 routines that DLIBS.A/AESFAST.A/VDIFAST.A also supply, and
 # the link carried both copies: the reconstruction exists so build_prg can lay down those bytes,
 # but nothing in the tree calls them - they are only reached from inside the library members,
@@ -315,7 +319,7 @@ PROTECTI MENU TILEANIM ASM07 EDIT_WIN WINDOW_E FORMAT BUILD ASM08 VIEWBOX MESSAG
 MAP_WIND ASM09 MINIMASK GRAPHS ASM10 LINECOL SPRITES SPRITEDR ASM11 SOUND ASM12
 AESAPPL1 AESAPPL2 AESEVNT2 AESFORM1 AESFORM3 ASM13 AESGRAF2 AESGRAF3 AESMENU1 AESOBJC1
 AESOBJC2 AESRSRC1 AESWIND1 AESWIND2 AESCOMN VDIATTR1 VDICNTL1 VDIOUTP1 VDICOMN
-FPCMP FPCONV FPDIV FPADD FPMUL ASM99 DATA_BSS""".split()
+FPCMP ASM14 FPDIV FPADD FPMUL ASM99 DATA_BSS""".split()
 # TOOLART supplies no TEXT, so the address order above cannot place it - but build_prg can:
 # its 12578 bytes of DATA land at +0x16172, between MENU's (+0x159f6) and EDIT_WIN's
 # (+0x19294).  DATA_BSS contributes only commons and OSBIND only the 14 bytes of Physbase that

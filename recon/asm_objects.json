@@ -1,5 +1,5 @@
 {
- "note": "The original's hand-asm OBJECTS, recovered as the maximal runs of TEXT that no C object and no archive member owns. Our src/asm module split is not this split: render.s alone is spread over five of these objects.",
+ "note": "The original's hand-asm OBJECTS, recovered as the maximal runs of TEXT that no C object and no archive member owns. Our src/asm module split is not this split: render.s alone is spread over five of these objects.  Object 14 is the exception to that description: it IS an archive member's span (LIBM.A's fpconv.o), and it is here because the tree's build of that member differs from the shipped one - so src/asm/ffp.s supplies its four routines instead and the member is not linked.",
  "objects": [
   {
    "n": 1,
@@ -492,6 +492,33 @@
     {
      "addr": "0x432f2",
      "name": "gem_fsel_dialog"
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "addr": "0x43832",
+   "size": 282,
+   "our_modules": [
+    "ffp.s"
+   ],
+   "why": "LIBM.A's fpconv.o, not hand-asm: the tree's build of that member differs from the shipped one in four bytes (fp_ultof, fp_ftoi twice, fp_ftoul), so src/asm/ffp.s supplies all four of its routines and the archive member is not linked at all.",
+   "routines": [
+    {
+     "addr": "0x43832",
+     "name": "fp_ltof"
+    },
+    {
+     "addr": "0x4386c",
+     "name": "fp_ultof"
+    },
+    {
+     "addr": "0x438a0",
+     "name": "fp_ftoi"
+    },
+    {
+     "addr": "0x438fc",
+     "name": "fp_ftoul"
     }
    ]
   }

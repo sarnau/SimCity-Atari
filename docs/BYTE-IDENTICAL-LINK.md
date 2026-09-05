@@ -7,16 +7,18 @@ now agrees with it byte for byte except for BSS and four bytes of library:
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 80,678 | **exact**, and 80,674 of the 80,678 bytes are identical |
-| DATA | 171,520 | 171,520 | **exact**, and every byte identical |
-| BSS | 116,498 | 116,498 | **exact**, and every object at its original address |
+| TEXT | 80,678 | 80,678 | **every byte identical** |
+| DATA | 171,520 | 171,520 | **every byte identical** |
+| BSS | 116,498 | 116,498 | **exact**, every object at its original address |
 | reloc | 5,350 | 5,351 | the 5,350 are byte-identical; ours then has the terminating 00 |
 | file | 257,576 | 257,577 | +1, that terminator |
 
-**Four bytes.** 0x4388c, 0x438bf, 0x438e3 and 0x4391c, inside LIBM.A's `fp_ultof`, `fp_ftoi`
-and `fp_ftoul`. They are the *archive's*, not ours: the shipped binary was linked against a
-different build of LIBM. Nothing else in TEXT or DATA differs, and every one of the 4,818
-relocated longwords now points where the original's does.
+**The link output is byte-identical to the shipped file except for one trailing byte.** All
+252,198 bytes of TEXT and DATA match, all 4,818 relocation entries match, and the BSS size
+matches. The extra byte is the relocation chain's terminating `00`: every Sozobon-linked
+binary in `tools/` ends with it and SIMCITY.PRG does not, so the shipped file was trimmed by
+one byte after linking. `make prg` reproduces the file exactly because it writes the original's
+chain.
 
 The asm goes out as the original's thirteen objects, every one of the 25 archive members the
 link pulls is extracted and listed at its own address, and the whole link is emitted in the
@@ -312,18 +314,36 @@ because our layout is a placement rather than a link. A correct link generates i
    very end of BSS because nothing mentions it before the last object; moved to `boot.c` it
    lands at 0x7310e, where the shipped binary has it.
 
+9. ~~The last four bytes~~ — **done: LIBM.A's fpconv.o is not linked at all any more.** The
+   four (0x4388c in `fp_ultof`, 0x438bf and 0x438e3 in `fp_ftoi`, 0x4391c in `fp_ftoul`) were
+   never ours: they are the archive's, and the differences say the tree's LIBM is a different
+   *source revision*, not a different assembly of the same one — an `add.l %d4,%d4` where the
+   shipped code has `asl.l #1,%d4` and two `addq.l #4,%a7` against our `addq.w` are assembler
+   choices, but `cmp.w #0x40,%d0` against `cmp.w #0x40,%d4` is a different register allocation.
+
+   `src/asm/ffp.s` already carried byte-exact transcriptions of those three, which is why
+   `make prg` was unaffected; the link still took the member. LD pulls a member whole, so the
+   fix was to supply the fourth routine too — `fp_ltof`, byte-identical to the archive's, added
+   for completeness rather than because it differs — and drop fpconv.o from the extraction and
+   from LDFILE. ASM14 stands in its place at 0x43832, and `recon/asm_objects.json` records it
+   as the one object in that file that is a library member's span rather than hand-asm.
+
+   Two details the swap needed. Each routine carries the **archive's own symbol name** beside
+   ours (`fpltof`, `fputof`, `fpftol`, `fpftou`): the compiler emits calls to those and they
+   appear in no source file, so without them nothing could resolve a long-to-float conversion.
+   And `mangle_syms._library_keys` had to stop seeding the collision groups from fpconv.o —
+   it was renaming our `fpltof` to a `_Qnnn` name to avoid colliding with the member we are
+   replacing.
+
 ## What is actually left
 
-**Four bytes of LIBM.A**, and one byte that is not the linker's.
+**One byte, and it is not the linker's.**
 
-The four are 0x4388c, 0x438bf, 0x438e3 and 0x4391c in `fp_ultof`, `fp_ftoi` and `fp_ftoul` —
-bytes that come out of the archive, from a different build of LIBM than the one SimCity was
-linked against. Everything the reconstruction itself produces is byte-identical.
-
-The byte is our relocation chain's terminating `00`. Its 5,350 bytes are identical to the
-shipped one, entry for entry, and then ours has that zero. Every Sozobon-linked binary in
-`tools/` ends with it; SIMCITY.PRG does not, so the shipped file was trimmed by one byte after
-linking. `make prg` reproduces the file exactly because it writes the original's chain.
+Our relocation chain's 5,350 bytes are identical to the shipped one, entry for entry, and then
+ours has the terminating `00`. Every Sozobon-linked binary in `tools/` ends with that zero;
+SIMCITY.PRG does not, so the shipped file was trimmed by one byte after linking. Nothing in
+the toolchain produces a chain without it, so reproducing that would be a post-link step, not
+a link. `make prg` reproduces the file exactly because it writes the original's chain.
 
 **Size is the wrong progress metric** — measure bytes-in-place, and mask the relocated fields
 when you do.

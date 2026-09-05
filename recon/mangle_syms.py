@@ -85,6 +85,11 @@ _PRIORITY_PREFIXES = ('_task_', '_g_', '_gl_', '_wind', '_win_', '_sim_', '_snd'
                       '_blit', '_plane', '_map_', '_dlg', '_tree', '_menu')
 
 
+# Archive members the link does NOT pull, because src/asm supplies their routines instead.
+# Their symbol names are ours to use: seeding the collision groups with them would rename our
+# fpltof/fpftol to _Qnnn, and the compiler emits calls to those names literally.
+NOT_LINKED = {"fpconv.o"}
+
 def _library_keys():
     """the 8-char linker keys every symbol in the linked archives occupies"""
     import struct
@@ -100,6 +105,8 @@ def _library_keys():
         if not os.path.exists(path):
             continue
         for _m, body in extract_lib.members(path):
+            if _m in NOT_LINKED:
+                continue        # we supply this member ourselves - see NOT_LINKED
             try:
                 _, t2, d2, _b, s2 = struct.unpack(">HIIII", body[:18])
             except Exception:
