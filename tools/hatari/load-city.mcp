@@ -1,0 +1,25 @@
+# Boot SimCity, LOAD A CITY, take the first name in the file selector, photograph it.
+#
+# This is the DETERMINISTIC frame: a loaded city is a function of the .CTY on the drive,
+# where a generated one is a function of the VBL clock (see cmpshots.py).  Run it against
+# two builds with CITIES=<one city file> and the frames are comparable.
+#
+# Coordinates are ST pixels - half of what a 640x400 screenshot shows.  A tile is 8 of them.
+wait 400
+shot $OUT/1-title.png
+mouse abs 109 129
+button left click
+wait 250
+shot $OUT/2-fsel.png
+# the first row of the selector's list, then OK
+mouse abs 80 99
+button left click
+wait 60
+mouse abs 254 153
+button left click
+wait 700
+# park the pointer somewhere harmless: it is drawn into the frame
+mouse abs 150 60
+wait 100
+shot $OUT/3-city.png
+quit

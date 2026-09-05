@@ -80,3 +80,82 @@ calls, then hits **`exception 3` (address error) at `PC=0x24526`** — op `0x302
 a **word read at an odd offset** (inherently unaligned on the 68000) → a struct-alignment / bad-pointer
 bug in the reconstruction. Mapping a program-RAM PC back to a function needs a symbol map for the
 linked binary + the GEMDOS load base — the first task of the runtime-debugging phase.
+
+---
+
+# Driving the game: the MCP socket harness
+
+`build.sh` and `run.sh` above boot something and watch it. They cannot click, so they cannot
+get past the title screen. `mcp-run.sh` can: it runs the **MCP-patched Hatari**
+([Hatari-with-MCP](https://github.com/sarnau/Hatari-with-MCP)) — stock Hatari plus a
+`--mcp-socket` option — and feeds it a script of commands, one per line.
+
+```
+tools/hatari/mcp-run.sh <prg> <script|-> [tag]
+```
+```
+CITIES=$PWD/simcity/DETROIT.CTY \
+  tools/hatari/mcp-run.sh simcity/SIMCITY.PRG tools/hatari/load-city.mcp shipped
+tools/hatari/cmpshots.py build/hatari/mcp/shipped/3-city.png build/hatari/mcp/mine/3-city.png
+```
+
+Override `HATARI_MCP` and `TOS` if they are not in `~/Downloads/Hatari` — TOS **1.04**,
+never EmuTOS. `CITIES` says what else goes on the emulated drive; set it to one file to
+make the game's selector unambiguous. Output (screenshots, `hatari.err`) lands in
+`build/hatari/mcp/<tag>`.
+
+`mcp.py` is the client on its own if you want a live session; `cmpshots.py` diffs two frames
+and crops the difference.
+
+## Coordinates
+
+**ST pixels — half of what a 640×400 screenshot shows.** A map tile is 8 of them. A zone is
+anchored at the tile you click and grows right and down, not centred on it.
+
+| tool | | tool | |
+|---|---|---|---|
+| bulldozer | 12,46 | road | 35,46 |
+| power lines | 12,61 | railroad | 35,61 |
+| park | 12,78 | residential | 35,78 |
+| commercial | 12,94 | industrial | 35,94 |
+| police | 12,110 | fire station | 35,110 |
+| stadium | 12,126 | coal power | 35,126 |
+| seaport | 12,140 | airport | 35,140 |
+
+Menu bar: File 70,4 · Options 130,4 · Disasters 205,4 · Windows 280,4. From Windows,
+`mouse rel -60 12` is Maps, `-60 19` Graphs, `-60 44` Evaluation. From File, `+10 33` is
+Load City and `+10 51` Save As.
+
+## Four things that will waste your afternoon
+
+- **`mouse abs` re-homes through the top-left corner** before it moves — it slams a large
+  negative delta so GEM clamps the cursor, then moves by exactly +x,+y. That is what makes
+  it reliable without knowing the TOS version, and it also **closes any open menu**. Open a
+  menu with `mouse abs`, then pick the item with `mouse rel`, or the item is never clicked
+  and nothing happens.
+- **The tool-palette label lags.** Click a tool and screenshot immediately and you read the
+  *previous* tool's name; it only repaints on the next mouse move. Four different icons
+  reported STADIUM before this was spotted. Nudge the mouse before reading it — or read the
+  yellow highlight box instead, which is immediate.
+- **One client at a time on the socket.** A connection per command gets "another client is
+  already connected"; hold one open (`mcp.py` does).
+- **`debug <cmd>` replies `OK <n>` and then n more lines.** Read them or every later reply
+  is off by one.
+
+## Frames are not reproducible — three moving parts
+
+The same binary does not reproduce its own screenshots, so a raw frame diff between two
+builds means nothing until you know which of these you are looking at:
+
+| what moves | why | what to do |
+|---|---|---|
+| the terrain | `terraform.c` seeds the generator from the VBL clock (`g_mapgen_rng[0] = g_vbl_ticks`), so every new city is different, in every build | compare a **loaded** city, not a generated one |
+| sprites | a train or helicopter one tile along is two runs sampled a sim tick apart | ignore, or match the tick |
+| the Maps view box | drawn in XOR, and it blinks | sample several frames: both builds produce the *same two* frames, only the phase differs |
+
+And the mouse cursor is drawn into the frame, so park it somewhere fixed before the shot.
+
+Measured, for the record: with a loaded city and the pointer parked, the shipped
+`SIMCITY.PRG` and a reconstruction build agree on the title screen, the file selector, the
+city, the Graphs window and the Evaluation dialog at **0 of 256,000 pixels**, and on the
+Maps window at 0 once the blink phase is matched.
