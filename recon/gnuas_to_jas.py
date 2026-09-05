@@ -197,11 +197,22 @@ def expand_rept(lines):
             out.append(lines[i]); i += 1
     return out
 
+# Routines to leave out of the combined unit entirely.  See main()'s --skip.
+SKIP = set()
+_RTN = re.compile(r"\|\s*----\s*(\w+)\s*@\s*0x[0-9a-fA-F]+\s*\(\d+\s*bytes\)\s*----")
+
+
 def translate_file(path):
     prefix = "M%s_" % re.sub(r'\W', '', os.path.basename(path).split('.')[0])[:3]
     out = []
+    skipping = False
     for l in expand_rept(expand_ea_macros([x.rstrip('\n') for x in open(path)])):
         if l.lstrip().startswith('|'):         # whole-line comment
+            m = _RTN.search(l)
+            if m:                              # routine header: starts a new routine
+                skipping = m.group(1) in SKIP
+            continue
+        if skipping:
             continue
         t = translate_line(l, prefix)
         if t is not None:
@@ -254,12 +265,17 @@ GLUE = {
 def main():
     # args: [outpath] [--only mod1,..] [--stub-rest]
     #   --only       restricts real translation to those module basenames
+    #   --skip       drops individual routines (by their `| ---- name @ ... ----` header)
     #   --stub-rest  emit inert link stubs for the *excluded* modules so the link closes
     argv = sys.argv[1:]
     only = None
     if "--only" in argv:
         i = argv.index("--only")
         only = set(argv[i+1].split(","))
+        del argv[i:i+2]
+    if "--skip" in argv:
+        i = argv.index("--skip")
+        SKIP.update(argv[i+1].split(","))
         del argv[i:i+2]
     stub_rest = "--stub-rest" in argv
     if stub_rest:

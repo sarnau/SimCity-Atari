@@ -116,6 +116,14 @@ docs: functions architecture datamodel
 link:
 	tools/stemu/link.sh
 
+# Reproduce SIMCITY.PRG byte for byte.  Uses `make link`'s object directory - the C objects
+# out of the same HSC toolchain - and takes the hand-asm from src/asm/*.s via m68k-elf-as, so
+# the drive must NOT contain a jas-assembled ASMJAS.O (link.sh writes ASMJAS.JO for exactly
+# that reason).  Exits non-zero unless the output is identical to the shipped binary.
+prg: link
+	$(PY) recon/build_prg.py build/link/c -o build/SIMCITY.PRG
+	@cmp build/SIMCITY.PRG simcity/SIMCITY.PRG && echo "  build/SIMCITY.PRG is byte-identical to simcity/SIMCITY.PRG"
+
 # Intended final link (Sozobon).  NOT wired: Sozobon .o and ELF .o cannot be mixed,
 # and the asm listings are position-dependent - see the header note.
 all:

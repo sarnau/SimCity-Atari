@@ -136,12 +136,16 @@ aes_tailB:
 | NAMING (do not "correct" it): AESFAST.A's aescomn.o holds these same 100 bytes and calls
 | them aes_do (0x435ee) and aes_call (0x4362a) - our aes_call and aes_call2 - and VDIFAST.A's
 | vdicomn.o is our vdi_ctrl.  The shipped binary links those members; we reconstruct the same
-| code here, so the runnable link carries both and is 114 bytes over because of it.
+| code here so build_prg can lay the bytes down, and the runnable link used to carry both.
 | Renaming ours to match looks like the fix and is NOT: mangle_syms assigns its _Qnnn names by
 | walking the collision groups, so changing a colliding symbol reshuffles unrelated ones - the
 | whole tree then references the wrong routines (35857 bytes wrong when tried).  Dropping
 | libgem.s from the link instead leaves _Q005 undefined; the archives do not supply everything
 | in here.
+| link.sh's ASM_SKIP drops the duplicated routines at TRANSLATION time instead, which needs no
+| renaming and leaves this file alone.  aes_call and aes_call2 are the two it keeps: fselex_tail
+| calls aes_call2, and aes_call2 ends with a `lea -0x3a(%pc)` reaching back into aes_call, so
+| the pair cannot be split or replaced by aescomn.o's copy.  74 bytes; the other 460 are gone.
 | ---- aes_call @ 0x435ee (38 bytes) ----
 	.globl	aes_call
 aes_call:

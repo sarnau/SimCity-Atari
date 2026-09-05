@@ -43,7 +43,18 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # The sound region is APPENDED into ASMJAS.S (one combined asm object) rather than linked as a
 # separate .o - Sozobon LD caps the object table at 46 and a 47th overflows it.
 ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched,libc,libgem}"
-python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY"
+# libgem.s and libc.s reconstruct 14 routines that DLIBS.A/AESFAST.A/VDIFAST.A also supply, and
+# the link carried both copies: the reconstruction exists so build_prg can lay down those bytes,
+# but nothing in the tree calls them - they are only reached from inside the library members,
+# which bring their own.  ASMJAS.S is one object, so LD cannot drop them; skip them at
+# translation instead.  460 bytes.  (This does NOT touch src/asm/*.s, so the byte-exact
+# reproduction is unaffected.)  aes_call/aes_call2 STAY: fselex_tail calls aes_call2, and
+# aes_call2 ends with a `lea -0x3a(%pc)` that reaches back into aes_call, so the pair is
+# inseparable and cannot be redirected to aescomn.o's copy (its symbols carry no underscore,
+# and renaming ours renumbers mangle_syms' whole _Qnnn series - see libgem.s).
+ASM_SKIP="${ASM_SKIP-graf_movebox,aes_tailA,aes_tailB,vdi_1in,vdi_0in,vdi_ptsin,vdi_ctrl,\
+apinit_tail,aptrec_tail,evntmu_tail,rsrcga_tail,aescall_tail,i_ldiv,i_lmul}"
+python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY" --skip "$ASM_SKIP"
 python3 "$REPO/recon/gen_sound.py"    >> "$DRIVE/ASMJAS.S"
 # de-collide 8-char symbols in the asm too, with the SAME map the C staging uses.
 # (Read the file BEFORE opening it for write - open(f,'w') truncates first.)
@@ -79,7 +90,13 @@ for m in mods:
 has_asm = os.path.exists(os.path.join(drive, "ASMJAS.S"))
 if has_asm:                                      # assemble the hand-asm unit (translated + sound region)
     out.append("\t$B\\ECHO.TTP ASMJAS")
-    out.append("\t-$B\\JAS.TTP -o ASMJAS.O ASMJAS.S")
+    # ASMJAS.JO, not .O: recon/build_image.py globs the drive for "*.O" and takes the
+    # hand-asm from src/asm/*.s instead (assembled byte-exact by m68k-elf-as).  An ASMJAS.O
+    # here would be picked up as a C object, and build_prg would resolve its fixups from the
+    # 8-char jas symbols - which collapse g_clip_* and g_lzss_* onto one address each and put
+    # 177 wrong bytes in the byte-exact image.  Keeping the extension out of that glob makes
+    # this drive directly usable as `make prg`'s object directory.
+    out.append("\t-$B\\JAS.TTP -o ASMJAS.JO ASMJAS.S")
 out.append("\t$B\\ECHO.TTP LINKING")
 # TOS command lines are capped at 127 bytes, so the object list goes in an LD response
 # file (ld -f). Order: dLibs crt0, our objects, then the dLibs/float/GEM archives.
@@ -90,7 +107,7 @@ out.append("\t$B\\ECHO.TTP LINK_DONE")
 open(os.path.join(drive, "MAKEFILE2"), "w").write("\n".join(out) + "\n")
 # crt0 comes from src/asm/libc.s now (_start/chkstk/dlibs_version), not DSTART.O
 ld_items = (["%s.O" % m for m in mods] +
-            (["ASMJAS.O"] if has_asm else []) +
+            (["ASMJAS.JO"] if has_asm else []) +
             [r"C:\SOZOBON\LIB\DLIBS.A", r"C:\SOZOBON\LIB\LIBM.A",
              r"C:\SOZOBON\LIB\AESFAST.A", r"C:\SOZOBON\LIB\VDIFAST.A"])
 open(os.path.join(drive, "LDFILE"), "w", newline="").write("\r\n".join(ld_items) + "\r\n")
