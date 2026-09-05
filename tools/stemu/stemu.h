@@ -7,7 +7,11 @@
 #include <setjmp.h>
 #include <stdio.h>
 
-#define MAX_HANDLES 64
+/* GEMDOS handle table.  This is OUR limit, not TOS's and not LD's: Sozobon LD opens every
+   object in the response file and keeps it open, so linking N objects needs N+ handles.  At 64
+   (58 usable above FIRST_FILE_HANDLE) the link died with "Cant open <name>" on the 58th entry
+   as soon as the hand-asm went out as thirteen objects instead of one. */
+#define MAX_HANDLES 256
 #define MAX_DRIVES 26
 #define PATHMAX 1024
 #define FIRST_FILE_HANDLE 6

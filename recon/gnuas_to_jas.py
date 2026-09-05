@@ -22,7 +22,7 @@ link stays under Sozobon LD's ~46-object limit.
 
 Usage:  python3 recon/gnuas_to_jas.py > build/asm_jas.s   (or a path arg)
 """
-import os, re, sys, json, glob
+import os, re, sys, json, glob, collections
 
 HERE = os.path.dirname(__file__)
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
@@ -263,6 +263,76 @@ def translate_file(path):
             out.append(t)
     return out
 
+def translate_by_routine(path):
+    """[(name, addr, [translated lines])] - the same translation translate_file does, but cut
+    at the `| ---- name @ addr (n bytes) ----` headers so a routine can be emitted into
+    whichever OBJECT the original put it in rather than into its source file's unit.  Lines
+    before the first header (a module preamble) come back under name None."""
+    prefix = "M%s_" % re.sub(r'\W', '', os.path.basename(path).split('.')[0])[:3]
+    hdr = re.compile(r"[|;]\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\(\d+\s*bytes\)\s*----")
+    out, cur = [], (None, None, [])
+    for l in expand_rept(expand_ea_macros([x.rstrip('\n') for x in open(path)])):
+        if l.lstrip().startswith('|'):
+            m = hdr.search(l)
+            if m:
+                out.append(cur)
+                cur = (m.group(1), int(m.group(2), 16), [])
+            continue
+        t = translate_line(l, prefix)
+        if t is not None:
+            cur[2].append(t)
+    out.append(cur)
+    return [(n, a, b) for n, a, b in out if b]
+
+
+def split_into_objects(spec_path, only=None):
+    """{unit name: [lines]} - every hand-asm routine placed into the ORIGINAL's object.
+
+    An object is one contiguous span of TEXT, so a routine belongs to whichever span contains
+    its address.  Our src/asm files are not those objects: render.s alone spreads over five of
+    them.  Anything that falls in no span (a routine the original took from a library member,
+    which we keep only so the link resolves) goes to ASM99 so nothing is dropped silently.
+    """
+    spec = json.load(open(spec_path))
+    spans = [(int(o["addr"], 16), int(o["addr"], 16) + o["size"], "ASM%02d" % o["n"])
+             for o in spec["objects"]]
+    bucket = collections.defaultdict(list)
+    placed = collections.Counter()
+    for p in sorted(glob.glob(os.path.join(ROOT, "src", "asm", "*.s"))):
+        stem = os.path.splitext(os.path.basename(p))[0]
+        if only is not None and stem not in only:
+            continue                              # sound.s is supplied by gen_sound.py instead
+        for name, addr, body in translate_by_routine(p):
+            unit = "ASM99"
+            if addr is not None:
+                for lo, hi, u in spans:
+                    if lo <= addr < hi:
+                        unit = u
+                        break
+            bucket[unit].append((addr if addr is not None else 0, name, os.path.basename(p), body))
+            placed[unit] += 1
+    units = collections.OrderedDict()
+    for _, _, n in list(spans) + [(0, 0, "ASM99")]:
+        lines = ["\t.text"]
+        # by ADDRESS, not by source file: the object's routines sit in the original's order,
+        # which is what the layout has to reproduce.
+        for a, name, src, body in sorted(bucket.get(n, [])):
+            lines.append("; ---- %s @ 0x%x (%s) ----" % (name or "(preamble)", a, src))
+            lines += body
+        # The shared tails: in the single-unit build these were appended once.  A branch to an
+        # UNDEFINED symbol is not something JAS can emit a displacement for - it dies without a
+        # diagnostic - so every unit that reaches one needs its own copy.
+        body = "\n".join(lines)
+        defined = {m.group(1) for m in re.finditer(r'^(\w+):', body, re.M)}
+        for nm, sh in list(SHIMS.items()) + list(GLUE.items()):
+            if nm in defined:
+                continue
+            if re.search(r'(?<![\w.])%s(?![\w.])' % re.escape(nm), body):
+                lines += ["; ---- shared tail, one copy per object ----", "%s:" % nm] + sh
+        units[n] = lines
+    return units, placed
+
+
 def exported_syms(path):
     """the .globl symbols a module exports (its entry points)."""
     return [m.group(1) for l in open(path)
@@ -321,6 +391,35 @@ def main():
         i = argv.index("--skip")
         SKIP.update(argv[i+1].split(","))
         del argv[i:i+2]
+    if "--only" in argv:
+        i = argv.index("--only")
+        only = set(argv[i+1].split(","))
+        del argv[i:i+2]
+    if "--split" in argv:
+        i = argv.index("--split")
+        spec, outdir = argv[i+1], argv[i+2]
+        del argv[i:i+3]
+        if "--skip" in argv:
+            j = argv.index("--skip"); SKIP.update(argv[j+1].split(",")); del argv[j:j+2]
+        # Register every module's own .globl exports first, exactly as the single-unit path
+        # does: underscore() only prefixes names it knows, so without this a new asm entry
+        # point that has no counterpart in the Ghidra export (task_yield_l,
+        # transp_minimap_draw) goes out unprefixed while the C side calls _transp_...
+        for _p in sorted(glob.glob(os.path.join(ROOT, "src", "asm", "*.s"))):
+            if only is None or os.path.splitext(os.path.basename(_p))[0] in only:
+                for _s in exported_syms(_p):
+                    GLOBALS.setdefault(_s, 0)
+        units, placed = split_into_objects(spec, only)
+        mp = None
+        for name, lines in units.items():
+            if len(lines) <= 1:
+                continue
+            open(os.path.join(outdir, name + ".S"), "w", newline="").write(
+                "\r\n".join(lines) + "\r\n")
+        sys.stderr.write("split into %d units: %s\n"
+                         % (sum(1 for u in units.values() if len(u) > 1),
+                            " ".join("%s:%d" % (k, v) for k, v in placed.items())))
+        return
     stub_rest = "--stub-rest" in argv
     if stub_rest:
         argv.remove("--stub-rest")

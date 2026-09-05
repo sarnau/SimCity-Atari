@@ -6,6 +6,7 @@
 # first pass - that list IS the deliverable (the asm boundary to close next).
 set -e
 REPO="${REPO:-$(cd "$(dirname "$0")/../.." && pwd)}"
+export REPO
 SOZO="$REPO/tools/sozobon"
 WORK="${WORK:-$REPO/build/link}"
 DRIVE="$WORK/c"
@@ -63,17 +64,40 @@ ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched,libc,li
 # and renaming ours renumbers mangle_syms' whole _Qnnn series - see libgem.s).
 ASM_SKIP="${ASM_SKIP-graf_movebox,aes_tailA,aes_tailB,vdi_1in,vdi_0in,vdi_ptsin,vdi_ctrl,\
 apinit_tail,aptrec_tail,evntmu_tail,rsrcga_tail,aescall_tail,i_ldiv,i_lmul}"
-python3 "$REPO/recon/gnuas_to_jas.py" "$DRIVE/ASMJAS.S" --only "$ASM_ONLY" --skip "$ASM_SKIP"
-python3 "$REPO/recon/gen_sound.py"    >> "$DRIVE/ASMJAS.S"
+# The hand-asm goes out as the THIRTEEN objects the original had, not as one unit: an object
+# is a contiguous span of TEXT, and recon/asm_objects.json records the spans that no C object
+# and no archive member owns.  Our src/asm split is not that split (render.s alone spreads over
+# five of them), so the cut is by ADDRESS.  Routines that fall in no span belong to library
+# members in the original and land in ASM99.
+python3 "$REPO/recon/gnuas_to_jas.py" --split "$REPO/recon/asm_objects.json" "$DRIVE" \
+        --only "$ASM_ONLY" --skip "$ASM_SKIP"
+# ASM12 is the sound driver followed by the Line-A mouse routines.  sound.s cannot be
+# translated (byte-exact-layout driver), so its half comes from gen_sound.py's verbatim dc.b
+# region, ahead of the mouse routines because its addresses are lower.
+python3 - "$DRIVE" <<'PYSND'
+import sys, os, subprocess
+d, f = sys.argv[1], os.path.join(sys.argv[1], "ASM12.S")
+blob = subprocess.run([sys.executable, os.path.join(os.environ["REPO"], "recon", "gen_sound.py")],
+                      capture_output=True, text=True).stdout
+# read in text mode, so the split is on "\n" whatever the file carries
+mouse = open(f).read().split("\n", 1)[1] if os.path.exists(f) else ""
+open(f, "w", newline="").write("\t.text\n" + blob + mouse)
+PYSND
 # de-collide 8-char symbols in the asm too, with the SAME map the C staging uses.
 # (Read the file BEFORE opening it for write - open(f,'w') truncates first.)
-python3 -c "import sys; sys.path.insert(0,'$REPO/recon'); import mangle_syms; \
-f='$DRIVE/ASMJAS.S'; mp=mangle_syms.build_map(); s=open(f).read(); \
-open(f,'w',newline='').write(mangle_syms.apply_asm(s,mp))"
+python3 - "$DRIVE" <<'PYMANGLE'
+import sys, os, glob
+sys.path.insert(0, os.path.join(os.environ["REPO"], "recon"))
+import mangle_syms
+mp = mangle_syms.build_map()
+for f in sorted(glob.glob(os.path.join(sys.argv[1], "ASM*.S"))):
+    s = open(f).read()
+    open(f, "w", newline="").write(mangle_syms.apply_asm(s, mp))
+PYMANGLE
 
 # overwrite MAKEFILE with a compile-to-.o + link recipe
 python3 - "$DRIVE" <<'PY'
-import sys, os, glob
+import sys, os, glob, struct
 drive = sys.argv[1]
 # RCI.O is 170 bytes of dead code: rci.c holds one static, apply_valve, that nothing calls -
 # it documents the demand-valve maths the shipped binary does inside sim_frame, and its
@@ -96,30 +120,31 @@ open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
 out = ["B = %s" % B, "L = %s" % L, "", "link :"]
 for m in mods:
     out.append("\t-$B\\JAS.TTP -o %s.O %s.SO" % (m, m))
-has_asm = os.path.exists(os.path.join(drive, "ASMJAS.S"))
-if has_asm:                                      # assemble the hand-asm unit (translated + sound region)
-    out.append("\t$B\\ECHO.TTP ASMJAS")
-    # ASMJAS.JO, not .O: recon/build_image.py globs the drive for "*.O" and takes the
-    # hand-asm from src/asm/*.s instead (assembled byte-exact by m68k-elf-as).  An ASMJAS.O
-    # here would be picked up as a C object, and build_prg would resolve its fixups from the
-    # 8-char jas symbols - which collapse g_clip_* and g_lzss_* onto one address each and put
-    # 177 wrong bytes in the byte-exact image.  Keeping the extension out of that glob makes
-    # this drive directly usable as `make prg`'s object directory.
-    out.append("\t-$B\\JAS.TTP -o ASMJAS.JO ASMJAS.S")
-out.append("\t$B\\ECHO.TTP LINKING")
+asm_units = sorted(os.path.splitext(os.path.basename(p))[0]
+                   for p in glob.glob(os.path.join(drive, "ASM*.S")))
+if asm_units:                                    # one object per ORIGINAL object, not one unit
+    out.append("\t$B\\ECHO.TTP ASM")
+    # .JO, not .O: recon/build_image.py globs the drive for "*.O" and takes the hand-asm from
+    # src/asm/*.s instead (assembled byte-exact by m68k-elf-as).  An ASM*.O here would be
+    # picked up as a C object, and build_prg would resolve its fixups from the 8-char jas
+    # symbols - which collapse g_clip_* and g_lzss_* onto one address each and put 177 wrong
+    # bytes in the byte-exact image.  Keeping the extension out of that glob makes this drive
+    # directly usable as `make prg`'s object directory.
+    for u in asm_units:
+        out.append("\t-$B\\JAS.TTP -o %s.JO %s.S" % (u, u))
+out.append("\t$B\\ECHO.TTP ASM_DONE")
 # TOS command lines are capped at 127 bytes, so the object list goes in an LD response
 # file (ld -f). Order: dLibs crt0, our objects, then the dLibs/float/GEM archives.
 # -b: low-memory mode (large link).  NOT -t: that emits the 12572-byte symbol table, and
 # the shipped PRG is stripped.
-out.append("\t-$B\\LD.TTP -b -m -o SIMCITY.PRG -f LDFILE")
-out.append("\t$B\\ECHO.TTP LINK_DONE")
 open(os.path.join(drive, "MAKEFILE2"), "w").write("\n".join(out) + "\n")
+
+# pass C is a THIRD makefile, because LDFILE cannot be written until the objects exist: an
+# object that turns out to be empty has to be left out, and there is no room to carry it.
+open(os.path.join(drive, "MAKEFILE3"), "w").write(
+    "B = %s\nL = %s\n\nlink :\n\t$B\\ECHO.TTP LINKING\n"
+    "\t-$B\\LD.TTP -b -m -o SIMCITY.PRG -f LDFILE\n\t$B\\ECHO.TTP LINK_DONE\n" % (B, L))
 # crt0 comes from src/asm/libc.s now (_start/chkstk/dlibs_version), not DSTART.O
-ld_items = (["%s.O" % m for m in mods] +
-            (["ASMJAS.JO"] if has_asm else []) +
-            [r"C:\SOZOBON\LIB\DLIBS.A", r"C:\SOZOBON\LIB\LIBM.A",
-             r"C:\SOZOBON\LIB\AESFAST.A", r"C:\SOZOBON\LIB\VDIFAST.A"])
-open(os.path.join(drive, "LDFILE"), "w", newline="").write("\r\n".join(ld_items) + "\r\n")
 print("link MAKEFILE: %d modules" % len(mods))
 PY
 
@@ -151,8 +176,57 @@ for p in glob.glob('$REPO/src/*.c'):
 done
 echo "  top123: $opt optimised, $skip passed through" >>"$CONOUT"
 
-# pass B: jas + link
+# pass B: jas
 cp "$DRIVE/MAKEFILE2" "$DRIVE/MAKEFILE"
+"$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >>"$CONOUT" 2>&1 || true
+
+# now that the objects exist, decide the link list and its ORDER, then pass C: LD
+python3 - "$DRIVE" <<'PYLD'
+import sys, os, glob, struct
+drive = sys.argv[1]
+B = r"C:\SOZOBON\BIN"; L = r"C:\SOZOBON\LIB"
+mods = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(drive, "*.C")))
+mods = [m for m in mods if m not in {"RCI"}]
+asm_units = sorted(os.path.splitext(os.path.basename(p))[0]
+                   for p in glob.glob(os.path.join(drive, "ASM*.S")))
+# An object with no text, no data, no bss and no symbols contributes nothing but an LDFILE
+# entry.  Worth dropping even though stemu's handle table is no longer the binding constraint
+# (MAX_HANDLES was 64, i.e. 58 usable, which the thirteen asm objects walked straight into).
+def _empty(path):
+    try:
+        b = open(path, "rb").read()
+    except IOError:
+        return False
+    if len(b) < 28 or b[:2] != b"\x60\x1a":
+        return False
+    _, ts, ds, bs, ss = struct.unpack(">HIIII", b[:18])
+    return ts == 0 and ds == 0 and bs == 0 and ss == 0
+dropped = [m for m in mods if _empty(os.path.join(drive, m + ".O"))]
+mods = [m for m in mods if m not in dropped]
+if dropped:
+    print("  empty objects left out of the link: %s" % " ".join(dropped))
+# The ORIGINAL's link order, derived from the lowest address each object supplies (the C
+# objects from measure_hsc_match's forward map, the asm objects from asm_objects.json).  LD
+# lays objects out in this order, so it is the layout - see docs/BYTE-IDENTICAL-LINK.md.
+ORDER = """ASM01 FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02 ASM03 ASM04 BOOT SIM_INIT
+MAP_VIEW DISASTER TRAFFIC TERRAFOR HISTORY EVALUATI OVERLAYS MAPSCAN ZONE_BUI ASM05 BRIDGE
+SPECIAL_ SCHEDULE ASM06 TASKSTAC FINANCE BUDGET_D CITYFILE PROTECTI MENU ASM07 EDIT_WIN
+WINDOW_E FORMAT BUILD ASM08 VIEWBOX MESSAGES CITY_DIA MAP_WIND ASM09 GRAPHS ASM10 SPRITES
+SPRITEDR ASM11 SOUND ASM12 ASM13 ASM99""".split()
+have = {m: "%s.O" % m for m in mods}
+have.update({u: "%s.JO" % u for u in asm_units})
+seq = [have.pop(n) for n in ORDER if n in have]
+# the data-only objects supply no TEXT, so their place is not recoverable this way yet
+seq += [have[k] for k in sorted(have)]
+ld_items = (seq +
+            [r"C:\SOZOBON\LIB\DLIBS.A", r"C:\SOZOBON\LIB\LIBM.A",
+             r"C:\SOZOBON\LIB\AESFAST.A", r"C:\SOZOBON\LIB\VDIFAST.A"])
+print("  link order: %d objects in the original's sequence, %d appended (no TEXT to place them by)"
+      % (len(seq) - len(have), len(have)))
+open(os.path.join(drive, "LDFILE"), "w", newline="").write("\r\n".join(ld_items) + "\r\n")
+PYLD
+
+cp "$DRIVE/MAKEFILE3" "$DRIVE/MAKEFILE"
 "$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >>"$CONOUT" 2>&1 || true
 
 echo "===== conout tail ====="

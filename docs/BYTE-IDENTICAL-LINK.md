@@ -7,10 +7,16 @@ is not close, even though its size nearly is:
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 80,768 | +90, and only **4.7 % of bytes land in the right place** |
-| DATA | 171,520 | 171,520 | exact size, **25 % in place** |
+| TEXT | 80,678 | 81,236 | +558, **13.2 % of bytes land in the right place** (4.7 % before the split) |
+| DATA | 171,520 | 171,520 | exact size, **25.1 % in place** |
 | BSS | 116,498 | 115,716 | −782 (no file bytes) |
-| file | 257,576 | 257,786 | +210 |
+| file | 257,576 | 258,270 | +694 |
+
+The asm now goes out as the original's thirteen objects and the whole link is emitted in the
+original's order, which is what moved TEXT from 4.7 % to 13.2 %. Size went the other way (+90
+to +558) and that is expected: a cross-object call has to be absolute long where a single unit
+could use a 4-byte `bsr`, which is the *faithful* form, and each unit needs its own copy of the
+shared `rts` tails. **Judge this by bytes-in-place, not by size.**
 
 Size is nearly solved. **Layout is not**, and that is the whole remaining job.
 
@@ -118,10 +124,16 @@ because our layout is a placement rather than a link. A correct link generates i
 
 ## Order to attack
 
-1. ~~Recover the original's object grouping for the hand-asm~~ — **done**, 13 objects, above.
-   Next is emitting them: `gnuas_to_jas.py` has to produce 13 units instead of one, cut on
-   ADDRESS rather than on source file, which also settles #4 (a cross-object `jsr` must be
-   absolute long).  Budget: 52 objects + 4 archives today, +12 more against LD's caps.
+1. ~~Recover the object grouping, and emit the 13 objects in the original's order~~ — **done**.
+   `gnuas_to_jas.py --split` cuts by address; link.sh assembles one object per span and writes
+   LDFILE in the recovered sequence.
+2. **The data-only objects.** DATA, DATA_BSS, TOOLART and OSBIND supply no TEXT, so the order
+   above cannot place them, and they are still appended — which is why DATA did not move
+   (25.12 % before and after). Their position has to come from where their DATA lands.
+3. **crt0.** The first TEXT mismatch is at 0x30009, nine bytes into `_start`: ASM01 diverges
+   immediately, so everything inside that object is shifted even though the object itself is in
+   the right place. verify_asm says our libc.s `_start` is byte-exact, so this is JAS's
+   translation, not the source.
 2. Emit LDFILE in the known order, including the data-only objects (#2).
 3. Close the +78 duplication (#3).
 
