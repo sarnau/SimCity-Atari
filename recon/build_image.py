@@ -48,6 +48,10 @@ image = bytearray(SIZE)
 have = bytearray(SIZE)          # 1 = some source produced this byte
 reloc = bytearray(SIZE)         # 1 = a relocated field, resolved by the linker
 owner = {}                      # start address -> (name, size, kind)
+filetext = bytearray(SIZE)      # the load-base-0 form of a longword we know to be an address
+hasfile = bytearray(SIZE)       # 1 = filetext[i] is meaningful
+_h = struct.unpack(">HIIII", open(os.path.join(REPO, "simcity", "SIMCITY.PRG"), "rb").read(18))
+PROG_END = 0x30000 + _h[1] + _h[2] + _h[3]      # end of TEXT+DATA+BSS once loaded
 
 
 def place(a, blob, mask, name, kind):
@@ -120,8 +124,82 @@ for p in sorted(glob.glob(os.path.join(REPO, "src", "asm", "*.s"))):
             continue
         subprocess.run([V.OBJCOPY, "-O", "binary", "--only-section=.text", e, b], check=True)
         img = open(b, "rb").read()
+    # Which longwords in this module are ADDRESSES?  Assemble it again with every program
+    # symbol moved by +16MB - far enough that no operand changes size, so the layout is
+    # untouched - and a longword that moves with it is one.  Two variants, because they catch
+    # different things: linking at 0 moves only the symbols in the prelude (globals and other
+    # modules), while linking 16MB up moves the module's OWN labels too, which is what a jump
+    # table of local labels needs.  The second variant cannot always be built - a PC-relative
+    # reference to a hardware address does not survive moving the section - so take the union
+    # of whichever ones assemble.  The value written is our own, minus the load base; nothing
+    # here is read from the original.
+    PROBE = 0x1000000
+    # A symbol that lives in THIS module must not be moved even if the prelude names it -
+    # gfxio.s reaches draw_line with bsr.w, and a 16-bit displacement cannot span 16MB.
+    # The test is the module's whole span, because a routine can sit in its preamble
+    # rather than its function list and still be one of its own.
+    _lo = min(a for _n, a, _l, _b in funcs)
+    _hi = max(a + ln for _n, a, ln, _b in funcs)
+    def _mine(v):
+        return _lo <= v < _hi
+    pre2 = "".join("\t.set %s,0x%x\n" % (n, a + PROBE if BASE <= a < PROG_END and not _mine(a)
+                                          else a)
+                   for n, a in syms.items() if n not in defined)
+    src2 = [pre2, "\t.text"] + V.preamble(p)
+    for name, a, ln, body in sorted(funcs, key=lambda f: f[1]):
+        src2.append("\t.org 0x%x" % a)
+        src2.extend(body)
+    # The second variant moves the module's own symbols as well, since the whole section moves
+    # with them; that is what a reference INSIDE the module needs.  It cannot always be built,
+    # so the first variant - which keeps the section at 0 and therefore must leave the module's
+    # own symbols alone - is what the rest fall back on.
+    preB = "".join("\t.set %s,0x%x\n" % (n, a + PROBE if BASE <= a < PROG_END else a)
+                   for n, a in syms.items() if n not in defined)
+    srcB = [preB, "\t.text"] + V.preamble(p)
+    for name, a, ln, body in sorted(funcs, key=lambda f: f[1]):
+        srcB.append("\t.org 0x%x" % a)
+        srcB.extend(body)
+    # A third: keep the section at 0 and move ONLY the module's own symbols.  That reaches an
+    # intra-module reference for a module where moving the whole section will not assemble.
+    preC = "".join("\t.set %s,0x%x\n" % (n, a + PROBE if _mine(a) else a)
+                   for n, a in syms.items() if n not in defined)
+    srcC = [preC, "\t.text"] + V.preamble(p)
+    for name, a, ln, body in sorted(funcs, key=lambda f: f[1]):
+        srcC.append("\t.org 0x%x" % a)
+        srcC.extend(body)
+    ownsyms = {a for _n, a, _l, _b in funcs}
+    probes = []
+    for tbase, text in ((0, src2), (PROBE, srcB), (0, srcC)):
+        with tempfile.TemporaryDirectory() as td:
+            s, o, e, b = td + "/a.s", td + "/a.o", td + "/a.elf", td + "/a.bin"
+            open(s, "w").write("\n".join(text) + "\n")
+            if subprocess.run([V.AS, "-m68000", "-o", o, s],
+                              capture_output=True).returncode:
+                continue
+            if subprocess.run([V.LD, "-Ttext=0x%x" % tbase, "-e", "0", "-o", e, o],
+                              capture_output=True).returncode:
+                continue
+            subprocess.run([V.OBJCOPY, "-O", "binary", "--only-section=.text", e, b],
+                           check=True)
+            probes.append(open(b, "rb").read())
     for name, a, ln, body in funcs:
         place(a, img[a:a + ln], None, name, "asm:" + os.path.basename(p))
+        for i in range(ln - 3):
+            L = struct.unpack(">I", img[a + i:a + i + 4])[0]
+            if not (BASE <= L < PROG_END):
+                continue
+            # A reference to one of the module's OWN entry points cannot be probed at all -
+            # the label takes its value from .org, so only moving the whole section moves it,
+            # and for three modules that will not assemble.  But their addresses are known
+            # exactly, so match on them: `jmp aes_call.l` inside libgem.s is such a reference.
+            if L not in ownsyms and not any(
+                    len(pb) >= a + i + 4
+                    and struct.unpack(">I", pb[a + i:a + i + 4])[0] - L == PROBE
+                    for pb in probes):
+                continue
+            off = a + i - BASE
+            filetext[off:off + 4] = struct.pack(">I", L - BASE)
+            hasfile[off:off + 4] = b"\x01\x01\x01\x01"
 
 # ---------------------------------------------------------------- the libraries
 # A fifth of the TEXT segment is library code, and every one of those libraries is in the

@@ -307,7 +307,9 @@ for off, nm, n, same, blob in placed:
 # and leaving them zero would measure the relocation table rather than the code.
 text_img = bytearray(B.image)
 for i in range(TS):
-    if B.reloc[i]:
+    if B.hasfile[i]:
+        text_img[i] = B.filetext[i]     # our own value, moved to the file's load base
+    elif B.reloc[i]:
         text_img[i] = ORIG_TEXT[i]
 text_img = bytes(text_img)
 

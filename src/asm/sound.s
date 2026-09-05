@@ -434,7 +434,7 @@ super_silence_sound:
 	.globl	voice_free_sound
 voice_free_sound:
          move.w	0x4(%a7),%d0
-         movea.l	#0x428f6,%a0
+         movea.l	#snd_voice0_active,%a0
          tst.b	0x0(%a0,%d0.w)
          beq.b	L4268e
          moveq	#0x0,%d0
@@ -468,13 +468,13 @@ play_bulldoze_sound:
          tst.w	g_sound_enabled
          beq.b	L425d2
          move.w	#0x1,-(%a7)
-         jsr	0x0004267a.l
+         jsr	sound_voice_free.l
          addq.l	#0x2,%a7
          tst.w	%d0
          beq.b	L425d2
          move.w	#0x1,-(%a7)
          clr.w	-(%a7)
-         jsr	0x0004264e.l
+         jsr	play_sound.l
          addq.l	#0x4,%a7
 L425d2:  rts	
 
@@ -484,7 +484,7 @@ play_drag_tick_sound:
          tst.w	g_sound_enabled
          beq.b	L425ea
          move.l	#0x2f0001,-(%a7)
-         jsr	0x0004264e.l
+         jsr	play_sound.l
          addq.l	#0x4,%a7
 L425ea:  rts	
 
@@ -494,12 +494,12 @@ play_helicopter_sound:
          tst.w	g_sound_enabled
          beq.b	L42612
          move.w	#0x2,-(%a7)
-         jsr	0x0004267a.l
+         jsr	sound_voice_free.l
          addq.l	#0x2,%a7
          tst.w	%d0
          beq.b	L42612
          move.l	#0xb0002,-(%a7)
-         jsr	0x0004264e.l
+         jsr	play_sound.l
          addq.l	#0x4,%a7
 L42612:  rts	
 
@@ -509,7 +509,7 @@ sound2_helicopter_play:
          tst.w	g_sound_enabled	| SND_HELICOPTER2 (0x2f) also reused as the tool-drag UI tick via play_ui_sound2
          beq.b	L4262a
          move.l	#0x2f0002,-(%a7)
-         jsr	0x0004264e.l
+         jsr	play_sound.l
          addq.l	#0x4,%a7
 L4262a:  rts	
 
