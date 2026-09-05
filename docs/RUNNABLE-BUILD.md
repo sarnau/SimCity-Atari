@@ -163,7 +163,18 @@ as `make verify-asm`.)
    remain**, `make link` writes a complete 275 KB `SIMCITY.PRG`.
 6. **Run + debug under Hatari + TOS** — the remaining phase, now underway (the *runtime-debugging
    loop*). `tools/hatari/run.sh` runs the linked PRG on a real (emulated) ST with GEM; the `orig`
-   control boots to the SimCity title, proving the harness. `shot` mode prints a filtered crash
+   control boots to the SimCity title, proving the harness.
+
+   **`NO_COPY_PROTECTION=1` for automated runs.** A few seconds into a session the game raises
+   its manual-lookup dialog and blocks on it, which stops every unattended run at the same
+   place. `NO_COPY_PROTECTION=1 tools/stemu/link.sh` (and the same on `tools/stemu/build.sh`)
+   passes `-DNO_COPY_PROTECTION` to hcc for every module, and `copy_protection_check_task()`
+   then sets `PROTECT_PASSED` and parks itself instead of asking. The task is still created and
+   still parks, so the task ids are unchanged — `g_main_task_id` and `g_sim_task_id` are
+   compared against them. **The flag is off by default and must stay off** for the byte-identical
+   build: with it set the binary is deliberately not the shipped one (666 bytes shorter), so
+   `make prg` and `link.sh`'s own `vs shipped` line both stop matching. `HCCDEFS` takes any
+   other `-D` the same way. `shot` mode prints a filtered crash
    summary, and **`recon/mapcrash.py`** maps a crash PC back to `module.c:function+offset` (RAM PC −
    load base → TEXT offset → LD map → object → `NM` → function; the GEMDOS load base 0x12596 is stable
    for this Hatari/TOS config). The loop = run → read crash PC → `mapcrash` → fix the C → relink → repeat.

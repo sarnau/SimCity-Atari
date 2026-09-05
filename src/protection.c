@@ -66,6 +66,14 @@ register short n;
    string - the cipher and table are crafted so the tail comes out as ASCII. */
 void copy_protection_check_task()
 {
+#ifdef NO_COPY_PROTECTION
+    /* Testing build - see the note on the macro in include/simcity.h.  Pass without asking.
+       The task is still created and still parks itself here, so every task id the scheduler
+       hands out is the one it would have handed out anyway: g_main_task_id and g_sim_task_id
+       are compared against those, and skipping the task instead would renumber them. */
+    failed_flag_protect = PROTECT_PASSED;
+    task_yield(-1);
+#else
     register OBJECT *tree;
     register char *input;
     register short tries, j, unused1, unused2, k;
@@ -132,6 +140,7 @@ check:
                                                                      : TREE_PROTECT_PASSED),
                       0x1e, &g_dialog_grow_rect, 7);
     task_yield(-1);                       /* done: park this task forever */
+#endif
 }
 
 /* Startup protection task: after a random delay (and once the budget window is closed),

@@ -144,9 +144,17 @@ out = ["B = %s" % B, "L = %s" % L, "", "link :"]
 # hcc only: top123 is a HOST binary and cannot run inside the emulator, so the optimiser
 # pass happens between two makefiles.  Skipping it was costing 9314 bytes of TEXT - the
 # whole difference between this link and the shipped size.
+# NO_COPY_PROTECTION=1 (or any other -D in HCCDEFS) is passed to every module - see the note
+# on the macro in include/simcity.h.  Empty by default, and it has to stay that way for the
+# link to be the shipped binary.
+defs = os.environ.get("HCCDEFS", "")
+if os.environ.get("NO_COPY_PROTECTION"):
+    defs = (defs + " -DNO_COPY_PROTECTION").strip()
+if defs:
+    print("  hcc defines: %s  (this build is NOT the shipped binary)" % defs)
 for m in mods:                                   # (CC driver spawns processes; stemu has no Pexec)
     out.append("\t$B\\ECHO.TTP %s" % m)
-    out.append("\t-$B\\HCC.TTP %s.C" % m)
+    out.append("\t-$B\\HCC.TTP %s%s.C" % (defs + " " if defs else "", m))
 out.append("\t$B\\ECHO.TTP HCC_DONE")
 open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
 

@@ -90,10 +90,17 @@ for m in CMODULES:
 # Sozobon MAKEFILE: compile-check every module (hcc -> jas), never stop on error
 B = r"C:\SOZOBON\BIN"
 lines = ["B = %s" % B, "", "check :"]
+# NO_COPY_PROTECTION=1 (or any other -D in HCCDEFS) reaches every module - see the note on the
+# macro in include/simcity.h.  Empty by default; the byte-identical build needs it empty.
+_defs = os.environ.get("HCCDEFS", "")
+if os.environ.get("NO_COPY_PROTECTION"):
+    _defs = (_defs + " -DNO_COPY_PROTECTION").strip()
+if _defs:
+    print("hcc defines: %s  (this build is NOT the shipped binary)" % _defs)
 for m in CMODULES:
     s = short(m).upper()
     lines.append("\t$B\\ECHO.TTP %s" % s)
-    lines.append("\t-$B\\HCC.TTP %s.C" % s)   # compile-check = does hcc accept it (jas/ld are a later step)
+    lines.append("\t-$B\\HCC.TTP %s%s.C" % (_defs + " " if _defs else "", s))   # compile-check = does hcc accept it
 lines.append("\t$B\\ECHO.TTP CHECK_DONE")
 open(os.path.join(OUT, "MAKEFILE"), "w").write("\n".join(lines) + "\n")
 

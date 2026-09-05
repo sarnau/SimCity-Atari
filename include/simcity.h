@@ -4,6 +4,21 @@
 #include "simcity_types.h"
 #include "osbind.h"     /* GEMDOS/BIOS/XBIOS mnemonics: Physbase(), Setpallete(), Random(), Keytbl(), ... */
 
+/* ---- NO_COPY_PROTECTION ----------------------------------------------------------------
+   Define it to build a TESTING binary that never asks the manual question.  The shipped game
+   raises a dialog a few seconds into a session ("Enter name of city / Page:") and blocks on
+   it, which stops any automated run - loading a city under Hatari, walking the map view,
+   comparing frames - at the same place every time.  With this defined,
+   copy_protection_check_task() sets PROTECT_PASSED and parks itself instead of asking.
+
+   NOT defined by default, and the default build must stay that way: with it defined the
+   binary is deliberately NOT the shipped one, so `make prg` and the link comparison both
+   stop being byte-identical.  That is the point of the flag, not a regression.
+
+   Set it for one build rather than editing this line:
+       NO_COPY_PROTECTION=1 tools/stemu/link.sh      (and the same for tools/stemu/build.sh)
+   Both scripts turn that into hcc's -DNO_COPY_PROTECTION for every module. */
+
 /* osbind.h defines the OS traps as call-site MACROS - Physbase() expands to xbios(2).  Sozobon is
    K&R, so a macro call has no declared return type and defaults to 16-bit int, truncating every
    32-bit value an OS trap returns: g_screen_base came back as 0x0fffffff and blit_bitmap then
