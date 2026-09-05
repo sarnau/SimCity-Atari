@@ -83,7 +83,7 @@ that were hand-written in 1990. Two commands rebuild it, and both end by compari
 binary:
 
 ```sh
-make all    # the whole gate: compile, verify the asm, link, and compare against SIMCITY.PRG
+make all    # the whole gate: compile, verify the asm, link, compare against SIMCITY.PRG
 ```
 ```sh
 make link   # hcc -> top123 -> jas -> Sozobon ld, all under a 68000 emulator; prints "vs shipped"

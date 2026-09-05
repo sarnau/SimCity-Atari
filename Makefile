@@ -95,8 +95,9 @@ check:
 # per-function measure masks every relocated field - each call target and global reference,
 # ~17600 bytes of TEXT - so a function can be byte-identical there and still read the wrong
 # variable.  Needs a built object dir and its DUMP_ALL score file.
-#   make verify-relocs OBJDIR=<objdir> PFDUMP=<DUMP_ALL score file>
-OBJDIR  ?=
+#   make verify-relocs [OBJDIR=<objdir>] [PFDUMP=<DUMP_ALL score file>]
+# Defaults to where `make link` leaves its objects, so it needs no arguments after a build.
+OBJDIR  ?= build/link/c
 PFDUMP  ?=
 verify-relocs:
 	@test -n "$(OBJDIR)" || { echo "verify-relocs: set OBJDIR=<dir of compiled .o> (and optionally PFDUMP=<DUMP_ALL=1 measure_hsc_match output>)"; exit 1; }
@@ -147,7 +148,9 @@ prg: link
 # The whole gate, in the order that fails fastest: does the C compile, is the hand-asm still
 # byte-exact, does the link reproduce the shipped binary, does the placement agree with it.
 # `prg` depends on `link`, so this runs the toolchain once.
-all: check verify-asm verify-asm-syms prg
+# verify-jas and verify-relocs come after prg because both need `make link` to have run:
+# one reads the jas drive, the other the object directory it leaves behind.
+all: check verify-asm verify-asm-syms prg verify-jas verify-relocs
 	@echo "all: green - the reconstruction rebuilds SIMCITY.PRG byte for byte."
 
 clean:
