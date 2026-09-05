@@ -765,6 +765,16 @@ typedef struct CITY_HEADER {
     byte reserved2[55];   /* +0x49 */
 } CITY_HEADER;   /* 128B */
 
+/* The city-file staging buffer is ONE object of exactly one .CTY file, 27248 bytes, and the
+   game uses all of it three ways: cityfile.c reads/writes the whole record through it,
+   init_map_pointers carves the two smooth-scratch maps and the second terrain map out of it at
+   +1000/+5000/+9000, and the fire/police smoothers use the front of it as scratch.  Modelling
+   it as a bare CITY_HEADER made every one of those overrun the object by 27120 bytes. */
+typedef union CITY_BUF {
+    CITY_HEADER header;
+    byte raw[27248];
+} CITY_BUF;   /* 27248B = the size of a .CTY / .PSN file */
+
 typedef struct CITY_MISC {
     short reserved0;   /* +0x00 */
     short ext_market;   /* +0x02 */

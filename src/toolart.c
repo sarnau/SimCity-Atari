@@ -786,7 +786,7 @@ static IMAGE_USERBLK tool_query_userblk = { (void*)ud_draw_image, &tool_query_pa
 IMAGE_USERBLK * g_tool_preview_ptrs[17] = { &tool_bulldozer_userblk, &tool_bulldozer_userblk, &tool_road_userblk, &tool_power_userblk, &tool_rail_userblk, &tool_park_userblk, &resid_userb_too, &tool_commercial_userblk, &tool_industrial_userblk, &tool_police_userblk, &tool_fire_userblk, &tool_stadium_userblk, &tool_nuclear_userblk, &tool_seaport_userblk, &tool_airport_userblk, &tool_coal_userblk, &tool_query_userblk };
 
 
-static IMAGE_DRAW_PARAM map_view_param = { { (void*)map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
+static IMAGE_DRAW_PARAM map_view_param = { { (void*)g_map_offscreen, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
 
 static IMAGE_USERBLK map_view_userblk = { (void*)ud_draw_image, &map_view_param };
 

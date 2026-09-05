@@ -414,7 +414,7 @@ extern short g_max_pol_y;   /* 0x0007598a */
 extern byte * tem2_ptrs_map[60];   /* 0x0007598c */
 extern byte * map_tem_ptrs[60];   /* 0x00075a7c */
 extern byte * terrain_mem_ptrs[30];   /* 0x00075b6c */
-extern CITY_HEADER cityfile_buf;   /* 0x00075be4 */
+extern CITY_BUF cityfile_buf;   /* 0x00075be4 */
 extern TILE_TYPE sim_map[12000];   /* 0x0007c654 */
 extern TASK task_tcb_array[5];   /* 0x00082428 */
 extern TASK_TIMER task_timer_table[5];   /* 0x00082478 */
@@ -436,7 +436,6 @@ extern GRECT g_mvrect;       /* 0x000824cc */
 extern BOOL g_opt_auto_goto;   /* 0x000824d4 */
 extern BOOL g_opt_bg_window_update;   /* 0x000824d6 */
 extern ushort g_map_offscreen[9728];   /* 0x000824d8 */
-extern ushort map_view_pixels[9728];   /* 0x000824d8 */
 extern BOOL g_view_box_drawn;   /* 0x000870da */
 extern char g_mes2_text[50];   /* 0x000870dc */
 extern GRECT g_win0_clip_rect;   /* 0x0008710e */

@@ -46,10 +46,6 @@ void init_map_pointers()
     static byte g_land_value[3000];
     static byte g_crime[3000];
     static byte g_terrain_mem[750];
-    /* The original carves the two smooth-scratch maps and the second terrain map
-       out of ONE buffer at fixed offsets, rather than declaring them separately -
-       each pointer is computed as "base + offs + <constant>". */
-    static byte g_scratch[9750];
 
     register short i, offs;
 
@@ -62,13 +58,18 @@ void init_map_pointers()
         pollution_ptrs[i]       = g_pollution + offs;
         land_value_ptrs[i]      = g_land_value + offs;
         crime_ptrs[i]           = g_crime + offs;
-        map_tem_ptrs[i]         = g_scratch + offs + 1000;
-        tem2_ptrs_map[i]        = g_scratch + offs + 5000;
+        /* The two smooth-scratch maps and the second terrain map below are carved out of
+           the CITY-FILE BUFFER at fixed offsets - the same 27248 bytes the save/load code
+           stages a whole .CTY through - rather than being separate arrays.  In the shipped
+           binary these land on 0x75fcc, 0x76f6c and 0x77f0c, which is cityfile_buf + 1000,
+           + 5000 and + 9000. */
+        map_tem_ptrs[i]         = cityfile_buf.raw + offs + 1000;
+        tem2_ptrs_map[i]        = cityfile_buf.raw + offs + 5000;
     }
 
     for (offs = 0, i = 0; i < 30; i++, offs += 25) {     /* the 30x25 terrain maps */
         g_terrain_ptrs[i]   = g_terrain_mem + offs;
-        terrain_mem_ptrs[i] = g_scratch + offs + 9000;
+        terrain_mem_ptrs[i] = cityfile_buf.raw + offs + 9000;
     }
 }
 

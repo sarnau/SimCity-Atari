@@ -239,7 +239,7 @@ short g_max_pol_y;
 byte * tem2_ptrs_map[60];
 byte * map_tem_ptrs[60];
 byte * terrain_mem_ptrs[30];
-CITY_HEADER cityfile_buf;
+CITY_BUF cityfile_buf;		/* 27248 bytes - see CITY_BUF; NOT just the 128-byte header */
 TILE_TYPE sim_map[12000];
 TASK task_tcb_array[5];
 TASK_TIMER task_timer_table[5];
@@ -260,8 +260,12 @@ char city_name[22];
 GRECT g_mvrect;
 BOOL g_opt_auto_goto;
 BOOL g_opt_bg_window_update;
+/* The map view's offscreen bitmap, 256x160 in four planes.  render.s draws tiles and sprites
+   into it and the GEM USERDEF (toolart.c's map_view_param) blits it to the screen - ONE buffer,
+   at 0x824d8 in the shipped binary.  It used to be declared twice, once under each name the
+   reconstruction had given it, so the renderer wrote to one 19456-byte array and the blitter
+   read from the other: 19456 bytes of BSS, and a map view that could only ever be blank. */
 ushort g_map_offscreen[9728];
-ushort map_view_pixels[9728];
 BOOL g_view_box_drawn;
 char g_mes2_text[50];
 GRECT g_win0_clip_rect;
