@@ -74,46 +74,6 @@ MSG_INFO g_msg_table[50] = {
     { "", 8 },
     { (char *)0, 8 }
 };
-static IMAGE_DRAW_PARAM mapleg_city_form_param = { { (void*)city_form_pixels_mapleg, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_city_form_userblk = { (void*)ud_draw_image, &mapleg_city_form_param };
-static IMAGE_DRAW_PARAM mapleg_power_param = { { (void*)power_pixels_mapleg, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_power_userblk = { (void*)ud_draw_image, &mapleg_power_param };
-static IMAGE_DRAW_PARAM mapleg_transport_param = { { (void*)transport_pixels_mapleg, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_transport_userblk = { (void*)ud_draw_image, &mapleg_transport_param };
-static IMAGE_DRAW_PARAM mapleg_pop_density_param = { { (void*)maple3_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_pop_density_userblk = { (void*)ud_draw_image, &mapleg_pop_density_param };
-static IMAGE_DRAW_PARAM mapleg_traffic_param = { { (void*)traff_pixel_map, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_traffic_userblk = { (void*)ud_draw_image, &mapleg_traffic_param };
-static IMAGE_DRAW_PARAM mapleg_pollution_param = { { (void*)pollu_pixel_map, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_pollution_userblk = { (void*)ud_draw_image, &mapleg_pollution_param };
-static IMAGE_DRAW_PARAM mapleg_crime_param = { { (void*)mapleg_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_crime_userblk = { (void*)ud_draw_image, &mapleg_crime_param };
-static IMAGE_DRAW_PARAM mapleg_land_value_param = { { (void*)maple2_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_land_value_userblk = { (void*)ud_draw_image, &mapleg_land_value_param };
-static IMAGE_DRAW_PARAM mapleg_police_param = { { (void*)polic_pixel_map, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK mapleg_police_userblk = { (void*)ud_draw_image, &mapleg_police_param };
-MFDB maplegend_scalebar_mfdbs[2] = { { (void*)scale_maxmin_pixels_maplegend, 32, 70, 2, 0, 4, 0, 0, 0 }, { (void*)scale_posneg_pixels_maplegend, 32, 70, 2, 0, 4, 0, 0, 0 } };
-IMAGE_DRAW_PARAM scalebar_param_maplegend = { { (void*)maplegend_scalebar_mfdbs, 32, 70, 2, 0, 4, 0, 0, 0 }, 0, 0 };
-static IMAGE_USERBLK maplegend_scalebar_userblk = { (void*)ud_draw_image, &scalebar_param_maplegend };
-static IMAGE_DRAW_PARAM graph_view_param = { { (void*)g_minimap_bitmap, 128, 100, 8, 0, 4, 0, 0, 0 }, 0, 0 };
-static IMAGE_USERBLK graph_view_userblk = { (void*)ud_draw_image, &graph_view_param };
-OBJECT overview_tree_map[14] = {
-    { -1, 1, 12, 25, 0, 0, 0, 0, 0, 208, 100 },
-    { 11, 2, 10, 20, 0, 0, (void*)0x111b1, 0, 0, 48, 100 },
-    { 3, -1, -1, 24, 21, 1, (void*)&mapleg_city_form_userblk, 0, 10, 24, 16 },
-    { 4, -1, -1, 24, 21, 0, (void*)&mapleg_power_userblk, 24, 10, 24, 16 },
-    { 5, -1, -1, 24, 21, 0, (void*)&mapleg_transport_userblk, 0, 26, 24, 16 },
-    { 6, -1, -1, 24, 21, 0, (void*)&mapleg_pop_density_userblk, 24, 26, 24, 16 },
-    { 7, -1, -1, 24, 21, 0, (void*)&mapleg_traffic_userblk, 0, 42, 24, 16 },
-    { 8, -1, -1, 24, 21, 0, (void*)&mapleg_pollution_userblk, 24, 42, 24, 16 },
-    { 9, -1, -1, 24, 21, 0, (void*)&mapleg_crime_userblk, 0, 58, 24, 16 },
-    { 10, -1, -1, 24, 21, 0, (void*)&mapleg_land_value_userblk, 24, 58, 24, 16 },
-    { 1, -1, -1, 24, 21, 0, (void*)&mapleg_police_userblk, 0, 74, 24, 16 },
-    { 12, -1, -1, 24, 0, 0, (void*)&graph_view_userblk, 48, 0, 120, 100 },
-    { 0, 13, 13, 20, 0, 0, (void*)0x111b1, 168, 0, 40, 100 },
-    { 12, -1, -1, 24, 160, 0, (void*)&maplegend_scalebar_userblk, 8, 15, 20, 70 }
-};
-MAP_VIEW_MODE g_map_view_mode = MAP_VIEW_CITY_FORM;
 
 /* Deleted as dead: g_map_mfdb and title_screen_mfdb - no function referenced either and no
    descriptor named them.  title_screen_mfdb was an exact duplicate of title_screen_param

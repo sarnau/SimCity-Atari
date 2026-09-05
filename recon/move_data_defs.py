@@ -81,10 +81,64 @@ def addr_of(name):
     return ADDR[loose[0]] if len(loose) == 1 else None
 
 
+
+# --- resolve by following pointers ---------------------------------------
+# A name we cannot match by words is still pinned if some definition we DID
+# match points at it: the original file stores each pointer field as
+# (absolute address - 0x30000), so the longwords inside a matched block name
+# their targets outright.  Pair those targets positionally with the
+# (void*)NAME / &NAME tokens in our source text for the same block.
+import struct
+_prg = open(os.path.join(REPO, "simcity", "SIMCITY.PRG"), "rb").read()
+_TS, _DS = struct.unpack(">II", _prg[2:10])
+_DBASE = 0x30000 + _TS
+_ODATA = _prg[0x1C + _TS:0x1C + _TS + _DS]
+_BYADDR = sorted(a for a in ADDR.values())
+_SIZE = {a: (_BYADDR[i + 1] - a if i + 1 < len(_BYADDR) else 4)
+         for i, a in enumerate(_BYADDR)}
+_KNOWN = set(_BYADDR)
+_PTRRE = re.compile(r'(?:\(void\s*\*\)\s*&?|&)([A-Za-z_]\w*)')
+
+
+def follow_pointers(defs, resolved):
+    """defs: [(name, lines)] for one file; resolved: name -> addr, updated"""
+    found = {}
+    for name, text in defs:
+        a = resolved.get(name)
+        if a is None or a not in _KNOWN:
+            continue
+        n = _SIZE[a]
+        o = a - _DBASE
+        if o < 0 or o + n > len(_ODATA):
+            continue
+        targets = []
+        for k in range(0, n - 3, 2):
+            v = struct.unpack(">I", _ODATA[o + k:o + k + 4])[0]
+            if 0x10000 < v < 0x100000 and (v + 0x30000) in _KNOWN:
+                targets.append(v + 0x30000)
+        toks = [t for t in _PTRRE.findall("\n".join(text))
+                if t not in ("ud_draw_image",)]
+        if len(toks) != len(targets):
+            continue
+        for t, ta in zip(toks, targets):
+            if resolved.get(t) is None:
+                found[t] = ta
+    return found
+
+
+SOURCES = ("data.c", "data_art.c")
+PARSED = {src: split_defs(os.path.join(REPO, "src", src)) for src in SOURCES}
+
+# One pointer pass over BOTH catch-all files before anything is classified: a
+# param in data_art.c routinely names a pixel array that lives in data.c.
+_all = [(n, t) for src in SOURCES for n, t, _ in PARSED[src][0]]
+for k, v in follow_pointers(_all, {n: addr_of(n) for n, _ in _all}).items():
+    ADDR[k] = v
+
 moving, rest_of = [], {}
-for src in ("data.c", "data_art.c"):
+for src in SOURCES:
     p = os.path.join(REPO, "src", src)
-    defs, keep = split_defs(p)
+    defs, keep = PARSED[src]
     take, left = [], []
     for name, text, _ in defs:
         a = addr_of(name)
