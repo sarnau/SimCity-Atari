@@ -15,17 +15,21 @@ The disassembly (not byte-scanning, which is fooled by data) gives exactly these
   * the ST hardware registers (psg 0xFF88xx, vid_sync 0xFF820A, mfp 0xFFFA01) - absolute but FIXED
     in every build, so they stay verbatim.
 Every other reference is a relative `bsr`/branch or a PC-relative / a3-relative data access - all
-position-independent within the verbatim blob, so they need no patch.  a3 = 0x42026 lands 0x696
-below snd_tempo, in unrelated code that the driver never dereferences (min a3 offset is 0x696); it
-is kept only as verbatim layout padding so the `lea -0x69c(pc),a3` still computes the right base.
+position-independent within the verbatim blob, so they need no patch.
 
-The region spans 0x42026..0x430bc (covers the max a3 access 0x430ba, i.e. through sound_lfsr).
+The region spans 0x425ac..0x430bc - the driver's code, and no more.  a3 comes out 0x696 BELOW
+it, because `lea -0x69c(pc),a3` is PC-relative and so computes the same base wherever the blob
+lands; the 0x696 bytes it points into are never dereferenced, since the smallest a3 offset the
+driver uses is 0x696 itself (checked by disassembling the region: displacements run 1686..4244).
+Dumping from 0x42026 to "keep the layout" duplicated 1414 bytes of render.s's tail - blit_offscreen
+and masked_offscreen_blit - which the translated render.s already supplies, and that duplication
+was most of the runnable link's remaining size gap.
 
 Usage:  python3 recon/gen_sound.py [out.s]   (reads SIMCITY.PRG directly; nothing needs to run)
 """
 import sys
 
-BASE, END = 0x42026, 0x430bc
+BASE, END = 0x425ac, 0x430bc
 
 # entry points that need a global label (C / other modules call them; the jsr patches target two)
 ENTRIES = {0x425ac:'play_bulldoze_sound',0x425d4:'play_drag_tick_sound',0x425ec:'play_helicopter_sound',
