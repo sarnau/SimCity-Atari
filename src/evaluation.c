@@ -237,13 +237,13 @@ short y;
     g_message = msg;
 }
 
-/* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the
-   scores; otherwise recompute assessed value, population/class, problems, score and approval,
-   then mark the evaluation valid.  Frameless C - no LINK frame. */
 /* 0x6d9d0, between g_last_message and g_problem_taken - EVALUATI's .bss is one run and
    hcc emits it in declaration order, so this has to sit here and not at the top. */
 static BOOL g_eval_valid;	/* 0x0006d9d0 */
 
+/* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the
+   scores; otherwise recompute assessed value, population/class, problems, score and approval,
+   then mark the evaluation valid.  Frameless C - no LINK frame. */
 void city_evaluation()
 {
 

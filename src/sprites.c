@@ -13,9 +13,6 @@
  */
 #include "../include/simcity.h"
 
-/* 8-way direction from (x1,y1) toward (x2,y2), mapped through sprite_dir_to_frame[].
-   Also stores the Manhattan distance in g_dist_sprite. */
-
 
 /* SPRITES' own .bss, 0x72fa0..0x72fcc, in address order.  g_monster_turn_flag was a static
    inside monster_move(); it sits in the middle of this run, so it is declared here too. */
@@ -42,6 +39,8 @@ static SPRITE_DIR8 g_avoid_dir_ship;	/* 0x00072fc6 */
 static short g_ship_count;	/* 0x00072fc8 */
 static SPRITE_DIR8 g_new_dir_ship;	/* 0x00072fca */
 
+/* 8-way direction from (x1,y1) toward (x2,y2), mapped through sprite_dir_to_frame[].
+   Also stores the Manhattan distance in g_dist_sprite. */
 void move_objects()
 {
 

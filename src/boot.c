@@ -23,8 +23,6 @@ static short rsc_image_id_table[12] = {
 };
 
 
-/* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
-   then shut down. */
 /* 0x7310e, the 808 bytes after g_screen_base that nothing references (see data_bss.c).
    It has to be DEFINED here and not in data_bss.c: LD allocates a common where it is first
    mentioned, an object's own defined symbols come before its references, and an
@@ -41,6 +39,8 @@ char g_win_title_main[40];
 char g_map_win_title[20];
 char g_win2_title[20];
 
+/* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
+   then shut down. */
 APP_INIT_STATE gem_init()
 {
 

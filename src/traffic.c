@@ -16,8 +16,6 @@
  */
 #include "../include/simcity.h"
 
-/* ----------------------------------------------------------------- predicates */
-
 
 /* TRAFFIC's own .bss, 0x6d93e..0x6d9c0 - the drive stack and where the last trip ended. */
 static short g_stack_ptr_traffic;	/* 0x0006d93e */
@@ -26,6 +24,7 @@ static short g_tra3_y[31];	/* 0x0006d97e */
 static short g_last_drive_dir;	/* 0x0006d9bc */
 static short g_tra2_type;	/* 0x0006d9be */
 
+/* ----------------------------------------------------------------- predicates */
 short make_traffic(dest_type)
 short dest_type;
 {
