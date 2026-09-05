@@ -53,7 +53,12 @@ open(f,'w',newline='').write(mangle_syms.apply_asm(s,mp))"
 python3 - "$DRIVE" <<'PY'
 import sys, os, glob
 drive = sys.argv[1]
+# RCI.O is 170 bytes of dead code: rci.c holds one static, apply_valve, that nothing calls -
+# it documents the demand-valve maths the shipped binary does inside sim_frame, and its
+# routines pair to nothing in that binary.  Compile-checked by `make check` either way.
+DEAD = {"RCI"}
 mods = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(drive, "*.C")))
+mods = [m for m in mods if m not in DEAD]
 B = r"C:\SOZOBON\BIN"; L = r"C:\SOZOBON\LIB"
 out = ["B = %s" % B, "L = %s" % L, "", "link :"]
 # hcc only: top123 is a HOST binary and cannot run inside the emulator, so the optimiser

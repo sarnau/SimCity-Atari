@@ -46,14 +46,17 @@ echo "===== summary ====="
 printf "  modules (.C):   %s\n" "$(count '*.C')"
 printf "  compiled (.s):  %s\n" "$(count '*.s')"
 printf "  objects (.o):   %s\n" "$(count '*.o')"
-errs="$(grep -ci 'error' "$CONOUT" | tr -d ' ')"
+errs="$(grep -aci 'error' "$CONOUT" | tr -d ' ')"
 printf "  errors:         %s\n" "$errs"
-printf "  warnings:       %s\n" "$(grep -ci 'warning' "$CONOUT" | tr -d ' ')"
+printf "  warnings:       %s\n" "$(grep -aci 'warning' "$CONOUT" | tr -d ' ')"
+# -a because the conout carries NUL padding: without it grep calls the file binary
+# and prints nothing, so these were invisible.
+grep -ai 'warning' "$CONOUT" | sed 's/^\x0*/    /' | tr -d '\r'
 # Exit non-zero if the compile-check did not cleanly finish, so `make check` (and CI)
 # actually gate on it instead of always seeing success.
-if grep -q CHECK_DONE "$CONOUT" && [ "$errs" -eq 0 ]; then
+if grep -aq CHECK_DONE "$CONOUT" && [ "$errs" -eq 0 ]; then
     echo "  reached CHECK_DONE: yes"
 else
-    grep -q CHECK_DONE "$CONOUT" && echo "  reached CHECK_DONE: yes" || echo "  reached CHECK_DONE: NO"
+    grep -aq CHECK_DONE "$CONOUT" && echo "  reached CHECK_DONE: yes" || echo "  reached CHECK_DONE: NO"
     exit 1
 fi
