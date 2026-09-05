@@ -57,18 +57,28 @@ import mangle_syms
 _HDR = re.compile(r'^extern\s+[^;]*?\b(\w+)\s*(?:\[[^\]]*\])*\s*;\s*/\* (0x[0-9A-Fa-f]+)')
 _exp = _json.load(open(os.path.join(REPO, "recon", "ghidra_export.json")))
 _MANG = mangle_syms.build_map()
+# Our own name for each global, by address.  Where it differs from the export's, the export's
+# name is one we have RETIRED (cover_glyphs_min for minimap_coverage_glyphs) and must not go on
+# claiming an 8-char key - it is not a name any object exports any more.
+_OURNAME = {}
+for _l in open(os.path.join(REPO, "include", "simcity.h")):
+    _m = _HDR.match(_l)
+    if _m:
+        _OURNAME[int(_m.group(2), 16)] = _m.group(1)
+
 _TRUNC = {}
 for _g in _exp.get("globals", []):
-    _TRUNC.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(int(_g["addr"], 16))
+    _a = int(_g["addr"], 16)
+    if _OURNAME.get(_a, _g["name"]) != _g["name"]:
+        continue
+    _TRUNC.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(_a)
 # The export names a symbol the way Ghidra does; our sources sometimes do not, because
 # gen_unique_names had to break an 8-char collision (minimap_overlay_mask_bot is
 # overl_mask_bot_min here, or the link would merge its storage with the glyph table).  The
 # object exports OUR name, so key the table on that too - include/simcity.h carries the
 # mapping already, as the address in each extern's trailing comment.
-for _l in open(os.path.join(REPO, "include", "simcity.h")):
-    _m = _HDR.match(_l)
-    if _m:
-        _TRUNC.setdefault(("_" + _MANG.get(_m.group(1), _m.group(1)))[:8], set()).add(int(_m.group(2), 16))
+for _a, _n in _OURNAME.items():
+    _TRUNC.setdefault(("_" + _MANG.get(_n, _n))[:8], set()).add(_a)
 _TRUNC = {k: list(v)[0] for k, v in _TRUNC.items() if len(v) == 1}
 
 data_img = bytearray(DS)
