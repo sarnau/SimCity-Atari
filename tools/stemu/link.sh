@@ -17,7 +17,9 @@ rm -rf "$WORK"; mkdir -p "$DRIVE/SOZOBON"
 cp -R "$SOZO/BIN" "$DRIVE/SOZOBON/BIN"
 cp -R "$SOZO/INCLUDE" "$DRIVE/SOZOBON/INCLUDE"
 mkdir -p "$DRIVE/SOZOBON/LIB"; cp "$SOZO/LIB/"* "$DRIVE/SOZOBON/LIB/"
-cp "$SOZO/GEMFST12/LIB/AESFAST.A" "$SOZO/GEMFST12/LIB/VDIFAST.A" "$DRIVE/SOZOBON/LIB/"
+# GEM Fast 1.3, not 1.2: build_image pairs the shipped bindings against GEMFST13 first, so
+# that is the build this binary was linked with.  1.2 members are a different size.
+cp "$SOZO/GEMFST13/AESFAST.A" "$SOZO/GEMFST13/VDIFAST.A" "$DRIVE/SOZOBON/LIB/"
 cp "$SOZO/BIN/MAKE.TTP" "$DRIVE/MAKE.TTP"
 # The HSC hcc/jas in tools/hsc ARE the toolchain that reproduces the binary; the stock
 # Sozobon BIN is a different build and compiles different code (it does not expand
