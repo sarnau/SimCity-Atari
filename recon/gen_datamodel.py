@@ -17,8 +17,12 @@ EXPORT = os.path.join(HERE, "ghidra_export.json")
 OUT = os.path.join(ROOT, "docs", "DATA-MODEL.md")
 
 # curated one-line role per city-file section symbol
+# Keyed by the symbol in the section table.  Both spellings of the header are here because the
+# reconstruction renamed it (`cityfile_header` -> `header_cityfile`) to keep its 8-char linker
+# symbol distinct - the sort of rename that silently blanks a row when the map is not kept up.
 SECTION_ROLE = {
     "cityfile_header": "128-byte header: format version, city name, `CITYMCRP` magic (see below)",
+    "header_cityfile": "128-byte header: format version, city name, `CITYMCRP` magic (see below)",
     "hist_res":        "residential population trend — `short[240]`",
     "hist_com":        "commercial trend — `short[240]`",
     "hist_ind":        "industrial trend — `short[240]`",
@@ -99,6 +103,17 @@ def main():
                "copied into the buffer and written; on **load** the 27,248 bytes are read back and "
                "each section is scattered to its live global.")
     out.append("")
+    out.append("> **The staging buffer is not only a staging buffer.** `cityfile_buf` is 27,248 "
+               "bytes — one whole `.CTY` — and it is live only while a file is being read or "
+               "written. The rest of the time the simulation uses it as scratch: "
+               "`init_map_pointers` carves the two smoothing maps and the second terrain map out "
+               "of it at +1000, +5000 and +9000 (0x75fcc, 0x76f6c, 0x77f0c in the shipped "
+               "binary), and the overlay smoothers use the front of it as 390 bytes of working "
+               "space. Reconstructing those as separate arrays cost 9,750 bytes of BSS that the "
+               "original does not have, and reading the buffer as just the 128-byte header "
+               "overran it by 27,120 — both were real bugs, and the buffer's size is what "
+               "settled them.")
+    out.append("")
     out.append("| Offset | Size | Section | In-memory global |")
     out.append("|-------:|-----:|---------|------------------|")
     off = 0
@@ -130,9 +145,13 @@ def main():
     out.append("## History graphs — 6 × `short[240]`")
     out.append("")
     out.append("Six trend series (residential, commercial, industrial, crime, pollution, cash "
-               "flow), 240 samples each = 480 bytes. Each series holds both timescales the graphs "
-               "window plots — the 10-year (recent) and 120-year (long-term) windows — updated by "
-               "`update_history_10yr` / `update_history_120yr` in `src/history.c`.")
+               "flow), 240 samples each = 480 bytes. Each series carries **both** timescales the "
+               "graphs window plots, in one array: samples `[0..119]` are the 10-year monthly "
+               "window and `[120..239]` the 120-year yearly window. `history_10yr_update` scrolls "
+               "the monthly half and takes a census sample every 4th tick, `histo_120yr_upd` does "
+               "the same for the yearly half every 48th - both in `src/sim_init.c` - and "
+               "`compute_history_scale` (`src/history.c`) rescans both halves for the maxima the "
+               "plot is scaled to, which is what runs after a load.")
     out.append("")
 
     # ---- misc_state ----
@@ -175,8 +194,9 @@ def main():
     ]:
         out.append(line)
     out.append("")
-    out.append("> The 120-scalar `load_misc_state` / `save_misc_state` register shuffles are "
-               "hand-written assembly; everything else here is C in `src/cityfile.c`.")
+    out.append("> All of this is C in `src/cityfile.c` — including the 120-scalar "
+               "`load_misc_state` / `save_misc_state` shuffles, described here and in that file's "
+               "own header as hand-written assembly long after the reconstruction reached them.")
     out.append("")
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

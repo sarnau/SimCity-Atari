@@ -127,8 +127,8 @@ _init, map scan, zones, disasters, eval, budget_
 | `0x33064` | `void pack_misc_state(void)` | `sim_init.c` |  |
 | `0x33106` | `void sim_frame(void)` | `sim_init.c` | sim_frame = Micropolis SetValves (RCI demand). |
 | `0x339b4` | `void sim_reset_counters(void)` | `sim_init.c` | Zero all the per-scan counters and clear the fire/police coverage maps before a census. |
-| `0x33a72` | `void update_history_10yr(void)` | `sim_init.c` · `history_10yr_update` |  |
-| `0x33d38` | `void update_history_120yr(void)` | `sim_init.c` · `histo_120yr_upd` |  |
+| `0x33a72` | `void update_history_10yr(void)` | `sim_init.c` · `history_10yr_update` | Scroll the 10-year window up one slot, tracking the R/C/I maxima, then sample the current census into slot 0 (crime/pollution exponentially smoothed, |
+| `0x33d38` | `void update_history_120yr(void)` | `sim_init.c` · `histo_120yr_upd` | Scroll the 120-year window up one slot, tracking the R/C/I maxima, then copy the current census (and the latest smoothed crime/pollution/money) into t |
 | `0x33f00` | `ulong collect_tax(void)` | `sim_init.c` | collectTax: yearly tax+funding settlement. |
 | `0x341ac` | `void map_scan(void)` | `sim_init.c` | map_scan (Micropolis MapScan): per-tick full 120x100 tile sweep. |
 | `0x342e4` | `void do_rail(void)` | `sim_init.c` |  |
@@ -138,7 +138,7 @@ _init, map scan, zones, disasters, eval, budget_
 | `0x345ca` | `void do_scenario_disaster(void)` | `disasters.c` | do_scenario_disaster: fires the loaded scenario's scripted disaster when its countdown (g_disaster_event / scenario timer) elapses - e.g. |
 | `0x346fc` | `void make_meltdown(void)` | `disasters.c` | make_meltdown (Micropolis MakeMeltdown): nuclear meltdown trigger. |
 | `0x3473c` | `void make_earthquake(void)` | `disasters.c` | make_earthquake (Micropolis MakeEarthquake): sets g_earthquake_shake (screen-shake), sends MSG_EARTHQUAKE centered on the city, then hits 300..1000 ra |
-| `0x34806` | `void make_explosion(int x,int y)` | `disasters.c` |  |
+| `0x34806` | `void make_explosion(int x,int y)` | `disasters.c` | disaster tile handlers (frameless C: register-variable locals, no LINK frame) |
 | `0x34896` | `void make_fire(void)` | `disasters.c` | Random-disaster fire: up to 20 tries to find a populated building tile and set it ablaze. |
 | `0x34928` | `void start_fire(void)` | `disasters.c` | Requested fire: up to 40 tries to ignite any burnable tile (trees or buildings). |
 | `0x349c4` | `BOOL is_vulnerable_tile(TILE_TYPE tile)` | `disasters.c` | True if a tile can be damaged by a disaster (a developed, non-zone-centre tile). |
@@ -152,15 +152,15 @@ _init, map scan, zones, disasters, eval, budget_
 | `0x34e76` | `short try_drive(void)` | `traffic.c` |  |
 | `0x34eca` | `short try_go(uint push)` | `traffic.c` |  |
 | `0x34f48` | `uint get_from_map(short dir)` | `traffic.c` |  |
-| `0x35052` | `short drive_done(void)` | `traffic.c` |  |
+| `0x35052` | `short drive_done(void)` | `traffic.c` | traffic-routing helpers (frameless C: register-variable locals, no LINK frame) |
 | `0x350a0` | `short road_test(uint tile)` | `traffic.c` | True if traffic can drive on a tile (road or rail, but NOT a power line). |
-| `0x350da` | `void generate_terrain(void)` | `terraform.c` · `terra_gen` |  |
+| `0x350da` | `void generate_terrain(void)` | `terraform.c` · `terra_gen` | TERRAFOR's own .bss, 0x6d9c0..0x6d9c8 - where the river starts and which way it runs. |
 | `0x35122` | `void make_island(void)` | `terraform.c` |  |
 | `0x3521e` | `void make_lakes(void)` | `terraform.c` | Scatter up to 9 lakes; each is a cluster of 2..13 river blobs around a random spot. |
 | `0x352ce` | `set_river_start()` | `terraform.c` | Pick a random river source near the map centre and park the pen there. |
 | `0x3530e` | `void do_trees(void)` | `terraform.c` | Scatter rand(100)+50 clumps of woods across the map, then smooth the tree edges twice. |
 | `0x3535c` | `void tree_splash(short x,short y)` | `terraform.c` | Random-walk a clump of woods out from (x,y): take rand(150)+50 steps in random directions, dropping a tree on each empty tile, stopping if the walk le |
-| `0x35406` | `void smooth_river(void)` | `terraform.c` · `river_smooth` |  |
+| `0x35406` | `void smooth_river(void)` | `terraform.c` · `river_smooth` | terrain generator (frameless C: no LINK frame) |
 | `0x354e8` | `void smooth_trees(void)` | `terraform.c` · `trees_smooth` |  |
 | `0x355e0` | `void do_rivers(void)` | `terraform.c` | Random-walk a big river across the map: plot the brush, wobble the heading, and occasionally snap back to the base direction, until the pen leaves the |
 | `0x3565a` | `void do_big_river(void)` | `terraform.c` |  |
@@ -300,7 +300,7 @@ _windows, dialogs, menus, sprites, blitters, sound_
 | `0x3b7d8` | `void menu_check_item(void)` | `menu.c` | Keyboard shortcuts: Ctrl+letter menu commands, '0'..'3' sim speed, and the "MONEY" cheat-code state machine (spelling MONEY grants $10000). |
 | `0x3b86a` | `void animate_tiles(int *rect)` | `asm/render.s` |  |
 | `0x3b8d0` | `void draw_map_tile(short *map_xy,ushort col,short row)` | `asm/render.s` |  |
-| `0x3b9b2` | `void update_main_win_title(WINDOW_ID win)` | `edit_window.c` · `updat4_title` |  |
+| `0x3b9b2` | `void update_main_win_title(WINDOW_ID win)` | `edit_window.c` · `updat4_title` | EDIT_WIN's own .bss starts here, 0x72f12 - ahead of the statics inside updat4_title. |
 | `0x3bafa` | `void reset_main_window(void)` | `edit_window.c` |  |
 | `0x3bb2e` | `void zoom_window(void)` | `edit_window.c` | Toggle the map (edit) window between its current size and full-screen. |
 | `0x3bc22` | `void update_map_sliders(BOOL redraw)` | `edit_window.c` · `map_sliders_update` |  |
@@ -322,7 +322,7 @@ _windows, dialogs, menus, sprites, blitters, sound_
 | `0x3d286` | `void format_dollars(char *dest,long value,short width,short flags)` | `format.c` | SimCity money formatter (NOT dLibs): formats long value right-justified in width chars, prepends '$' and '-', calls format_money_commas. |
 | `0x3d2c6` | `void format_money_commas(char *buf,long amount,int width,int abbreviate)` | `format.c` · `money_commas_format` | Format `value` as a plain base-10 number in a `width` field (leading '-' for negatives), compacted left. |
 | `0x3d372` | `char * format_int_rjust(char *dest,long value,short width)` | `format.c` · `int_rjust_format` | SimCity number formatter (NOT dLibs): long value -> right-justified base-10 in width chars, space-padded (uses ldiv/lrem). |
-| `0x3d3e4` | `short abs(short n)` | `build.c` |  |
+| `0x3d3e4` | `short abs(short n)` | `build.c` | BUILD's own .bss, 0x72f28..0x72f30 - where the drag started, in map and in view cells. |
 | `0x3d3fe` | `BOOL is_auto_bulldozable(TILE_TYPE tile)` | `build.c` | Tiles the auto-bulldozer is allowed to build over. |
 | `0x3d438` | `MSG do_tool(GRECT *rect)` | `build.c` | do_tool(pos): applies the current build tool (g_current_tool) at a map position. |
 | `0x3d7a6` | `void dialog_interact(short btn_mask)` | `build.c` | Bulldoze the tile at (x,y): network tiles route through connect_tile; a zone/building is rubbled over its whole footprint (and bulldozing a hospital i |
@@ -399,7 +399,7 @@ _windows, dialogs, menus, sprites, blitters, sound_
 | `0x41128` | `void do_explosion(void)` | `sprites.c` |  |
 | `0x41210` | `void update_helicopter(void)` | `sprites.c` · `helic_upd` |  |
 | `0x4134e` | `void update_airplane(void)` | `sprites.c` |  |
-| `0x41452` | `SPRITE_DIR8 get_sprite_dir(int x1,int y1,int x2,int y2)` | `sprites.c` |  |
+| `0x41452` | `SPRITE_DIR8 get_sprite_dir(int x1,int y1,int x2,int y2)` | `sprites.c` | spawn generators |
 | `0x414e6` | `void do_sprite_crash(SPRITE_TYPE sprite)` | `sprites.c` |  |
 | `0x415d0` | `int get_sprite_dist(int x1,int y1,int x2,int y2)` | `sprites.c` · `sprit_dist_get` | Manhattan distance between two points. |
 | `0x41620` | `BOOL check_sprite_collision(SPRITE_TYPE sprite1,SPRITE_TYPE sprite2)` | `sprites.c` · `sprit_colli_che` | True when both sprites are active and within 30 pixels of one another. |

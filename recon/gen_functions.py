@@ -64,6 +64,8 @@ def recon_index():
 def _comment_above(lines, i):
     """the /* ... */ block immediately above line i, flattened - the function's own doc."""
     blk, j = [], i - 1
+    while j >= 0 and not lines[j].strip():        # a blank line between the comment and the
+        j -= 1                                    # definition is common and means nothing
     while j >= 0:
         t = lines[j].strip()
         if not (t.startswith(("*", "/*")) or t.endswith("*/")):

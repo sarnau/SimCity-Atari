@@ -7,18 +7,14 @@
  *
  * The six trend series - hist_res / hist_com / hist_ind / hist_crime / hist_pollution /
  * hist_money - are each short[240]: samples [0..119] are the 10-year (monthly) window and
- * [120..239] the 120-year (yearly) window.  history_10yr_update scrolls the 10-year window
- * and takes a fresh census sample; histo_120yr_upd does the same for the yearly window;
- * compute_history_scale rescans both windows for their per-series and overall maxima (used to
- * scale the plot).  Sozobon C: int = 16-bit.  The actual graph plotting is asm (history.s).
+ * [120..239] the 120-year (yearly) window.  history_10yr_update scrolls the 10-year window and
+ * takes a fresh census sample, histo_120yr_upd does the same for the yearly window - both of
+ * those live in sim_init.c, which is the object the shipped binary puts them in - and this file
+ * keeps compute_history_scale, which rescans both windows for their per-series and overall
+ * maxima (used to scale the plot).  Sozobon C: int = 16-bit.  The plotting itself is elsewhere:
+ * the graph bitmap primitives are asm, in gfxio.s.
  */
 #include "../include/simcity.h"
-
-/* Scroll the 10-year window up one slot, tracking the R/C/I maxima, then sample the current
-   census into slot 0 (crime/pollution exponentially smoothed, cash flow mapped to 0..255). */
-
-/* Scroll the 120-year window up one slot, tracking the R/C/I maxima, then copy the current
-   census (and the latest smoothed crime/pollution/money) into the first yearly slot. */
 
 /* Rescan both windows (without scrolling) for the per-series and overall maxima, clamping any
    stray negative samples to 0.  Used after a load to re-scale the graphs. */

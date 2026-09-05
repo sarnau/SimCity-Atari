@@ -10,7 +10,7 @@
  *
  * GEMDOS is reached through the osbind.h mnemonics (Fopen/Fread/Fwrite/Fclose); higher-level
  * opens go through dos_open/dos_create.  load_misc_state / save_misc_state (the 120-scalar
- * block) are assembly.  new_city_dialog and start_new_city sit at the front of this module
+ * block) are C, below - they were assembly only until the reconstruction reached them.  new_city_dialog and start_new_city sit at the front of this module
  * in the original (0x3a7c4, 0x3a8c4, just before load_misc_state), not with main() - the
  * scenario picker and loader are elsewhere again, in frontend.c.
  */

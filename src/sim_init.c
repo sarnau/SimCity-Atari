@@ -639,6 +639,9 @@ void sim_reset_counters()
     memsetw(g_police_map[0], zero, 195);
 }
 
+/* Scroll the 10-year window up one slot, tracking the R/C/I maxima, then sample the current
+   census into slot 0 (crime/pollution exponentially smoothed, cash flow mapped to 0..255). */
+
 void history_10yr_update()
 {
     register int i;
@@ -684,6 +687,9 @@ void history_10yr_update()
     if (hospital_count > (res_pop >> 8))  g_hospital_need = -1;
     if (hospital_count == (res_pop >> 8)) g_hospital_need = 0;
 }
+
+/* Scroll the 120-year window up one slot, tracking the R/C/I maxima, then copy the current
+   census (and the latest smoothed crime/pollution/money) into the first yearly slot. */
 
 void histo_120yr_upd()
 {

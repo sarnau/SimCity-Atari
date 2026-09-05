@@ -6,9 +6,11 @@ A saved city is a **flat 27248-byte (0x6a70) image**, no compression, written an
 
 `cityfile.c` scatters/gathers the file through the staging buffer `cityfile_buf` using `table_cityfile` — an array of `CITY_SECTION { void *data; short nbytes }` descriptors terminated by `nbytes == 0`. On **save** every section (header first) is copied into the buffer and written; on **load** the 27,248 bytes are read back and each section is scattered to its live global.
 
+> **The staging buffer is not only a staging buffer.** `cityfile_buf` is 27,248 bytes — one whole `.CTY` — and it is live only while a file is being read or written. The rest of the time the simulation uses it as scratch: `init_map_pointers` carves the two smoothing maps and the second terrain map out of it at +1000, +5000 and +9000 (0x75fcc, 0x76f6c, 0x77f0c in the shipped binary), and the overlay smoothers use the front of it as 390 bytes of working space. Reconstructing those as separate arrays cost 9,750 bytes of BSS that the original does not have, and reading the buffer as just the 128-byte header overran it by 27,120 — both were real bugs, and the buffer's size is what settled them.
+
 | Offset | Size | Section | In-memory global |
 |-------:|-----:|---------|------------------|
-| `0x0000` | 128 |  | `header_cityfile` |
+| `0x0000` | 128 | 128-byte header: format version, city name, `CITYMCRP` magic (see below) | `header_cityfile` |
 | `0x0080` | 480 | residential population trend — `short[240]` | `hist_res` |
 | `0x0260` | 480 | commercial trend — `short[240]` | `hist_com` |
 | `0x0440` | 480 | industrial trend — `short[240]` | `hist_ind` |
@@ -33,7 +35,7 @@ A saved city is a **flat 27248-byte (0x6a70) image**, no compression, written an
 
 ## History graphs — 6 × `short[240]`
 
-Six trend series (residential, commercial, industrial, crime, pollution, cash flow), 240 samples each = 480 bytes. Each series holds both timescales the graphs window plots — the 10-year (recent) and 120-year (long-term) windows — updated by `update_history_10yr` / `update_history_120yr` in `src/history.c`.
+Six trend series (residential, commercial, industrial, crime, pollution, cash flow), 240 samples each = 480 bytes. Each series carries **both** timescales the graphs window plots, in one array: samples `[0..119]` are the 10-year monthly window and `[120..239]` the 120-year yearly window. `history_10yr_update` scrolls the monthly half and takes a census sample every 4th tick, `histo_120yr_upd` does the same for the yearly half every 48th - both in `src/sim_init.c` - and `compute_history_scale` (`src/history.c`) rescans both halves for the maxima the plot is scaled to, which is what runs after a load.
 
 ## Scalar state — `CITY_MISC` (240 bytes)
 
@@ -82,5 +84,5 @@ The 120×100 map as `TILE_TYPE[12000]` (column-major; `map_col_ptrs[x][y]`). Eac
 3. **Scatter** — copy each `table_cityfile` section (after the header) to its live global, then `reset_sim_state` + `load_misc_state` restore the runtime, and the sim/windows refresh.
 4. **Save** — `save_misc_state` packs the live state, every section (header first) is gathered back into `cityfile_buf`, and the block is written with `Fwrite`.
 
-> The 120-scalar `load_misc_state` / `save_misc_state` register shuffles are hand-written assembly; everything else here is C in `src/cityfile.c`.
+> All of this is C in `src/cityfile.c` — including the 120-scalar `load_misc_state` / `save_misc_state` shuffles, described here and in that file's own header as hand-written assembly long after the reconstruction reached them.
 
