@@ -49,6 +49,12 @@ RENAME_DATA = [
      "0x5fd78, so the [3]+[9] split was Ghidra seeing no reference to the tail's address."),
     (0x5fd90, "plane_dy_tab", "short[12]",
      "The two tables were named backwards: this is the one added to g_y_sprite."),
+    (0x75988, "g_pollution_max_loc", "short",
+     "g_max_pol_x and g_max_pol_y are two separate shorts, not one long: "
+     "pollution_landvalue_scan writes `g_max_pol_x = x * 2` and `g_max_pol_y = y * 2`, and "
+     "do_monster_sprite reads each on its own (<< 4) to head for the pollution peak.  The "
+     "4-byte item here overlapped g_max_pol_y at 0x7598a."),
+    (0x7598a, "g_max_pol_y", "short", "The y half; see 0x75988."),
     (0x5fd78, "plane_dx_tab", "short[12]",
      "Twelve entries - frame runs 0..11, 1..8 being the eight compass directions and 9..11 "
      "the climb-out.  The pairs decode as exact direction vectors, which is the proof: "
