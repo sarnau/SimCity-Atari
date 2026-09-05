@@ -46,6 +46,7 @@ LAYERS = [
     ("protection.c",  "manual-lookup copy protection + the answer-table keystream cipher"),
  ]),
  ("GEM application & UI", "SimCity's own window/dialog/menu code, over the GEMFAST AES/VDI wrappers.", [
+    ("frontend.c",    "the title screen and the scenario picker"),
     ("window.c",      "window lifecycle over the 4-slot g_window_table"),
     ("window_events.c","AES message dispatch, zoom toggle, title bar, background window-refresh task"),
     ("edit_window.c", "the main editor window loop: keyboard/tool handling + tool drag placement"),
@@ -60,27 +61,40 @@ LAYERS = [
     ("messages.c",    "message setters, show_notice, and send_messages (ticker + priority notice queue)"),
     ("objtree.c",     "OBJECT-tree helpers (obj_set_state/select/draw/...)"),
     ("format.c",      "number / dollar-amount formatting"),
+    ("fileutil.c",    "the GEM file selector and the path plumbing around it"),
+    ("viewbox.c",     "the minimap view box, the editor cursor box and the graph frame"),
  ]),
  ("Rendering", "Tiles/sprites composited offscreen, then blitted to the GEM screen.", [
-    ("render.c",      "the GEM USERDEF image callback, line clipping, map/minimap view boxes, zone/anim tile stampers"),
-    ("tiles.c",       "tile predicates / map accessors"),
+    ("spritedraw.c",  "sprite compositing into the offscreen bitmap"),
+    ("toolart.c",     "the editor window's artwork and its OBJECT tree"),
  ]),
- ("Persistence & data", "The city-file format and the initialized DATA/BSS segment.", [
+ ("Persistence & data", "The city-file format and the initialized DATA/BSS segment. `data.c` used to be one catch-all; it is seven files now, because each is a separate OBJECT in the shipped binary and the linker interleaves them with the code modules — the addresses in the descriptions are where each one's DATA begins.", [
     ("cityfile.c",    ".CTY/.PSN save/load: the flat 0x6a70-byte scatter/gather + file selector + scenario load"),
-    ("data.c",        "initialized DATA-segment globals (tables, tile images, palettes) — from recon/gen_data.py"),
+    ("crt0data.c",    "dLibs runtime data: crt0's panic strings and the variables it keeps (DATA+0x00000)"),
+    ("blitmask.c",    "blit_bitmap's edge masks and the stack size crt0 reads (DATA+0x1427e)"),
+    ("tileanim.c",    "the tile-animation successor table read by animate_tiles (DATA+0x159fa)"),
+    ("minimask.c",    "the minimap overlay dither masks and the coverage glyphs (DATA+0x1b534)"),
+    ("linecol.c",     "draw_line's per-colour plane patterns (DATA+0x1c0c2)"),
     ("data_art.c",    "artwork/RSC struct globals (IMAGE_*, OBJECT trees, MFDBs) — from recon/gen_data_art.py"),
     ("data_bss.c",    "the zero-init BSS globals (sim_map, overlays, RNG state, task control blocks)"),
  ]),
  ("Audio", "The sound effects layer over the YM2149 driver.", [
     ("sound.c",       "the play_sfx / play_sound / sound_stop wrappers (Super-mode bracketed)"),
  ]),
- ("Hand-written 68000 assembly", "Byte-exact-verified cores that C cannot express (verify_asm.py).", [
+ ("Hand-written 68000 assembly", "Assembly in the original, and byte-exact here: every routine is diffed against the shipped machine code by `make verify-asm`. Some of it is what C cannot express (the context switch, Line-A, the trap dispatchers); the rest is library code whose in-tree build differs from the one SimCity was linked against, so it is transcribed rather than dropped in.", [
     ("asm/connect.s", "the whole connect_tile build/bulldoze/funds subsystem (incl. neutralize_road)"),
     ("asm/render.s",  "the raster primitives: blit_bitmap/_offscreen, draw_map_tile, draw_line, draw_minimap_*, animate_tiles"),
-    ("asm/sound.s",   "the David Whittaker YM2149 3-voice sound driver (16 routines)"),
+    ("asm/gfxio.s",   "the graph-bitmap primitives, the LZSS codec and the buffered file reader"),
+    ("asm/sound.s",   "the David Whittaker YM2149 3-voice sound driver"),
+    ("asm/power.s",   "the power-grid flood fill, and the power stack it walks"),
+    ("asm/sched.s",   "the cooperative context switch: task_yield / task_resume — the SP swap C cannot express"),
     ("asm/rng.s",     "the three additive RNGs (sprite_rand / mapgen_rand / sim_rand) sharing rand_core"),
-    ("asm/geom.s",    "rect_equal (a leaf that happens to be asm)"),
+    ("asm/geom.s",    "the rect block: rc_intersect, rect_equal and in_map_bounds around a shared tail"),
+    ("asm/mem.s",     "memsetw, the word-wide block fill"),
     ("asm/mouse.s",   "show_mouse / hide_mouse (Line-A)"),
+    ("asm/libc.s",    "the dLibs runtime the original linked: crt0, the four trap dispatchers, string/mem"),
+    ("asm/libgem.s",  "the GEM bindings that are in no archive in the tree (the file selector's)"),
+    ("asm/ffp.s",     "LIBM's fpconv.o — the tree's build of that member differs from the shipped one"),
  ]),
 ]
 
@@ -100,15 +114,25 @@ def load():
     fs = json.load(open(EXPORT))["functions"]
     return {f["name"]: int(f["addr"], 16) for f in fs}
 
-def module_of(names):
-    """func name -> src file that defines it (K&R defs in .c; `---- name @` headers in .s)."""
+def module_of(names, unmatched=None):
+    """func name -> src file that defines it (K&R defs in .c; `---- name @` headers in .s).
+
+    Matching is BY NAME, so a function the reconstruction had to rename does not match and its
+    module does not get credit for it.  That is not hypothetical: Sozobon truncates symbols to
+    eight characters including the underscore, and de-colliding them produced names like
+    `dialo_key_han` and `messa_once_sen` that the Ghidra export has never heard of.  `unmatched`
+    collects them so the count below can say how many the tables are missing rather than
+    quietly under-reporting."""
     m = {}
     for p in sorted(glob.glob(os.path.join(ROOT, "src", "*.c"))):
         base = os.path.basename(p)
         for i, l in enumerate(open(p).read().split("\n")):
             mm = re.match(r'^[A-Za-z_][\w \t\*]*?\b(\w+)\s*\(', l)
-            if mm and not l.rstrip().endswith(";") and mm.group(1) in names:
-                m.setdefault(mm.group(1), base)
+            if mm and not l.rstrip().endswith(";"):
+                if mm.group(1) in names:
+                    m.setdefault(mm.group(1), base)
+                elif unmatched is not None:
+                    unmatched.append((base, mm.group(1)))
     for p in glob.glob(os.path.join(ROOT, "src", "asm", "*.s")):
         base = "asm/" + os.path.basename(p)
         for mm in re.finditer(r'----\s*(\w+)\s*@', open(p).read()):
@@ -118,7 +142,8 @@ def module_of(names):
 
 def main():
     names = load()
-    mod = module_of(names)                       # func -> file
+    unmatched = []
+    mod = module_of(names, unmatched)            # func -> file
     by_file = {}
     for fn, f in mod.items():
         by_file.setdefault(f, []).append(names[fn])
@@ -140,7 +165,16 @@ def main():
     out.append("The code is layered bottom-up: a compiler/OS runtime and GEM binding library at the "
                "base, then SimCity's own GEM application, the Micropolis simulation engine, and the "
                "rendering pipeline on top. `%d` functions total — `%d` in the reconstructed modules "
-               "below, `%d` in the (unreconstructed) library layer." % (len(names), len(mapped_funcs), len(lib_funcs)))
+               "below, `%d` in the library layer." % (len(names), len(mapped_funcs), len(lib_funcs)))
+    if unmatched:
+        out.append("")
+        out.append("> The per-module counts are matched **by name**, and %d function%s in the source "
+                   "carr%s a name the Ghidra export does not have — the renames that keep symbols "
+                   "distinct once Sozobon truncates them to eight characters (`dialo_key_han`, "
+                   "`messa_once_sen`, `updat4_title`, …). Those modules are credited with fewer "
+                   "functions here than they define; the binary is unaffected, the two name sets have "
+                   "simply drifted." % (len(unmatched), "" if len(unmatched) == 1 else "s",
+                                        "ies" if len(unmatched) == 1 else "y"))
     out.append("")
 
     out.append("## Memory map")
@@ -158,6 +192,19 @@ def main():
         out.append("| %s | `%s` | %s |" % b)
     out.append("")
 
+    out.append("## Object layout")
+    out.append("")
+    out.append("The modules below are not just an organising idea — they are the binary's own "
+               "objects, and the order they are linked in is recoverable from it. Each object owns "
+               "one contiguous run of TEXT, so the runs partition the segment; the same objects "
+               "interleave in DATA, and in BSS they land in two halves, every object's `.bss` "
+               "section first in link order and then the commons, split at `0x7300c` (the end of "
+               "`aescomn.o`'s AES block). Reproducing that ordering is what makes the rebuild "
+               "byte-identical rather than merely correct — see "
+               "[BYTE-IDENTICAL-LINK.md](BYTE-IDENTICAL-LINK.md). It is also why a global lives in "
+               "the module it does: a `static` goes into that object's `.bss`, a file-scope "
+               "definition becomes a common, and the two halves are far apart.")
+    out.append("")
     out.append("## Subsystems")
     out.append("")
     for name, desc, mods in LAYERS:
@@ -172,11 +219,15 @@ def main():
             out.append("| `src/%s` | `%s` | %d | %s |" % (f, r, n, role))
         out.append("")
 
-    out.append("### Library layer (original sources, not reconstructed)")
+    out.append("### Library layer")
     out.append("")
-    out.append("Identified library code that is documented in Ghidra but kept as-is — to be dropped "
-               "in from the original library sources, not hand-reconstructed. These are the functions "
-               "not owned by any module above:")
+    out.append("Library code the game links rather than contains: the functions not owned by any module "
+               "above. Most of it is dropped in from the archives in `tools/`, which hold the very builds "
+               "SimCity was linked against - 24 of the 25 members the link pulls are byte-identical in the "
+               "shipped binary. The exceptions are transcribed by hand into `src/asm` and verified there: "
+               "dLibs' crt0 and string/memory routines, the file selector's GEM bindings, and LIBM's "
+               "`fpconv.o`, all three because the copy in the tree is a different build from the one the "
+               "game shipped with.")
     out.append("")
     out.append("| Library | Fns | Notes |")
     out.append("|---------|----:|-------|")
@@ -193,8 +244,10 @@ def main():
         lo, hi = min(names[n] for n in rest), max(names[n] for n in rest)
         out.append("| Other runtime/library | %d | `0x%05x–0x%05x` |" % (len(rest), lo, hi))
     out.append("")
-    out.append("> Library provenance: crt0 + string/mem + long-math = **dLibs 1.2** (Sozobon); "
-               "FFP float = **FPLIB 2.0** (David Brooks); AES/VDI bindings = **GEMFAST 1.2** (Ian Lepore).")
+    out.append("> Library provenance, as linked: crt0 + string/mem + long-math = **dLibs v1.2** "
+               "(`tools/sozobon/LIB/DLIBS.A`); FFP float = **LIBM.A**; AES/VDI bindings = **GEM Fast 1.3** "
+               "(`tools/sozobon/GEMFST13`) - 1.2 is in the tree too and is NOT the one: its members are a "
+               "different size.")
     out.append("")
 
     out.append("## Data model")
