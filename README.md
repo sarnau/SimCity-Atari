@@ -1,8 +1,13 @@
 # SimCity — Atari ST Reverse Engineering
 
 Reverse engineering of **SimCity for the Atari ST** (Maxis/Infogrames, 1989–1990), the Atari port of Will
-Wright's *Micropolis* engine. The goal is a fully annotated disassembly: every library and game function
-named and typed, the data structures declared, and the architecture documented.
+Wright's *Micropolis* engine — an annotated disassembly (every library and game function named and typed,
+the data structures declared, the architecture documented) and, from that, a source reconstruction.
+
+**The reconstruction rebuilds the game byte for byte.** `make link` compiles `src/*.c` and `src/asm/*.s`
+with the original 1990 toolchain — HSC/Sozobon `hcc`, `top123`, `jas` and Sozobon `ld`, running under an
+emulator — and the `SIMCITY.PRG` that comes out is the shipped one, all 257 576 bytes of it,
+sha256 `24a21af6…88571d`.
 
 The binary being analyzed is `simcity/SIMCITY.PRG` (dated 10 Jun 1990, ~252 KB), a GEMDOS executable built with
 the **Sozobon C** compiler and the public-domain **dLibs v1.2** runtime. Credits embedded in the resource
@@ -16,6 +21,12 @@ file: *Concept & design: Will Wright · Atari ST programming: Mark Roll · Atari
 | `simcity/SIMCITY.RSC` | GEM resource file — 411 objects, 34 dialog/menu trees |
 | `simcity/*.CTY`, `*.PSN` | City / scenario save files (27 248-byte format) |
 | `simcity.scp` | Applesauce disk image of the original media |
+| `src/*.c`, `src/asm/*.s` | The reconstruction — K&R C and hand-written 68000 |
+| `include/` | Globals, prototypes and types, each carrying its original address |
+| `tools/sozobon`, `tools/hsc` | The period toolchain the rebuild runs |
+| `tools/stemu` | A ROM-free 68000 emulator that runs it on the host |
+| `tools/hatari` | Running and driving the result on an emulated ST |
+| `recon/` | The measurement tools — the build, the comparisons, the verifiers |
 | `CLAUDE.md` | Working guide for the Ghidra + GhidraMCP analysis workflow |
 
 ## Approach
@@ -67,32 +78,56 @@ address, prototype, one-line summary) is in **[docs/FUNCTIONS.md](docs/FUNCTIONS
 
 ## Building & verifying
 
-Alongside the annotated disassembly there is a **Track B reconstruction** — clean K&R C (`src/*.c`) plus
-byte-exact 68000 assembly (`src/asm/*.s`). Two commands check it, and both are expected to pass:
+The reconstruction is clean K&R C (`src/*.c`) plus byte-exact 68000 assembly (`src/asm/*.s`) for the parts
+that were hand-written in 1990. Two commands rebuild it, and both end by comparing the result to the shipped
+binary:
 
 ```sh
-make check        # compile all C modules with Sozobon C on the host (ROM-free 68000 emulator, ~10s)
-make verify-asm   # assemble each hand-asm routine and diff it byte-for-byte against SIMCITY.PRG
+make all    # the whole gate: compile, verify the asm, link, and compare against SIMCITY.PRG
+```
+```sh
+make link   # hcc -> top123 -> jas -> Sozobon ld, all under a 68000 emulator; prints "vs shipped"
+make prg    # the same objects, placed at their original addresses; exits non-zero unless identical
 ```
 
-`make check && make verify-asm` is the one-shot gate (currently green: 0 errors / 0 warnings, 47/47 asm
-routines byte-exact). See **[docs/VERIFICATION.md](docs/VERIFICATION.md)** for details and prerequisites.
+Both produce `SIMCITY.PRG` **byte for byte** — 257 576 bytes, sha256
+`24a21af620593c5e4e597cf23f629fca547e0e996b03569817e86caad488571d`. They are deliberately independent
+routes to that file: `make prg` lays each object's bytes at the address the original has them and resolves
+the fixups, which isolates *what the compiler emitted*; `make link` is the real link, which additionally has
+to get every object's order, size and symbol placement right.
 
-### Toward a linked binary
+The rest of the gate, all green:
 
-An experimental track (`make link`, `tools/stemu/link.sh`) drives the reconstruction through the original
-Sozobon toolchain + dLibs/GEMFAST/FFP libraries to link a `SIMCITY.PRG`. It now produces a **complete,
-valid 275 KB GEMDOS executable** (magic `0x601a`, real relocation table; segment sizes bracket the shipped
-original) with **no stubs**: every C module, all data, the glue layer, and **all six hand-asm modules** are
-real code — five translated to Sozobon `jas`, and `sound.s` reconstructed as a byte-exact `dc.b` region
-(verified: differs from the original in only the 10 relocated addresses). What remains is *running* it:
-that needs Hatari + a licensed TOS ROM (stemu has no AES/VDI), then runtime debugging. A *byte-identical*
-rebuild is a separate, harder goal — the C is a faithful readable reconstruction, **not a byte-matching
-decompilation** (~7% byte-match by `recon/measure_c_match.py`). Full status in
-**[docs/RUNNABLE-BUILD.md](docs/RUNNABLE-BUILD.md)**.
+| | |
+|---|---|
+| `make check` | 49 C modules through the period compiler — 0 errors |
+| `make verify-asm` | 116/116 hand-asm routines byte-exact against `SIMCITY.PRG` |
+| `make verify-jas` | 1424/1424 instruction forms round-trip identically through both assemblers |
+| `make verify-asm-syms` | 0 symbols the asm names and the tree spells differently |
+| `make verify-relocs` | 0 references resolved to the wrong address |
+
+See **[docs/VERIFICATION.md](docs/VERIFICATION.md)** for prerequisites, and
+**[docs/BYTE-IDENTICAL-LINK.md](docs/BYTE-IDENTICAL-LINK.md)** for what it took — the compiler and
+optimiser had to be identified exactly, the object boundaries and link order recovered from the address
+map, the 25 archive members placed individually, and Sozobon `ld`'s two BSS allocation rules worked out
+from measurement. One byte is not the toolchain's: `ld` terminates the relocation chain with a zero and the
+shipped file has none, so the release was trimmed after linking, and `link.sh` reproduces that trim as an
+explicit post-link step.
+
+Being byte-identical does **not** make the C a decompilation artifact — it is written to be read, and the
+comments record what the evidence was. It does mean that where it differs from the original source, the
+difference is invisible to this compiler.
+
+### Running it
+
+**[tools/hatari](tools/hatari/)** runs the result on an emulated ST with real TOS 1.04 and GEM:
+`mcp-run.sh` drives the game from a script (mouse, keyboard, screenshots, debugger) and `cmpshots.py`
+compares frames. Building with `NO_COPY_PROTECTION=1` skips the manual-lookup dialog so a run can go
+unattended. Cities saved by the reconstruction load in the shipped binary and render identically.
 
 ## Status
 
-Work in progress. The runtime/library layers and the core simulation and rendering pipelines are named and
-typed; remaining work is deeper game logic (disasters, traffic path-finding, budget/scoring) and the long tail
-of application functions.
+The rebuild is complete and the analysis continues. The runtime/library layers, the simulation and the
+rendering pipeline are named and typed; the long tail of application logic is still being documented, and
+the reconstruction's C is still being made more readable — which it can be freely, since the gate above
+says immediately when a change alters a single byte.

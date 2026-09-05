@@ -113,8 +113,10 @@ datamodel:
 docs: functions architecture datamodel
 
 # EXPERIMENTAL: compile+assemble the C/data modules to Sozobon .o and attempt a link into
-# a runnable SIMCITY.PRG (dLibs crt0 + libraries) under stemu.  Work in progress - see
-# docs/RUNNABLE-BUILD.md for the current status (data.c split + hand-asm objects still needed).
+# a SIMCITY.PRG (dLibs crt0 + libraries) under stemu.  This is the REAL link - hcc, top123,
+# jas and Sozobon ld - and it reproduces the shipped binary byte for byte; it says so itself,
+# on the "vs shipped" line of its summary.  docs/BYTE-IDENTICAL-LINK.md is the record of what
+# that took, docs/RUNNABLE-BUILD.md of getting it to run.
 link:
 	tools/stemu/link.sh
 
@@ -142,12 +144,11 @@ prg: link
 	$(PY) recon/build_prg.py build/link/c -o build/SIMCITY.PRG
 	@cmp build/SIMCITY.PRG simcity/SIMCITY.PRG && echo "  build/SIMCITY.PRG is byte-identical to simcity/SIMCITY.PRG"
 
-# Intended final link (Sozobon).  NOT wired: Sozobon .o and ELF .o cannot be mixed,
-# and the asm listings are position-dependent - see the header note.
-all:
-	@echo "make all: a fresh SIMCITY.PRG link is not wired up - see the Makefile header."
-	@echo "  C: Sozobon under Hatari (make check).   asm: byte-exact (make verify-asm)."
-	@false
+# The whole gate, in the order that fails fastest: does the C compile, is the hand-asm still
+# byte-exact, does the link reproduce the shipped binary, does the placement agree with it.
+# `prg` depends on `link`, so this runs the toolchain once.
+all: check verify-asm verify-asm-syms prg
+	@echo "all: green - the reconstruction rebuilds SIMCITY.PRG byte for byte."
 
 clean:
 	$(RM) $(COBJ) $(PRG)
