@@ -1,24 +1,29 @@
-# What is left to make the LINK byte-identical
+# The LINK is byte-identical
 
-`make prg` already reproduces SIMCITY.PRG exactly (sha256 24a21af6…88571d), but it is a
-**placement**: build_image lays each object's bytes at the address the original has them, and
-build_prg resolves the fixups. `make link` is the real thing — hcc, jas and Sozobon LD — and it
-now agrees with it byte for byte except for BSS and four bytes of library:
+`make prg` reproduces SIMCITY.PRG by **placement**: build_image lays each object's bytes at the
+address the original has them and build_prg resolves the fixups. `make link` is the real
+thing — hcc, top123, jas and Sozobon LD — and this file is the record of what it took to make
+that produce the same file. It is written oldest-finding-first; the order at the bottom is the
+order the work went in.
+
+**`make link` reproduces SIMCITY.PRG byte for byte** — sha256 `24a21af6…88571d`, the same
+257,576 bytes, out of hcc, top123, jas and Sozobon LD. `make prg`, the placement, still does
+too; the two paths agree.
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 80,678 | **every byte identical** |
-| DATA | 171,520 | 171,520 | **every byte identical** |
-| BSS | 116,498 | 116,498 | **exact**, every object at its original address |
-| reloc | 5,350 | 5,351 | the 5,350 are byte-identical; ours then has the terminating 00 |
-| file | 257,576 | 257,577 | +1, that terminator |
+| TEXT | 80,678 | 80,678 | every byte identical |
+| DATA | 171,520 | 171,520 | every byte identical |
+| BSS | 116,498 | 116,498 | exact, every object at its original address |
+| reloc | 5,350 | 5,350 | every entry identical |
+| file | 257,576 | 257,576 | **identical** |
 
-**The link output is byte-identical to the shipped file except for one trailing byte.** All
-252,198 bytes of TEXT and DATA match, all 4,818 relocation entries match, and the BSS size
-matches. The extra byte is the relocation chain's terminating `00`: every Sozobon-linked
-binary in `tools/` ends with it and SIMCITY.PRG does not, so the shipped file was trimmed by
-one byte after linking. `make prg` reproduces the file exactly because it writes the original's
-chain.
+One byte of that is not the toolchain's. Sozobon LD ends the relocation chain with a zero, and
+so does every Sozobon-linked binary in `tools/` — all seventeen of them. SIMCITY.PRG does not:
+its chain ends on a delta, which GEMDOS accepts because the loader stops at a zero *or* at end
+of file. So the shipped executable was trimmed by one byte after linking, and `link.sh`
+reproduces that trim as an explicit post-link step (guarded: a single trailing `00`, and only
+when there is a chain to terminate). It is not something LD does, and the script says so.
 
 The asm goes out as the original's thirteen objects, every one of the 25 archive members the
 link pulls is extracted and listed at its own address, and the whole link is emitted in the
@@ -335,15 +340,15 @@ because our layout is a placement rather than a link. A correct link generates i
    it was renaming our `fpltof` to a `_Qnnn` name to avoid colliding with the member we are
    replacing.
 
+10. ~~The relocation chain's terminating 00~~ — **wired into link.sh as a post-link trim.**
+    See the note at the top: the toolchain always writes that zero, the shipped file does not
+    have it, so the release was trimmed. The step removes exactly one trailing `00` and only
+    when the relocation section is non-empty.
+
 ## What is actually left
 
-**One byte, and it is not the linker's.**
-
-Our relocation chain's 5,350 bytes are identical to the shipped one, entry for entry, and then
-ours has the terminating `00`. Every Sozobon-linked binary in `tools/` ends with that zero;
-SIMCITY.PRG does not, so the shipped file was trimmed by one byte after linking. Nothing in
-the toolchain produces a chain without it, so reproducing that would be a post-link step, not
-a link. `make prg` reproduces the file exactly because it writes the original's chain.
+**Nothing.** `make link` and `make prg` both produce SIMCITY.PRG byte for byte, and `link.sh`
+now says `vs shipped: BYTE-IDENTICAL` in its own summary.
 
 **Size is the wrong progress metric** — measure bytes-in-place, and mask the relocated fields
 when you do.

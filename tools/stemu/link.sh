@@ -363,6 +363,28 @@ PYLD
 cp "$DRIVE/MAKEFILE3" "$DRIVE/MAKEFILE"
 "$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >>"$CONOUT" 2>&1 || true
 
+# ---- post-link: drop the relocation chain's terminating 00 ------------------------------
+# Sozobon LD ends the chain with a zero byte, and so does every Sozobon-linked binary in
+# tools/ (HCC.TTP, JAS.TTP, LD.TTP itself - all 17 of them).  SIMCITY.PRG does NOT: its
+# relocation section is 5350 bytes that end on a delta, and GEMDOS is happy either way
+# because the loader stops at a zero OR at end of file.  So the shipped executable was
+# trimmed by one byte after linking, and this reproduces that trim - it is a post-link step,
+# not something the toolchain does.  Guarded: only ever removes a single trailing 00, and
+# only when the chain is non-empty (a program with no relocations has none to terminate).
+python3 - "$DRIVE/SIMCITY.PRG" <<'PYTRIM'
+import struct, sys, os
+p = sys.argv[1]
+if os.path.exists(p):
+    b = open(p, "rb").read()
+    if len(b) >= 28 and b[:2] == b"\x60\x1a":
+        _, t, d, _bs, sym = struct.unpack(">HIIII", b[:18])
+        rel = 28 + t + d + sym                      # start of the relocation section
+        if len(b) > rel + 4 and b[-1] == 0:         # a chain, and it ends with the terminator
+            open(p, "wb").write(b[:-1])
+            sys.stderr.write("  trimmed the relocation chain's terminating 00 "
+                             "(%d -> %d bytes)\n" % (len(b), len(b) - 1))
+PYTRIM
+
 echo "===== conout tail ====="
 tail -20 "$CONOUT"
 count() { find "$DRIVE" -maxdepth 1 -iname "$1" | wc -l | tr -d ' ' }
@@ -371,6 +393,13 @@ printf "  modules (.C):   %s\n" "$(count '*.C')"
 printf "  objects (.o):   %s\n" "$(count '*.o')"
 PRGSZ=$([ -f "$DRIVE/SIMCITY.PRG" ] && wc -c < "$DRIVE/SIMCITY.PRG" | tr -d ' ' || echo 0)
 printf "  SIMCITY.PRG:    %s bytes\n" "$PRGSZ"
+# The point of the whole exercise: say whether what LD produced IS the shipped executable.
+if [ -f "$DRIVE/SIMCITY.PRG" ] && cmp -s "$DRIVE/SIMCITY.PRG" "$REPO/simcity/SIMCITY.PRG"; then
+    printf "  vs shipped:     BYTE-IDENTICAL\n"
+elif [ -f "$DRIVE/SIMCITY.PRG" ]; then
+    printf "  vs shipped:     %s byte(s) differ\n" \
+        "$(cmp -l "$DRIVE/SIMCITY.PRG" "$REPO/simcity/SIMCITY.PRG" 2>/dev/null | wc -l | tr -d ' ')"
+fi
 # Report the ACTUAL unresolved symbols LD prints ("Undef <sym> from <obj>").  LD now runs
 # to completion under stemu (the console-device-handle fix); a non-empty list is the real,
 # concrete gap to close - the OS/libc/glue layer that the reconstruction declares but never
