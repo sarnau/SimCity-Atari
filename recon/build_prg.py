@@ -175,17 +175,25 @@ for i, (nm, blob, defs, b) in enumerate(objs):
     # agree on.  A single symbol is not enough - one whose address the export got wrong, or one
     # our module holds at a different offset than the original did, would move the whole object.
     votes = collections.Counter(_TRUNC[s] - off for off, s in defs if s in _TRUNC)
-    base = votes.most_common(1)[0][0] if votes else None
-    if base is None:
+    # No majority means the object is not one contiguous run of the original at all - data.c
+    # is a holding pen for data belonging to three different asm objects, and dropping its
+    # whole blob at any one of their bases would bury the others.  Such an object gets no
+    # base: the symbol pass still places each span it knows, and nothing else is claimed.
+    base = None
+    if votes:
+        top, n = votes.most_common(1)[0]
+        if 2 * n > sum(votes.values()):
+            base = top
+    if base is None and not votes:
         k = ORIG_DATA.find(blob)
         if k >= 0:
             base = DBASE + k
     blob, n = resolve_data_relocs(b, blob, base)
     fixed += n
-    objs[i] = (nm, blob, defs, b, base)
+    objs[i] = (nm, blob, defs, b, base, bool(votes) and base is None)
 
 sym_cov = sym_ok = 0
-for nm, blob, defs, _b, _base in objs:
+for nm, blob, defs, _b, _base, _scattered in objs:
     for k, (off, s) in enumerate(defs):
         a = _TRUNC.get(s)
         if a is None:
@@ -202,12 +210,14 @@ for nm, blob, defs, _b, _base in objs:
         sym_ok += sum(1 for i in range(n) if blob[off + i] == ORIG_DATA[o + i])
 
 placed = []
-for nm, blob, defs, _b, _base in objs:
+for nm, blob, defs, _b, _base, _scattered in objs:
     d2 = len(blob)
     # A base derived from a symbol whose address we know beats any byte search: the search
     # can only guess, and a repetitive art block gives it nothing to guess from.
     if _base is not None:
         placed.append((_base - DBASE, nm, d2, d2, blob))
+        continue
+    if _scattered:
         continue
     hits = []
     k = ORIG_DATA.find(blob)
