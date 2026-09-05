@@ -8,22 +8,6 @@
    this value was silently inert (raising it had no effect on the stack at all). */
 
 
-BUDGET_ROW row_fire_budget   = { 45, 34, 0,  0, 0 };
-
-/* @0x5827a */
-BUDGET_ROW row_road_budget   = { 43, 24, 0,  0, 0 };
-
-/* @0x58288 */
-BUDGET_ROW row_police_budget = { 44, 29, 0,  0, 0 };
-
-/* @0x58296 */
-
-/* @0x582a4 */
-/* row_ptrs_budget below takes this one's address, so it cannot move into a function. */
-BUDGET_ROW row_tax_budget    = { 12,  5, 0, 20, 0 };
-BUDGET_ROW * row_ptrs_budget[4] = { &row_road_budget, &row_police_budget, &row_fire_budget, &row_tax_budget };
-
-
 /* Per-colour bitplane masks for draw_line: 16 palette colours, 4 plane words each
    (0xFFFF = plane set, 0x0000 = clear); draw_line movem.l's the 4 words as the pen pattern. */
 

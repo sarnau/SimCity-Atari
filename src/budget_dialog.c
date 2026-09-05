@@ -10,6 +10,14 @@
  */
 #include "../include/simcity.h"
 
+/* 0x5827a: BUDGET_D.O opens with the four rows and the array of their addresses -
+   row_ptrs_budget takes each one's address, so they cannot live inside a function. */
+BUDGET_ROW row_fire_budget   = { 45, 34, 0,  0, 0 };
+BUDGET_ROW row_road_budget   = { 43, 24, 0,  0, 0 };
+BUDGET_ROW row_police_budget = { 44, 29, 0,  0, 0 };
+BUDGET_ROW row_tax_budget    = { 12,  5, 0, 20, 0 };
+BUDGET_ROW * row_ptrs_budget[4] = { &row_road_budget, &row_police_budget, &row_fire_budget, &row_tax_budget };
+
 #define FUND_ALLOC(cost, pct)  ((long)(cost) * (pct) / 100)
 
 /* Fill one department row: the $ allocation (skipped for the tax row) and the % field. */

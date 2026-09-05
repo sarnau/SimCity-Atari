@@ -4,19 +4,6 @@
 
 /* cross-file: the DATA-segment gap fillers live in data_gaps.c */
 
-CITY_HEADER header_cityfile = { 13, { 67, 73, 84, 89, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 67, 73, 84, 89, 77, 67, 82, 80 }, { 1, 0, 0, 0, 0, 0, 0, 0, 136, 0, 0, 0, 105, 240, 0, 0, 0, 0, 159, 229, 228, 0, 159, 242, 105, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
-CITY_SECTION table_cityfile[10] = {
-    { (void*)&header_cityfile, 128 },
-    { (void*)hist_res, 480 },
-    { (void*)hist_com, 480 },
-    { (void*)hist_ind, 480 },
-    { (void*)hist_crime, 480 },
-    { (void*)hist_pollution, 480 },
-    { (void*)hist_money, 480 },
-    { (void*)&misc_state, 240 },
-    { (void*)sim_map, 24000 },
-    { 0, 0 }
-};
 /* TEDINFO for the main window's scrolling message-ticker boxtext (main_window_tree[20],
    a G_BOXTEXT).  te_ptext is the live ticker buffer; template/valid are empty. */
 TOOL_TYPE g_tool = TOOL_RESIDENTIAL;

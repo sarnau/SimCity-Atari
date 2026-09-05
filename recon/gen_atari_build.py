@@ -24,7 +24,7 @@ map_window mapscan menu messages notice objtree overlays problems protection
 rci scheduler sim_init taskstack sound special_zones spritedraw sprites terraform
 viewbox
 traffic window window_events zone_build zones osbind
-data title_screen scenario_select data_bss data_art""".split()
+data data_bss data_art""".split()
 
 # header 8.3 renames (source name -> GEMDOS name)
 HDRS = {

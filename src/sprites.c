@@ -410,26 +410,12 @@ void helic_upd()
    under a straight power line or rail (a bridge crossing). */
 
 
-
-
-
 /* Tiles a ship may sit on: open water plus water crossed by a bridge/power line/rail. */
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+static short sprite_anim_tab_5fd78[3] = {
+    0, 0, 6
+};
 
 static short plane_dy_tab[9] = {
     8, 6, 0, -6, -8, -6, 8, 8, 8
@@ -437,9 +423,6 @@ static short plane_dy_tab[9] = {
 
 void update_airplane()
 {
-    static short sprite_anim_tab_5fd78[3] = {
-    0, 0, 6
-};
     static short plane_dx_tab[12] = {
     0, -8, -6, 0, 6, 8, 6, 0, -6, 0, 0, 0
 };

@@ -331,7 +331,8 @@ void build_zone(value, grade)
 int value;
 int grade;
 {
-    static short zone_fill_tile_order[9] = {
+    static short zone_fill_tile_order[10] = {   /* 0x5816c: the original's slot is 20
+                                                  bytes, the tenth zero-filled */
     0, 3, 6, 1, 4, 7, 2, 5, 8
 };
 
@@ -427,7 +428,7 @@ TILE_TYPE tile;
 void eval_lot(value)
 short value;
 {
-    static short lot_scan_dx[8] = {
+    static short lot_scan_dx[9] = {   /* 18 bytes at 0x58180, the ninth zero-filled */
     -1, 0, 1, -1, 1, -1, 0, 1
 };
     static short lot_scan_dy[8] = {

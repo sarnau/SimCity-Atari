@@ -113,6 +113,7 @@ extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/mix_
 extern BUDGET_ROW row_road_budget, row_police_budget, row_fire_budget, row_tax_budget;
 extern BUDGET_ROW row_tax_budget;
 extern BUDGET_ROW * row_ptrs_budget[4];   /* -> road, police, fire, tax */
+extern char default_city_name[12];   /* 0x000582ce */
 extern CITY_HEADER header_cityfile;   /* 0x000582da */
 extern CITY_SECTION table_cityfile[10];   /* 0x0005835a */
 extern BOOL g_auto_bulldoze;   /* 0x0005951c */

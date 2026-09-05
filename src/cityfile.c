@@ -16,6 +16,25 @@
  */
 #include "../include/simcity.h"
 
+/* 0x582ce: CITYFILE.O opens with the default name, then the header it scatters into
+   and the section table that walks it. */
+char default_city_name[12] = "HERESVILLE";
+
+CITY_HEADER header_cityfile = { 13, { 67, 73, 84, 89, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 67, 73, 84, 89, 77, 67, 82, 80 }, { 1, 0, 0, 0, 0, 0, 0, 0, 136, 0, 0, 0, 105, 240, 0, 0, 0, 0, 159, 229, 228, 0, 159, 242, 105, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
+
+CITY_SECTION table_cityfile[10] = {
+    { (void*)&header_cityfile, 128 },
+    { (void*)hist_res, 480 },
+    { (void*)hist_com, 480 },
+    { (void*)hist_ind, 480 },
+    { (void*)hist_crime, 480 },
+    { (void*)hist_pollution, 480 },
+    { (void*)hist_money, 480 },
+    { (void*)&misc_state, 240 },
+    { (void*)sim_map, 24000 },
+    { 0, 0 }
+};
+
 /* ---- LZSS decompressor (Haruhiko Okumura variant: 4 KB ring, threshold 2, F=18) -----------
    Reconstruction of decompress_init_lzss @0x40662 and lzss_decompress @0x406a2 - the codec under
    the buffered scenario reader (buffile_read).  A compressed .PSN scenario decodes to the flat
@@ -48,7 +67,7 @@ void new_city_dialog()
     char **spec;
 
     obj_select(tree, 5);                                 /* preselect Easy */
-    strcpy(city_name, "HERESVILLE");
+    strcpy(city_name, default_city_name);
     spec = (char **)tree[2].ob_spec;                     /* the name field's TEDINFO */
     *spec = city_name;
     run_centered_dialog(tree, 2, &g_dialog_grow_rect, 7);
