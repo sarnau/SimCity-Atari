@@ -14,14 +14,19 @@
 /* Open GEM, load the resource file, open a VDI workstation, and create the four windows.
    Returns GEM_INIT_OK, or the state marking how far it got (app_shutdown unwinds it). */
 
+static OBJECT g_newdesk_object = { -1, -1, -1, 20, 0, 0, (void*)0xf8, 0, 0, 320, 200 };
+
+GRECT g_rect_screen = { 0, 0, 320, 200 };
+
+static short rsc_image_id_table[12] = {
+0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+};
+
+
 /* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
    then shut down. */
 APP_INIT_STATE gem_init()
 {
-    static OBJECT g_newdesk_object = { -1, -1, -1, 20, 0, 0, (void*)0xf8, 0, 0, 320, 200 };
-    static short rsc_image_id_table[12] = {
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
-};
     static short gl_work_out[57];
 
     short work_in[11], dummy;
@@ -203,4 +208,3 @@ void main()
     app_shutdown(state);
 }
 
-SIM_SPEED g_sim_speed = SIM_SPEED_AVERAGE;

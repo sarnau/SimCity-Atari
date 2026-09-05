@@ -9,6 +9,8 @@
  */
 #include "../include/simcity.h"
 
+SIM_SPEED g_sim_speed = SIM_SPEED_AVERAGE;   /* 0x57e64, first of SIM_INIT.O */
+
 void sim_task()
 {
     static short pop_density_scan_period[4] = {
@@ -754,43 +756,3 @@ void do_rad_tile()
         map_col_ptrs[sim_x][sim_y] = DIRT;
 }
 
-short g_mapgen_rng[5] = {
-    1018, 4521, 202, 419, 3     /* mapgen_rand's 4-tap additive state; [0] = terrain reseed slot */
-};
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-long gfloat_ext_market = -2147483581;
-
-
-short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (sim_rand/mix_rand_sim); [0] = sum slot */
-    1018, 4521, 202, -419, 3, -25688, 468
-};

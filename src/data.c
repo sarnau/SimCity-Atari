@@ -111,3 +111,18 @@ byte cover_glyphs_min[32] = {   /* 0x5f0da: two 16-entry halves, mode picks one 
     0x0D, 0x0C, 0x0C, 0x0B, 0x0B, 0x0A, 0x0A, 0x09,
     0x11, 0x10, 0x10, 0x0F, 0x0F, 0x0E, 0x0E, 0x0D
 };
+
+
+/* rng.s owns these: mapgen_rand's state sits at 0x57f56 between TRAFFIC.O (which ends at
+   0x57f56) and TERRAFOR.O (0x57f60), and sim_rand's at 0x580ce after TERRAFOR.O - neither
+   gap belongs to a C module.  The float beside the second one is the external-market
+   constant that shares its object. */
+short g_mapgen_rng[5] = {
+    1018, 4521, 202, 419, 3     /* mapgen_rand's 4-tap additive state; [0] = terrain reseed slot */
+};
+
+long gfloat_ext_market = -2147483581;
+
+short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (sim_rand/mix_rand_sim); [0] = sum slot */
+    1018, 4521, 202, -419, 3, -25688, 468
+};
