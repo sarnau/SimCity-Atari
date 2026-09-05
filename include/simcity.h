@@ -157,6 +157,7 @@ extern MAP_VIEW_MODE g_map_view_mode;   /* 0x0005ef76 */
 extern short g_map3_index;   /* 0x0005ef78 */
 extern ulong minimap_overlay_mask_top[16];   /* 0x0005f05a */
 extern ulong overl_mask_bot_min[16];   /* 0x0005f09a */
+extern byte minimap_coverage_glyphs[32];   /* 0x0005f0da */
 extern ushort population_pixels_graph[128];   /* 0x0005f0fa */
 extern ushort graph_crime_pixels[128];   /* 0x0005f21a */
 extern ushort commerce_pixels_graph[128];   /* 0x0005f33a */

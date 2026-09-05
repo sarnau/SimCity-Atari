@@ -22,7 +22,7 @@ The relocation table is NOT reconstructed - it is copied from the original, sinc
 fixups can only be turned into a chain once the layout above is a real link rather than a
 placement.  It is counted as "copied", never as reproduced.
 """
-import bisect, glob, io, os, struct, sys
+import bisect, glob, io, os, re, struct, sys
 from contextlib import redirect_stdout
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,6 +59,16 @@ _MANG = mangle_syms.build_map()
 _TRUNC = {}
 for _g in _exp.get("globals", []):
     _TRUNC.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(int(_g["addr"], 16))
+# The export names a symbol the way Ghidra does; our sources sometimes do not, because
+# gen_unique_names had to break an 8-char collision (minimap_overlay_mask_bot is
+# overl_mask_bot_min here, or the link would merge its storage with the glyph table).  The
+# object exports OUR name, so key the table on that too - include/simcity.h carries the
+# mapping already, as the address in each extern's trailing comment.
+_HDR = re.compile(r'^extern\s+[^;]*?\b(\w+)\s*(?:\[[^\]]*\])*\s*;\s*/\* (0x[0-9A-Fa-f]+)')
+for _l in open(os.path.join(REPO, "include", "simcity.h")):
+    _m = _HDR.match(_l)
+    if _m:
+        _TRUNC.setdefault(("_" + _MANG.get(_m.group(1), _m.group(1)))[:8], set()).add(int(_m.group(2), 16))
 _TRUNC = {k: list(v)[0] for k, v in _TRUNC.items() if len(v) == 1}
 
 data_img = bytearray(DS)
