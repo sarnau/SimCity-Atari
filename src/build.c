@@ -350,6 +350,12 @@ register int tile;                       /* d3 */
     return 0;
 }
 
+long tool_cost_table[2][16] = {
+    0, 1, 10, 5, 20, 10, 100, 100, 100, 500, 500, 3000, 5000, 5000, 10000, 3000,
+    0, 1, 10, 5, 20, 10, 100, 100, 100, 500, 500, 3000, 5000, 5000, 10000, 3000
+};
+
+
 /* From any tile of a special zone, the (dx,dy) back to its origin and the zone size. */
 short zone_origin_offset_get(tile, dx, dy)
 int tile;
