@@ -67,6 +67,36 @@ register INST	*ip;
 }
 
 /*
+ * d0_wide_const() - does this function load a constant into d0 that will not
+ * fit in a moveq?  v121 keeps `moveq #0,d0' for the return-zero of such a
+ * function and writes clr.w in every other one.  Counting every return-zero
+ * that reaches the epilogue in SIMCITY.PRG, once hand-written asm and the FFP
+ * library are set aside: 82 functions with no oversized d0 constant all use
+ * clr.w, and the one that has one - eval_industrial's `? -1000 : 0' - keeps
+ * the moveq.
+ *
+ * The test is D8OK, not the operand length: a small `move.w #1,d0' is only
+ * waiting for the move-to-moveq rewrite below and must not count, or
+ * obj_is_visible and handle_win_message lose their clr.w.
+ */
+static	bool
+d0_wide_const()
+{
+	extern	BLOCK	*fhead;
+	register BLOCK	*b;
+	register INST	*p;
+
+	for (b = fhead; b != NULL ;b = b->chain)
+		for (p = b->first; p != NULL ;p = p->next)
+			if (p->opcode == MOVE &&
+			    p->src.amode == IMM && !D8OK(p->src.disp) &&
+			    p->dst.amode == REG && p->dst.areg == D0)
+				return TRUE;
+
+	return FALSE;
+}
+
+/*
  * ipeep1(ip) - check for changes to the instruction 'ip'
  */
 static	bool
@@ -143,7 +173,8 @@ register INST	*ip;
 	      * straight into the epilogue (a branch to a join like a
 	      * shared ext.w keeps v121's moveq) */
 	     (bp->bfall != NULL && bp->bfall->first != NULL &&
-	      is_epilog(bp->bfall->first)))) {
+	      is_epilog(bp->bfall->first))) &&
+	    !d0_wide_const()) {
 		ip->opcode = CLR;
 		ip->flags = LENW;
 		ip->src = ip->dst;
