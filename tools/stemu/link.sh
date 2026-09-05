@@ -49,10 +49,19 @@ drive = sys.argv[1]
 mods = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(drive, "*.C")))
 B = r"C:\SOZOBON\BIN"; L = r"C:\SOZOBON\LIB"
 out = ["B = %s" % B, "L = %s" % L, "", "link :"]
-for m in mods:                                   # hcc -> .s, then jas -o -> .O
-    out.append("\t$B\\ECHO.TTP %s" % m)          # (CC driver spawns processes; stemu has no Pexec)
+# hcc only: top123 is a HOST binary and cannot run inside the emulator, so the optimiser
+# pass happens between two makefiles.  Skipping it was costing 9314 bytes of TEXT - the
+# whole difference between this link and the shipped size.
+for m in mods:                                   # (CC driver spawns processes; stemu has no Pexec)
+    out.append("\t$B\\ECHO.TTP %s" % m)
     out.append("\t-$B\\HCC.TTP %s.C" % m)
-    out.append("\t-$B\\JAS.TTP -o %s.O %s.s" % (m, m))
+out.append("\t$B\\ECHO.TTP HCC_DONE")
+open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
+
+# pass B: assemble the optimised .SO files, the asm unit, then link
+out = ["B = %s" % B, "L = %s" % L, "", "link :"]
+for m in mods:
+    out.append("\t-$B\\JAS.TTP -o %s.O %s.SO" % (m, m))
 has_asm = os.path.exists(os.path.join(drive, "ASMJAS.S"))
 if has_asm:                                      # assemble the hand-asm unit (translated + sound region)
     out.append("\t$B\\ECHO.TTP ASMJAS")
@@ -60,9 +69,11 @@ if has_asm:                                      # assemble the hand-asm unit (t
 out.append("\t$B\\ECHO.TTP LINKING")
 # TOS command lines are capped at 127 bytes, so the object list goes in an LD response
 # file (ld -f). Order: dLibs crt0, our objects, then the dLibs/float/GEM archives.
-out.append("\t-$B\\LD.TTP -b -m -t -o SIMCITY.PRG -f LDFILE")   # -b: low-memory mode (large link)
+# -b: low-memory mode (large link).  NOT -t: that emits the 12572-byte symbol table, and
+# the shipped PRG is stripped.
+out.append("\t-$B\\LD.TTP -b -m -o SIMCITY.PRG -f LDFILE")
 out.append("\t$B\\ECHO.TTP LINK_DONE")
-open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
+open(os.path.join(drive, "MAKEFILE2"), "w").write("\n".join(out) + "\n")
 # crt0 comes from src/asm/libc.s now (_start/chkstk/dlibs_version), not DSTART.O
 ld_items = (["%s.O" % m for m in mods] +
             (["ASMJAS.O"] if has_asm else []) +
@@ -73,7 +84,36 @@ print("link MAKEFILE: %d modules" % len(mods))
 PY
 
 CONOUT="$WORK/conout.txt"
+# pass A: hcc for every module
 "$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >"$CONOUT" 2>&1 || true
+
+# host pass: the same optimiser the verified build uses.  Without it the link came out
+# 9314 bytes of TEXT over the shipped size - hcc alone does not do the peephole and
+# register work that top123 does, and that difference IS the whole size gap.
+TOP="$REPO/tools/top123/top123"
+make -s -C "$REPO/tools/top123" >/dev/null 2>&1 || true
+opt=0; skip=0
+for f in "$DRIVE"/*.s; do
+    [ -e "$f" ] || continue
+    m="$(basename "$f" .s)"
+    src="$(python3 -c "
+import sys,glob,os
+for p in glob.glob('$REPO/src/*.c'):
+    b=os.path.basename(p)[:-2]
+    if b[:8].upper()==sys.argv[1].upper(): print(p); break" "$m")"
+    [ -n "$src" ] && python3 "$REPO/recon/tag_register_hints.py" "$src" "$f"
+    if "$TOP" "$f" "$DRIVE/$m.SO" >/dev/null 2>&1; then
+        python3 "$REPO/recon/fix_dbf_copies.py" "$DRIVE/$m.SO"
+        opt=$((opt+1))
+    else
+        cp "$f" "$DRIVE/$m.SO"; skip=$((skip+1))     # unoptimised, but still links
+    fi
+done
+echo "  top123: $opt optimised, $skip passed through" >>"$CONOUT"
+
+# pass B: jas + link
+cp "$DRIVE/MAKEFILE2" "$DRIVE/MAKEFILE"
+"$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >>"$CONOUT" 2>&1 || true
 
 echo "===== conout tail ====="
 tail -20 "$CONOUT"
