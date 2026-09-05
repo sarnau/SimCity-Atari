@@ -33,6 +33,14 @@ cp "$REPO/tools/hsc/HCC.TTP" "$DRIVE/SOZOBON/BIN/"   # hcc only: the HSC jas
 # stage the 8.3 source tree (reuse the check-build generator for the sources+headers)
 python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 
+# strrchr.o and lmath.o are not at the end of the original's TEXT, they are at 0x31a6c and
+# 0x31b7e - between the early asm objects.  LD appends archive members after every explicit
+# object, so left in DLIBS.A they displace everything from 0x31a6c on, which is 91.6% of TEXT.
+# Extract them as objects of their own and list them in the sequence instead; the archive is
+# still linked for anything else, and will not supply them again because they are already
+# defined by the time it is searched.
+python3 "$REPO/recon/extract_lib.py" "$SOZO/LIB/DLIBS.A" "$DRIVE" strrchr.o lmath.o >/dev/null
+
 # translate the hand-asm into one Sozobon-jas unit (ASMJAS.S) and stage it in the drive.
 # ASM_ONLY selects which modules to include (the ones that assemble cleanly under JAS);
 # empty ASM_ONLY = all six.  See docs/RUNNABLE-BUILD.md Blocker #2.
@@ -130,28 +138,6 @@ for m in mods:                                   # (CC driver spawns processes; 
 out.append("\t$B\\ECHO.TTP HCC_DONE")
 open(os.path.join(drive, "MAKEFILE"), "w").write("\n".join(out) + "\n")
 
-# pass B: assemble the optimised .SO files, the asm unit, then link
-out = ["B = %s" % B, "L = %s" % L, "", "link :"]
-for m in mods:
-    out.append("\t-$B\\JAS.TTP -o %s.O %s.SO" % (m, m))
-asm_units = sorted(os.path.splitext(os.path.basename(p))[0]
-                   for p in glob.glob(os.path.join(drive, "ASM*.S")))
-if asm_units:                                    # one object per ORIGINAL object, not one unit
-    out.append("\t$B\\ECHO.TTP ASM")
-    # .JO, not .O: recon/build_image.py globs the drive for "*.O" and takes the hand-asm from
-    # src/asm/*.s instead (assembled byte-exact by m68k-elf-as).  An ASM*.O here would be
-    # picked up as a C object, and build_prg would resolve its fixups from the 8-char jas
-    # symbols - which collapse g_clip_* and g_lzss_* onto one address each and put 177 wrong
-    # bytes in the byte-exact image.  Keeping the extension out of that glob makes this drive
-    # directly usable as `make prg`'s object directory.
-    for u in asm_units:
-        out.append("\t-$B\\JAS.TTP -o %s.JO %s.S" % (u, u))
-out.append("\t$B\\ECHO.TTP ASM_DONE")
-# TOS command lines are capped at 127 bytes, so the object list goes in an LD response
-# file (ld -f). Order: dLibs crt0, our objects, then the dLibs/float/GEM archives.
-# -b: low-memory mode (large link).  NOT -t: that emits the 12572-byte symbol table, and
-# the shipped PRG is stripped.
-open(os.path.join(drive, "MAKEFILE2"), "w").write("\n".join(out) + "\n")
 
 # pass C is a THIRD makefile, because LDFILE cannot be written until the objects exist: an
 # object that turns out to be empty has to be left out, and there is no room to carry it.
@@ -190,9 +176,98 @@ for p in glob.glob('$REPO/src/*.c'):
 done
 echo "  top123: $opt optimised, $skip passed through" >>"$CONOUT"
 
-# pass B: jas
-cp "$DRIVE/MAKEFILE2" "$DRIVE/MAKEFILE"
-"$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >>"$CONOUT" 2>&1 || true
+# Pack adjacent objects into one, to fit Sozobon LD's sixty-entry file table.  This is done on
+# the ASSEMBLY, after hcc and top123 - concatenating two jas units gives one object whose text
+# is A's then B's and whose data is A's then B's, which is exactly what the linker would have
+# produced from the two separately, so it is byte-neutral for any pair that is ADJACENT in the
+# original's order.  (Merging the C SOURCES instead is not: hcc flushes a module's string pool
+# last, so A's strings would move behind B's code.)
+# The six data-only modules are folded into the module that follows them.  Guaranteed
+# byte-neutral: they have no code, so no call can change encoding, and their data still
+# precedes the other's.  That buys the LDFILE entries for strrchr.o and lmath.o.
+# (Merging modules that DO have code is not free - a call between two modules in one unit
+# becomes a 4-byte bsr where the original has a 6-byte absolute jsr.  Measured: merging the
+# nine C runs took the link 272 bytes SMALLER and moved it away from the original.)
+MERGE="${MERGE-CRT0DATA,FRONTEND;BLITMASK,BOOT;TILEANIM,ASM07;TOOLART,EDIT_WIN;MINIMASK,GRAPHS;LINECOL,SPRITES}"
+if [ -n "$MERGE" ]; then
+python3 - "$DRIVE" "$MERGE" <<'PYMERGE'
+import sys, os, re
+drive, spec = sys.argv[1], sys.argv[2]
+for group in spec.split(";"):
+    names = group.split(",")
+    if len(names) < 2:
+        continue
+    def unit(n):
+        for ext in (".SO", ".S"):
+            p = os.path.join(drive, n + ext)
+            if os.path.exists(p):
+                return p
+        return None
+    head = unit(names[0])
+    if head is None:
+        sys.exit("MERGE: no unit for %s" % names[0])
+    body = open(head).read()
+    absorbed = []
+    for n in names[1:]:
+        u = unit(n)
+        if u is None:
+            sys.exit("MERGE: no unit for %s" % n)
+        # hcc numbers its local labels L1, L2, ... per module, so two modules in one unit
+        # collide - and JAS does not diagnose a duplicate label, it runs off into the weeds
+        # and stemu reports a wild PC.  Prefix with the WHOLE module name: SPRITES and SPRITEDR
+        # share their first four characters, and a truncated prefix collides all over again.
+        text = re.sub(r'(?<![\w.])L(\d+)(?![\w.])', r'%s_L\1' % n, open(u).read())
+        body += "\n" + text
+        absorbed.append(n)
+    # Write the packed unit BESIDE the originals, never over them: recon/build_prg.py reads
+    # this same drive's *.O to place each object's data at its original address, and it needs
+    # the objects unmerged.  The link gets the .LO built from this .MS; build_prg gets the .O.
+    ms = os.path.join(drive, names[0] + ".MS")
+    open(ms, "w", newline="").write(body)
+    open(os.path.join(drive, "MERGED.TXT"), "a").write(
+        "%s %s\n" % (names[0], " ".join(absorbed)))
+    print("  packed %s -> %s" % (" + ".join(names), os.path.basename(ms)))
+PYMERGE
+fi
+
+# MAKEFILE2 is written HERE, not with the others: MERGE has just folded units together and
+# deleted the ones it absorbed, and asking JAS for a file that is not there does not fail
+# cleanly - it runs off into the weeds and stemu reports a wild PC, taking the rest of the
+# pass with it.  Assemble what exists.
+python3 - "$DRIVE" <<'PYMK2'
+import sys, os, glob
+drive = sys.argv[1]
+B = r"C:\SOZOBON\BIN"; L = r"C:\SOZOBON\LIB"
+out = ["B = %s" % B, "L = %s" % L, "", "link :"]
+for p in sorted(glob.glob(os.path.join(drive, "*.SO"))):
+    m = os.path.splitext(os.path.basename(p))[0]
+    out.append("\t-$B\\JAS.TTP -o %s.O %s.SO" % (m, m))
+# .JO, not .O: build_image globs the drive for "*.O" and takes the hand-asm from src/asm/*.s
+# instead, assembled byte-exact by m68k-elf-as.  An ASM*.O here would be read as a C object.
+for p in sorted(glob.glob(os.path.join(drive, "ASM*.S"))):
+    m = os.path.splitext(os.path.basename(p))[0]
+    out.append("\t-$B\\JAS.TTP -o %s.JO %s.S" % (m, m))
+for p in sorted(glob.glob(os.path.join(drive, "*.MS"))):
+    m = os.path.splitext(os.path.basename(p))[0]
+    out.append("\t-$B\\JAS.TTP -o %s.LO %s.MS" % (m, m))
+cmds = out[4:]
+# Sozobon MAKE runs only about the first thirty commands of a target and then stops, without
+# saying so - the tail of the pass simply never happens and the link fails later on missing
+# objects.  Chunk the assembly into makefiles of 25.
+CH = 25
+parts = [cmds[i:i + CH] for i in range(0, len(cmds), CH)] or [[]]
+for k, part in enumerate(parts, 1):
+    open(os.path.join(drive, "MAKEFILE2_%d" % k), "w").write(
+        "\n".join(["B = %s" % B, "L = %s" % L, "", "link :"] + part
+                  + ["\t$B\\ECHO.TTP ASM_DONE_%d" % k]) + "\n")
+print("  pass B: %d units in %d chunks" % (len(cmds), len(parts)))
+PYMK2
+
+# pass B: jas, in chunks
+for mk in "$DRIVE"/MAKEFILE2_*; do
+    cp "$mk" "$DRIVE/MAKEFILE"
+    "$STEMU" -d "$DRIVE" 'C:\MAKE.TTP' >>"$CONOUT" 2>&1 || true
+done
 
 # now that the objects exist, decide the link list and its ORDER, then pass C: LD
 python3 - "$DRIVE" <<'PYLD'
@@ -202,7 +277,7 @@ B = r"C:\SOZOBON\BIN"; L = r"C:\SOZOBON\LIB"
 mods = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(drive, "*.C")))
 mods = [m for m in mods if m not in {"RCI"}]
 asm_units = sorted(os.path.splitext(os.path.basename(p))[0]
-                   for p in glob.glob(os.path.join(drive, "ASM*.S")))
+                   for p in glob.glob(os.path.join(drive, "ASM*.JO")))
 # An object with no text, no data, no bss and no symbols contributes nothing but an LDFILE
 # entry.  Worth dropping even though stemu's handle table is no longer the binding constraint
 # (MAX_HANDLES was 64, i.e. 58 usable, which the thirteen asm objects walked straight into).
@@ -226,7 +301,7 @@ if dropped:
 # +0x0003e), BLITMASK at +0x1427e (between FILEUTIL and BOOT), MAPGRNG at +0x14430 (between
 # TRAFFIC and TERRAFOR), SIMRNG at +0x145a4 (before ZONE_BUI), TILEANIM at +0x159fa (after
 # MENU), MINIMASK at +0x1b534 (before GRAPHS), LINECOL at +0x1c0c2 (before SPRITES).
-ORDER = """ASM01 CRT0DATA FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02 ASM03 ASM04 BLITMASK
+ORDER = """ASM01 CRT0DATA FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02 STRRCHR ASM03 LMATH ASM04 BLITMASK
 BOOT SIM_INIT MAP_VIEW DISASTER TRAFFIC TERRAFOR HISTORY EVALUATI OVERLAYS MAPSCAN ZONE_BUI ASM05 BRIDGE SPECIAL_ SCHEDULE ASM06 FINANCE BUDGET_D CITYFILE
 PROTECTI MENU TILEANIM ASM07 EDIT_WIN WINDOW_E FORMAT BUILD ASM08 VIEWBOX MESSAGES CITY_DIA
 MAP_WIND ASM09 MINIMASK GRAPHS ASM10 LINECOL SPRITES SPRITEDR ASM11 SOUND ASM12 ASM13
@@ -236,15 +311,29 @@ DATA_BSS""".split()
 # (+0x19294).  DATA_BSS contributes only commons and OSBIND only the 14 bytes of Physbase that
 # the original has no counterpart for, so both go last, where they shift nothing.
 ORDER.insert(ORDER.index("EDIT_WIN"), "TOOLART")
-have = {m: "%s.O" % m for m in mods}
-have.update({u: "%s.JO" % u for u in asm_units})
+# MERGE packs adjacent units together into a .LO; the unmerged .O stay in the drive for
+# build_prg.  Prefer the packed object and drop the names it absorbed.
+absorbed, packed = set(), {}
+mf = os.path.join(drive, "MERGED.TXT")
+if os.path.exists(mf):
+    for line in open(mf):
+        parts = line.split()
+        packed[parts[0]] = parts[0] + ".LO"
+        absorbed.update(parts[1:])
+have = {m: packed.get(m, "%s.O" % m) for m in mods
+        if m not in absorbed
+        and os.path.exists(os.path.join(drive, packed.get(m, m + ".O")))}
+have.update({u: packed.get(u, "%s.JO" % u) for u in asm_units
+             if u not in absorbed
+             and os.path.exists(os.path.join(drive, packed.get(u, u + ".JO")))})
+# archive members extracted to sit at their own place in the sequence have no .C to be found
+# by the glob above - take any name in ORDER that has an object in the drive.
+for n in ORDER:
+    if n not in have and n not in absorbed and os.path.exists(os.path.join(drive, n + ".O")):
+        have[n] = "%s.O" % n
 seq = [have.pop(n) for n in ORDER if n in have]
-# the data-only objects supply no TEXT, so their place is not recoverable this way yet
+# anything the order cannot place goes last, where it shifts nothing
 seq += [have[k] for k in sorted(have)]
-# One archive, not four: LD's file table is 60 entries and each archive spends one.  A DRI
-# .A is just its members back to back - extract_lib finds them by scanning for the 0x601a
-# magic, there is no index to rebuild - so concatenating them is a valid archive.  Order
-# preserved (DLIBS, LIBM, AESFAST, VDIFAST) so member search order is unchanged.
 ld_items = (seq +
             [r"C:\SOZOBON\LIB\DLIBS.A", r"C:\SOZOBON\LIB\LIBM.A",
              r"C:\SOZOBON\LIB\AESFAST.A", r"C:\SOZOBON\LIB\VDIFAST.A"])

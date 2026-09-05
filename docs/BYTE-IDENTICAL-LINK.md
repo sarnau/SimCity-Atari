@@ -7,10 +7,10 @@ is not close, even though its size nearly is:
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 81,220 | +542, **13.2 % of bytes land in the right place** (4.7 % before the split) |
+| TEXT | 80,678 | 81,220 | +542, **67.0 % of bytes land in the right place**; 74.7 % with relocated fields masked, and the first 70.7 % is one unbroken run |
 | DATA | 171,520 | 171,520 | exact size, **99.44 % in place** |
 | BSS | 116,498 | 115,716 | −782 (no file bytes) |
-| file | 257,576 | 258,127 | +551 |
+| file | 257,576 | 258,128 | +552 |
 
 The asm now goes out as the original's thirteen objects and the whole link is emitted in the
 original's order, which is what moved TEXT from 4.7 % to 13.2 %. Size went the other way (+90
@@ -173,22 +173,32 @@ because our layout is a placement rather than a link. A correct link generates i
    TEXT size. Bytes-in-place counts every address operand as wrong until TEXT is exactly
    80,678, so both raw figures understate how much is right.
 
-4. **Archive members have to be interleaved, and LD's file table will not hold them.** Where the
-   masked run ends is the finding: 0x31a6c, exactly where `strrchr.o` belongs. Our copy is at
-   0x43380, because LD appends archive members after every explicit object, and the original
-   interleaves 25 of them — `strrchr.o` and `lmath.o` between the early asm objects, the AES
-   members either side of ASM13, the five FFP objects at the end. Everything from 0x31a6c on,
-   **91.6 % of TEXT**, is displaced by that alone.
+4. ~~Archive members have to be interleaved, and LD's file table will not hold them~~ —
+   **two of them did the work.** The 17 entries I said were needed was the wrong number,
+   because it assumed all 25 members had to be placed. Only `strrchr.o` (0x31a6c) and
+   `lmath.o` (0x31b7e) sit *among* the objects; the other 23 are the last 2,564 bytes of TEXT,
+   where LD appends them anyway. Extracting just those two and listing them in the sequence
+   took TEXT from **13.2 % to 67.0 %** in place — 74.7 % masked, with the first **70.7 %** one
+   unbroken run to 0x3dedf.
 
-   Placing them means listing them as explicit objects: 56 + 25 − 4 archives = **77 LDFILE
-   entries against a table of 60**. The next step is not a translation fix, it is finding 17
-   entries.
+   The two entries came from folding the six data-only modules (CRT0DATA, BLITMASK, TILEANIM,
+   TOOLART, MINIMASK, LINECOL) into the module that follows each. That is *guaranteed*
+   byte-neutral: they have no code, so no call can change encoding, and their data still
+   precedes the other's.
 
-   One route checked and rejected because it looks obvious: concatenating adjacent C modules at
-   staging time. hcc flushes a module's string pool LAST, so merging A and B moves A's strings
-   from between A and B to after B's code. Byte-neutral only when at most one of the two has
-   strings — which is why the two data.c fragments and taskstack.c could be folded and general
-   merging cannot.
+   **Merging modules that have code is NOT free**, and it was worth measuring rather than
+   assuming: packing the nine C runs into nine units took the link 272 bytes *smaller* and
+   moved it away from the original, because a call between two modules in one unit becomes a
+   4-byte `bsr` where the original has a 6-byte absolute `jsr`.
+
+   Two mechanics the packing needed. hcc numbers local labels `L1, L2, …` per module, so two
+   modules in one unit collide — and JAS does not diagnose a duplicate label, it runs off into
+   the weeds and stemu reports a wild PC; the folded-in module's labels get its whole name as a
+   prefix (SPRITES and SPRITEDR share four characters, so a truncated prefix collides again).
+   And the packed unit is written *beside* the originals as `.MS` → `.LO`, never over them,
+   because `build_prg` reads the same drive's `*.O` and needs the objects unmerged.
+
+   Next divergence: 0x3dedf, 55 bytes into ASM08 (connect.s).
 
 **Size is the wrong progress metric from here on** — measure bytes-in-place, and mask the
 relocated fields when you do.
