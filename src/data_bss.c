@@ -29,7 +29,7 @@ short g_dir2_river;
 BOOL g_eval_valid;
 byte g_pop_density[3000];
 byte power_stack_x[3000];
-byte stack_y_power[3000];
+byte power_stack_y[3000];
 BOOL g_task_quit;
 void * g_old_vbl_task;
 OBJECT * g_budget_tree;
@@ -49,15 +49,23 @@ long g_time_notice;
 short g_queue_len_notice;
 short g_notice_x;
 short g_y_notice;
-short g_xmin_clip;
-short g_ymin_clip;
+short g_clip_xmin;
+short g_clip_ymin;
 short g_clip_xmax;
-short g_ymax_clip;
+short g_clip_ymax;
+/* The LZSS coroutine's saved state.  These MUST carry the names src/asm/gfxio.s uses: the codec
+   is hand-asm, and it reaches every one of them by name.  They were spelled g_avail_lzss /
+   g_state_lzss / g_ring_pos_lzss / g_flags_lzss here - a hand de-collision from before
+   mangle_syms existed - so gfxio.s's references truncated to `_g_lzss_` and ALL SEVEN bound to
+   g_lzss_src.  mangle_syms de-collides the group properly now, and applies the same map to the
+   asm. */
 byte * g_lzss_src;
-short g_avail_lzss;
-short g_state_lzss;
-short g_ring_pos_lzss;
-short g_flags_lzss;
+short g_lzss_avail;
+short g_lzss_state;
+short g_lzss_ring_pos;
+short g_lzss_flags;
+short g_lzss_match_char;
+short g_lzss_match_len;
 short g_buffile_handle;
 short g_dist_sprite;
 short g_cycle_sprite;
@@ -151,7 +159,7 @@ BOOL g_com_cap;
 BOOL g_ind_cap;
 SCENARIO_ID g_event_disaster;
 SCENARIO_ID g_sce2_active;
-short stack_num_power;
+short power_stack_num;
 CITY_MISC misc_state;
 short res_pop;
 short com_pop;

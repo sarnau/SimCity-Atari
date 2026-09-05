@@ -253,7 +253,7 @@ void sim_init_newcity()
     gfloat_ext_market = 0xC0000043;                  /* FFP 6.0 - starting external market */
     g_event_disaster = SCENARIO_NONE;                /* literal 0: the original clears these */
     g_sce2_active = SCENARIO_NONE;
-    stack_num_power = zero;
+    power_stack_num = zero;
     pop_density_scan();
     g_census_changed = 1;
 }
@@ -533,7 +533,7 @@ void sim_reset_counters()
     seaport_count = zero;
     airport_count = zero;
     census_busy = zero;
-    stack_num_power = zero;
+    power_stack_num = zero;
     task_yield(0L);
     memsetw(g_fire_map[0], zero, 195);
     memsetw(g_police_map[0], zero, 195);

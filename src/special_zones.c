@@ -134,7 +134,7 @@ register TILE_TYPE base_tile;           /* d3, stepped in place as the tile numb
 }
 
 /* Set the rectangle that clip_draw_line / outcode clip against.  The original stores each
-   x/y pair with a single long move (g_xmin_clip+g_ymin_clip, then g_clip_xmax+g_ymax_clip);
+   x/y pair with a single long move (g_clip_xmin+g_clip_ymin, then g_clip_xmax+g_clip_ymax);
    the four short writes below are equivalent. */
 /* Airport per-tick: occasionally launch an airplane (1-in-5), else occasionally a helicopter. */
 void gen_airport_sprites()

@@ -36,12 +36,19 @@ ENTRIES = {0x425ac:'play_bulldoze_sound',0x425d4:'play_drag_tick_sound',0x425ec:
  0x42614:'sound2_helicopter_play',0x4262c:'sound_stop',0x4264e:'play_sound',0x4267a:'voice_free_sound',0x42692:'sound_vbl',
  0x426a0:'super_silence_sound',0x426ae:'load_dispatch_sound',0x426c0:'sound_player',0x42872:'snd_silence',
  0x428fa:'load_voice_sound',0x42a4a:'sequencer_sound',0x42a72:'voice1_update_sound',
- 0x42b2c:'voice2_update_sound',0x42be6:'voice3_update_sound',0x4309c:'sound_lfsr'}
+ 0x42b2c:'voice2_update_sound',0x42be6:'voice3_update_sound',0x4309c:'sound_lfsr',
+ # Data inside the region that the hand-asm names by symbol.  It needs a label of its
+ # own, or the reference truncates onto snd_voice_table (both `_snd_voi`).
+ 0x428f6:'snd_voice0_active'}
 
+# The symbol names here MUST be the ones ENTRIES defines, not the Ghidra names: Sozobon
+# truncates to 8 characters, so `_sound_voice_free` bound to sound_vbl (both `_sound_v`) and
+# every "is this voice free?" call in the blob jumped into the VBL handler instead.
+# recon/check_asm_symbols.py checks for this.
 # absolute-reference patch sites: instr_addr -> symbol.  The operand (4-byte address) sits at
 # instr_addr+2 after a one-word opcode; keep the opcode verbatim, relocate the address to `symbol`.
-PATCHES = {0x425ac:'_g_sound_enabled',0x425b8:'_sound_voice_free',0x425ca:'_play_sound',
- 0x425d4:'_g_sound_enabled',0x425e2:'_play_sound',0x425ec:'_g_sound_enabled',0x425f8:'_sound_voice_free',
+PATCHES = {0x425ac:'_g_sound_enabled',0x425b8:'_voice_free_sound',0x425ca:'_play_sound',
+ 0x425d4:'_g_sound_enabled',0x425e2:'_play_sound',0x425ec:'_g_sound_enabled',0x425f8:'_voice_free_sound',
  0x4260a:'_play_sound',0x42614:'_g_sound_enabled',0x42622:'_play_sound'}
 
 def read_region():

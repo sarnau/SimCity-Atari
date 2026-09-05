@@ -41,8 +41,8 @@ CITY_SECTION table_cityfile[10] = {
    27248-byte city image (validated against DETROIT/BOSTON/TOKYO/HAMBURG.PSN).
 
    RESUMABLE coroutine: lzss_decompress emits up to `nbytes` output bytes and PAUSES - saving its
-   whole state in the g_lzss_* globals, g_state_lzss being the resume point 0..5 - whenever the
-   source runs dry (g_avail_lzss goes negative), so buffile_read can refill g_lzss_src/g_avail_lzss
+   whole state in the g_lzss_* globals, g_lzss_state being the resume point 0..5 - whenever the
+   source runs dry (g_lzss_avail goes negative), so buffile_read can refill g_lzss_src/g_lzss_avail
    from the file and call again to continue the same stream.  The 4 KB ring buffer scratch-reuses
    g_minimap_bitmap (6400 bytes, base 0x87138), exactly as the original.
 
@@ -50,7 +50,7 @@ CITY_SECTION table_cityfile[10] = {
    - g_lzss_match_len holds the match READ position (the original's register D2), not a length -
      that is only the Ghidra label.
    - the remaining match count lived in register D5 across calls in the original (it relied on the
-     C caller preserving D5); portable C cannot, so it is held in the file-scope lzss_match_left.
+     C caller preserving D5); portable C cannot, so it is held in g_lzss_match_len, which the asm names directly.
      That is the one storage difference from the original; the decoded output is identical. */
 
 #define LZSS_RING  ((byte *)g_minimap_bitmap)   /* 4 KB ring buffer @0x87138 (minimap scratch) */

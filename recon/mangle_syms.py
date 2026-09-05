@@ -43,6 +43,19 @@ def _collect():
             m = re.match(r'\s*\.globl\s+(\w+)', l)
             if m:
                 callable_.add(m.group(1).lstrip('_'))
+    # The sound driver is not translated for the link: gen_sound.py emits it as a verbatim
+    # dc.b region with a label at each entry point.  Those labels are symbols the link defines
+    # like any other, so they belong in the collision groups - without them the mangler cannot
+    # see, for instance, that snd_voice0_active and snd_voice_table are both `_snd_voi`.
+    try:
+        import importlib.util
+        _spec = importlib.util.spec_from_file_location(
+            "gen_sound_entries", os.path.join(ROOT, "recon", "gen_sound.py"))
+        _m = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(_m)
+        callable_.update(_m.ENTRIES.values())
+    except Exception:
+        pass
     return callable_, callable_ | data
 
 # Sozobon LD's symbol table is a hard 1000-entry array (`cmpi.w #1000,<count>` in LD.TTP; its

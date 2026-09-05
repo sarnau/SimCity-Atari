@@ -116,6 +116,13 @@ docs: functions architecture datamodel
 link:
 	tools/stemu/link.sh
 
+# Every symbol src/asm/*.s references must be DEFINED by the tree under exactly that name.
+# Sozobon truncates to 8 chars, so a name the C spells differently binds to whatever shares the
+# prefix and the link is silently wrong - that is how the LZSS codec came to read and write
+# g_lzss_src for all seven of its state variables.
+verify-asm-syms:
+	$(PY) recon/check_asm_symbols.py
+
 # Round-trip every instruction form in src/asm through BOTH assemblers and compare the
 # machine code.  JAS mis-assembles some instructions with no diagnostic (btst/bset #n,dR took
 # a long immediate; movep dropped its displacement word and swapped the register fields), and

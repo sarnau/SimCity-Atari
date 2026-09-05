@@ -205,7 +205,7 @@ extern short g_dir2_river;   /* 0x0006d9c6 */
 extern BOOL g_eval_valid;   /* 0x0006d9d0 */
 extern byte g_pop_density[3000];   /* 0x0006d9e6 */
 extern byte power_stack_x[3000];   /* 0x0007176c */
-extern byte stack_y_power[3000];   /* 0x00072324 */
+extern byte power_stack_y[3000];   /* 0x00072324 */
 extern BOOL g_task_quit;   /* 0x00072ee0 */
 extern void * g_old_vbl_task;   /* 0x00072ee6 */
 extern OBJECT * g_budget_tree;   /* 0x00072f0a */
@@ -226,15 +226,17 @@ extern long g_time_notice;   /* 0x00072f3c */
 extern short g_queue_len_notice;   /* 0x00072f68 */
 extern short g_notice_x;   /* 0x00072f6a */
 extern short g_y_notice;   /* 0x00072f6c */
-extern short g_xmin_clip;   /* 0x00072f86 */
-extern short g_ymin_clip;   /* 0x00072f88 */
+extern short g_clip_xmin;   /* 0x00072f86 */
+extern short g_clip_ymin;   /* 0x00072f88 */
 extern short g_clip_xmax;   /* 0x00072f8a */
-extern short g_ymax_clip;   /* 0x00072f8c */
+extern short g_clip_ymax;   /* 0x00072f8c */
 extern byte * g_lzss_src;   /* 0x00072f8e */
-extern short g_avail_lzss;   /* 0x00072f92 */
-extern short g_state_lzss;   /* 0x00072f94 */
-extern short g_ring_pos_lzss;   /* 0x00072f96 */
-extern short g_flags_lzss;   /* 0x00072f98 */
+extern short g_lzss_avail;   /* 0x00072f92 */
+extern short g_lzss_state;   /* 0x00072f94 */
+extern short g_lzss_ring_pos;   /* 0x00072f96 */
+extern short g_lzss_flags;   /* 0x00072f98 */
+extern short g_lzss_match_char;   /* 0x00072f9a */
+extern short g_lzss_match_len;   /* 0x00072f9c */
 extern short g_buffile_handle;   /* 0x00072f9e */
 extern short g_dist_sprite;   /* 0x00072fa0 */
 extern short g_cycle_sprite;   /* 0x00072fa2 */
@@ -310,7 +312,7 @@ extern BOOL g_com_cap;   /* 0x00074550 */
 extern BOOL g_ind_cap;   /* 0x00074552 */
 extern SCENARIO_ID g_event_disaster;   /* 0x00074554 */
 extern SCENARIO_ID g_sce2_active;   /* 0x00074556 */
-extern short stack_num_power;   /* 0x00074558 */
+extern short power_stack_num;   /* 0x00074558 */
 extern CITY_MISC misc_state;   /* 0x0007455a */
 extern short res_pop;   /* 0x0007464a */
 extern short com_pop;   /* 0x0007464c */

@@ -468,7 +468,7 @@ play_bulldoze_sound:
          tst.w	g_sound_enabled
          beq.b	L425d2
          move.w	#0x1,-(%a7)
-         jsr	sound_voice_free.l
+         jsr	voice_free_sound.l
          addq.l	#0x2,%a7
          tst.w	%d0
          beq.b	L425d2
@@ -494,7 +494,7 @@ play_helicopter_sound:
          tst.w	g_sound_enabled
          beq.b	L42612
          move.w	#0x2,-(%a7)
-         jsr	sound_voice_free.l
+         jsr	voice_free_sound.l
          addq.l	#0x2,%a7
          tst.w	%d0
          beq.b	L42612
