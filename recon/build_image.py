@@ -54,6 +54,10 @@ hasfile = bytearray(SIZE)       # 1 = filetext[i] is meaningful
 # and resolve its fixups instead of copying their values out of the original.
 # obj key -> (raw object bytes, [(offset in the object's text, placed address, length)])
 objspans = {}
+# The archive's own symbol names for the library routines, paired to where they were placed.
+# LIBM calls it fpltof where the export calls it fp_ltof, so nothing else can resolve a call
+# to one - and the compiler emits those calls, so they appear in no source file either.
+libsyms = {}
 _h = struct.unpack(">HIIII", open(os.path.join(REPO, "simcity", "SIMCITY.PRG"), "rb").read(18))
 PROG_END = 0x30000 + _h[1] + _h[2] + _h[3]      # end of TEXT+DATA+BSS once loaded
 
@@ -305,7 +309,11 @@ for who, body in lib_members():
             continue
         place(a, text[off:off + n], mask[off:off + n], g, "lib:" + who)
         objspans.setdefault(("lib", who, None), [body, []])[1].append((off, a, n))
+        # Only a member we actually PLACED: pairing a member we skipped can be wrong, and
+        # AESFAST has an aes_call of its own that is not the aes_call libgem.s defines.
+        libsyms.setdefault(nm, set()).add(a)
         placed_lib += n
+libsyms = {k: list(v)[0] for k, v in libsyms.items() if len(v) == 1}
 print("library code placed : %d bytes" % placed_lib)
 
 # ---------------------------------------------------------------- the reckoning

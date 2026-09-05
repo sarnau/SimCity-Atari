@@ -152,6 +152,11 @@ for _l in open(os.path.join(REPO, "include", "simcity.h")):
     _m = _HDR.match(_l)
     if _m:
         _BYSYM.setdefault(("_" + _MANG.get(_m.group(1), _m.group(1)))[:8], set()).add(int(_m.group(2), 16))
+# The archives name their own routines, and build_image knows where each member went.  That
+# is the only thing that can resolve a compiler-emitted call to ldiv, fpmul or fpltof: those
+# names are in no source file, and are not what the export calls them either.
+for _n, _a in B.libsyms.items():
+    _BYSYM.setdefault(_n, set()).add(_a)
 _BYSYM = {k: list(v)[0] for k, v in _BYSYM.items() if len(v) == 1}
 
 _RTYPE_DATA, _RTYPE_TEXT, _RTYPE_BSS, _RTYPE_EXT, _RTYPE_LONG = 1, 2, 3, 4, 5
