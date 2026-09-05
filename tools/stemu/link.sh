@@ -40,6 +40,22 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # still linked for anything else, and will not supply them again because they are already
 # defined by the time it is searched.
 python3 "$REPO/recon/extract_lib.py" "$SOZO/LIB/DLIBS.A" "$DRIVE" strrchr.o lmath.o >/dev/null
+# The same goes for the other 23 members the link pulls.  They are the last 2564 bytes of TEXT
+# and the file selector (ASM13) is interleaved among them, so leaving them to the archives -
+# which LD appends in its own order, after every explicit object - cannot reproduce that.
+python3 "$REPO/recon/extract_lib.py" "$SOZO/LIB/LIBM.A" "$DRIVE" \
+        fpcmp.o fpconv.o fpdiv.o fpadd.o fpmul.o >/dev/null
+python3 "$REPO/recon/extract_lib.py" "$SOZO/GEMFST13/AESFAST.A" "$DRIVE" \
+        aesappl1.o aesappl2.o aesevnt2.o aesform1.o aesform3.o aesgraf2.o aesgraf3.o \
+        aesmenu1.o aesobjc1.o aesobjc2.o aesrsrc1.o aeswind1.o aeswind2.o aescomn.o >/dev/null
+python3 "$REPO/recon/extract_lib.py" "$SOZO/GEMFST13/VDIFAST.A" "$DRIVE" \
+        vdiattr1.o vdicntl1.o vdioutp1.o vdicomn.o >/dev/null
+# .LB, not .O: recon/build_image.py globs the drive for "*.O" and would read these as C objects
+# of ours, which puts 52 wrong bytes in the byte-exact image.  (The five FP*.O are exempt -
+# gen_atari_build stages those for build_prg on purpose, and the link can use the same files.)
+for f in "$DRIVE"/STRRCHR.O "$DRIVE"/LMATH.O "$DRIVE"/AES*.O "$DRIVE"/VDI*.O; do
+    [ -e "$f" ] && mv "$f" "${f%.O}.LB"
+done
 
 # translate the hand-asm into one Sozobon-jas unit (ASMJAS.S) and stage it in the drive.
 # ASM_ONLY selects which modules to include (the ones that assemble cleanly under JAS);
@@ -71,7 +87,8 @@ ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched,libc,li
 # inseparable and cannot be redirected to aescomn.o's copy (its symbols carry no underscore,
 # and renaming ours renumbers mangle_syms' whole _Qnnn series - see libgem.s).
 ASM_SKIP="${ASM_SKIP-graf_movebox,aes_tailA,aes_tailB,vdi_1in,vdi_0in,vdi_ptsin,vdi_ctrl,\
-apinit_tail,aptrec_tail,evntmu_tail,rsrcga_tail,aescall_tail,i_ldiv,i_lmul}"
+apinit_tail,aptrec_tail,evntmu_tail,rsrcga_tail,aescall_tail,i_ldiv,i_lmul,\
+aes_call,aes_call2}"
 # The hand-asm goes out as the THIRTEEN objects the original had, not as one unit: an object
 # is a contiguous span of TEXT, and recon/asm_objects.json records the spans that no C object
 # and no archive member owns.  Our src/asm split is not that split (render.s alone spreads over
@@ -92,19 +109,10 @@ mouse = open(f).read().split("\n", 1)[1] if os.path.exists(f) else ""
 open(f, "w", newline="").write("\t.text\n" + blob + mouse)
 PYSND
 
-# Sozobon LD's file table is SIXTY entries - `cmpi.w #60` against it in LD.TTP, beside the
-# 100-object and 200-skip siblings - and it stops with "Too many files" past that.  ASM99 holds
-# only the routines the original took from library members (aes_call, aes_call2) and the module
-# preambles, and it is emitted next to ASM13 anyway, so fold it in rather than spend an entry.
-python3 - "$DRIVE" <<'PY99'
-import sys, os
-d = sys.argv[1]
-a99, a13 = os.path.join(d, "ASM99.S"), os.path.join(d, "ASM13.S")
-if os.path.exists(a99) and os.path.exists(a13):
-    body = open(a99).read().split("\n", 1)[1]
-    open(a13, "a", newline="").write(body)
-    os.remove(a99)
-PY99
+# ASM99 stays an object of its own.  It holds aes_call/aes_call2, which the original takes
+# from aescomn.o - and fselex_tail (in ASM13) calls aes_call2 with a 6-byte absolute jsr.
+# Folded into ASM13 that call becomes an intra-unit 4-byte bsr, and the routine comes out two
+# bytes short; a separate object keeps it external, and external means absolute long.
 # de-collide 8-char symbols in the asm too, with the SAME map the C staging uses.
 # (Read the file BEFORE opening it for write - open(f,'w') truncates first.)
 python3 - "$DRIVE" <<'PYMANGLE'
@@ -188,7 +196,7 @@ echo "  top123: $opt optimised, $skip passed through" >>"$CONOUT"
 # (Merging modules that DO have code is not free - a call between two modules in one unit
 # becomes a 4-byte bsr where the original has a 6-byte absolute jsr.  Measured: merging the
 # nine C runs took the link 272 bytes SMALLER and moved it away from the original.)
-MERGE="${MERGE-CRT0DATA,FRONTEND;BLITMASK,BOOT;TILEANIM,ASM07;TOOLART,EDIT_WIN;MINIMASK,GRAPHS;LINECOL,SPRITES}"
+MERGE="${MERGE-CRT0DATA,FRONTEND;BLITMASK,BOOT;TILEANIM,ASM07;TOOLART,EDIT_WIN;MINIMASK,GRAPHS;LINECOL,SPRITES;OBJTREE,WINDOW;FILEUTIL,DIALOG,ASM02;SIM_INIT,MAP_VIEW;DISASTER,TRAFFIC,TERRAFOR,HISTORY;EVALUATI,OVERLAYS,MAPSCAN;ASM05,BRIDGE;SPECIAL_,SCHEDULE;ASM06,FINANCE;BUDGET_D,CITYFILE,PROTECTI;WINDOW_E,FORMAT,BUILD}"
 if [ -n "$MERGE" ]; then
 python3 - "$DRIVE" "$MERGE" <<'PYMERGE'
 import sys, os, re
@@ -304,8 +312,10 @@ if dropped:
 ORDER = """ASM01 CRT0DATA FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02 STRRCHR ASM03 LMATH ASM04 BLITMASK
 BOOT SIM_INIT MAP_VIEW DISASTER TRAFFIC TERRAFOR HISTORY EVALUATI OVERLAYS MAPSCAN ZONE_BUI ASM05 BRIDGE SPECIAL_ SCHEDULE ASM06 FINANCE BUDGET_D CITYFILE
 PROTECTI MENU TILEANIM ASM07 EDIT_WIN WINDOW_E FORMAT BUILD ASM08 VIEWBOX MESSAGES CITY_DIA
-MAP_WIND ASM09 MINIMASK GRAPHS ASM10 LINECOL SPRITES SPRITEDR ASM11 SOUND ASM12 ASM13
-DATA_BSS""".split()
+MAP_WIND ASM09 MINIMASK GRAPHS ASM10 LINECOL SPRITES SPRITEDR ASM11 SOUND ASM12
+AESAPPL1 AESAPPL2 AESEVNT2 AESFORM1 AESFORM3 ASM13 AESGRAF2 AESGRAF3 AESMENU1 AESOBJC1
+AESOBJC2 AESRSRC1 AESWIND1 AESWIND2 AESCOMN VDIATTR1 VDICNTL1 VDIOUTP1 VDICOMN
+FPCMP FPCONV FPDIV FPADD FPMUL ASM99 DATA_BSS""".split()
 # TOOLART supplies no TEXT, so the address order above cannot place it - but build_prg can:
 # its 12578 bytes of DATA land at +0x16172, between MENU's (+0x159f6) and EDIT_WIN's
 # (+0x19294).  DATA_BSS contributes only commons and OSBIND only the 14 bytes of Physbase that
@@ -329,14 +339,18 @@ have.update({u: packed.get(u, "%s.JO" % u) for u in asm_units
 # archive members extracted to sit at their own place in the sequence have no .C to be found
 # by the glob above - take any name in ORDER that has an object in the drive.
 for n in ORDER:
-    if n not in have and n not in absorbed and os.path.exists(os.path.join(drive, n + ".O")):
-        have[n] = "%s.O" % n
+    if n in have or n in absorbed:
+        continue
+    for ext in (".LB", ".O"):                 # .LB = an archive member extracted to be placed
+        if os.path.exists(os.path.join(drive, n + ext)):
+            have[n] = n + ext
+            break
 seq = [have.pop(n) for n in ORDER if n in have]
 # anything the order cannot place goes last, where it shifts nothing
 seq += [have[k] for k in sorted(have)]
-ld_items = (seq +
-            [r"C:\SOZOBON\LIB\DLIBS.A", r"C:\SOZOBON\LIB\LIBM.A",
-             r"C:\SOZOBON\LIB\AESFAST.A", r"C:\SOZOBON\LIB\VDIFAST.A"])
+# No archives: all 25 members the link pulls are listed above, each at its own place.  If
+# something else ever needs one, LD will say so rather than silently appending it at the end.
+ld_items = seq
 print("  link order: %d objects in the original's sequence, %d appended (no TEXT to place them by)"
       % (len(seq) - len(have), len(have)))
 open(os.path.join(drive, "LDFILE"), "w", newline="").write("\r\n".join(ld_items) + "\r\n")

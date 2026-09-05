@@ -3,22 +3,27 @@
 `make prg` already reproduces SIMCITY.PRG exactly (sha256 24a21af6…88571d), but it is a
 **placement**: build_image lays each object's bytes at the address the original has them, and
 build_prg resolves the fixups. `make link` is the real thing — hcc, jas and Sozobon LD — and it
-is not close, even though its size nearly is:
+now agrees with it byte for byte except for BSS and four bytes of library:
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 81,216 | +538, **88.6 % of bytes land in the right place**; **96.5 %** with relocated fields masked, and the first **96.8 %** is one unbroken run, to 0x43122 |
-| DATA | 171,520 | 171,520 | exact size, **99.44 % in place** |
+| TEXT | 80,678 | 80,678 | **exact**; 93.40 % of bytes land in the right place, and with the relocated fields masked **all but 4** |
+| DATA | 171,520 | 171,520 | **exact**; 99.97 % in place, 100 % masked |
 | BSS | 116,498 | 115,716 | −782 (no file bytes) |
-| file | 257,576 | 258,122 | +546 |
+| reloc | 5,350 | 5,351 | +1 |
+| file | 257,576 | 257,577 | +1 |
 
-The asm now goes out as the original's thirteen objects and the whole link is emitted in the
-original's order, which is what moved TEXT from 4.7 % to 13.2 %. Size went the other way (+90
-to +558) and that is expected: a cross-object call has to be absolute long where a single unit
-could use a 4-byte `bsr`, which is the *faithful* form, and each unit needs its own copy of the
-shared `rts` tails. **Judge this by bytes-in-place, not by size.**
+The four TEXT bytes are 0x4388c, 0x438bf, 0x438e3 and 0x4391c — inside LIBM.A's `fp_ultof`,
+`fp_ftoi` and `fp_ftoul`. They are the *archive's*, not ours: the shipped binary was linked
+against a different build of LIBM. Everything else that still reads as "not in place" is a
+relocated field pointing into BSS, and BSS is the −782.
 
-Size is nearly solved. **Layout is not**, and that is the whole remaining job.
+The asm goes out as the original's thirteen objects, every one of the 25 archive members the
+link pulls is extracted and listed at its own address, and the whole link is emitted in the
+original's sequence. **Judge this by bytes-in-place, not by size** — size was within 0.3 %
+while only 4.7 % of the bytes were in the right place.
+
+What is left is BSS, below.
 
 ## 1. The hand-asm is one object; the original scatters it (the dominant blocker)
 
@@ -216,5 +221,38 @@ because our layout is a placement rather than a link. A correct link generates i
    What is left is the last 2,564 bytes: the 23 AES/VDI/FFP members and ASM13 (the file
    selector) interleaved among them, which LD appends in its own order.
 
-**Size is the wrong progress metric from here on** — measure bytes-in-place, and mask the
-relocated fields when you do.
+6. ~~The 23 AES/VDI/FFP members and ASM13~~ — **done, and TEXT and DATA are now exactly the
+   shipped size.** LD appends archive members after every explicit object, in its own order, so
+   no archive can produce the original's interleaving. All 23 are extracted and listed
+   individually, with ASM13 between `aesform3.o` and `aesgraf2.o` where it belongs, and
+   **LDFILE names no archive at all** — if something else ever needs a member, LD says so
+   rather than silently appending it.
+
+   Three things this cost, each of them a real constraint:
+
+   * **The 60-file table again.** 23 more entries needed 16 more merges. The rule from step 4
+     holds — merging is byte-neutral only when the merged modules do not call each other — so
+     the pairs were picked from the call graph, and the measurement confirmed each one.
+   * **`aes_call`/`aes_call2` finally separable.** libgem.s's copies duplicated `aescomn.o`,
+     and the +78 bytes of step 3 were blamed on `fselex_tail` calling into them. With
+     `aescomn.o` placed, the calls can be redirected to the member's — but only using the
+     *archive's* spelling: DRI symbols there carry no leading underscore, and what we call
+     `aes_call2` the archive calls `aes_call`. gnuas_to_jas rewrites `_aes_call2` → `aes_call`
+     and `_aes_call` → `aes_do` after the underscore pass, and both routines move to ASM_SKIP.
+   * **ASM99 must stay its own object.** It was being folded into ASM13 to save a file entry.
+     But `fselex_tail` (in ASM13) calls `aes_call2`, and in one unit that becomes a 4-byte
+     `bsr` where the original has a 6-byte absolute `jsr` — the routine came out two bytes
+     short. External means absolute long; a separate object is what makes it external.
+
+   Two smaller ones. `branch_size` now keeps `.w`: JAS accepts it, and where the source says
+   `blt.w` the original really does have a word branch (`fsel_exinput` and its tail). And the
+   extracted members are staged as **`.LB`, not `.O`** — `recon/build_image.py` globs the drive
+   for `*.O`, and reading them as objects of ours put 52 wrong bytes in the byte-exact image.
+
+## What is actually left
+
+**BSS, −782 bytes**, and the one relocation entry that follows from it. Nothing else: with the
+relocated fields masked, TEXT differs in 4 bytes and DATA in none, and those 4 are LIBM.A's.
+
+**Size is the wrong progress metric** — measure bytes-in-place, and mask the relocated fields
+when you do.

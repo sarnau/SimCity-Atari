@@ -56,8 +56,14 @@ def regs(t):                                  # strip % from registers
     return re.sub(r'%(sr|ccr|usp|[ad][0-7]|sp|pc|fp)', r'\1', t)
 
 BR = r'b(ra|sr|hi|ls|cc|cs|ne|eq|vc|vs|pl|mi|ge|lt|gt|le|hs|lo)'
-def branch_size(t):                           # drop the size suffix from a branch (jas auto-sizes)
-    return re.sub(r'\b(%s)\.[bwsl]\b' % BR, r'\1', t)
+def branch_size(t):
+    """drop .s/.b/.l from a branch, but KEEP .w.
+
+    JAS crashes on `.s` and `.b` and has no `.l`, so those have to go and it sizes the branch
+    itself.  `.w` it accepts, and keeping it matters: where the source says `blt.w` the original
+    really does have a word branch, and letting JAS pick the short form makes the routine two
+    bytes smaller than the shipped one (libgem.s's fsel_exinput, and its tail)."""
+    return re.sub(r'\b(%s)\.[bsl]\b' % BR, r'\1', t)
 
 def dispmode(t):                              # (disp,reg[,idx]) -> disp(reg[,idx])
     return re.sub(r'\(\s*(-?\w+)\s*,\s*(a[0-7]|sp|pc)((?:\s*,\s*[ad][0-7]\.[wl])?)\s*\)',
@@ -171,6 +177,12 @@ def translate_line(l, prefix):
         raise SystemExit("gnuas_to_jas: unhandled movep form (JAS assembles it wrong): %s"
                          % code.strip())
     code = underscore(code)
+    # aes_call and aes_call2 are aescomn.o's, and aescomn.o is in the link at its own address
+    # now.  Our copies exist only so build_prg can lay those bytes down; calling the member's
+    # instead lets ASM_SKIP drop them, and the reference has to use the ARCHIVE's spelling -
+    # DRI symbols there carry no leading underscore, and it names our aes_call2 `aes_call`.
+    code = re.sub(r'(?<![\w.])_aes_call2(?![\w.])', 'aes_call', code)
+    code = re.sub(r'(?<![\w.])_aes_call(?![\w.0-9])', 'aes_do', code)
     # module-prefix file-local labels (Lxxx) so concatenated units don't collide
     code = re.sub(r'(?<![\w.])(L\w+)', prefix + r'\1', code)
     return code
@@ -309,6 +321,8 @@ def split_into_objects(spec_path, only=None):
         if only is not None and stem not in only:
             continue                              # sound.s is supplied by gen_sound.py instead
         for name, addr, body in translate_by_routine(p):
+            if name in SKIP:      # translate_by_routine cuts by header; honour --skip here too
+                continue
             unit = "ASM99"
             if addr is not None:
                 for lo, hi, u in spans:
