@@ -393,6 +393,13 @@ if os.path.exists(p):
                              "(%d -> %d bytes)\n" % (len(b), len(b) - 1))
 PYTRIM
 
+# ---- keep recon/link_map.txt in step with the link -------------------------------------
+# LD's -m load map is the object layout, and docs/ARCHITECTURE.md's object table is generated
+# from it.  Copy it out of the log with the FULL object names (the map truncates them to eight
+# characters, losing the .LO/.JO/.LB suffix that says what kind of object each one is) so the
+# document regenerates identically on a clean checkout with no build present.
+python3 "$REPO/recon/write_link_map.py" "$CONOUT" "$DRIVE/LDFILE"
+
 echo "===== conout tail ====="
 tail -20 "$CONOUT"
 count() { find "$DRIVE" -maxdepth 1 -iname "$1" | wc -l | tr -d ' ' }

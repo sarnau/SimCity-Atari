@@ -10,7 +10,7 @@ tree + recon/ghidra_export.json:
 
 Refresh:  python3 recon/export_ghidra.py && python3 recon/gen_architecture.py
 """
-import os, re, json, glob
+import os, re, sys, json, glob
 
 HERE = os.path.dirname(__file__)
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
@@ -115,19 +115,13 @@ LIB_BUCKETS = [
 # "NAME<TAB>T <size> @<addr>" with a D and/or B section following.  That is the object layout
 # straight from the linker rather than inferred, so the table is generated from it when a build
 # is present.  Addresses in the log are load-base-0; TEXT starts at 0x30000.
-LINKLOG = os.path.join(ROOT, "build", "link", "conout.txt")
-LDFILE  = os.path.join(ROOT, "build", "link", "c", "LDFILE")
+# recon/link_map.txt is LD's load map, written by tools/stemu/link.sh with the full object
+# names (LD's own map truncates them to eight characters, which loses the .LO/.JO/.LB suffix
+# that says what kind of object it is).  The table below is generated from THIS file and not
+# from build/, so the document regenerates identically on a clean checkout - `make docs` after
+# a fresh clone produces no diff.  Relink to change it.
+LINKMAP = os.path.join(HERE, "link_map.txt")
 LINKSH  = os.path.join(ROOT, "tools", "stemu", "link.sh")
-
-def _ldfile_names():
-    """LD's map truncates a name to 8 characters, which loses the .LO/.JO/.LB suffix that says
-    what KIND of object it is.  LDFILE has the full names, in the same order."""
-    if not os.path.exists(LDFILE):
-        return {}
-    out = {}
-    for l in open(LDFILE, errors="replace").read().split():
-        out.setdefault(os.path.splitext(l)[0][:8], l.strip())
-    return out
 
 def _merges():
     """{unit: [modules]} for the packed units, read from link.sh's MERGE default."""
@@ -145,9 +139,11 @@ def _merges():
 
 def link_map():
     """[(object, {section: (size, address)})] in link order, or [] if there is no build."""
-    if not os.path.exists(LINKLOG):
+    if not os.path.exists(LINKMAP):
+        sys.stderr.write("  no %s: the object table is omitted - run tools/stemu/link.sh\n"
+                         % os.path.relpath(LINKMAP, ROOT))
         return []
-    txt = open(LINKLOG, errors="replace").read().replace("\r", "")
+    txt = open(LINKMAP, errors="replace").read().replace("\r", "")
     out = []
     for m in re.finditer(r'^([A-Z0-9_.]+)\t((?:[TDB] [0-9a-f]+ @[0-9a-f]+\t?)+)\s*$', txt, re.M):
         secs = {k: (int(sz, 16), int(a, 16) + 0x30000)
@@ -263,7 +259,7 @@ def main():
                    "hand-asm object, `.LB` an archive member extracted so it can be placed at its "
                    "own address, and a plain `.O` a single C module.")
         out.append("")
-        full, merged = _ldfile_names(), _merges()
+        merged = _merges()
         out.append("| # | Object | packs | TEXT | DATA | BSS |")
         out.append("|--:|--------|-------|------|------|-----|")
         for i, (nm, sec) in enumerate(lm, 1):
@@ -272,7 +268,7 @@ def main():
                     return "—"
                 sz, a = sec[k]
                 return "`0x%05x` +%d" % (a, sz)
-            name = full.get(nm.rstrip("."), nm)
+            name = nm
             stem = os.path.splitext(name)[0]
             packs = " + ".join(merged.get(stem, [])) if stem in merged else ""
             out.append("| %d | `%s` | %s | %s | %s | %s |"

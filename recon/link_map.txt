@@ -1,0 +1,63 @@
+# Sozobon LD's load map for the byte-identical link - one line per object, in link
+# order: NAME<TAB>T <size> @<addr> [D ...] [B ...], addresses at load base 0.
+# Written by tools/stemu/link.sh (recon/write_link_map.py), with the full object names
+# LD's own map truncates to eight characters.  docs/ARCHITECTURE.md's object table is
+# generated from THIS file, so the document regenerates identically with no build present.
+ASM01.JO	T 12c @0	B 8 @3d926
+CRT0DATA.LO	T 29a @12c	D 14272 @13b26
+OBJTREE.LO	T df6 @3c6	B a @3d92e
+FILEUTIL.LO	T 8b0 @11bc	D c @27d98	B 2 @3d938
+STRRCHR.LB	T 1e @1a6c
+ASM03.JO	T f4 @1a8a
+LMATH.LB	T 144 @1b7e
+ASM04.JO	T 592 @1cc2
+BLITMASK.LO	T 598 @2254	D c0 @27da4
+SIM_INIT.LO	T 1c8c @27ec	D 90 @27e64	B 4 @3d93a
+DISASTER.LO	T 183c @4478	D 1d6 @27ef4	B 8a @3d93e
+EVALUATI.LO	T 1b8a @5cb4	B 3da4 @3d9c8
+ZONE_BUI.O	T 10d2 @783e	D 10c @280ca
+ASM05.LO	T 9f8 @8910	D 86 @281d6	B 1774 @4176c
+SPECIAL_.LO	T b74 @9308	D 1e @2825c	B 2a @42ee0
+ASM06.LO	T 166 @9e7c
+BUDGET_D.LO	T 13ee @9fe2	D 12a2 @2827a	B 8 @42f0a
+MENU.O	T 49a @b3d0	D 4 @2951c
+TILEANIM.LO	T 148 @b86a	D 778 @29520
+TOOLART.LO	T 104e @b9b2	D 31ca @29c98	B 16 @42f12
+WINDOW_E.LO	T 14a8 @ca00	D 250 @2ce62	B 8 @42f28
+ASM08.JO	T 73a @dea8
+VIEWBOX.O	T 34e @e5e2	D 82 @2d0b2
+MESSAGES.O	T 714 @e930	D 68c @2d134	B 4a @42f30
+CITY_DIA.O	T 328 @f044	D 31e @2d7c0
+MAP_WIND.O	T 5e0 @f36c	D 157c @2dade	B 2 @42f7a
+ASM09.JO	T 42a @f94c
+MINIMASK.LO	T 5e2 @fd76	D b8e @2f05a
+ASM10.JO	T 514 @10358	B 24 @42f7c
+LINECOL.LO	T 1818 @1086c	D 1da @2fbe8	B 2c @42fa0
+SPRITEDR.O	T 136 @12084	D db64 @2fdc2
+ASM11.JO	T 3c8 @121ba
+SOUND.O	T 2a @12582
+ASM12.JO	T b76 @125ac
+AESAPPL1.LB	T 36 @13122
+AESAPPL2.LB	T 48 @13158
+AESEVNT2.LB	T 3e @131a0
+AESFORM1.LB	T 4a @131de
+AESFORM3.LB	T 14 @13228
+ASM13.JO	T 1a2 @1323c
+AESGRAF2.LB	T 36 @133de
+AESGRAF3.LB	T 20 @13414
+AESMENU1.LB	T 54 @13434
+AESOBJC1.LB	T 3c @13488
+AESOBJC2.LB	T 4c @134c4
+AESRSRC1.LB	T 5a @13510
+AESWIND1.LB	T 48 @1356a
+AESWIND2.LB	T 3c @135b2
+AESCOMN.LB	T 64 @135ee	B 40 @42fcc
+VDIATTR1.LB	T 62 @13652
+VDICNTL1.LB	T 96 @136b4
+VDIOUTP1.LB	T b2 @1374a
+VDICOMN.LB	T e @137fc
+FPCMP.O	T 28 @1380a
+ASM14.JO	T 11a @13832
+FPDIV.O	T 88 @1394c
+FPADD.O	T b2 @139d4
+FPMUL.O	T a0 @13a86
