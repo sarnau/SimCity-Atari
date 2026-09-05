@@ -179,38 +179,6 @@ OBJECT overview_tree_map[14] = {
     { 12, -1, -1, 24, 160, 0, (void*)&maplegend_scalebar_userblk, 8, 15, 20, 70 }
 };
 MAP_VIEW_MODE g_map_view_mode = MAP_VIEW_CITY_FORM;
-static IMAGE_DRAW_PARAM graph_population_param = { { (void*)population_pixels_graph, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK graph_population_userblk = { (void*)ud_draw_image, &graph_population_param };
-static IMAGE_DRAW_PARAM graph_crime_param = { { (void*)graph_crime_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 12, 0 };
-static IMAGE_USERBLK graph_crime_userblk = { (void*)ud_draw_image, &graph_crime_param };
-static IMAGE_DRAW_PARAM graph_commerce_param = { { (void*)commerce_pixels_graph, 32, 16, 2, 0, 4, 0, 0, 0 }, 3, 0 };
-static IMAGE_USERBLK graph_commerce_userblk = { (void*)ud_draw_image, &graph_commerce_param };
-static IMAGE_DRAW_PARAM graph_cashflow_param = { { (void*)cashflow_pixels_graph, 32, 16, 2, 0, 4, 0, 0, 0 }, 6, 0 };
-static IMAGE_USERBLK graph_cashflow_userblk = { (void*)ud_draw_image, &graph_cashflow_param };
-static IMAGE_DRAW_PARAM graph_industry_param = { { (void*)graph_industry_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 13, 0 };
-static IMAGE_USERBLK graph_industry_userblk = { (void*)ud_draw_image, &graph_industry_param };
-static IMAGE_DRAW_PARAM graph_pollution_param = { { (void*)pixels_pollution_graph, 32, 16, 2, 0, 4, 0, 0, 0 }, 5, 0 };
-static IMAGE_USERBLK graph_pollution_userblk = { (void*)ud_draw_image, &graph_pollution_param };
-static IMAGE_DRAW_PARAM graph_last10yr_param = { { (void*)graph_last10yr_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK graph_last10yr_userblk = { (void*)ud_draw_image, &graph_last10yr_param };
-static IMAGE_DRAW_PARAM graph_last120yr_param = { { (void*)last120yr_pixels_graph, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK graph_last120yr_userblk = { (void*)ud_draw_image, &graph_last120yr_param };
-static IMAGE_DRAW_PARAM graph_plot_param = { { (void*)g_graph_bitmap, 128, 80, 8, 0, 4, 0, 0, 0 }, 0, 0 };
-static IMAGE_USERBLK graph_plot_userblk = { (void*)ud_draw_image, &graph_plot_param };
-OBJECT window_tree_graph[12] = {
-    { -1, 1, 11, 25, 0, 0, 0, 0, 0, 176, 80 },
-    { 11, 2, 8, 20, 0, 0, (void*)0x111b1, 0, 0, 48, 80 },
-    { 3, -1, -1, 24, 5, 0, (void*)&graph_population_userblk, 0, 8, 24, 16 },
-    { 4, -1, -1, 24, 5, 0, (void*)&graph_crime_userblk, 24, 8, 24, 16 },
-    { 5, -1, -1, 24, 5, 0, (void*)&graph_commerce_userblk, 0, 24, 24, 16 },
-    { 6, -1, -1, 24, 5, 0, (void*)&graph_cashflow_userblk, 24, 24, 24, 16 },
-    { 7, -1, -1, 24, 5, 0, (void*)&graph_industry_userblk, 0, 40, 24, 16 },
-    { 8, -1, -1, 24, 5, 0, (void*)&graph_pollution_userblk, 24, 40, 24, 16 },
-    { 1, 9, 10, 25, 0, 0, 0, 0, 56, 48, 24 },
-    { 10, -1, -1, 24, 21, 1, (void*)&graph_last10yr_userblk, 0, 8, 24, 16 },
-    { 8, -1, -1, 24, 21, 0, (void*)&graph_last120yr_userblk, 24, 8, 24, 16 },
-    { 0, -1, -1, 24, 32, 0, (void*)&graph_plot_userblk, 48, 0, 128, 80 }
-};
 TILE_IMG g_tile_images[961] = {
     { { 0x00FF, 0xFF00, 0x08F7, 0xFF00, 0x00FF, 0xFF00, 0x00FF, 0xFF00, 0x40BF, 0xFF00, 0x00FF, 0xFF00, 0x04FB, 0xFF00, 0x00FF, 0xFF00 } },
     { { 0x00FF, 0xFF00, 0x00FF, 0xFF00, 0x00FF, 0xFF00, 0x10EF, 0xFF00, 0x00FF, 0xFF00, 0x00FF, 0xFF00, 0x00FF, 0xFF00, 0x00FF, 0xFF00 } },

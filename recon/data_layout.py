@@ -139,25 +139,8 @@ for o in reloc_offsets():
         if src is not None and tgt is not None:
             d2d.append((src, tgt))
 
-for _ in range(8):
-    grew = 0
-    for src, tgt in d2d:
-        if src in ANCHOR and tgt not in ANCHOR:
-            ANCHOR[tgt] = ANCHOR[src]
-            grew += 1
-    if not grew:
-        break
+DIRECT = dict(ANCHOR)          # only what the code itself pins down
 
-# ---- segmentation.  A module's data is ONE contiguous run in the link, so the
-# anchors have to resolve to non-overlapping spans.  Claim spans biggest-first:
-# a module with many anchors owns min..max, and any anchor of another module
-# falling inside a claimed span is a non-static global referenced from there,
-# not a definition, so it is dropped.
-bymod = collections.defaultdict(list)
-for a, m in ANCHOR.items():
-    bymod[m].append(a)
-for m in bymod:
-    bymod[m].sort()
 
 def densest(addrs, gap=0x1800):
     """the module's own data is one run; an anchor far from it is a global
@@ -172,6 +155,58 @@ def densest(addrs, gap=0x1800):
     groups.append(cur)
     return max(groups, key=len)
 
+
+
+
+def claim_spans(anchors):
+    """one contiguous span per module, biggest anchor cluster wins"""
+    bymod = collections.defaultdict(list)
+    for a, m in anchors.items():
+        bymod[m].append(a)
+    for m in bymod:
+        bymod[m].sort()
+    out = []
+    for m in sorted(bymod, key=lambda k: -len(bymod[k])):
+        g = densest(bymod[m])
+        lo, hi = g[0], g[-1]
+        if any(not (hi < s or lo > e) for s, e, _ in out):
+            continue
+        out.append((lo, hi, m))
+    out.sort()
+    return out
+
+
+# The art is reached only through tables, and those tables are referenced from
+# half the program, so they get no unique anchor and nothing downstream of them
+# inherits one - main_window_tree is the case that matters, since every toolbar
+# button hangs off it.  Give a table the module of the anchored CORE it sits
+# in (not the filled tail, which would feed positional guesses back into the
+# anchors) and push ownership along the pointers from there.  Repeat, because
+# the chain runs tree -> userblk -> param -> pixels.
+for _ in range(6):
+    spans = claim_spans(ANCHOR)
+    grew = 0
+    for src, tgt in d2d:
+        if tgt in ANCHOR:
+            continue
+        for lo, hi, m in spans:
+            if lo <= src <= hi:
+                ANCHOR[tgt] = m
+                grew += 1
+                break
+    if not grew:
+        break
+
+# ---- segmentation.  A module's data is ONE contiguous run in the link, so the
+# anchors have to resolve to non-overlapping spans.  Claim spans biggest-first:
+# a module with many anchors owns min..max, and any anchor of another module
+# falling inside a claimed span is a non-static global referenced from there,
+# not a definition, so it is dropped.
+bymod = collections.defaultdict(list)
+for a, m in ANCHOR.items():
+    bymod[m].append(a)
+for m in bymod:
+    bymod[m].sort()
 
 claims = []                                   # (start, end, module)
 for m in sorted(bymod, key=lambda k: -len(bymod[k])):
