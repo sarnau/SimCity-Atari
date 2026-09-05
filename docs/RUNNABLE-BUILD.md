@@ -266,6 +266,21 @@ as `make verify-asm`.)
      an illegal opcode. 37 broken sites (render.s tile-animation checks + connect.s road/rail
      masks). Memory-EA immediates assemble correctly. Fixed in `gnuas_to_jas.py` by emitting the
      exact opcode words (`dc.w`) for the `#n,dR` forms.
+   - **JAS assembler bug #2, MOVEP** (found 2026-09-05 by measuring the link's asm against the
+     original routine by routine). JAS mis-assembles `movep` in two ways: the 16-bit displacement
+     word is never emitted at all (`movep.l d0,64(a2)` becomes the two opcode bytes alone), and in
+     the memory-to-register direction the two register numbers land in each other's fields
+     (`movep.l 0(a3),d4` came out as `movep.l 0(a4),d3`). Nothing diagnoses it, and the damage is
+     not local: the missing word makes the NEXT instruction's first word decode as the
+     displacement, so the whole stream after a `movep` is something else. 51 sites. `movep` is how
+     a chunky value is written across the ST's four interleaved bitplanes, so this had silently
+     corrupted `blit_bitmap`, `draw_map_tile` and all four minimap draws — the entire renderer.
+     Fixed the same way, `dc.w` opcode + displacement, with a hard error if any `movep` form
+     reaches the output unrewritten.
+   - **Not a bug, but worth knowing**: `jsr sym` for a symbol defined in the same unit assembles
+     to a PC-relative `bsr.w` (4 bytes) rather than the original's 6-byte absolute `jsr`. Writing
+     `jsr sym.l` to force the long form makes it *worse*: JAS then emits an undefined-symbol
+     relocation, and LD resolves an undefined symbol to 0 silently, so the call goes to address 0.
    - After the fix, the flow reaches the **fully-rendered New City dialog** (game menu bar, the
      city-name generator producing "HERESVILLE", Easy/Medium/Hard buttons, OK) — real GEM
      rendering of a real game dialog — then creates the city... and bounces back to the title:

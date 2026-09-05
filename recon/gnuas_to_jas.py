@@ -88,6 +88,14 @@ def abs_branch(t):
 
 INSTR = re.compile(r'^\s*[a-z][a-z0-9]*(\.[bwl])?\s', re.I)
 
+def _movep(dreg, areg, disp, opmode):
+    """MOVEP as its two literal opcode words - see the JAS BUG note in translate_line."""
+    d = int(disp)
+    if not -0x8000 <= d < 0x8000:
+        raise SystemExit("gnuas_to_jas: movep displacement %d out of range" % d)
+    return 'dc.w\t%d,%d' % ((int(dreg) << 9) | (opmode << 6) | 0x08 | int(areg), d)
+
+
 def translate_line(l, prefix):
     # split off the '|' comment (but keep it if it's a .word real-instruction)
     code, _, comment = l.partition('|')
@@ -110,8 +118,12 @@ def translate_line(l, prefix):
     code = re.sub(r'\.byte\b', 'dc.b', code)
     code = re.sub(r'\.dc\.([bwl])\b', r'dc.\1', code)
     # gas writes an absolute-long jmp/jsr as "jsr sym.l" to stop it choosing the shorter
-    # PC-relative form; jas has no such suffix and assembles a symbol operand as absolute
-    # long anyway, so drop it or the symbol becomes "sym.l" and never resolves.
+    # PC-relative form.  Drop the suffix: jas DOES understand it, and that is the problem -
+    # on a symbol defined in the same unit it emits `4eb9 0000 0000` with an UNDEFINED-symbol
+    # relocation instead of the symbol's own offset, and LD resolves an undefined symbol to 0
+    # without a word (see docs/RUNNABLE-BUILD.md), so the call goes to address 0.  Without the
+    # suffix jas assembles an intra-unit `jsr sym` as a PC-relative `bsr.w` (4 bytes, not the
+    # original's 6) and an external one as absolute long, both correct.
     code = re.sub(r'\b(jmp|jsr)(\s+)([A-Za-z_]\w*)\.l\b', r'\1\2\3', code)
     # "0.w(An)" is the gas spelling that stops it folding a zero displacement away; jas does
     # not fold in the first place, so plain "0(An)" assembles to the same four bytes.
@@ -133,6 +145,25 @@ def translate_line(l, prefix):
                   lambda m: 'dc.w\t%d,%d' % (0x0800 + {'btst':0,'bchg':1,'bclr':2,'bset':3}[m.group(1)]*0x40
                                              + int(m.group(3)), int(m.group(2))),
                   code)
+    # JAS BUG: MOVEP is mis-assembled, in two ways.  The 16-bit displacement word is never
+    # emitted at all (`movep.l d0,64(a2)` assembles to the two opcode bytes alone), and in the
+    # memory-to-register direction the two register numbers land in each other's fields
+    # (`movep.l 0(a3),d4` came out as `movep.l 0(a4),d3`).  Nothing diagnoses it: the missing
+    # word makes the NEXT instruction's first word read as the displacement, so the whole
+    # stream after a movep decodes as something else.  blit_bitmap, draw_map_tile and the four
+    # minimap draws are built on movep - it is how a chunky value is written across the ST's
+    # four interleaved bitplanes - so this silently corrupted the entire renderer.
+    #     0000 rrr 1 mm 001 aaa  +  d16     mm(8..6): 4=w mem->reg, 5=l mem->reg,
+    #                                                 6=w reg->mem, 7=l reg->mem
+    code = re.sub(r'\bmovep\.([wl])\s+d([0-7]),(-?\d+)\(a([0-7])\)\s*$',
+                  lambda m: _movep(m.group(2), m.group(4), m.group(3),
+                                   6 if m.group(1) == 'w' else 7), code)
+    code = re.sub(r'\bmovep\.([wl])\s+(-?\d+)\(a([0-7])\),d([0-7])\s*$',
+                  lambda m: _movep(m.group(4), m.group(3), m.group(2),
+                                   4 if m.group(1) == 'w' else 5), code)
+    if re.search(r'\bmovep\b', code):
+        raise SystemExit("gnuas_to_jas: unhandled movep form (JAS assembles it wrong): %s"
+                         % code.strip())
     code = underscore(code)
     # module-prefix file-local labels (Lxxx) so concatenated units don't collide
     code = re.sub(r'(?<![\w.])(L\w+)', prefix + r'\1', code)
