@@ -32,8 +32,8 @@ APP_INIT_STATE gem_init()
     short work_in[11], dummy;
     register int i;
 
-    gl_apid = appl_init();
-    if (gl_apid == -1)
+    g_apid = appl_init();
+    if (g_apid == -1)
         return GEM_INIT_ERR_APPL;
 
     wind_update(BEG_UPDATE);

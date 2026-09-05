@@ -208,6 +208,7 @@ extern BOOL g_eval_valid;   /* 0x0006d9d0 */
 extern byte g_pop_density[3000];   /* 0x0006d9e6 */
 extern byte power_stack_x[3000];   /* 0x0007176c */
 extern byte power_stack_y[3000];   /* 0x00072324 */
+extern byte bssgap1[4];   /* 0x00072edc */
 extern BOOL g_task_quit;   /* 0x00072ee0 */
 extern void * g_old_vbl_task;   /* 0x00072ee6 */
 extern OBJECT * g_budget_tree;   /* 0x00072f0a */
@@ -266,7 +267,7 @@ extern char g_filename_city[82];   /* 0x00073010 */
 extern BOOL g_aut2_budget;   /* 0x00073062 */
 extern WINDOW g_window_table[4];   /* 0x00073064 */
 extern short gl_vdi_handle;   /* 0x000730e4 */
-extern short gl_apid;   /* 0x000730e6 */
+extern short g_apid;   /* 0x000730e6 */
 extern GRECT g_desk_area;   /* 0x000730e8 */
 extern GRECT g_dialog_grow_rect;   /* 0x000730f0 */
 extern short g_ev_key;   /* 0x000730f8 */
@@ -278,7 +279,8 @@ extern short g_mouse_y_ev;   /* 0x00073102 */
 extern BOOL g_is_pal;   /* 0x00073104 */
 extern long g_vbl_ticks;   /* 0x00073106 */
 extern void * g_screen_base;   /* 0x0007310a */
-extern char g_cwd_path[80];   /* 0x000734a8 */
+extern byte bssgap2[808];   /* 0x0007310e */
+extern char g_cwd_path[82];   /* 0x000734a8 */
 extern short g_main_task_id;   /* 0x000734fa */
 extern short g_sim_task_id;   /* 0x000734fc */
 extern BOOL g_return_to_title;   /* 0x000734fe */
@@ -374,7 +376,7 @@ extern long g_fund_spent_fire;   /* 0x0007500a */
 extern long g_tot2_count;   /* 0x0007500e */
 extern long g_zone_count_powered;   /* 0x00075012 */
 extern TILE_TYPE cur_tile;   /* 0x00075016 */
-extern short g_frame_sprite[8];   /* 0x00075018 */
+extern short g_frame_sprite[9];   /* 0x00075018 */
 extern DISASTER_REQ disaster_request;   /* 0x0007502a */
 extern short g_quake_key_count;   /* 0x0007502c */
 extern short g_flood_timer;   /* 0x0007502e */
@@ -403,6 +405,7 @@ extern short g_fir2_view[15][13];   /* 0x0007562e */
 extern short g_com_rate_map[15][13];   /* 0x000757b4 */
 extern short average_traffic;   /* 0x0007593c */
 extern short score_delta_city;   /* 0x0007593e */
+extern byte bssgap3[2];   /* 0x00075940 */
 extern short votes_yes;   /* 0x00075942 */
 extern short votes_no;   /* 0x00075944 */
 extern short g_table_problem[10];   /* 0x00075946 */
@@ -420,6 +423,7 @@ extern byte * map_tem_ptrs[60];   /* 0x00075a7c */
 extern byte * terrain_mem_ptrs[30];   /* 0x00075b6c */
 extern CITY_BUF cityfile_buf;   /* 0x00075be4 */
 extern TILE_TYPE sim_map[12000];   /* 0x0007c654 */
+extern byte bssgap4[20];   /* 0x00082414 */
 extern TASK task_tcb_array[5];   /* 0x00082428 */
 extern TASK_TIMER task_timer_table[5];   /* 0x00082478 */
 extern long task_stack_top;   /* 0x000824a0 */

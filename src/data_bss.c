@@ -9,11 +9,12 @@
 void * traprtn;
 void * _break;			/* heap break - crt0 sets it, task stacks are carved from it */
 
-/* The AES parameter block the GEM bindings marshal into.  These were dropped as dead when
-   the bindings came from AESFAST.A; src/asm/libgem.s IS that library now, and references
-   them (appl_init clears 32 words starting at aes_pblock). */
-AES_BLOCK aes_pblock;		/* 64 bytes - see AES_BLOCK; the control and global arrays are
-				   parts of it, not neighbours that happened to be laid out after it */
+/* No aes_pblock here.  The AES parameter block at 0x72fcc is aescomn.o's own 64 bytes of BSS
+   (_aespb at +0, _aescont at +24, _global at +34 - exactly the 24/10/30 the export names
+   aes_pblock/aes_contrl/aes_global), and aescomn.o is in the link at its own address.
+   Declaring it here as well allocated the block TWICE, 64 bytes of BSS with no home.  The one
+   reference left in src/asm/libgem.s - fsel_exinput reading aes_pblock+0x22, the AES version
+   word - is redirected to the member's spelling by gnuas_to_jas.ARCHIVE_ALIASES. */
 
 short g_crime_ramp;
 short g_pollution_ramp;
@@ -30,6 +31,7 @@ BOOL g_eval_valid;
 byte g_pop_density[3000];
 byte power_stack_x[3000];
 byte power_stack_y[3000];
+byte bssgap1[4];		/* 0x72edc - see the note on bssgap2 */
 BOOL g_task_quit;
 void * g_old_vbl_task;
 OBJECT * g_budget_tree;
@@ -93,9 +95,14 @@ char g_filename_city[82];
 BOOL g_aut2_budget;
 WINDOW g_window_table[4];
 short gl_vdi_handle;
-/* gl_apid is defined by the GEM binding library (GEMFAST AESFAST.A, aescomn.o), which owns
-   the AES application id and writes it in appl_init().  Defining it here too gave one symbol
-   two definitions ("Double def of _gl_apid a8 a1"); simcity.h just declares it extern. */
+/* The APPLICATION's copy of the AES application id, 0x730e6 - not the binding library's.
+   aescomn.o keeps its own gl_apid inside the 64-byte AES block (at +38, 0x72ff2) and nothing
+   in the shipped binary reads that one; the two references there are gem_init writing what
+   appl_init() returned and reading it back, plus two reads in draw_window_object.  It used to
+   be spelled gl_apid here, which collided with the member's ("Double def of _gl_apid a8 a1")
+   and was fixed by dropping OUR definition - so the word at 0x730e6 was never allocated, and
+   every write landed in the library's block instead.  Its own name, its own two bytes. */
+short g_apid;
 GRECT g_desk_area;
 GRECT g_dialog_grow_rect;
 short g_ev_key;
@@ -114,8 +121,18 @@ long g_vbl_ticks;
    blit_bitmap (`movea.l g_screen_base,%a5`), neither of which indexes past it.  Almost certainly
    a file-scope common in whichever object owns gl_work_out - Sozobon LD allocates a common
    whether or not anything references it.  Not reconstructible from the binary: an unreferenced
-   object leaves no evidence beyond its size and position.  It is 808 of the 1308 bytes by which
-   our BSS is under the original's.
+   object leaves no evidence beyond its size and position - so it is declared for its SIZE, as
+   bssgap2, and given no type or meaning it cannot be shown to have.
+
+   Four such blocks are left, 834 bytes in all, and they are the whole of the BSS shortfall:
+   bssgap1 (4 @0x72edc, after power_stack_y), bssgap2 (808 @0x7310e), bssgap3 (2 @0x75940,
+   after city_score_delta - which is a word: both writes and the read are move.w) and bssgap4
+   (20 @0x82414, after sim_map, at the head of the scheduler's BSS).  Each was checked the same
+   way: no relocated longword anywhere in TEXT or DATA lands inside it, and the preceding
+   object's own accesses stop short of it - power_stack_x/y are indexed to 2998 by
+   push_power_stack, g_cwd_path is a path buffer, sim_map is reached as sim_map + i*100 for
+   i < 120.  Declaring them keeps every global that FOLLOWS at its right offset; leaving them
+   out silently shifted the rest of BSS down.
    NOT a page-aligned screen buffer (checked 2026-09-05): g_screen_base is `xbios(Physbase)`,
    the OS screen, and SimCity never allocates its own - the binary contains no Setscreen(5),
    Logbase(3) or Vsync(37) call, no 32000/32255 immediate anywhere in TEXT, and every
@@ -123,7 +140,9 @@ long g_vbl_ticks;
    an (addr+255)&~255 alignment.  Off-screen drawing goes to g_map_offscreen and reaches the
    screen through blit_bitmap. */
 void * g_screen_base;
-char g_cwd_path[80];
+byte bssgap2[808];
+char g_cwd_path[82];		/* 0x734a8..0x734fa - 82, like g_city_filename; the last two are
+				   never written, but the original allocates them */
 short g_main_task_id;
 short g_sim_task_id;
 BOOL g_return_to_title;
@@ -219,7 +238,11 @@ long g_fund_spent_fire;
 long g_tot2_count;
 long g_zone_count_powered;
 TILE_TYPE cur_tile;
-short g_frame_sprite[8];
+/* NINE words, not eight: 0x75018..0x7502a.  Eight are the per-sprite frame counters (the
+   export names elements 5 and 7 g_monster_active and g_explosion_state - they are array
+   elements, not neighbours), and the ninth is only ever touched by history.c's
+   memsetw(g_frame_sprite, 0, 9), which clears the whole block when the sim resets. */
+short g_frame_sprite[9];
 DISASTER_REQ disaster_request;
 short g_quake_key_count;
 short g_flood_timer;
@@ -247,7 +270,8 @@ short g_polmap_view[15][13];
 short g_fir2_view[15][13];
 short g_com_rate_map[15][13];
 short average_traffic;
-short score_delta_city;
+short score_delta_city;		/* a WORD - both writes and the read are move.w */
+byte bssgap3[2];		/* 0x75940 - see the note on bssgap2 */
 short votes_yes;
 short votes_no;
 short g_table_problem[10];
@@ -276,6 +300,7 @@ CITY_BUF cityfile_buf;		/* 27248 bytes - see CITY_BUF; NOT just the 128-byte hea
    takes the object's address.  Inference, not proof - the slot count cannot be recovered - so
    no declaration for it here rather than a fabricated one. */
 TILE_TYPE sim_map[12000];
+byte bssgap4[20];		/* 0x82414 - see the note on bssgap2 */
 TASK task_tcb_array[5];
 TASK_TIMER task_timer_table[5];
 long task_stack_top;

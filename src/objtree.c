@@ -285,9 +285,9 @@ short obj;
     if (w->is_open != 0) {
         obj_calc_offset(w->tree, obj, &message.rect);
         message.msg_type = WM_REDRAW;
-        message.sender_apid = gl_apid;
+        message.sender_apid = g_apid;
         message.extra_len = 0;
         message.handle = w->handle;
-        appl_write(gl_apid, 0x10, &message);
+        appl_write(g_apid, 0x10, &message);
     }
 }

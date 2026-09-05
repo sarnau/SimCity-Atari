@@ -9,14 +9,14 @@ now agrees with it byte for byte except for BSS and four bytes of library:
 |---|---|---|---|
 | TEXT | 80,678 | 80,678 | **exact**; 93.40 % of bytes land in the right place, and with the relocated fields masked **all but 4** |
 | DATA | 171,520 | 171,520 | **exact**; 99.97 % in place, 100 % masked |
-| BSS | 116,498 | 115,716 | −782 (no file bytes) |
-| reloc | 5,350 | 5,351 | +1 |
+| BSS | 116,498 | 116,498 | **exact** |
+| reloc | 5,350 | 5,351 | +1, and the 5,350 are byte-identical — see below |
 | file | 257,576 | 257,577 | +1 |
 
 The four TEXT bytes are 0x4388c, 0x438bf, 0x438e3 and 0x4391c — inside LIBM.A's `fp_ultof`,
 `fp_ftoi` and `fp_ftoul`. They are the *archive's*, not ours: the shipped binary was linked
 against a different build of LIBM. Everything else that still reads as "not in place" is a
-relocated field pointing into BSS, and BSS is the −782.
+relocated field pointing into BSS — the addresses, not the sizes: see "What is actually left".
 
 The asm goes out as the original's thirteen objects, every one of the 25 archive members the
 link pulls is extracted and listed at its own address, and the whole link is emitted in the
@@ -249,10 +249,65 @@ because our layout is a placement rather than a link. A correct link generates i
    extracted members are staged as **`.LB`, not `.O`** — `recon/build_image.py` globs the drive
    for `*.O`, and reading them as objects of ours put 52 wrong bytes in the byte-exact image.
 
+7. ~~The −782 bytes of BSS~~ — **done; BSS is now exactly 116,498.** Under-allocation was 845
+   bytes against a 64-byte double-allocation, and both halves were findable, because the
+   relocation chains give a direct correspondence: for every relocated longword the two files
+   share, the original's target and ours name the same object, so 391 original BSS addresses
+   map to ours. Laying our declarations over the original's address list leaves exactly the
+   bytes nobody declares.
+
+   Four of them are real corrections the binary supports:
+
+   * `g_problem_taken` is `short[10]`, not `[7]` — 0x6d9d2..0x6d9e6 is 20 bytes and the sibling
+     tables (`g_problem_table`, `g_problem_votes`) are the same width. Only the first four are
+     ever read, which is why the rest looked like a gap.
+   * `g_frame_sprite` is `short[9]`, not `[8]`. Eight are the sprite frame counters (Ghidra
+     names elements 5 and 7 `g_monster_active` and `g_explosion_state` — they are array
+     elements, not neighbours); the ninth exists because history.c clears nine words.
+   * `g_cwd_path` is `char[82]`, like `g_city_filename`.
+   * **`gl_apid` was two variables conflated into one.** aescomn.o keeps its own inside the AES
+     block (+38); the application keeps its own word at 0x730e6, which `gem_init` writes from
+     `appl_init()` and `draw_window_object` reads. Ours had been *deleted* to silence LD's
+     "Double def of _gl_apid", so every write landed in the library's block and the
+     application's word was never allocated. It is `g_apid` now, with its own two bytes.
+
+   The 64-byte double-allocation was `aes_pblock`: the AES parameter block at 0x72fcc is
+   aescomn.o's own BSS (`_aespb` +0, `_aescont` +24, `_global` +34 — exactly the 24/10/30 the
+   export names aes_pblock/aes_contrl/aes_global), and since step 6 put aescomn.o in the link
+   we were allocating it twice. The one reference left in libgem.s goes through
+   `gnuas_to_jas.ARCHIVE_ALIASES` to the member's spelling, the same mechanism aes_call uses.
+
+   That leaves 834 bytes in four blocks that **nothing in the binary references** — no
+   relocated longword in TEXT or DATA lands inside any of them, and the preceding object's own
+   indexing stops short: `bssgap1` (4 @0x72edc), `bssgap2` (808 @0x7310e), `bssgap3` (2
+   @0x75940) and `bssgap4` (20 @0x82414). They are declared for their size and given no type
+   or meaning they cannot be shown to have. Leaving them out did not "cost nothing": it
+   silently shifted every global after them.
+
 ## What is actually left
 
-**BSS, −782 bytes**, and the one relocation entry that follows from it. Nothing else: with the
-relocated fields masked, TEXT differs in 4 bytes and DATA in none, and those 4 are LIBM.A's.
+**Where the BSS objects sit, not how big they are** — 2,519 of the 4,818 relocated longwords
+still point at the wrong BSS address, and they are the only differences left in the file. With
+the relocated fields masked TEXT differs in 4 bytes (LIBM.A's) and DATA in none.
+
+The original allocates BSS as **one ascending run of commons**: `_break` and `traprtn` from
+crt0, then every global in address order. Sozobon LD lays out each object's `.bss` section
+first, in link order, and appends the commons after — so ours comes out in two wrong pieces:
+
+* **12 of our modules put globals in a function-local `static`**, which is a `.bss` section
+  rather than a common, and hcc emits no symbol for it. Those 13,092 bytes land at the front
+  of BSS instead of where they belong (boot.c's `gl_work_out`, mapscan.c's five overlay maps,
+  evaluation.c's six, messages.c's four, and so on).
+* **DATA_BSS.O is the last object**, so all 103,404 bytes of commons start behind them.
+
+Fixing it means declaring those statics at file scope and distributing the commons across the
+modules the original had them in, in the original's order — which the address list gives
+exactly. Sizes are no longer in the way.
+
+And one byte that is not the linker's: our relocation chain's 5,350 bytes are **identical** to
+the shipped one, entry for entry, and then ours has the terminating `00`. Every Sozobon-linked
+binary in `tools/` ends with that zero; SIMCITY.PRG does not, so the shipped file was trimmed
+after linking. `make prg` reproduces it because it writes the original's chain.
 
 **Size is the wrong progress metric** — measure bytes-in-place, and mask the relocated fields
 when you do.

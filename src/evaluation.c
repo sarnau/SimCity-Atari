@@ -287,7 +287,11 @@ void calc_city_pop()
 
 void eval_problems()
 {
-    static short g_problem_taken[7];
+    /* TEN, not seven.  0x6d9d2..0x6d9e6 in the shipped binary is 20 bytes, and the sibling
+       tables are the same width - g_problem_table and g_problem_votes are both short[10].
+       Only the first four are ever read (eval_problems ranks and keeps four), which is why
+       the extra six looked like a gap: nothing references past element 3. */
+    static short g_problem_taken[10];
 
     register short j, i, best_idx, best;
     register short *tbl, *taken, *votes;

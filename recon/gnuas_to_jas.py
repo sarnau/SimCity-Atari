@@ -108,6 +108,18 @@ def _movep(dreg, areg, disp, opmode):
     return 'dc.w\t%d,%d' % ((int(dreg) << 9) | (opmode << 6) | 0x08 | int(areg), d)
 
 
+# The AES parameter block and the two routines that marshal into it belong to aescomn.o, and
+# aescomn.o is in the link at its own address now.  Our copies exist only so build_prg can lay
+# those bytes down; referring to the MEMBER's instead lets ASM_SKIP drop ours and stops the
+# 64-byte block being allocated twice.  The reference has to use the ARCHIVE's spelling: its
+# code labels carry no leading underscore (and it calls our aes_call2 `aes_call`), while its
+# data keeps one (`_aespb` for what we call aes_pblock).  Applied after underscore(), longest
+# name first so aes_call2 is not eaten by the aes_call rule.  recon/check_asm_symbols.py reads
+# this table too - these names ARE defined, just by the member rather than by us.
+ARCHIVE_ALIASES = [("_aes_call2", "aes_call"),
+                   ("_aes_pblock", "_aespb"),
+                   ("_aes_call",  "aes_do")]
+
 def translate_line(l, prefix):
     # split off the '|' comment (but keep it if it's a .word real-instruction)
     code, _, comment = l.partition('|')
@@ -177,12 +189,8 @@ def translate_line(l, prefix):
         raise SystemExit("gnuas_to_jas: unhandled movep form (JAS assembles it wrong): %s"
                          % code.strip())
     code = underscore(code)
-    # aes_call and aes_call2 are aescomn.o's, and aescomn.o is in the link at its own address
-    # now.  Our copies exist only so build_prg can lay those bytes down; calling the member's
-    # instead lets ASM_SKIP drop them, and the reference has to use the ARCHIVE's spelling -
-    # DRI symbols there carry no leading underscore, and it names our aes_call2 `aes_call`.
-    code = re.sub(r'(?<![\w.])_aes_call2(?![\w.])', 'aes_call', code)
-    code = re.sub(r'(?<![\w.])_aes_call(?![\w.0-9])', 'aes_do', code)
+    for ours, theirs in ARCHIVE_ALIASES:          # see the table
+        code = re.sub(r'(?<![\w.])%s(?![\w.])' % re.escape(ours), theirs, code)
     # module-prefix file-local labels (Lxxx) so concatenated units don't collide
     code = re.sub(r'(?<![\w.])(L\w+)', prefix + r'\1', code)
     return code

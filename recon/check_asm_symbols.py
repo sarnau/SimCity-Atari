@@ -22,7 +22,7 @@ import glob, os, re, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
-import mangle_syms, extract_lib as E
+import mangle_syms, extract_lib as E, gnuas_to_jas
 
 ARCHIVES = [("LIB", "DLIBS.A"), ("LIB", "LIBM.A"),
             ("GEMFST13", "AESFAST.A"), ("GEMFST13", "VDIFAST.A")]
@@ -88,7 +88,10 @@ def main():
                     lib.add(e[:8].rstrip(b"\0").decode('latin1').lstrip('_'))
     # opcodes and macro names look like identifiers; anything the assembler itself knows is not
     # a symbol, and neither is a label the module defines for itself.
-    known = recon | asm_def.keys() | lib | macros_and_defines()
+    # names the translator redirects to an archive member (gnuas_to_jas.ARCHIVE_ALIASES) are
+    # defined - by the member, under its own spelling - so they are not missing.
+    aliased = {o.lstrip('_') for o, _ in gnuas_to_jas.ARCHIVE_ALIASES}
+    known = recon | asm_def.keys() | lib | macros_and_defines() | aliased
     bad = {}
     for w, where in sorted(asm_use.items()):
         if w in known or w[:1].isupper() or re.match(r'^L\w+$', w):

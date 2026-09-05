@@ -52,7 +52,12 @@ ENTRIES = {0x425ac:'play_bulldoze_sound',0x425d4:'play_drag_tick_sound',0x425ec:
 # instr_addr+2 after a one-word opcode; keep the opcode verbatim, relocate the address to `symbol`.
 PATCHES = {0x425ac:'_g_sound_enabled',0x425b8:'_voice_free_sound',0x425ca:'_play_sound',
  0x425d4:'_g_sound_enabled',0x425e2:'_play_sound',0x425ec:'_g_sound_enabled',0x425f8:'_voice_free_sound',
- 0x4260a:'_play_sound',0x42614:'_g_sound_enabled',0x42622:'_play_sound'}
+ 0x4260a:'_play_sound',0x42614:'_g_sound_enabled',0x42622:'_play_sound',
+ # `movea.l #snd_voice0_active,%a0` at the head of voice_free_sound.  Without a patch its
+ # operand went out as four dc.b of the LOADED address, so LD had nothing to relocate and the
+ # one relocation entry the shipped file has that ours did not was exactly this longword -
+ # which at run time would have left a0 pointing 0x30000 short of the flag.
+ 0x4267e:'_snd_voice0_active'}
 
 def read_region():
     """The shipped bytes for BASE..END, straight out of SIMCITY.PRG with its GEMDOS
