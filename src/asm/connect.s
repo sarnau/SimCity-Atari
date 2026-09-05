@@ -436,7 +436,7 @@ L3e338:  .word	0xb07c, 0x00d2	| cmp.w #0xd2,%d0
          bgt.b	L3e348
          bra.w	L3e506
 L3e348:  rts	
-L3e34a:  movea.l	#unused_road_conn_table,%a1
+L3e34a:  movea.l	#conn_road_tiles,%a1
          clr.w	%d1
          move.w	-0x2(%a0),%d0
          bsr.w	neutralize_road
@@ -511,7 +511,7 @@ L3e426:  lsl.w	#0x1,%d1
          oriw_ea	0x3000, 0	| or.w #0x3000,%d0
          move.w	%d0,(%a0)
          rts	
-L3e434:  movea.l	#unused_road_conn_table+0x20,%a1
+L3e434:  movea.l	#conn_rail_tiles,%a1
          clr.w	%d1
          move.w	-0x2(%a0),%d0
          bsr.w	neutralize_road
@@ -578,7 +578,7 @@ L3e4f8:  lsl.w	#0x1,%d1
          oriw_ea	0x3000, 0	| or.w #0x3000,%d0
          move.w	%d0,(%a0)
          rts	
-L3e506:  movea.l	#unused_road_conn_table+0x40,%a1
+L3e506:  movea.l	#conn_wire_tiles,%a1
          clr.w	%d1
          move.w	-0x2(%a0),%d0
          btst.l	#0xe,%d0

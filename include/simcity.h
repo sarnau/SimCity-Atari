@@ -111,8 +111,10 @@ extern SIM_SPEED g_sim_speed;   /* 0x00057e64 */
 extern long gfloat_ext_market;   /* 0x000580ca */
 extern char msg_no_memory[20];   /* 0x00043b26 */
 extern char msg_stack_overflow[17];   /* 0x00043b3a */
-extern short unused_road_conn_table[3][16];   /* 0x0005d0b2 */
-extern short unused_conn_flags_table[17];   /* 0x0005d112 */
+extern short conn_road_tiles[16];   /* 0x0005d0b2 */
+extern short conn_rail_tiles[16];   /* 0x0005d0d2 */
+extern short conn_wire_tiles[16];   /* 0x0005d0f2 */
+extern short tool_cursor_px[17];   /* 0x0005d112 */
 extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/mix_rand_sim; zones/disasters/sprites) */
 extern BUDGET_ROW row_road_budget, row_police_budget, row_fire_budget, row_tax_budget;
 extern BUDGET_ROW row_tax_budget;

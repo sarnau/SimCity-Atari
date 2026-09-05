@@ -10,19 +10,28 @@
  */
 #include "../include/simcity.h"
 
-/* Dead data the original still emits: Ghidra finds no reference to either table.
-   They are one module's, at 0x5d0b2 and 0x5d112, and together they run right up to
-   MESSAGES.O at 0x5d136 - which is how the 18th flag word comes to exist. */
-short unused_road_conn_table[3][16] = {
-    { 66, 67, 66, 68, 67, 67, 69, 73, 66, 71, 66, 72, 70, 75, 74, 76 },
-    { 226, 227, 226, 228, 227, 227, 229, 233, 226, 231, 226, 232, 230, 235, 234, 236 },
-    { 210, 211, 210, 212, 211, 211, 213, 217, 210, 215, 210, 216, 214, 219, 218, 220 },
+/* 0x5d0b2 / 0x5d0d2 / 0x5d0f2: the auto-connect tables.  Given the 4-bit mask of which
+   neighbours a road, rail or power tile connects to, they give the tile id to draw -
+   Micropolis calls them RoadTable, RailTable and WireTable, and rail and wire are the road
+   table rebased to LHRAIL (226) and LHPOWER (210).  fix_single_tile in connect.s is the only
+   reader and loads each base with movea.l #imm, which creates no reference Ghidra can see:
+   that, not disuse, is why the export calls all three unused_*. */
+short conn_road_tiles[16] = {
+    66, 67, 66, 68, 67, 67, 69, 73, 66, 71, 66, 72, 70, 75, 74, 76
 };
 
-/* 0x5d112: tool footprint in pixels, indexed by g_tool - seventeen entries, one per tool
-   INCLUDING the query tool at 16, which is why it is not sixteen.  box_map_view_draw is the
-   only reader, so Ghidra sees no reference and calls it unused. */
-short unused_conn_flags_table[17] = {
+short conn_rail_tiles[16] = {
+    226, 227, 226, 228, 227, 227, 229, 233, 226, 231, 226, 232, 230, 235, 234, 236
+};
+
+short conn_wire_tiles[16] = {
+    210, 211, 210, 212, 211, 211, 213, 217, 210, 215, 210, 216, 214, 219, 218, 220
+};
+
+/* 0x5d112: the tool cursor's box size in PIXELS, indexed by g_tool.  box_map_view_draw uses
+   it for both the width and the height, so the cursor is always square, and it too is reached
+   only through an immediate.  Seventeen entries - one per tool INCLUDING TOOL_QUERY at 16. */
+short tool_cursor_px[17] = {
     8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,
     8
 };
@@ -43,7 +52,7 @@ register GRECT *rect;
     erase_map_view_box();
     box->g_x = rect->g_x & 0xfff8;
     box->g_y = rect->g_y & 0xfff8;
-    box->g_h = unused_conn_flags_table[g_tool];          /* tool footprint (px) */
+    box->g_h = tool_cursor_px[g_tool];                   /* square: w copied below */
     box->g_w = box->g_h;                                 /* height first, then copied */
     if (rect_to_bounds_clip(&box->g_x, &g_win0_clip_rect.g_x) != NO) {
         draw_graph(g_window_table[0].handle, &box->g_x, &g_win0_clip_rect);
