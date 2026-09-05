@@ -66,10 +66,21 @@ for _l in open(os.path.join(REPO, "include", "simcity.h")):
     if _m:
         _OURNAME[int(_m.group(2), 16)] = _m.group(1)
 
+# Every identifier our tree actually mentions.  An export name that appears nowhere in it is
+# one we have retired - minimap_overlay_mask_bot became row 1 of minimap_overlay_masks - and a
+# name no object exports must not go on claiming an 8-char key.
+_USED = set()
+for _d, _pat in ((os.path.join(REPO, "src"), "*.c"), (os.path.join(REPO, "src", "asm"), "*.s"),
+                 (os.path.join(REPO, "include"), "*.h")):
+    for _f in glob.glob(os.path.join(_d, _pat)):
+        _USED.update(re.findall(r'[A-Za-z_]\w*', open(_f, errors="replace").read()))
+
 _TRUNC = {}
 for _g in _exp.get("globals", []):
     _a = int(_g["addr"], 16)
     if _OURNAME.get(_a, _g["name"]) != _g["name"]:
+        continue
+    if _g["name"] not in _USED:
         continue
     # Only DATA symbols can place a DATA span, and letting a BSS one share an 8-char key just
     # loses the DATA symbol: _g_sim_r is g_sim_rng at 0x580ce and g_sim_reset_flag in BSS.

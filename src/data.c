@@ -27,8 +27,8 @@
 
 /* Kept although no C function names them:
      _stksize            dLibs runtime contract - crt0 (DSTART.O) reads __STKSIZ.
-     overl_mask_bot_min  render.s reaches it by OFFSET from overl_mask_top_min (see the
-                         comment at render.s:161), so it must stay adjacent - the same
+     minimap_overlay_masks  ovl_minimap_draw reaches row 1 as +0x40 from the base, which
+                         is why the two halves are one [2][16] array and not two - the same
                          adjacency dependency as the g_mvrect map-view rect.
      graph_pixels_rci, scale_*_pixels_maplegend, plane_dy_tab
                          image/table data reached through neighbouring descriptors rather
@@ -77,16 +77,14 @@ ushort line_color_planes[16][4] = {
 
 /* And once more, one object earlier: MAP_WIND.O's string pool (the eleven legend titles)
    sits right behind g_map_legends and runs to 0x5f059, so 0x5f05a starts the next object.
-   render.s's ovl_minimap_draw indexes the two masks as one table - it loads
-   minimap_overlay_mask_top and reaches the other by offset - so they must stay adjacent;
-   cover_minimap_draw reads the glyph table, which no C function names at all. */
-ulong minimap_overlay_mask_top[16] = {
-    0xFFFF00FF, 0xFFFF00FF, 0xFFBB44BB, 0xFFBB44BB, 0xFFAA55AA, 0xFFAA55AA, 0xFF11EE11, 0xFF11EE11, 0xFF00FF00, 0xBB00FF44, 0xBB00FF44, 0xAA00FF55, 0xAA00FF55, 0x1100FFEE, 0x1100FFEE, 0x0000FFFFL
-};
-
-
-ulong overl_mask_bot_min[16] = {
-    0xFFFF00FF, 0xFFFF00FF, 0xFF778877, 0xFF778877, 0xFF55AA55, 0xFF55AA55, 0xFF22DD22, 0xFF22DD22, 0xFF00FF00, 0x7700FF88, 0x7700FF88, 0x5500FFAA, 0x5500FFAA, 0x2200FFDD, 0x2200FFDD, 0x0000FFFFL
+   render.s owns all three: ovl_minimap_draw indexes the mask table and cover_minimap_draw
+   the glyph table, which no C function names at all. */
+/* 0x5f05a: ONE table, not two.  ovl_minimap_draw loads this base once and reaches the
+   second half as 0x40(%a6,%d2.w) - the +0x40 is row 1 - so the halves are a [2][16] and
+   splitting them into two arrays only worked because they stayed adjacent. */
+ulong minimap_overlay_masks[2][16] = {
+    {    0xFFFF00FF, 0xFFFF00FF, 0xFFBB44BB, 0xFFBB44BB, 0xFFAA55AA, 0xFFAA55AA, 0xFF11EE11, 0xFF11EE11, 0xFF00FF00, 0xBB00FF44, 0xBB00FF44, 0xAA00FF55, 0xAA00FF55, 0x1100FFEE, 0x1100FFEE, 0x0000FFFFL },
+    {    0xFFFF00FF, 0xFFFF00FF, 0xFF778877, 0xFF778877, 0xFF55AA55, 0xFF55AA55, 0xFF22DD22, 0xFF22DD22, 0xFF00FF00, 0x7700FF88, 0x7700FF88, 0x5500FFAA, 0x5500FFAA, 0x2200FFDD, 0x2200FFDD, 0x0000FFFFL }
 };
 
 byte cover_glyphs_min[32] = {   /* 0x5f0da: two 16-entry halves, mode picks one */

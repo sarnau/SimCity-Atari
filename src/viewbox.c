@@ -19,9 +19,12 @@ short unused_road_conn_table[3][16] = {
     { 210, 211, 210, 212, 211, 211, 213, 217, 210, 215, 210, 216, 214, 219, 218, 220 },
 };
 
-short unused_conn_flags_table[18] = {
+/* 0x5d112: tool footprint in pixels, indexed by g_tool - seventeen entries, one per tool
+   INCLUDING the query tool at 16, which is why it is not sixteen.  box_map_view_draw is the
+   only reader, so Ghidra sees no reference and calls it unused. */
+short unused_conn_flags_table[17] = {
     8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,
-    8, 1
+    8
 };
 
 

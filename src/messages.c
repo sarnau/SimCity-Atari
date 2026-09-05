@@ -14,6 +14,12 @@
 /* --------------------------------------------------------------- simple setters */
 
 
+/* 0x5d134: how far the ticker has scrolled, in characters - MESSAGES.O's first datum,
+   two bytes ahead of g_msg_table.  It is NOT g_msg_table[0].priority: the original
+   reaches it as an absolute word while every table access goes through the base at
+   0x5d136 with the priority at +4, so they are different locations. */
+short g_ticker_pos = 1;
+
 
 MSG_INFO g_msg_table[50] = {
     { "More residential zones needed.", 2 },
@@ -139,20 +145,20 @@ void messa_sen()
 
     /* --- scroll the status ticker one character every 3 ticks --- */
     if (timer_expired(&g_ticker_timer, 3) != NO && g_window_table[0].is_open != NO &&
-        g_msg_table[0].priority <= g_ticker_len) {
+        g_ticker_pos <= g_ticker_len) {
         j = (g_window_table[0].work.g_w - 0x38) >> 3;    /* ticker width in chars */
-        if (g_msg_table[0].priority < -j)
-            g_msg_table[0].priority = 1 - j;
-        if (g_msg_table[0].priority < 0) {           /* scrolling in from the right: pad spaces */
+        if (g_ticker_pos < -j)
+            g_ticker_pos = 1 - j;
+        if (g_ticker_pos < 0) {           /* scrolling in from the right: pad spaces */
             src = g_text_ptr_ticker;
-            i = g_msg_table[0].priority + 1;
+            i = g_ticker_pos + 1;
             while (i < 0) { *dst++ = ' '; i++; j--; }
             while (i < j) { *dst++ = *src++; i++; }
             *dst = '\0';
         } else {
-            strcpy(dst, g_text_ptr_ticker + g_msg_table[0].priority);
+            strcpy(dst, g_text_ptr_ticker + g_ticker_pos);
         }
-        g_msg_table[0].priority++;
+        g_ticker_pos++;
         if (top == WIN_EDIT) {
             obj_draw1(main_window_tree, 0x14);
         } else {
@@ -232,7 +238,7 @@ void clear_messages()
     g_time_notice = g_vbl_ticks;
     g_ticker_len = 0;
     g_queue_len_notice = 0;
-    g_msg_table[0].priority = 1;
+    g_ticker_pos = 1;
     g_text_ptr_ticker = " ";
     g_cur2_notice = MSG_NONE;
     g_cur_notice_code = MSG_NONE;
@@ -324,9 +330,9 @@ void bring_win_to_top()
             else
                 draw_window_object(0, 0x14);
             g_ticker_len = 0;
-            g_msg_table[0].priority = 1;                /* ticker scroll position */
+            g_ticker_pos = 1;                /* ticker scroll position */
         } else
-            g_msg_table[0].priority = 1 - visible;      /* too long: start off the right edge */
+            g_ticker_pos = 1 - visible;      /* too long: start off the right edge */
     }
     g_cur2_notice = MSG_NONE;
 }

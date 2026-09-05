@@ -413,17 +413,18 @@ void helic_upd()
 /* Tiles a ship may sit on: open water plus water crossed by a bridge/power line/rail. */
 
 
-static short sprite_anim_tab_5fd78[3] = {
-    0, 0, 6
-};
-
-static short plane_dy_tab[9] = {
-    8, 6, 0, -6, -8, -6, 8, 8, 8
+/* 0x5fd78: the airplane's per-frame dx, twelve entries - frames 1..8 are the eight compass
+   directions and 9..11 the climb-out.  Ghidra splits it in two (sprite_anim_tab_5fd78[3]
+   plus a 9-entry tail it calls unused) because nothing references the tail's address:
+   update_airplane indexes the WHOLE table from the base.  It pairs with plane_dy_tab
+   below, which has the matching twelve. */
+static short plane_dx_tab[12] = {
+    0, 0, 6, 8, 6, 0, -6, -8, -6, 8, 8, 8
 };
 
 void update_airplane()
 {
-    static short plane_dx_tab[12] = {
+    static short plane_dy_tab[12] = {   /* 0x5fd90 */
     0, -8, -6, 0, 6, 8, 6, 0, -6, 0, 0, 0
 };
 
@@ -451,8 +452,8 @@ void update_airplane()
         do_sprite_crash(SPRITE_AIRPLANE);
         g_frame_sprite[SPRITE_HELICOPTER] = 0;
     } else {
-        g_x_sprite[SPRITE_AIRPLANE] += sprite_anim_tab_5fd78[frame];   /* dx table */
-        g_y_sprite[SPRITE_AIRPLANE] += plane_dx_tab[frame];            /* dy table */
+        g_x_sprite[SPRITE_AIRPLANE] += plane_dx_tab[frame];
+        g_y_sprite[SPRITE_AIRPLANE] += plane_dy_tab[frame];
         if (is_sprite_off_map(SPRITE_AIRPLANE))
             g_frame_sprite[SPRITE_AIRPLANE] = 0;
     }

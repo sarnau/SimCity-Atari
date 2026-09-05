@@ -112,7 +112,7 @@ extern long gfloat_ext_market;   /* 0x000580ca */
 extern char msg_no_memory[20];   /* 0x00043b26 */
 extern char msg_stack_overflow[17];   /* 0x00043b3a */
 extern short unused_road_conn_table[3][16];   /* 0x0005d0b2 */
-extern short unused_conn_flags_table[18];   /* 0x0005d112 */
+extern short unused_conn_flags_table[17];   /* 0x0005d112 */
 extern short g_sim_rng[7];   /* 0x000580ce - simulation RNG state (sim_rand/mix_rand_sim; zones/disasters/sprites) */
 extern BUDGET_ROW row_road_budget, row_police_budget, row_fire_budget, row_tax_budget;
 extern BUDGET_ROW row_tax_budget;
@@ -144,7 +144,8 @@ extern IMAGE_USERBLK * g_tool_preview_ptrs[17];   /* 0x0005cb28 */
 extern OBJECT main_window_tree[22];   /* 0x0005cba8 */
 extern TOOL_TYPE g_tool;   /* 0x0005cdba */
 extern long tool_cost_table[2][16];   /* 0x0005cf32 */
-extern MSG_INFO g_msg_table[50];   /* 0x0005d134 */
+extern short g_ticker_pos;   /* 0x0005d134 */
+extern MSG_INFO g_msg_table[50];   /* 0x0005d136 */
 extern ushort city_form_pixels_mapleg[128];   /* 0x0005dade */
 extern ushort power_pixels_mapleg[128];   /* 0x0005dbfe */
 extern ushort transport_pixels_mapleg[128];   /* 0x0005dd1e */
@@ -161,8 +162,7 @@ extern IMAGE_DRAW_PARAM scalebar_param_maplegend;   /* 0x0005ede6 */
 extern OBJECT overview_tree_map[14];   /* 0x0005ee26 */
 extern MAP_VIEW_MODE g_map_view_mode;   /* 0x0005ef76 */
 extern short g_map3_index;   /* 0x0005ef78 */
-extern ulong minimap_overlay_mask_top[16];   /* 0x0005f05a */
-extern ulong overl_mask_bot_min[16];   /* 0x0005f09a */
+extern ulong minimap_overlay_masks[2][16];   /* 0x0005f05a */
 extern byte cover_glyphs_min[32];   /* 0x0005f0da */
 extern ushort population_pixels_graph[128];   /* 0x0005f0fa */
 extern ushort graph_crime_pixels[128];   /* 0x0005f21a */

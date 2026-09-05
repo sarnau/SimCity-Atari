@@ -185,14 +185,14 @@ Lcov_skip:
 	.globl	ovl_minimap_draw
 	| ovl_minimap_draw(byte *src): dithered translucent overlay straight into the planes of
 	| g_minimap_bitmap.  For each source cell it picks a 4-plane pattern pair from
-	| minimap_overlay_mask_top/_bot (indexed by value>>2 & 0x3c), masks it into the running
+	| minimap_overlay_masks[2][16] (indexed by value>>2 & 0x3c; row 1 at +0x40), masks it into the running
 	| plane words d4/d5, rotates the checkerboard masks d6/d7 by 2, and every other column
 	| (carry from the ror) commits d4/d5 via movep.l and steps a3 to the next 16px group.
 ovl_minimap_draw:
 	movea.l	4(%a7),%a0		| a0 = source overlay map
 	movem.l	%d3-%d7/%a3-%a6,-(%a7)
 	movea.l	#g_minimap_bitmap,%a2
-	movea.l	#minimap_overlay_mask_top,%a6
+	movea.l	#minimap_overlay_masks,%a6
 	movea.l	#0x3f3f3f3f,%a4		| checkerboard seed
 	moveq	#0x31,%d3		| 49 columns (48..0)
 Lov_col:
