@@ -111,6 +111,13 @@ extern SIM_SPEED g_sim_speed;   /* 0x00057e64 */
 extern long gfloat_ext_market;   /* 0x000580ca */
 extern char msg_no_memory[20];   /* 0x00043b26 */
 extern char msg_stack_overflow[17];   /* 0x00043b3a */
+extern short errno;   /* 0x00043b4c */
+extern short argc;   /* 0x00043b4e */
+extern char ** argv;   /* 0x00043b50 */
+extern void * _base;   /* 0x00043b54 */
+extern void * etext;   /* 0x00043b58 */
+extern void * edata;   /* 0x00043b5c */
+extern void * _end_;   /* 0x00043b60 */
 extern short conn_road_tiles[16];   /* 0x0005d0b2 */
 extern short conn_rail_tiles[16];   /* 0x0005d0d2 */
 extern short conn_wire_tiles[16];   /* 0x0005d0f2 */

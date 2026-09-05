@@ -116,6 +116,20 @@ char msg_no_memory[20] = "Not enough memory\r\n";
 
 char msg_stack_overflow[17] = "Stack overflow\r\n";
 
+short  errno = 0;
+
+short  argc = 0;
+
+char **argv = 0;
+
+void  *_base = 0;
+
+void  *etext = 0;
+
+void  *edata = 0;
+
+void  *_end_ = 0;
+
 
 /* 0x59520: read by animate_tiles in render.s and by nothing else, which is why it sits
    between MENU.O's four bytes and toolart.c rather than in any C module. */

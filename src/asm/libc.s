@@ -17,16 +17,12 @@
 _start:
          movea.l	%a7,%a5
          movea.l	0x4(%a7),%a4
-| KNOWN GAP (runnable build only): _base, etext, edata and _end_ have no definition
-| anywhere in the tree.  In the shipped binary they are 24 bytes of DATA at 0x43b4c -
-| _errno, _argc, _argv, _base, etext, edata, _end_ - belonging to this crt0 object, and
-| they are the whole of the 24 bytes `make link` comes out UNDER the shipped DATA size.
-| Sozobon LD resolves them to 0 without a word (they appear as ty=8800 externs in
-| ASMJAS.O), so the four stores below go to address 0.  _break, just after them, IS
-| defined - data_bss.c has it - which is why the scheduler works at all.
-| Defining them in data.c is the obvious fix and does close the 24 bytes, but it also
-| perturbs mangle_syms' collision map enough to leave msg_stack_overflow unresolved and
-| trip an LD "Bad sym type"; that interaction needs untangling first.
+| _base, etext, edata and _end_ live in data.c: they are 24 bytes of DATA at 0x43b4c
+| (_errno, _argc, _argv, _base, etext, edata, _end_) belonging to this crt0 object, zero
+| in the file and set by the stores below.  Nothing defined them until 2026-09-05, and
+| Sozobon LD resolves an undefined symbol to 0 SILENTLY - no Undef line - so these four
+| stores had been going to address 0 in the runnable build.  They were also exactly the
+| 24 bytes `make link` came out under the shipped DATA size.
          move.l	%a4,_base
          move.l	0x8(%a4),%d3
          add.l	0xc(%a4),%d3
