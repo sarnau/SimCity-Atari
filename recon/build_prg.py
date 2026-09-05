@@ -22,7 +22,7 @@ The relocation table is NOT reconstructed - it is copied from the original, sinc
 fixups can only be turned into a chain once the layout above is a real link rather than a
 placement.  It is counted as "copied", never as reproduced.
 """
-import bisect, glob, io, os, re, struct, sys
+import bisect, collections, glob, io, os, re, struct, sys
 from contextlib import redirect_stdout
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -171,22 +171,21 @@ for p in sorted(glob.glob(os.path.join(OBJDIR, "*.O"))):
 # address we know, else from the byte match the placement pass would make anyway.
 fixed = 0
 for i, (nm, blob, defs, b) in enumerate(objs):
-    base = None
-    for off, sname in defs:
-        a = _TRUNC.get(sname)
-        if a is not None:
-            base = a - off
-            break
+    # Every symbol whose address we know votes for a base; the winner is the one most of them
+    # agree on.  A single symbol is not enough - one whose address the export got wrong, or one
+    # our module holds at a different offset than the original did, would move the whole object.
+    votes = collections.Counter(_TRUNC[s] - off for off, s in defs if s in _TRUNC)
+    base = votes.most_common(1)[0][0] if votes else None
     if base is None:
         k = ORIG_DATA.find(blob)
         if k >= 0:
             base = DBASE + k
     blob, n = resolve_data_relocs(b, blob, base)
     fixed += n
-    objs[i] = (nm, blob, defs, b)
+    objs[i] = (nm, blob, defs, b, base)
 
 sym_cov = sym_ok = 0
-for nm, blob, defs, _b in objs:
+for nm, blob, defs, _b, _base in objs:
     for k, (off, s) in enumerate(defs):
         a = _TRUNC.get(s)
         if a is None:
@@ -203,8 +202,13 @@ for nm, blob, defs, _b in objs:
         sym_ok += sum(1 for i in range(n) if blob[off + i] == ORIG_DATA[o + i])
 
 placed = []
-for nm, blob, defs, _b in objs:
+for nm, blob, defs, _b, _base in objs:
     d2 = len(blob)
+    # A base derived from a symbol whose address we know beats any byte search: the search
+    # can only guess, and a repetitive art block gives it nothing to guess from.
+    if _base is not None:
+        placed.append((_base - DBASE, nm, d2, d2, blob))
+        continue
     hits = []
     k = ORIG_DATA.find(blob)
     while k >= 0 and len(hits) < 4:

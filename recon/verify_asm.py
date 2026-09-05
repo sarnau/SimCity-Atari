@@ -40,6 +40,13 @@ def symbol_table():
     # The Atari hardware and lowmem registers are address MACROS in the header, not symbols in
     # any object, so pick them up from there - sound.s reaches psg_select/psg_write/mfp_gpip
     # by name and nothing else defines them.
+    # An extern in our header carries its address in the trailing comment, and where we had to
+    # rename a symbol to keep 8-char DRI names distinct (cover_glyphs_min for
+    # minimap_coverage_glyphs) that is the ONLY place the new name is tied to an address.
+    for m in re.finditer(r'^extern\s+[^;]*?\b(\w+)\s*(?:\[[^\]]*\])*\s*;\s*/\* (0x[0-9A-Fa-f]+)',
+                         open(os.path.join(REPO, "include", "simcity.h"), errors="replace").read(),
+                         re.M):
+        syms.setdefault(m.group(1), int(m.group(2), 16))
     for m in re.finditer(r'^#define\s+(\w+)\s+\(\*\([\w ]+\*\)(0x[0-9A-Fa-f]+)L?\)',
                          open(os.path.join(REPO, "include", "simcity.h"), errors="replace").read(),
                          re.M):

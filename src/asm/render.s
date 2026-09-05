@@ -131,7 +131,7 @@ plot_map_icon8_draw:
 	.globl	cover_minimap_draw
 	| cover_minimap_draw(short *src, short mode): render the 15x13 coverage overlay into
 	| g_minimap_bitmap, one 8x8 glyph per cell.  Each source value is clamped, shifted to a
-	| 0..15 index into minimap_coverage_glyphs (mode picks the table half), and plotted via
+	| 0..15 index into cover_glyphs_min (mode picks the table half), and plotted via
 	| plot_map_icon8_draw at cell (14-col, (12-row)*8).
 cover_minimap_draw:
 	movea.l	4(%a7),%a0		| a0 = source overlay map
@@ -141,7 +141,7 @@ cover_minimap_draw:
 	move.w	%d0,%d3			| d3 = mode
 	move.w	#0xf0,%d6		| value mask
 	moveq	#0x10,%d7		| upper-half table offset
-	movea.l	#minimap_coverage_glyphs,%a4
+	movea.l	#cover_glyphs_min,%a4
 	movea.l	#g_minimap_bitmap,%a1
 	moveq	#0x0e,%d4		| columns 14..0
 Lcov_col:
@@ -168,7 +168,7 @@ Lcov_plot:
 	and.w	%d6,%d0			| value & 0xf0
 	lsr.w	#4,%d0			| -> 0..15
 	add.w	%d3,%d0			| + table half
-	move.b	(0,%a4,%d0.w),%d0	| glyph = minimap_coverage_glyphs[idx]
+	move.b	(0,%a4,%d0.w),%d0	| glyph = cover_glyphs_min[idx]
 	moveq	#0x0e,%d1
 	sub.w	%d4,%d1			| x = 14 - col
 	moveq	#0x0c,%d2

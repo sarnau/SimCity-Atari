@@ -8,36 +8,6 @@
    this value was silently inert (raising it had no effect on the stack at all). */
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 BUDGET_ROW row_fire_budget   = { 45, 34, 0,  0, 0 };
 
 /* @0x5827a */
@@ -53,7 +23,6 @@ BUDGET_ROW row_police_budget = { 44, 29, 0,  0, 0 };
 BUDGET_ROW row_tax_budget    = { 12,  5, 0, 20, 0 };
 BUDGET_ROW * row_ptrs_budget[4] = { &row_road_budget, &row_police_budget, &row_fire_budget, &row_tax_budget };
 
-short g_map3_index = 0;
 
 /* Per-colour bitplane masks for draw_line: 16 palette colours, 4 plane words each
    (0xFFFF = plane set, 0x0000 = clear); draw_line movem.l's the 4 words as the pen pattern. */
@@ -61,68 +30,6 @@ short g_map3_index = 0;
 /* Sprite RNG state (sprite_rand): 7 words indexed downward from g_sprite_rng+14, slot [0] the running sum.
    Slot [6] doubles as the sprite frame counter - move_objects pokes g_cycle_sprite into it each
    frame, folding entropy into the walk.  Same seed table as g_sim_rng. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 /* Count-prefixed table of the per-sprite frame tables: element [0] is the entry count (8, a long,
@@ -151,7 +58,6 @@ short g_map3_index = 0;
 ushort blit_edge_mask_left[16] = {
     0xFFFF, 0xFFFF, 0x7F7F, 0x7F7F, 0x3F3F, 0x3F3F, 0x1F1F, 0x1F1F, 0x0F0F, 0x0F0F, 0x0707, 0x0707, 0x0303, 0x0303, 0x0101, 0x0101
 };
-
 
 
 ushort edge_mask_right_blit[16] = {
@@ -199,7 +105,7 @@ ulong overl_mask_bot_min[16] = {
     0xFFFF00FF, 0xFFFF00FF, 0xFF778877, 0xFF778877, 0xFF55AA55, 0xFF55AA55, 0xFF22DD22, 0xFF22DD22, 0xFF00FF00, 0x7700FF88, 0x7700FF88, 0x5500FFAA, 0x5500FFAA, 0x2200FFDD, 0x2200FFDD, 0x0000FFFF
 };
 
-byte minimap_coverage_glyphs[32] = {   /* 0x5f0da: two 16-entry halves, mode picks one */
+byte cover_glyphs_min[32] = {   /* 0x5f0da: two 16-entry halves, mode picks one */
     0x00, 0x00, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03,
     0x04, 0x05, 0x05, 0x06, 0x06, 0x07, 0x07, 0x08,
     0x0D, 0x0C, 0x0C, 0x0B, 0x0B, 0x0A, 0x0A, 0x09,

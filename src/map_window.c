@@ -332,6 +332,8 @@ OBJECT overview_tree_map[14] = {
 
 MAP_VIEW_MODE g_map_view_mode = MAP_VIEW_CITY_FORM;
 
+short g_map3_index = 0;   /* 0x5ef78, the legend row g_map_view_mode maps to */
+
 static MAP_LEGEND g_map_legends[11] = {
     { "City Form",          MAP_VIEW_CITY_FORM },
     { "Power Grid",         MAP_VIEW_POWER },
