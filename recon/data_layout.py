@@ -11,7 +11,7 @@ one module is almost always that module's static.
 Prints, per module, the address range it owns and which of our source files
 currently define symbols inside it.
 """
-import bisect, collections, glob, json, os, struct, sys
+import bisect, collections, glob, json, os, re, struct, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "recon"))
@@ -64,28 +64,47 @@ def obj_syms(path, want_text):
     return sorted(out)
 
 
-# ---- module of every original function, via our objects' text symbols
+# ---- module of every original function.
+#
+# NOT from the objects' symbol tables: those names are DRI-truncated to eight
+# characters and mangle_syms only resolves a curated subset, so `_update_'
+# alone stands for a dozen functions across several objects and the map comes
+# out scrambled.  Read the definitions out of the C sources instead, where the
+# names are whole.
+NAME_MAP = json.load(open(os.path.join(REPO, "recon", "name_map.json")))
+SRC2GHI = dict(NAME_MAP)                      # source name -> ghidra name
+
+FNDEF = re.compile(r'^[A-Za-z_][A-Za-z0-9_ \t]*?\**\s*([A-Za-z_][A-Za-z0-9_]*)\s*\([^;]*\)\s*$')
+
 fn2mod = {}
 data_defs = {}
 OURSZ = {}
+for sp in sorted(glob.glob(os.path.join(REPO, "src", "*.c"))):
+    mod = os.path.basename(sp)[:-2][:8].upper() + ".O"
+    for line in open(sp):
+        m = FNDEF.match(line.rstrip())
+        if m and not line.startswith((" ", "\t")):
+            fn2mod[SRC2GHI.get(m.group(1), m.group(1))] = mod
 for p in sorted(glob.glob(os.path.join(OBJDIR, "*.O"))):
     m = os.path.basename(p)
-    for _, s in obj_syms(p, True):
-        fn2mod[s] = m
     for off, s in obj_syms(p, False):
         data_defs[s] = m
     _b = open(p, "rb").read()
     _, _t, _d, _bs, _s = struct.unpack(">HIIII", _b[:18])
     OURSZ[m] = _d
 
-FNS = sorted((int(f["addr"], 16), ("_" + MANG.get(f["name"], f["name"]))[:8])
-             for f in EX["functions"])
+FNS = sorted((int(f["addr"], 16), f["name"]) for f in EX["functions"])
 FADDR = [a for a, _ in FNS]
 
 
-def mod_at(a):
+def fn_at(a):
     i = bisect.bisect_right(FADDR, a) - 1
-    return fn2mod.get(FNS[i][1]) if i >= 0 else None
+    return FNS[i][1] if i >= 0 else None
+
+
+def mod_at(a):
+    f = fn_at(a)
+    return fn2mod.get(f) if f else None
 
 
 # ---- link order of the modules, from the lowest text address each owns
@@ -112,16 +131,32 @@ def sym_at(a):
 # A fixup can point INTO an array (&tree[3], a string in the middle of a pool),
 # so every reference is attributed to the symbol whose span contains it - not
 # only to an exact symbol start, which anchored barely half of them.
-refs = collections.defaultdict(set)
+# A startup routine like gem_init touches half the DATA segment - every dialog
+# tree in the program - so counting its references makes almost everything look
+# ambiguous.  Drop any function that reaches more than HUB distinct symbols:
+# what is left is the code that actually owns its tables.
+HUB = 15
+byfn = collections.defaultdict(set)
+edges = []
 for o in reloc_offsets():
     if o + 4 > TS:
         continue
     v = struct.unpack(">I", IMG[o:o + 4])[0] + BASE
     if DBASE <= v < DEND:
-        m = mod_at(o + BASE)
         s = sym_at(v)
-        if m and s is not None:
-            refs[s].add(m)
+        if s is None:
+            continue
+        f = fn_at(o + BASE)
+        byfn[f].add(s)
+        edges.append((f, s))
+
+refs = collections.defaultdict(set)
+for f, s in edges:
+    if len(byfn[f]) > HUB:
+        continue
+    m = fn2mod.get(f)
+    if m:
+        refs[s].add(m)
 ANCHOR = {a: next(iter(ms)) for a, ms in refs.items() if len(ms) == 1}
 
 
