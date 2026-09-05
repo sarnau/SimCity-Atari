@@ -212,7 +212,12 @@ ORDER = """ASM01 FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02 ASM03 ASM04 BOOT 
 MAP_VIEW DISASTER TRAFFIC TERRAFOR HISTORY EVALUATI OVERLAYS MAPSCAN ZONE_BUI ASM05 BRIDGE
 SPECIAL_ SCHEDULE ASM06 TASKSTAC FINANCE BUDGET_D CITYFILE PROTECTI MENU ASM07 EDIT_WIN
 WINDOW_E FORMAT BUILD ASM08 VIEWBOX MESSAGES CITY_DIA MAP_WIND ASM09 GRAPHS ASM10 SPRITES
-SPRITEDR ASM11 SOUND ASM12 ASM13 ASM99""".split()
+SPRITEDR ASM11 SOUND ASM12 ASM13 ASM99 DATA_BSS OSBIND""".split()
+# TOOLART supplies no TEXT, so the address order above cannot place it - but build_prg can:
+# its 12578 bytes of DATA land at +0x16172, between MENU's (+0x159f6) and EDIT_WIN's
+# (+0x19294).  DATA_BSS contributes only commons and OSBIND only the 14 bytes of Physbase that
+# the original has no counterpart for, so both go last, where they shift nothing.
+ORDER.insert(ORDER.index("EDIT_WIN"), "TOOLART")
 have = {m: "%s.O" % m for m in mods}
 have.update({u: "%s.JO" % u for u in asm_units})
 seq = [have.pop(n) for n in ORDER if n in have]

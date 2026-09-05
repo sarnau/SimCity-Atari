@@ -8,7 +8,7 @@ is not close, even though its size nearly is:
 | | shipped | `make link` | |
 |---|---|---|---|
 | TEXT | 80,678 | 81,236 | +558, **13.2 % of bytes land in the right place** (4.7 % before the split) |
-| DATA | 171,520 | 171,520 | exact size, **25.1 % in place** |
+| DATA | 171,520 | 171,520 | exact size, **26.0 % in place** |
 | BSS | 116,498 | 115,716 | −782 (no file bytes) |
 | file | 257,576 | 258,270 | +694 |
 
@@ -127,9 +127,33 @@ because our layout is a placement rather than a link. A correct link generates i
 1. ~~Recover the object grouping, and emit the 13 objects in the original's order~~ — **done**.
    `gnuas_to_jas.py --split` cuts by address; link.sh assembles one object per span and writes
    LDFILE in the recovered sequence.
-2. **The data-only objects.** DATA, DATA_BSS, TOOLART and OSBIND supply no TEXT, so the order
-   above cannot place them, and they are still appended — which is why DATA did not move
-   (25.12 % before and after). Their position has to come from where their DATA lands.
+2. ~~The data-only objects~~ — **three of the four placed.** They supply no TEXT, so the
+   address order cannot reach them, but build_prg can: it slides each object's DATA over the
+   original reloc-masked. TOOLART's 12,578 bytes land at +0x16172, between MENU (+0x159f6) and
+   EDIT_WIN (+0x19294), and it is in the sequence there now (DATA 25.12 % → 26.00 %).
+   DATA_BSS contributes only commons and OSBIND only `Physbase`, which the original has no
+   counterpart for, so both go last where they shift nothing.
+
+   **DATA.O cannot be placed, and that is a structural finding.** Its 2,358 bytes match nothing
+   contiguous in the original, because `data.c` is a catch-all our re-split created: its 17
+   globals run from DATA+0x00000 to +0x1c0c2, with an 82,500-byte gap in the middle. The 26
+   objects that place exactly cover 169,162 of the 171,520 bytes, and the **seven gaps between
+   them total exactly DATA.O's 2,358 bytes**:
+
+   | gap | bytes | what is in it |
+   |---|---|---|
+   | +0x00000 | 62 | `msg_no_memory`, `msg_stack_overflow`, `errno`, `argc`, `argv` — dLibs crt0's own data |
+   | +0x1427e | 68 | `blit_edge_mask_left`, `edge_mask_right_blit` — blit_bitmap's masks |
+   | +0x14430 | 10 | no `data.c` global |
+   | +0x145a4 | 18 | `gfloat_ext_market`, `g_sim_rng` |
+   | +0x159fa | 1912 | `tile_anim_next` |
+   | +0x1b534 | 160 | `minimap_overlay_masks`, `cover_glyphs_min` |
+   | +0x1c0c2 | 128 | `line_color_planes` |
+
+   So `data.c` has to be split seven ways, and every split point is already known. Several of
+   these are the DATA of the *asm* objects — masks, tables and RNG state our reconstruction
+   hoisted into `data.c` because the asm is emitted as pure text — so the split is the data half
+   of the same job §1 did for the code.
 3. **crt0.** The first TEXT mismatch is at 0x30009, nine bytes into `_start`: ASM01 diverges
    immediately, so everything inside that object is shifted even though the object itself is in
    the right place. verify_asm says our libc.s `_start` is byte-exact, so this is JAS's
