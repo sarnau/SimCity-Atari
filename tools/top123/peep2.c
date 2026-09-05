@@ -2972,7 +2972,19 @@ end14:
 		        pv->prev->prev->src.amode == REG &&
 		        ISD(pv->prev->prev->src.areg) &&
 		        pv->prev->prev->dst.amode == REG &&
-		        pv->prev->prev->dst.areg == dr1)) &&
+		        pv->prev->prev->dst.areg == dr1) ||
+		       /* ...and a STORE folds in a frameless function with a
+		        * memory-loaded index too, so long as the function has
+		        * register variables at all.  do_rail has NONE - no
+		        * movem, nothing promoted - and its two stores are the
+		        * only memory-base indexed stores in SIMCITY.PRG that
+		        * keep the chain; do_fire's byte-for-byte identical
+		        * sequence folds, as do the other 33. */
+		       (nmask != 0 &&
+		        (M(i3->dst.amode) == REGI ||
+		         M(i3->dst.amode) == REGID) &&
+		        (i3->dst.amode & (INC|DEC)) == 0 &&
+		        i3->dst.areg == am)) &&
 		      pv->prev != NULL && pv->prev->opcode == ADD &&
 		      (pv->prev->flags & LENW) &&
 		      pv->prev->src.amode == REG && pv->prev->src.areg == dr1 &&

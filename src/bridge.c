@@ -224,12 +224,6 @@ void do_fire()
         map_col_ptrs[sim_x][sim_y] = (RUBBLE | TILE_BULLDOZABLE) + sim_rand(3);
 }
 
-/* do_fire keeps 14 bytes of difference in its last map store.  The original
-   folds `movea.l (a0),a0 / move.w (sp)+,0(a0,d0.w)' there, but do_rail has a
-   byte-for-byte IDENTICAL sequence - same frameless function, same memory
-   base, same memory-loaded index, same popped source, even the same #4140 -
-   and keeps the arithmetic chain, which is what we emit.  There is no local
-   discriminator; matching one breaks the other. */
 void fire_zone(x, y, tile)
 register int x;
 register int y;
