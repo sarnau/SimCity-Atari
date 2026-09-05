@@ -256,6 +256,17 @@ byte * tem2_ptrs_map[60];
 byte * map_tem_ptrs[60];
 byte * terrain_mem_ptrs[30];
 CITY_BUF cityfile_buf;		/* 27248 bytes - see CITY_BUF; NOT just the 128-byte header */
+/* 0x7c654, 120x100 tiles = 24000 bytes exactly, and the city file proves it: the section table
+   at 0x5838a ends {sim_map, 0x5dc0}, and 128 + 6*480 + 240 + 24000 is 27248, the size of a .CTY.
+   sim_map has only two referrers in the whole binary - that table entry and init_map_pointers,
+   which builds map_col_ptrs as sim_map + i*100 for i < 120 and so reaches exactly 24000.
+   The 20 bytes after it (0x82414..0x82428, up to task_tcb_array) are NOT part of it and nothing
+   references them.  They sit at the head of the scheduler's BSS, and 20 bytes is the shape
+   task_create's enqueue path uses - a queue with a count at +2 and 4-byte task slots at +4,
+   i.e. four slots.  That path is dead in the shipped binary: every caller passes
+   TASK_SCHEDULED, so the a4 holding the queue is never loaded, which is exactly why nothing
+   takes the object's address.  Inference, not proof - the slot count cannot be recovered - so
+   no declaration for it here rather than a fabricated one. */
 TILE_TYPE sim_map[12000];
 TASK task_tcb_array[5];
 TASK_TIMER task_timer_table[5];
