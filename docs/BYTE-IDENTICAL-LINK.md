@@ -7,16 +7,16 @@ now agrees with it byte for byte except for BSS and four bytes of library:
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 80,678 | **exact**; 93.40 % of bytes land in the right place, and with the relocated fields masked **all but 4** |
-| DATA | 171,520 | 171,520 | **exact**; 99.97 % in place, 100 % masked |
-| BSS | 116,498 | 116,498 | **exact** |
-| reloc | 5,350 | 5,351 | +1, and the 5,350 are byte-identical — see below |
-| file | 257,576 | 257,577 | +1 |
+| TEXT | 80,678 | 80,678 | **exact**, and 80,674 of the 80,678 bytes are identical |
+| DATA | 171,520 | 171,520 | **exact**, and every byte identical |
+| BSS | 116,498 | 116,498 | **exact**, and every object at its original address |
+| reloc | 5,350 | 5,351 | the 5,350 are byte-identical; ours then has the terminating 00 |
+| file | 257,576 | 257,577 | +1, that terminator |
 
-The four TEXT bytes are 0x4388c, 0x438bf, 0x438e3 and 0x4391c — inside LIBM.A's `fp_ultof`,
-`fp_ftoi` and `fp_ftoul`. They are the *archive's*, not ours: the shipped binary was linked
-against a different build of LIBM. Everything else that still reads as "not in place" is a
-relocated field pointing into BSS — the addresses, not the sizes: see "What is actually left".
+**Four bytes.** 0x4388c, 0x438bf, 0x438e3 and 0x4391c, inside LIBM.A's `fp_ultof`, `fp_ftoi`
+and `fp_ftoul`. They are the *archive's*, not ours: the shipped binary was linked against a
+different build of LIBM. Nothing else in TEXT or DATA differs, and every one of the 4,818
+relocated longwords now points where the original's does.
 
 The asm goes out as the original's thirteen objects, every one of the 25 archive members the
 link pulls is extracted and listed at its own address, and the whole link is emitted in the
@@ -284,30 +284,46 @@ because our layout is a placement rather than a link. A correct link generates i
    or meaning they cannot be shown to have. Leaving them out did not "cost nothing": it
    silently shifted every global after them.
 
+8. ~~BSS placement~~ — **done; every BSS object is at its original address.** 2,519 of the
+   4,818 relocated longwords used to point at the wrong BSS address; now none do. Two rules,
+   both established by measurement rather than assumption:
+
+   **Sozobon LD lays every object's `.bss` section down first, in link order, then the
+   commons.** So the shipped binary's BSS is in two halves, and the boundary is visible: the
+   last `.bss` section is aescomn.o's 64-byte AES block, ending at **0x7300c**. Everything
+   below that line belongs to one object — a C `static`, or a `| ==== bss @ ASMnn ====` block
+   in the hand-asm (a new marker both `gnuas_to_jas.py` and `verify_asm.py` understand, since
+   a storage declaration has no address for the span table to place it by). `_break` and
+   `traprtn` are the first two objects in BSS, so they can only be crt0's own; the power stack
+   is power.s's; the draw/clip/LZSS state is gfxio.s's, `.globl` because render.s, cityfile.c
+   and special_zones.c all reach it.
+
+   **LD gives a common its address where it is FIRST MENTIONED**, walking objects in link
+   order, and within an object hcc/jas emit initialised data, then functions, then the module's
+   own commons, then everything it references. So a common defined in the module that owns it
+   lands ahead of everything that module refers to, and one defined in a catch-all last object
+   lands wherever its first *referrer* happens to be. That is the whole reason `data_bss.c`
+   could not hold them: its declaration order is irrelevant, and the order that mattered was
+   somebody else's reference order. The commons are distributed across the modules now, each
+   run in the original's address order — which is exactly what the shipped addresses dictate,
+   so the layout is evidence, not preference.
+
+   The unreferenced blocks show the rule at its sharpest: `bssgap2` in `data_bss.c` went to the
+   very end of BSS because nothing mentions it before the last object; moved to `boot.c` it
+   lands at 0x7310e, where the shipped binary has it.
+
 ## What is actually left
 
-**Where the BSS objects sit, not how big they are** — 2,519 of the 4,818 relocated longwords
-still point at the wrong BSS address, and they are the only differences left in the file. With
-the relocated fields masked TEXT differs in 4 bytes (LIBM.A's) and DATA in none.
+**Four bytes of LIBM.A**, and one byte that is not the linker's.
 
-The original allocates BSS as **one ascending run of commons**: `_break` and `traprtn` from
-crt0, then every global in address order. Sozobon LD lays out each object's `.bss` section
-first, in link order, and appends the commons after — so ours comes out in two wrong pieces:
+The four are 0x4388c, 0x438bf, 0x438e3 and 0x4391c in `fp_ultof`, `fp_ftoi` and `fp_ftoul` —
+bytes that come out of the archive, from a different build of LIBM than the one SimCity was
+linked against. Everything the reconstruction itself produces is byte-identical.
 
-* **12 of our modules put globals in a function-local `static`**, which is a `.bss` section
-  rather than a common, and hcc emits no symbol for it. Those 13,092 bytes land at the front
-  of BSS instead of where they belong (boot.c's `gl_work_out`, mapscan.c's five overlay maps,
-  evaluation.c's six, messages.c's four, and so on).
-* **DATA_BSS.O is the last object**, so all 103,404 bytes of commons start behind them.
-
-Fixing it means declaring those statics at file scope and distributing the commons across the
-modules the original had them in, in the original's order — which the address list gives
-exactly. Sizes are no longer in the way.
-
-And one byte that is not the linker's: our relocation chain's 5,350 bytes are **identical** to
-the shipped one, entry for entry, and then ours has the terminating `00`. Every Sozobon-linked
-binary in `tools/` ends with that zero; SIMCITY.PRG does not, so the shipped file was trimmed
-after linking. `make prg` reproduces it because it writes the original's chain.
+The byte is our relocation chain's terminating `00`. Its 5,350 bytes are identical to the
+shipped one, entry for entry, and then ours has that zero. Every Sozobon-linked binary in
+`tools/` ends with it; SIMCITY.PRG does not, so the shipped file was trimmed by one byte after
+linking. `make prg` reproduces the file exactly because it writes the original's chain.
 
 **Size is the wrong progress metric** — measure bytes-in-place, and mask the relocated fields
 when you do.

@@ -17,6 +17,31 @@
    Also stores the Manhattan distance in g_dist_sprite. */
 
 
+/* SPRITES' own .bss, 0x72fa0..0x72fcc, in address order.  g_monster_turn_flag was a static
+   inside monster_move(); it sits in the middle of this run, so it is declared here too. */
+static short g_dist_sprite;	/* 0x00072fa0 */
+static short g_cycle_sprite;	/* 0x00072fa2 */
+static short g_plane_dest_x;	/* 0x00072fa4 */
+static short g_pla2_y;	/* 0x00072fa6 */
+static short g_hel2_x;	/* 0x00072fa8 */
+static short g_home_y_heli;	/* 0x00072faa */
+static short g_heli_count;	/* 0x00072fac */
+static TRAIN_DIR g_train_dir;	/* 0x00072fae */
+static short g_monster_count;	/* 0x00072fb0 */
+static BOOL g_monster_turn_flag;	/* 0x00072fb2 */
+static short g_mon2_x;	/* 0x00072fb4 */
+static short g_mon3_y;	/* 0x00072fb6 */
+static short g_mon5_x;	/* 0x00072fb8 */
+static short g_mon6_y;	/* 0x00072fba */
+static BOOL g_mon4_flag;	/* 0x00072fbc */
+static short g_hel3_cooldown;	/* 0x00072fbe */
+static short g_mon7_count;	/* 0x00072fc0 */
+static short g_shi2_count;	/* 0x00072fc2 */
+static short g_tornado_count;	/* 0x00072fc4 */
+static SPRITE_DIR8 g_avoid_dir_ship;	/* 0x00072fc6 */
+static short g_ship_count;	/* 0x00072fc8 */
+static SPRITE_DIR8 g_new_dir_ship;	/* 0x00072fca */
+
 void move_objects()
 {
 
@@ -146,7 +171,6 @@ SPRITE_DIR8 new_dir;
    corner toward the most-polluted spot. */
 void do_monster_sprite()
 {
-    static BOOL g_monster_turn_flag;
     static short monster_dx[5] = {
     2, 2, -2, -2, 0
 };

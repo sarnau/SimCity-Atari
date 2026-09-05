@@ -10,6 +10,15 @@
  */
 #include "../include/simcity.h"
 
+
+/* The commons this object owns, in the order the shipped binary allocates them.
+   Sozobon LD gives a common its address where it is FIRST MENTIONED, and a module
+   emits its own commons ahead of every symbol it references - so a definition here,
+   in address order, is what puts this run where the original has it.  In data_bss.c
+   (the last object) they would have been ordered by whoever referenced them first. */
+BOOL g_box_drawn_cursor;
+GRECT g_box_rect_cursor;
+
 /* 0x5d0b2 / 0x5d0d2 / 0x5d0f2: the auto-connect tables.  Given the 4-bit mask of which
    neighbours a road, rail or power tile connects to, they give the tile id to draw -
    Micropolis calls them RoadTable, RailTable and WireTable, and rail and wire are the road

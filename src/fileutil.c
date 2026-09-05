@@ -9,6 +9,21 @@
  */
 #include "../include/simcity.h"
 
+
+/* The commons this object owns, in the order the shipped binary allocates them.
+   Sozobon LD gives a common its address where it is FIRST MENTIONED, and a module
+   emits its own commons ahead of every symbol it references - so a definition here,
+   in address order, is what puts this run where the original has it.  In data_bss.c
+   (the last object) they would have been ordered by whoever referenced them first. */
+short g_ev_key;
+short g_ev_clicks;
+short g_ev_kstate;
+short g_ev_mbutton;
+short g_ev_mouse_x;
+short g_mouse_y_ev;
+BOOL g_is_pal;
+long g_vbl_ticks;
+
 /* Fopen the file, retrying for as long as the user answers the error alert. */
 short dos_open(name)
 char *name;

@@ -39,6 +39,10 @@
    neighbours, walk to one and re-push the tile if it is a junction (>=2 such neighbours).  When
    more tiles are powered than the plants can supply (nuclear x2000 + coal x700) the city browns
    out.  Frameless C - no LINK frame. */
+/* The population-density overlay, 0x6d9e6 - the first of this object's .bss, ahead of the
+   four maps and the terrain scratch declared inside init_map_pointers. */
+static byte g_pop_density[3000];	/* 0x0006d9e6 */
+
 void init_map_pointers()
 {
     static byte g_traffic_density[3000];

@@ -10,9 +10,38 @@
  */
 #include "../include/simcity.h"
 
+
+/* The commons this object owns, in the order the shipped binary allocates them.
+   Sozobon LD gives a common its address where it is FIRST MENTIONED, and a module
+   emits its own commons ahead of every symbol it references - so a definition here,
+   in address order, is what puts this run where the original has it.  In data_bss.c
+   (the last object) they would have been ordered by whoever referenced them first. */
+short g_total_zone_count_x7593a;
+short average_traffic;
+short score_delta_city;		/* a WORD - both writes and the read are move.w */
+byte bssgap3[2];		/* 0x75940 - see the note on bssgap2 */
+short votes_yes;
+short votes_no;
+short g_table_problem[10];
+short g_votes_problem[10];
+short g_problem_order[4];
+long city_pop;
+long pop_delta_city;
+long city_assessed_value;
+BOOL g_eval_valid_b;
+short g_center_x;
+short g_y_center;
+short g_max_pol_x;
+short g_max_pol_y;
+byte * tem2_ptrs_map[60];
+byte * map_tem_ptrs[60];
+byte * terrain_mem_ptrs[30];
+CITY_BUF cityfile_buf;		/* 27248 bytes - see CITY_BUF; NOT just the 128-byte header */
+TILE_TYPE sim_map[12000];
+byte bssgap4[20];		/* 0x82414 - see the note on bssgap2 */
+
 void detect_city_problems()
 {
-    static short g_total_zone_count_x7593a;
 
     uint tick;
     short power_plants;
@@ -211,9 +240,12 @@ short y;
 /* Yearly city evaluation (Micropolis CityEvaluation): with no population just reset the
    scores; otherwise recompute assessed value, population/class, problems, score and approval,
    then mark the evaluation valid.  Frameless C - no LINK frame. */
+/* 0x6d9d0, between g_last_message and g_problem_taken - EVALUATI's .bss is one run and
+   hcc emits it in declaration order, so this has to sit here and not at the top. */
+static BOOL g_eval_valid;	/* 0x0006d9d0 */
+
 void city_evaluation()
 {
-    static BOOL g_eval_valid_b;
 
     g_eval_valid = NO;
     if (total_pop_census != 0) {

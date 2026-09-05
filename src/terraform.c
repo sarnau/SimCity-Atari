@@ -30,6 +30,12 @@ short g_mapgen_rng[5] = {
 /* Woods tiles carry both the burnable and bulldozable flags. */
 #define PARK_FLAGS  (TILE_BURNABLE | TILE_BULLDOZABLE)
 
+/* TERRAFOR's own .bss, 0x6d9c0..0x6d9c8 - where the river starts and which way it runs. */
+static short g_start_x_river;	/* 0x0006d9c0 */
+static short g_riv2_y;	/* 0x0006d9c2 */
+static short g_river_dir;	/* 0x0006d9c4 */
+static short g_dir2_river;	/* 0x0006d9c6 */
+
 void terra_gen()
 {
 

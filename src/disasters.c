@@ -12,6 +12,40 @@
  */
 #include "../include/simcity.h"
 
+
+/* The commons this object owns, in the order the shipped binary allocates them.
+   Sozobon LD gives a common its address where it is FIRST MENTIONED, and a module
+   emits its own commons ahead of every symbol it references - so a definition here,
+   in address order, is what puts this run where the original has it.  In data_bss.c
+   (the last object) they would have been ordered by whoever referenced them first. */
+DISASTER_REQ disaster_request;
+short g_quake_key_count;
+short g_flood_timer;
+BOOL g_disabled_disasters;
+PROTECT_STATE failed_flag_protect;
+BOOL g_earthquake_shake;
+short g_x_city_center;
+short g_x_message;
+short g_cit2_y;
+short g_y_message;
+short g_x_sprite[9];
+short g_y_sprite[9];
+short g_chopper_dest_x;
+short g_dest_y_chopper;
+short g_gen_x;
+short g_gen_y;
+BOOL g_dirty_city;
+short g_sim_reset_flag;
+MSG g_message;
+byte * pop_density_ptrs[60];
+byte * pollution_ptrs[60];
+byte * land_value_ptrs[60];
+byte * crime_ptrs[60];
+byte * g_terrain_ptrs[30];
+short g_polmap_view[15][13];
+short g_fir2_view[15][13];
+short g_com_rate_map[15][13];
+
 /* Tile "words" the disasters stamp into the map: type + animation/bulldoze flags. */
 #define FIRE_TILE(r)   (TILE_ANIM | FIRE  | (r))         /* animated fire         */
 #define RUBBLE_TILE(r) (TILE_BULLDOZABLE | RUBBLE | (r)) /* collapsed rubble      */

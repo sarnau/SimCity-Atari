@@ -74,6 +74,23 @@ MSG_INFO g_msg_table[50] = {
     { (char *)0, 0 }
 };
 
+/* MESSAGES' own .bss, 0x72f30..0x72f7a.  It is one run in the shipped binary, so the whole
+   of it is declared here in address order - the notice queue and the three timers were
+   statics inside messa_sen(), which put them ahead of these six. */
+static short g_ticker_len;	/* 0x00072f30 */
+static char * g_text_ptr_ticker;	/* 0x00072f32 */
+static MSG g_cur2_notice;	/* 0x00072f36 */
+static MSG g_prev_notice_code;	/* 0x00072f38 */
+static MSG g_cur_notice_code;	/* 0x00072f3a */
+static long g_time_notice;	/* 0x00072f3c */
+static short g_notice_queue[20];	/* 0x00072f40 */
+static short g_queue_len_notice;	/* 0x00072f68 */
+static short g_notice_x;	/* 0x00072f6a */
+static short g_y_notice;	/* 0x00072f6c */
+static long g_ticker_timer;	/* 0x00072f6e */
+static long g_notice_redraw_timer;	/* 0x00072f72 */
+static long g_disaster_notice_timer;	/* 0x00072f76 */
+
 void show_notice(msg_code)
 register MSG msg_code;                   /* d3 */
 {
@@ -131,10 +148,6 @@ void flush_pending_message()
    the game back to the title). */
 void messa_sen()
 {
-    static short g_notice_queue[20];
-    static long g_ticker_timer;
-    static long g_notice_redraw_timer;
-    static long g_disaster_notice_timer;
 
     register short *queue = g_notice_queue;
     register char *dst = g_mes2_text;

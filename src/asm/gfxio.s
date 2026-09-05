@@ -397,3 +397,54 @@ buffile_close:
          trap	#0x1
          addq.l	#0x4,%a7
          rts
+
+| ==== bss @ ASM10 ====
+| 0x72f7c..0x72fa0 - this object's own .bss (see the note in libc.s).  The draw destination and
+| row geometry are shared with render.s (a different ASM object), the clip rectangle with
+| special_zones.c and the LZSS/buffile state with cityfile.c, so every one of them is .globl:
+| a .bss symbol can be global, which is how the AES block reaches us from aescomn.o.
+	.globl	g_draw_dst_base
+g_draw_dst_base:
+	.space	4
+	.globl	g_row_shift_draw
+g_row_shift_draw:
+	.space	2
+	.globl	g_row_bytes_draw
+g_row_bytes_draw:
+	.space	4
+	.globl	g_clip_xmin
+g_clip_xmin:
+	.space	2
+	.globl	g_clip_ymin
+g_clip_ymin:
+	.space	2
+	.globl	g_clip_xmax
+g_clip_xmax:
+	.space	2
+	.globl	g_clip_ymax
+g_clip_ymax:
+	.space	2
+	.globl	g_lzss_src
+g_lzss_src:
+	.space	4
+	.globl	g_lzss_avail
+g_lzss_avail:
+	.space	2
+	.globl	g_lzss_state
+g_lzss_state:
+	.space	2
+	.globl	g_lzss_ring_pos
+g_lzss_ring_pos:
+	.space	2
+	.globl	g_lzss_flags
+g_lzss_flags:
+	.space	2
+	.globl	g_lzss_match_char
+g_lzss_match_char:
+	.space	2
+	.globl	g_lzss_match_len
+g_lzss_match_len:
+	.space	2
+	.globl	g_buffile_handle
+g_buffile_handle:
+	.space	2

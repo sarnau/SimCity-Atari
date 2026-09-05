@@ -12,6 +12,20 @@
 #include "../include/simcity.h"
 
 
+
+/* The commons this object owns, in the order the shipped binary allocates them.
+   Sozobon LD gives a common its address where it is FIRST MENTIONED, and a module
+   emits its own commons ahead of every symbol it references - so a definition here,
+   in address order, is what puts this run where the original has it.  In data_bss.c
+   (the last object) they would have been ordered by whoever referenced them first. */
+TASK task_tcb_array[5];
+TASK_TIMER task_timer_table[5];
+long task_stack_top;
+void * task_stack_limit;
+TASK * g_current_task;
+TASK * task_next_ptr;
+short task_count;
+
 /* Aim the raster helpers (draw_line, icon8_map_draw, ...) at a destination bitmap: its base
    address, the row stride as a shift (log2 of the bytes-per-row, for y<<row_shift address
    math) and that same stride in bytes.  E.g. the 128px 4-plane graph bitmap = (buf, 6, 64). */

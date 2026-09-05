@@ -289,6 +289,18 @@ def translate_file(path):
             out.append(t)
     return out
 
+# Storage an ASM object owns, rather than a routine: `| ==== bss @ ASM05 ====` opens a block
+# of label/.space declarations that belong in that OBJECT's .bss section.  It has to be said
+# explicitly, because a bss declaration has no address of its own for the span table to place
+# it by - and because our src/asm split is not the object split (gfxio.s and render.s both feed
+# ASM10).  Written in gas syntax (`.space N`) so recon/verify_asm.py can keep assembling these
+# files with m68k-elf-as; `.space` becomes JAS's `.ds.b` here.  Sozobon LD lays every object's
+# .bss section down first, in link order, and the commons after - which is why a global that
+# sits in the shipped binary's FIRST 22246 BSS bytes has to come from a .bss section (an asm
+# block here, or a C `static`) and not from a file-scope definition in data_bss.c.
+BSSHDR = re.compile(r"[|;]\s*====\s*bss\s*@\s*(\w+)\s*====")
+BSS_BLOCKS = {}
+
 def translate_by_routine(path):
     """[(name, addr, [translated lines])] - the same translation translate_file does, but cut
     at the `| ---- name @ addr (n bytes) ----` headers so a routine can be emitted into
@@ -297,12 +309,24 @@ def translate_by_routine(path):
     prefix = "M%s_" % re.sub(r'\W', '', os.path.basename(path).split('.')[0])[:3]
     hdr = re.compile(r"[|;]\s*----\s*(\w+)\s*@\s*(0x[0-9a-fA-F]+)\s*\(\d+\s*bytes\)\s*----")
     out, cur = [], (None, None, [])
+    bss = None
     for l in expand_rept(expand_ea_macros([x.rstrip('\n') for x in open(path)])):
         if l.lstrip().startswith('|'):
             m = hdr.search(l)
             if m:
+                bss = None
                 out.append(cur)
                 cur = (m.group(1), int(m.group(2), 16), [])
+                continue
+            m = BSSHDR.search(l)
+            if m:                                 # storage this object owns - see BSSHDR
+                bss = m.group(1)
+                BSS_BLOCKS.setdefault(bss, [])
+            continue
+        if bss is not None:
+            t = translate_line(l, prefix)
+            if t is not None:
+                BSS_BLOCKS[bss].append(re.sub(r'\.space\s+(\d+)', r'.ds.b\t\1', t))
             continue
         t = translate_line(l, prefix)
         if t is not None:
@@ -380,6 +404,9 @@ def split_into_objects(spec_path, only=None):
                 continue
             if re.search(r'(?<![\w.])%s(?![\w.])' % re.escape(nm), body):
                 lines += ["; ---- shared tail, one copy per object ----", "%s:" % nm] + sh
+        if BSS_BLOCKS.get(n):
+            lines += ["; ---- storage this object owns (see BSSHDR) ----", "\t.bss"]
+            lines += BSS_BLOCKS[n]
         units[n] = lines
     return units, placed
 

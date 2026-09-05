@@ -337,3 +337,17 @@ dlibs_version:
 	.byte	0x2f, 0x7c, 0x64, 0x4c, 0x69, 0x62	| "/|dLib"
 	.byte	0x73, 0x20, 0x76, 0x31, 0x2e, 0x32	| "s v1.2"
 	.byte	0x00, 0x00
+
+| ==== bss @ ASM01 ====
+| Sozobon LD lays every object's .bss section down first, in link order, and the commons after.
+| _break and traprtn are the FIRST two objects in the shipped binary's BSS - 0x6d926 and
+| 0x6d92a, ahead of everything - which is only possible from crt0's OWN .bss section.  Defined
+| in data_bss.c instead they were commons, and every common lands behind all 22246 bytes of
+| .bss.  _break is the heap break _start computes (scheduler.c carves the task stacks from it);
+| traprtn is the trap return vector the dispatchers above save into.
+	.globl	_break
+_break:
+	.space	4
+	.globl	traprtn
+traprtn:
+	.space	4

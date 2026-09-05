@@ -15,6 +15,12 @@
 
 
 
+/* BUILD's own .bss, 0x72f28..0x72f30 - where the drag started, in map and in view cells. */
+static short g_tool_map_x;	/* 0x00072f28 */
+static short g_map_y_tool;	/* 0x00072f2a */
+static short g_too2_x;	/* 0x00072f2c */
+static short g_too3_y;	/* 0x00072f2e */
+
 short abs(x) short x; { return x < 0 ? -x : x; }
 
 /* Tiles the auto-bulldozer is allowed to build over. */

@@ -9,7 +9,110 @@
  */
 #include "../include/simcity.h"
 
+
+/* The commons this object owns, in the order the shipped binary allocates them.
+   Sozobon LD gives a common its address where it is FIRST MENTIONED, and a module
+   emits its own commons ahead of every symbol it references - so a definition here,
+   in address order, is what puts this run where the original has it.  In data_bss.c
+   (the last object) they would have been ordered by whoever referenced them first. */
+BOOL g_census_changed;
+short g_unpowered_zone_count;
+short g_powered_zone_count_x73588;
+SIM_CTRL sim_reinit_request;
+long sim_clock;
+short g_city_tax;
+short g_tax_rate_accum;
+BOOL g_new_map_flags[11];
+short total_pop_census;
+TILE_TYPE * map_col_ptrs[120];
+short sim_x;
+short sim_y;
+TILE_TYPE g_cur_tile_raw;
+byte * densi_ptrs_tra[60];
+short g_rate_of_growth[15][13];
+short hist_res[240];
+short hist_com[240];
+short hist_ind[240];
+short hist_crime[240];
+short hist_pollution[240];
+short hist_money[240];
+short g_res_valve;
+short g_com_valve;
+short g_ind_valve;
+BOOL g_res_cap;
+BOOL g_com_cap;
+BOOL g_ind_cap;
+SCENARIO_ID g_event_disaster;
+SCENARIO_ID g_sce2_active;
+short power_stack_num;
+CITY_MISC misc_state;
+short res_pop;
+short com_pop;
+short ind_pop;
+short g_landvalue_average;
+short g_average_crime;
+short g_pol3_average;
+GAME_LEVEL g_game_level;
+short city_class;
+short city_score;
+short g_power_map[800];
+short road_effect;
+short fire_effect;
+short police_effect;
+BOOL budget_pending;
+BOOL census_busy;
+long g_tax_fund;
+SCENARIO_ID g_scenario_id;
+short g_disaster_wait;
+short g_score_wait;
+short g_prev_total_pop;
+short g_rci_valves_changed;
+short fire_count;
+short road_total;
+short rail_total;
+short zone_count_res;
+short com_zone_count;
+short ind_zone_count;
+short church_count;
+short hospital_count;
+short station_count_police;
+short fire_station_count;
+short stadium_count;
+short coal_plant_count;
+short nuclear_plant_count;
+short seaport_count;
+short airport_count;
+short g_fire_map[15][13];
+short g_police_map[15][13];
+short g_res_10yr_max_hist;
+short g_com_10yr_max_hist;
+short g_ind_10yr_max_hist;
+short g_hist_10yr_max;
+short g_cash_flow;
+BOOL g_changed_x74fe8_census;
+short g_need_church;
+short g_hospital_need;
+short g_res_hist_max_120yr;
+short g_com_hist_max_120yr;
+short g_ind_hist_max_120yr;
+short g_max_120yr_hist;
+long fund_cost_police;
+long fire_fund_cost;
+long road_fund_cost;
+long g_road_fund_spent;
+long g_pol2_spent;
+long g_fund_spent_fire;
+long g_tot2_count;
+long g_zone_count_powered;
+TILE_TYPE cur_tile;
+short g_frame_sprite[9];
+
 SIM_SPEED g_sim_speed = SIM_SPEED_AVERAGE;   /* 0x57e64, first of SIM_INIT.O */
+
+/* SIM_INIT's own .bss - see the note at the head of data_bss.c: these two sit at 0x6d93a,
+   below the commons line, so they belong to this object and not to data_bss.c. */
+static short g_crime_ramp;	/* 0x0006d93a */
+static short g_pollution_ramp;	/* 0x0006d93c */
 
 void sim_task()
 {
@@ -393,7 +496,6 @@ void sim_frame()
     200, 150, 120, 100, 80, 50, 30, 0, -10, -40, -100, -150, -200, -250, -300, -350,
     -400, -450, -500, -550, -600
 };
-    static short g_prev_total_pop;
 
     float employment;                   /* jobs available per resident        */
     float migration;                    /* residents drawn in by those jobs   */
@@ -507,8 +609,6 @@ void sim_frame()
 /* Zero all the per-scan counters and clear the fire/police coverage maps before a census. */
 void sim_reset_counters()
 {
-    static short g_unpowered_zone_count;
-    static short g_powered_zone_count_x73588;
     register short zero;
 
     zero = 0;

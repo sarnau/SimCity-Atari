@@ -61,7 +61,6 @@ void compute_history_scale()
 /* Reset all runtime simulation state and clear every overlay map (new game / load). */
 void reset_sim_state()
 {
-    static short g_sim_reset_flag;
     register short zero;
 
     g_sim_rng[1] = Random();                         /* reseed from the hardware RNG */

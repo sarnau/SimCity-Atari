@@ -9,6 +9,18 @@
  */
 #include "../include/simcity.h"
 
+
+/* The commons this object owns, in the order the shipped binary allocates them.
+   Sozobon LD gives a common its address where it is FIRST MENTIONED, and a module
+   emits its own commons ahead of every symbol it references - so a definition here,
+   in address order, is what puts this run where the original has it.  In data_bss.c
+   (the last object) they would have been ordered by whoever referenced them first. */
+WINDOW g_window_table[4];
+short gl_vdi_handle;
+short g_apid;
+GRECT g_desk_area;
+GRECT g_dialog_grow_rect;
+
 /* OR the given state bits into object `obj`. */
 void obj_set_state(tree, obj, statebits)
 OBJECT *tree;

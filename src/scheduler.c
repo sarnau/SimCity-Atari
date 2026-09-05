@@ -189,6 +189,17 @@ void task_vbl_tick()
     sound_vbl();
 }
 
+/* SCHEDULE's own .bss, 0x72ee0..0x72f0a - see the note at the head of data_bss.c.  The five
+   are one run in the shipped binary and hcc emits them in declaration order, so g_task_quit
+   and g_old_vbl_task cannot be file-scope globals in data_bss.c (those become commons, which
+   LD puts after every .bss section) and the other three cannot stay statics inside
+   vbl_install_task (that would put them ahead of g_task_quit). */
+static BOOL g_task_quit;	/* 0x00072ee0 */
+static byte g_task_old_conterm;	/* 0x00072ee2 */
+static short g_old_kbrate;	/* 0x00072ee4 */
+static void * g_old_vbl_task;	/* 0x00072ee6 */
+static short g_old_palette[16];	/* 0x00072eea */
+
 /* The scheduler loop: until asked to quit, resume any task whose timer has expired.  On exit,
    remove the VBL handler and restore the saved screen state. */
 void *vbl_install_task(old_handler, new_handler, do_save_state)
@@ -196,9 +207,6 @@ void *old_handler;
 void *new_handler;
 short do_save_state;
 {
-    static byte g_task_old_conterm;
-    static short g_old_kbrate;
-    static short g_old_palette[16];
 
     ushort n;
     void  *ret;
@@ -269,7 +277,6 @@ void task_scheduler()
 
 void task_init()
 {
-    static void * task_stack_limit;
 
     g_old_vbl_task = vbl_install_task(task_vbl_tick, (void *)0, 1);
     task_stack_top = (long)task_get_stack_ptr();

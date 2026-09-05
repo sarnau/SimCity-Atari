@@ -25,9 +25,24 @@ static short rsc_image_id_table[12] = {
 
 /* Program entry: init GEM, launch the four cooperative tasks, run the scheduler forever,
    then shut down. */
+/* 0x7310e, the 808 bytes after g_screen_base that nothing references (see data_bss.c).
+   It has to be DEFINED here and not in data_bss.c: LD allocates a common where it is first
+   mentioned, an object's own defined symbols come before its references, and an
+   unreferenced common in the last object goes to the very end of BSS. */
+byte bssgap2[808];
+short gl_work_out[57];		/* 0x73436 - the VDI work_out gem_init opens the screen with */
+char g_cwd_path[82];		/* 0x734a8 - 82, like g_city_filename; the last two are never written */
+short g_main_task_id;
+short g_sim_task_id;
+BOOL g_return_to_title;
+unsigned char * g_key_caps_table;
+void * image_table_protection[12];
+char g_win_title_main[40];
+char g_map_win_title[20];
+char g_win2_title[20];
+
 APP_INIT_STATE gem_init()
 {
-    static short gl_work_out[57];
 
     short work_in[11], dummy;
     register int i;

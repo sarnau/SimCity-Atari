@@ -21,6 +21,10 @@ BUDGET_ROW * row_ptrs_budget[4] = { &row_road_budget, &row_police_budget, &row_f
 #define FUND_ALLOC(cost, pct)  ((long)(cost) * (pct) / 100)
 
 /* Fill one department row: the $ allocation (skipped for the tax row) and the % field. */
+/* BUDGET_D's own .bss, 0x72f0a..0x72f12. */
+static OBJECT * g_budget_tree;	/* 0x00072f0a */
+static long g_funding_cost_total;	/* 0x00072f0e */
+
 void row_update_budget(row, redraw)
 int row;
 BOOL redraw;

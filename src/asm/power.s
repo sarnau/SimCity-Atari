@@ -344,3 +344,18 @@ gpb_in:
 gpb_off:
          moveq	#0x0,%d0
          rts
+
+| ==== bss @ ASM05 ====
+| The power-scan stack, 0x7176c..0x72ee0 - this object's own .bss, not a common (see the note
+| in libc.s).  Nothing outside power.s touches either array; push_power_stack caps the index at
+| 2998 and do_power_scan pops from the same pair.  bssgap1 is the four bytes the shipped binary
+| allocates after power_stack_y that nothing references at all.
+	.globl	power_stack_x
+power_stack_x:
+	.space	3000
+	.globl	power_stack_y
+power_stack_y:
+	.space	3000
+	.globl	bssgap1
+bssgap1:
+	.space	4

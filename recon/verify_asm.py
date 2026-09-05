@@ -97,13 +97,19 @@ def preamble(path):
             return lines[:i]
     return []
 
+# `| ==== bss @ ASMnn ====` opens a block of storage declarations, not code (see
+# gnuas_to_jas.BSSHDR).  It has no address and assembles to no bytes, so it ends the routine
+# before it and is not verified.
+BSSHDR = re.compile(r"[|;]\s*====\s*bss\s*@\s*\w+\s*====")
+
 def functions(path):
     """yield (name, addr, length, body_lines) for each delimited routine."""
     lines = open(path).read().splitlines()
     marks = [(i, HDR.match(l)) for i, l in enumerate(lines) if HDR.match(l)]
+    stop = next((i for i, l in enumerate(lines) if BSSHDR.search(l)), len(lines))
     for k, (i, m) in enumerate(marks):
         end = marks[k + 1][0] if k + 1 < len(marks) else len(lines)
-        yield m.group(1), int(m.group(2), 16), int(m.group(3)), lines[i + 1:end]
+        yield m.group(1), int(m.group(2), 16), int(m.group(3)), lines[i + 1:min(end, stop)]
 
 LABEL = re.compile(r"^(\w+):")
 

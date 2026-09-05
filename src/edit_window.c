@@ -26,6 +26,10 @@ static short rci_graph_scale[3] = {
 
 static COLOR rci_graph_color[3] = { 1, 2, 14 };
 
+/* EDIT_WIN's own .bss starts here, 0x72f12 - ahead of the statics inside updat4_title. */
+static BOOL g_map2_shown;	/* 0x00072f12 */
+static long g_title_last_funds;	/* 0x00072f14 */
+
 void updat4_title(win)
 WINDOW_ID win;
 {
