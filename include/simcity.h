@@ -101,7 +101,7 @@ extern void * g_snd_v2_pattern_ptr;   /* 0x00043098 */
 extern byte g_snd_voice_noise[3];   /* 0x000430b8 */
 extern void * g_linea_base;   /* 0x000430be */
 extern short mouse_cursor_form;   /* 0x000430c2 */
-extern byte g_fsel_scratch[74];   /* 0x0004328a */
+extern byte g_fsel_scratch[78];   /* 0x0004328a */
 extern ushort title_screen_pixels[20480];   /* 0x00043b84 */
 extern ushort selec_pixel_sce[20480];   /* 0x0004dc24 */
 extern ushort blit_edge_mask_left[16];   /* 0x00057da4 */
