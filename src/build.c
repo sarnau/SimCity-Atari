@@ -375,3 +375,21 @@ int *dy;
         *dx = 0; *dy = 0; return 0;
     }
 }
+TOOL_STRUCT tool_table[16] = {   /* per-tool descriptor @0x5cfb2 (drag, size, flags, cost, water_cost, base_tile, water_base_tile) */
+    { 0, 0, 0,                                                       0,  0, DIRT,         DIRT      },   /*  0 NONE */
+    { 1, 1, 0,                                                       1,  6, DIRT,         DIRT      },   /*  1 BULLDOZER */
+    { 1, 1, TILE_BULLDOZABLE,                                       10, 40, ROADS,        HBRIDGE   },   /*  2 ROAD */
+    { 1, 1, TILE_BULLDOZABLE | TILE_CONDUCT,                         5, 10, LHPOWER,      HPOWER    },   /*  3 POWER */
+    { 1, 1, TILE_BULLDOZABLE,                                       20, 40, LHRAIL,       HRAIL     },   /*  4 RAIL */
+    { 1, 1, TILE_BULLDOZABLE,                                       10, 40, PARK2,       DIRT      },   /*  5 PARK */
+    { 0, 3, TILE_BULLDOZABLE | TILE_BURNABLE | TILE_CONDUCT,       100,  0, RESBASE,      DIRT      },   /*  6 RESIDENTIAL */
+    { 0, 3, TILE_BURNABLE | TILE_CONDUCT,                          100,  0, COMBASE,      DIRT      },   /*  7 COMMERCIAL */
+    { 0, 3, TILE_BURNABLE | TILE_CONDUCT,                          100,  0, INDBASE,      DIRT      },   /*  8 INDUSTRIAL */
+    { 0, 3, TILE_BURNABLE | TILE_CONDUCT,                          500,  0, POLICESTBASE, DIRT      },   /*  9 POLICE */
+    { 0, 3, TILE_BURNABLE | TILE_CONDUCT,                          500,  0, FIRESTBASE,   DIRT      },   /* 10 FIRE */
+    { 0, 4, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT,             3000,  0, STADIUMBASE,  DIRT      },   /* 11 STADIUM */
+    { 0, 4, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT | TILE_POWERED,  5000,  0, NUCLEARBASE,  DIRT      },   /* 12 NUCLEAR */
+    { 0, 4, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT,             5000,  0, PORTBASE,     DIRT      },   /* 13 SEAPORT */
+    { 0, 6, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT,            10000,  0, AIRPORTBASE,  DIRT      },   /* 14 AIRPORT */
+    { 0, 4, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT | TILE_POWERED,  3000,  0, COALBASE,     DIRT      },   /* 15 COAL */
+};

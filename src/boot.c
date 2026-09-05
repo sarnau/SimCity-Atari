@@ -202,3 +202,5 @@ void main()
     }
     app_shutdown(state);
 }
+
+SIM_SPEED g_sim_speed = SIM_SPEED_AVERAGE;

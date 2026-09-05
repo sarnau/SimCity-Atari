@@ -36,6 +36,10 @@ void move_objects()
 /* Move the train along the rails.  Every 4th cycle it looks for a rail tile in a
    random order (never straight back), turning onto it; if none is found it stops,
    and despawns if it was already stopped. */
+short g_sprite_rng[7] = {
+    1018, 4521, 202, -419, 3, -25688, 468
+};
+
 void do_ship_sprite()
 {
     static short ship_dir_dx[9] = {
@@ -404,6 +408,33 @@ void helic_upd()
 
 /* Gate on a ship reversing heading: a 180-degree turn is only allowed where the water runs
    under a straight power line or rail (a bridge crossing). */
+
+
+
+
+
+/* Tiles a ship may sit on: open water plus water crossed by a bridge/power line/rail. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static short plane_dy_tab[9] = {
+    8, 6, 0, -6, -8, -6, 8, 8, 8
+};
+
 void update_airplane()
 {
     static short sprite_anim_tab_5fd78[3] = {

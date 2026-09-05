@@ -5,7 +5,6 @@
 /* cross-file: the DATA-segment gap fillers live in data_gaps.c */
 
 GRECT g_rect_screen = { 0, 0, 320, 200 };
-SIM_SPEED g_sim_speed = SIM_SPEED_AVERAGE;
 CITY_HEADER header_cityfile = { 13, { 67, 73, 84, 89, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 67, 73, 84, 89, 77, 67, 82, 80 }, { 1, 0, 0, 0, 0, 0, 0, 0, 136, 0, 0, 0, 105, 240, 0, 0, 0, 0, 159, 229, 228, 0, 159, 242, 105, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } };
 CITY_SECTION table_cityfile[10] = {
     { (void*)&header_cityfile, 128 },
@@ -22,58 +21,6 @@ CITY_SECTION table_cityfile[10] = {
 /* TEDINFO for the main window's scrolling message-ticker boxtext (main_window_tree[20],
    a G_BOXTEXT).  te_ptext is the live ticker buffer; template/valid are empty. */
 TOOL_TYPE g_tool = TOOL_RESIDENTIAL;
-MSG_INFO g_msg_table[50] = {
-    { "More residential zones needed.", 1 },
-    { "More commercial zones needed.", 2 },
-    { "More industrial zones needed.", 2 },
-    { "More roads required.", 2 },
-    { "Inadequate rail system.", 2 },
-    { "Build a Power Plant.", 2 },
-    { "Residents demand a Stadium.", 4 },
-    { "Industry requires a Sea Port.", 2 },
-    { "Commerce requires an Airport.", 2 },
-    { "Pollution very high.", 2 },
-    { "Crime very high.", 3 },
-    { "Frequent traffic jams reported.", 3 },
-    { "Citizens demand a Fire Department.", 3 },
-    { "Citizens demand a Police Department.", 3 },
-    { "Blackouts reported. Check power map.", 3 },
-    { "Citizens upset. The tax rate is too high.", 5 },
-    { "Roads deteriorating, due to lack of funds.", 3 },
-    { "Fire departments need funding.", 4 },
-    { "Police departments need funding.", 3 },
-    { "Fire reported !", 3 },
-    { "A Monster has been sighted !!", 6 },
-    { "Tornado reported !!", 6 },
-    { "Major earthquake reported !!!", 6 },
-    { "A plane has crashed !", 7 },
-    { "Shipwreck reported !", 6 },
-    { "A train crashed !", 6 },
-    { "A helicopter crashed !", 6 },
-    { "Unemployment rate is high.", 6 },
-    { "YOUR CITY HAS GONE BROKE!", 3 },
-    { "Bulldozing too many trees.", 5 },
-    { "Need more parks.", 3 },
-    { "Explosion detected !", 2 },
-    { "Insufficient funds to build that.", 6 },
-    { "Area must be bulldozed first.", 9 },
-    { "Population has reached 2,000.", 9 },
-    { "Population has reached 10,000.", 5 },
-    { "Population has reached 50,000.", 5 },
-    { "Population has reached 100,000.", 5 },
-    { "Population has reached 500,000.", 5 },
-    { "Brownouts, build another Power Plant.", 5 },
-    { "Heavy Traffic reported.", 5 },
-    { "Flooding reported !!", 8 },
-    { "A Nuclear Meltdown has occurred !!!", 6 },
-    { "Cannot build that on water.", 6 },
-    { "Cannot build that here.", 9 },
-    { "Cannot bulldoze here.", 9 },
-    { "", 8 },
-    { "", 8 },
-    { "", 8 },
-    { (char *)0, 8 }
-};
 
 /* Deleted as dead: g_map_mfdb and title_screen_mfdb - no function referenced either and no
    descriptor named them.  title_screen_mfdb was an exact duplicate of title_screen_param

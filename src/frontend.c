@@ -103,3 +103,10 @@ SCENARIO_ID load_scenario()
     }
     return scene;
 }
+
+
+/* cross-file: the DATA-segment gap fillers live in data_gaps.c */
+
+/* Atari ST hardware palette words, one 0x0RGB triplet per colour (each nibble a 0..7 channel). */
+
+
