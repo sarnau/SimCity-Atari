@@ -66,7 +66,7 @@ CSRC = $(addprefix $(SRC)/, $(addsuffix .c, $(CMODULES)))
 COBJ = $(CSRC:.c=.o)
 
 # ---- hand-written assembly modules (byte-exact; verified by verify_asm.py) ----
-ASRC = $(ASMDIR)/connect.s $(ASMDIR)/geom.s $(ASMDIR)/gfxio.s $(ASMDIR)/mem.s \
+ASRC = $(ASMDIR)/connect.s $(ASMDIR)/ffp.s $(ASMDIR)/geom.s $(ASMDIR)/gfxio.s $(ASMDIR)/mem.s \
        $(ASMDIR)/libc.s $(ASMDIR)/libgem.s \
        $(ASMDIR)/mouse.s $(ASMDIR)/power.s $(ASMDIR)/render.s $(ASMDIR)/rng.s \
        $(ASMDIR)/sched.s $(ASMDIR)/sound.s
