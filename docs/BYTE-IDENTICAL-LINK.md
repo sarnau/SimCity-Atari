@@ -7,10 +7,10 @@ is not close, even though its size nearly is:
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 81,220 | +542, **67.0 % of bytes land in the right place**; 74.7 % with relocated fields masked, and the first 70.7 % is one unbroken run |
+| TEXT | 80,678 | 81,216 | +538, **88.6 % of bytes land in the right place**; **96.5 %** with relocated fields masked, and the first **96.8 %** is one unbroken run, to 0x43122 |
 | DATA | 171,520 | 171,520 | exact size, **99.44 % in place** |
 | BSS | 116,498 | 115,716 | −782 (no file bytes) |
-| file | 257,576 | 258,128 | +552 |
+| file | 257,576 | 258,122 | +546 |
 
 The asm now goes out as the original's thirteen objects and the whole link is emitted in the
 original's order, which is what moved TEXT from 4.7 % to 13.2 %. Size went the other way (+90
@@ -198,7 +198,23 @@ because our layout is a placement rather than a link. A correct link generates i
    And the packed unit is written *beside* the originals as `.MS` → `.LO`, never over them,
    because `build_prg` reads the same drive's `*.O` and needs the objects unmerged.
 
-   Next divergence: 0x3dedf, 55 bytes into ASM08 (connect.s).
+5. ~~The divergence at 0x3dedf~~ — **fixed, and it was the branch shim.** connect.s branches to
+   a neighbouring routine's return tail three times (`bcs.b 0x0003dfbc` and two more).
+   gnuas_to_jas was redirecting all three to a shared bare-`rts` shim at the end of the unit,
+   which turned a 2-byte `bcs.s` into a 4-byte `bcs.w` and added the shim: +8 bytes, and every
+   branch displacement downstream wrong. Two of the three targets already have labels in the
+   source (`L3e0c4`, `L3e1cc` — these files name every label by address), so the rewrite now
+   emits `L<addr>` and the third is planted on the preceding routine's final `rts`.
+
+   And one more, immediately behind it: gen_sound's region ended at 0x430bc, but
+   `g_snd_voice_noise` at 0x430b8 is six bytes and mouse.s's first item starts at 0x430be — a
+   two-byte hole exactly where the match then stopped. END is 0x430be now.
+
+   Together: TEXT in place **67.0 % → 88.6 %**, masked **74.7 % → 96.5 %**, and the unbroken
+   run from 0x30000 reaches **0x43122** — every byte up to the first AES archive member.
+
+   What is left is the last 2,564 bytes: the 23 AES/VDI/FFP members and ASM13 (the file
+   selector) interleaved among them, which LD appends in its own order.
 
 **Size is the wrong progress metric from here on** — measure bytes-in-place, and mask the
 relocated fields when you do.

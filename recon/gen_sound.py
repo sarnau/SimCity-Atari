@@ -29,7 +29,10 @@ Usage:  python3 recon/gen_sound.py [out.s]   (reads SIMCITY.PRG directly; nothin
 """
 import sys
 
-BASE, END = 0x425ac, 0x430bc
+# END is 0x430be, not 0x430bc: g_snd_voice_noise at 0x430b8 is SIX bytes, and mouse.s's first
+# item (g_linea_base) starts at 0x430be.  Two bytes short left a hole exactly there, which is
+# where the linked image stopped matching.
+BASE, END = 0x425ac, 0x430be
 
 # entry points that need a global label (C / other modules call them; the jsr patches target two)
 ENTRIES = {0x425ac:'play_bulldoze_sound',0x425d4:'play_drag_tick_sound',0x425ec:'play_helicopter_sound',

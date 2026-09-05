@@ -78,13 +78,19 @@ def abs_call(t):                              # jsr/jmp 0xADDR.l -> jsr/jmp _sym
 
 # A conditional/unconditional branch (never bsr, which is a call) to an ABSOLUTE address is the
 # hand-asm's "branch to a neighbouring function's return tail" idiom (e.g. connect.s does
-# `bcs <func>-2`, landing on a bare `rts`).  Those targets have no label of their own; a
-# symbol+offset would be fragile under JAS branch auto-sizing, so redirect them to the shared
-# bare-`rts` shim below - an rts is an rts, and no code runs between the branch and the return.
+# `bcs <func>-2`, landing on a bare `rts`).  Those targets have no label of their own, so this
+# gives them the file's own label spelling - `L<addr>`, which is how these .s files name every
+# label - so two of connect.s's three already exist; split_into_objects plants the third on the
+# preceding routine's final `rts`, which is the instruction at that address.  Getting the real target back matters:
+# routing them to a shared shim at the end of the unit made every one of them a 4-byte bcs.w
+# where the original has a 2-byte bcs.s, and added the shim itself.  A unit that ends up with
+# no such routine to plant on falls back to the shim (see SHIMS).
 # (Verified: every such target in the ported modules is a `4e75` rts; only connect.s has any.)
 BRC = r'b(ra|hi|ls|cc|cs|ne|eq|vc|vs|pl|mi|ge|lt|gt|le|hs|lo)'
 def abs_branch(t):
-    return re.sub(r'\b(%s)(?:\.[bwsl])?\s+0x[0-9a-fA-F]+' % BRC, r'\1\tasm_ret_shim', t)
+    # BRC carries a group of its own, so the address is group 3, not group 2.
+    return re.sub(r'\b(%s)(?:\.[bwsl])?\s+0x0*([0-9a-fA-F]+)' % BRC,
+                  lambda m: "%s\tL%s" % (m.group(1), m.group(3).lower()), t)
 
 INSTR = re.compile(r'^\s*[a-z][a-z0-9]*(\.[bwl])?\s', re.I)
 
@@ -313,17 +319,40 @@ def split_into_objects(spec_path, only=None):
             placed[unit] += 1
     units = collections.OrderedDict()
     for _, _, n in list(spans) + [(0, 0, "ASM99")]:
-        lines = ["\t.text"]
+        items = sorted(bucket.get(n, []))
+        by_addr = {a: k for k, (a, _, _, _) in enumerate(items)}
+        # An abs_branch target that the source has no label for: it is `<next routine> - 2`,
+        # the preceding routine's final rts, so plant the label on that line.  Most of them the
+        # source already names (connect.s labels its rts as L3e0c4, L3e1cc); only the one that
+        # falls at the end of a routine with no label of its own needs this.
+        txt = "\n".join(l for _, _, _, b in items for l in b)
+        defined = set(re.findall(r'^(\w+):', txt, re.M))
+        for ref in sorted(set(re.findall(r'(?<![\w.])(\w*L([0-9a-f]{4,6}))(?![\w.])', txt))):
+            name, hx = ref
+            if name in defined:
+                continue
+            k = by_addr.get(int(hx, 16) + 2)
+            if k is None or k == 0:
+                continue
+            body = items[k - 1][3]
+            if body and body[-1].strip().endswith("rts"):
+                body.insert(len(body) - 1, "%s:" % name)
         # by ADDRESS, not by source file: the object's routines sit in the original's order,
         # which is what the layout has to reproduce.
-        for a, name, src, body in sorted(bucket.get(n, [])):
+        lines = ["\t.text"]
+        for a, name, src, body in items:
             lines.append("; ---- %s @ 0x%x (%s) ----" % (name or "(preamble)", a, src))
             lines += body
-        # The shared tails: in the single-unit build these were appended once.  A branch to an
-        # UNDEFINED symbol is not something JAS can emit a displacement for - it dies without a
-        # diagnostic - so every unit that reaches one needs its own copy.
+        # The shared tails: a branch to an UNDEFINED symbol is not something JAS can emit a
+        # displacement for - it dies without a diagnostic - so a unit that still reaches one
+        # (an Ltail_ that found no routine to plant on, or a rect-block share) needs its own.
         body = "\n".join(lines)
         defined = {m.group(1) for m in re.finditer(r'^(\w+):', body, re.M)}
+        for nm in sorted(set(re.findall(r'(?<![\w.])\w*L[0-9a-f]{4,6}(?![\w.])', body))):
+            if not re.search(r'^%s:' % re.escape(nm), body, re.M):
+                lines += ["; ---- return-tail target with nowhere to plant ----",
+                          "%s:" % nm, "\trts"]
+        body = "\n".join(lines)
         for nm, sh in list(SHIMS.items()) + list(GLUE.items()):
             if nm in defined:
                 continue
