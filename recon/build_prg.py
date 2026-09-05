@@ -71,6 +71,10 @@ for _g in _exp.get("globals", []):
     _a = int(_g["addr"], 16)
     if _OURNAME.get(_a, _g["name"]) != _g["name"]:
         continue
+    # Only DATA symbols can place a DATA span, and letting a BSS one share an 8-char key just
+    # loses the DATA symbol: _g_sim_r is g_sim_rng at 0x580ce and g_sim_reset_flag in BSS.
+    if not (0x30000 + TS <= _a < 0x30000 + TS + DS):
+        continue
     _TRUNC.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(_a)
 # The export names a symbol the way Ghidra does; our sources sometimes do not, because
 # gen_unique_names had to break an 8-char collision (minimap_overlay_mask_bot is
@@ -78,7 +82,8 @@ for _g in _exp.get("globals", []):
 # object exports OUR name, so key the table on that too - include/simcity.h carries the
 # mapping already, as the address in each extern's trailing comment.
 for _a, _n in _OURNAME.items():
-    _TRUNC.setdefault(("_" + _MANG.get(_n, _n))[:8], set()).add(_a)
+    if 0x30000 + TS <= _a < 0x30000 + TS + DS:
+        _TRUNC.setdefault(("_" + _MANG.get(_n, _n))[:8], set()).add(_a)
 _TRUNC = {k: list(v)[0] for k, v in _TRUNC.items() if len(v) == 1}
 
 data_img = bytearray(DS)

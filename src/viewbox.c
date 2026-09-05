@@ -10,6 +10,20 @@
  */
 #include "../include/simcity.h"
 
+/* Dead data the original still emits: Ghidra finds no reference to either table.
+   They are one module's, at 0x5d0b2 and 0x5d112, and together they run right up to
+   MESSAGES.O at 0x5d136 - which is how the 18th flag word comes to exist. */
+short unused_road_conn_table[3][16] = {
+    { 66, 67, 66, 68, 67, 67, 69, 73, 66, 71, 66, 72, 70, 75, 74, 76 },
+    { 226, 227, 226, 228, 227, 227, 229, 233, 226, 231, 226, 232, 230, 235, 234, 236 },
+    { 210, 211, 210, 212, 211, 211, 213, 217, 210, 215, 210, 216, 214, 219, 218, 220 },
+};
+
+short unused_conn_flags_table[18] = {
+    8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,
+    8, 1
+};
+
 
 /* Stamp a service/special zone's building tiles into the size x size block around the
    zone centre, numbering them sequentially, over any empty tiles only. */
@@ -20,10 +34,6 @@
 void box_map_view_draw(rect)
 register GRECT *rect;
 {
-    static short unused_conn_flags_table[17] = {
-    8, 8, 8, 8, 8, 8, 24, 24, 24, 24, 24, 32, 32, 32, 48, 32,
-    8
-};
 
     register GRECT *box = &g_vie2_rect;
 

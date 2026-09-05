@@ -48,7 +48,7 @@ L3003e:  dbf	%d0,L3003c
 L3006e:  move.l	#0x400,%d2
 L30074:  cmp.l	%d3,%d2
          blt.b	L30090
-         move.l	#0x43b26,-(%a7)
+         move.l	#msg_no_memory,-(%a7)
          move.w	#0x9,-(%a7)
          trap	#0x1
          addq.l	#0x6,%a7
@@ -108,7 +108,7 @@ bdos:
 chkstk:
          cmpa.l	_break,%a7
          bgt.b	L30110
-         move.l	#0x43b3a,-(%a7)
+         move.l	#msg_stack_overflow,-(%a7)
          move.w	#0x9,-(%a7)
          trap	#0x1
          addq.l	#0x6,%a7

@@ -110,3 +110,10 @@ long gfloat_ext_market = -2147483581;
 short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (sim_rand/mix_rand_sim); [0] = sum slot */
     1018, 4521, 202, -419, 3, -25688, 468
 };
+
+
+/* 0x43b26: the crt0 diagnostics, the first bytes of DATA and so the first object's -
+   src/asm/libc.s is the only thing that names them, and it did so by raw address. */
+char msg_no_memory[20] = "Not enough memory\r\n";
+
+char msg_stack_overflow[17] = "Stack overflow\r\n";
