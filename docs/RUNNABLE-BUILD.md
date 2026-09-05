@@ -1,30 +1,44 @@
-# Toward a runnable SIMCITY.PRG
+# Getting SIMCITY.PRG to link, and then to run
 
-Separate from the byte-exact guarantees (`make check` compile-check + `make verify-asm`),
-this track aims to **link the reconstruction into a working `.PRG`** using the original
-Sozobon toolchain + dLibs/GEMFAST/FFP libraries, all driven on the host by the ROM-free
-`tools/stemu` emulator. This is a *functional* build goal — not (yet) a byte-identical one.
+**Both goals are met.** `make link` drives the reconstruction through the original toolchain —
+HSC/Sozobon `hcc`, `top123`, `jas` and Sozobon `ld`, on the host under the ROM-free
+`tools/stemu` emulator — and the `SIMCITY.PRG` it writes **is the shipped one, byte for byte**.
+It runs on a real (emulated) ST: title screen, terrain generation, building, saving and
+reloading cities. See **[BYTE-IDENTICAL-LINK.md](BYTE-IDENTICAL-LINK.md)** for how the last
+bytes were closed; this file is the runnable track — how the link was made to work at all, and
+the runtime bugs the emulator found.
 
-Run it with `tools/stemu/link.sh` (writes `build/link/`).
+Run it with `tools/stemu/link.sh` (writes `build/link/`), or `make all` for the whole gate.
+
+> Written as it happened, so the early sections describe states the build has long left. Where a
+> conclusion was later shown wrong — and one big one was — it is marked rather than deleted: the
+> reasoning that produced it is the useful part.
 
 ## What works now ✅
 
-- **The full Sozobon toolchain runs under stemu** — `HCC` (compile → `.s`), `JAS -o` (assemble
-  → `.o`), and `LD -b -f` (link). The `CC` driver does *not* work (it spawns `cpp`/`top`/`jas`
-  via `Pexec`, which stemu doesn't implement), so the recipe chains `HCC` then `JAS` explicitly.
+- **The full toolchain runs under stemu** — `HCC` (compile → `.s`), `JAS -o` (assemble → `.o`),
+  and `LD -b -f` (link). The `CC` driver does *not* work (it spawns `cpp`/`top`/`jas` via
+  `Pexec`, which stemu doesn't implement), so the recipe chains `HCC` then `JAS` explicitly.
+  **`HCC` is the HSC one** (`tools/hsc/HCC.TTP`), not the stock Sozobon build beside it — they are
+  different compilers, and only the HSC one emits the shipped code. The `top` v123 optimiser runs
+  on the **host** between the two passes, because it cannot run inside the emulator; skipping it
+  cost 9,314 bytes of TEXT.
 - **All C/data modules compile *and* assemble to Sozobon `.o`.**
-- **`LD` performs a full link of all 45 C+data objects + `DSTART.O` (crt0) + the libraries and
-  resolves everything except the hand-asm.** The `-m` load map shows a real layout — text to
-  ~0x14FCA (~85 KB), data to ~0x3F0xx (~255 KB) — with the libraries pulled in and satisfied:
-  **dLibs** (`strcpy`/`memcpy`/`brk`/…), **FFP float** (`fpadd`/`fpmul`/`fpdiv`), and **GEMFAST
-  AES/VDI** (`aesappl`/`aesform`/`aeswind`/`vdiattr`/…). The remaining unresolved symbols are the
-  hand-asm routines, so LD writes a 350-byte stub instead of the final executable.
+- **`LD` links the whole program** — every C and data object, the hand-asm objects, and the 25
+  archive members the original pulls, each listed individually at its own address. Nothing is
+  stubbed and nothing is undefined.
 
-Two Sozobon `LD` limits had to be worked around (both discovered empirically):
+Sozobon `LD` limits, as finally measured in the binary rather than guessed from symptoms
+(`cmpi.w` against each table's count, in `LD.TTP`):
+- **60 files**, **100 objects**, **1000 symbols**, **200 skips**. The 60-file table is the binding
+  one, and it is what forces objects to be merged before the archive members will fit.
 - **Per-object size** — a single `.o` bigger than ~80–270 KB fails silently (`DATA.O` at 273 KB
   did; `DATA2.O` at 82 KB links).
-- **Module count** — ≥47 object modules fail regardless of size (46 link, 47 don't).
 - Plus `-b` (low-memory mode) and an `-f` response file (TOS caps the command line at 127 bytes).
+
+> An earlier note here said "≥47 object modules fail regardless of size (46 link, 47 don't)". That
+> was the symptom of the 60-**file** cap being reached with the archives counted, not a 47-object
+> limit; the link carries 60 files today.
 
 ## The Sozobon C dialect (K&R)
 
@@ -149,7 +163,7 @@ table). `make link` now writes a **complete 275 KB `SIMCITY.PRG` with no stubs a
 (`recon/gen_sound.py` reads the region bytes from GhidraMCP, so `make link` needs it running — same
 as `make verify-asm`.)
 
-## Remaining steps to a running binary
+## Steps to a running binary — all done
 
 1. ~~Split `data.c` → link all C/data objects.~~ **Done.**
 2. ~~Get `LD` to run under stemu.~~ **Done** (Blocker #2).
@@ -255,10 +269,17 @@ as `make verify-asm`.)
      base, cursor box, city/census, clip, event mouse). ~96 data groups remain merged — latent bugs
      to revisit if symptoms match (or if LD's table can be enlarged).
 
-   **Milestone:** the reconstruction now **boots to the title screen**: GEM init, all four game tasks
-   *run* (`g_main_task_id=1`, `g_sim_task_id=2` verified at runtime), the VBL tick + sound driver fire
-   every frame, `main_task` reaches `run_title_screen()` — the title palette is set, the fullscreen
-   window is up, and it waits in `form_do` for a mouse click.
+   **Milestone (at the time):** the reconstruction **boots to the title screen**: GEM init, all four
+   game tasks *run* (`g_main_task_id=1`, `g_sim_task_id=2` verified at runtime), the VBL tick +
+   sound driver fire every frame, `main_task` reaches `run_title_screen()` — the title palette is
+   set, the fullscreen window is up, and it waits in `form_do` for a mouse click.
+
+   **Where it got to.** It plays. Start a new city and the generator lays down terrain; the tool
+   palette builds roads, zones, power lines and a power plant; the zones develop, the RCI demand
+   flips from residential to commercial as the population grows, and the Evaluation window returns
+   a census, an assessed value and a score. Cities save to a 27,248-byte `.CTY` that the **shipped**
+   binary loads and renders identically. Driving that unattended is what
+   **[tools/hatari](../tools/hatari/)** and `NO_COPY_PROTECTION=1` are for.
 
 7. **Input injection: the headless loop drives the game itself.** `recon/gen_inject.py <action>`
    generates Hatari `--parse` breakpoint scripts that force a `form_do` call site's *return value*
@@ -308,43 +329,61 @@ as `make verify-asm`.)
      unknown mnemonic and JAS dies printing nothing, which reads as an emulator fault.
    - After the fix, the flow reaches the **fully-rendered New City dialog** (game menu bar, the
      city-name generator producing "HERESVILLE", Easy/Medium/Hard buttons, OK) — real GEM
-     rendering of a real game dialog — then creates the city... and bounces back to the title:
-     `MSG_NOTICE_IMPEACHMENT` fires immediately (`messages.c` sets `g_return_to_title = YES`).
-     Almost certainly garbage from the ~96 STILL-merged data groups (e.g. `_g_last_` merges NINE
-     symbols including `g_last_message` into one cell; eval/notice state likewise).
+     rendering of a real game dialog — then creates the city... and bounced back to the title:
+     `MSG_NOTICE_IMPEACHMENT` fired immediately (`messages.c` sets `g_return_to_title = YES`).
+     Diagnosed at the time as garbage from the ~96 still-merged data groups (`_g_last_` merges
+     NINE symbols including `g_last_message` into one cell), and that was right: it went away when
+     the globals were distributed to their owning modules, which the byte-identical BSS layout
+     required for its own reasons. The prescription — spend more of a scarce symbol budget — was
+     wrong; the budget was never scarce.
 
-   **The wall:** Sozobon LD's symbol table is a hard fixed array — the link tolerates ~265 extra
-   de-collided names (261 links / 267 overflows); full de-collision needs +579. Not movable by
-   stemu RAM (`-m 14`), nor by dropping `-b` or `-m`. Escape routes, in order of promise:
-   (a) pack colliding **BSS** globals into one array symbol per group with `#define` member
-   accessors — zero table growth, covers the 45 pure-`data_bss.c` groups (the mixed/initialized
-   ones need budget slots or initializer-aware packing); (b) re-curate the 15-slot budget per
-   symptom (swap `_g_last_` in when chasing the impeachment); (c) patch/port Sozobon LD's table
-   size (no source in-tree).
+   **~~The wall~~ — it was not a wall.** The note here said Sozobon LD's symbol table is a hard
+   fixed array tolerating ~265 extra de-collided names against the +579 full de-collision would
+   need, and listed three escape routes. The real number is **1000 symbols** (`cmpi.w` in
+   `LD.TTP`, alongside the 60-file, 100-object and 200-skip siblings), and the budget was never
+   the problem: the collisions went away when the globals moved out of the catch-all `data_bss.c`
+   into the modules that own them, which is what the byte-identical layout required anyway. No
+   file-scope group is merged today, and `make verify-asm-syms` fails the build if one returns.
+   The remaining blind spot is function-local statics, which emit no symbol at all.
 
-Only after a clean functional link would a **byte-identical** rebuild (matching segment layout +
-a diff against the shipped `SIMCITY.PRG`) even be on the table — see the assessment below.
+With the link clean, a **byte-identical** rebuild became reachable — and the assessment below,
+which said it was not, is worth reading for how it went wrong.
 
-## Byte-identical rebuild — assessment
+## Byte-identical rebuild — the assessment that was wrong
 
-A byte-identical rebuild is attractive because the hand-asm already assumes fixed addresses, so a
-matching layout would make its position-dependent references valid. But it hinges on one thing:
-**does the reconstructed C compile to the original bytes?** `recon/measure_c_match.py` measures it
-— it extracts each C function's compiled text from the Sozobon `.o` and diffs it against the same
-function in the original image. The answer:
+This section used to conclude that a byte-identical rebuild was out of reach. It is worth keeping,
+because the reasoning was sound and the *measurement under it was not*.
 
-> **~7% overall byte-match; no function above ~13%.**
+The argument was: a byte-identical rebuild hinges on whether the reconstructed C compiles to the
+original bytes, `recon/measure_c_match.py` measures exactly that, and the answer was
 
-So the compiled C shares almost nothing with the shipped code at the byte level. That is expected
-and by design: Track B is a *faithful, readable* reconstruction (renamed variables, structured
-control flow), **not a matching decompilation**. Sozobon's register allocation, instruction
-selection and ordering differ from the original throughout.
+> ~7% overall byte-match; no function above ~13%.
 
-**Conclusion — both the runnable and the byte-identical paths converge on the same wall:** the C
-is not a matching decompilation. A byte-identical binary would require re-deriving all ~370 C
-functions so the compiler re-emits the exact original instructions (7% → 100%) — effectively
-redoing the entire C reconstruction as a byte-matching decomp, function by function. That is the
-largest possible scope of work, far beyond either the data split or the asm translation done so
-far. The verified guarantees the project *does* provide — a clean compile and byte-exact
-**assembly** (47/47) plus extracted data — stand; whole-binary byte-identity does not follow from
-them.
+from which it followed that reaching 100% meant re-deriving all ~370 C functions as a byte-matching
+decompilation — "the largest possible scope of work", and not something the clean compile and
+byte-exact assembly implied.
+
+**What the 7% actually measured was the wrong compiler.** Two things were wrong with the build under
+the number, and neither was visible in it:
+
+- **The compiler was a different program.** The shipped binary was built with the **HSC** fork of
+  Sozobon — "Sozobon 1.33i", Lepore's, `hcc` v121 with the `top` v123 optimiser, March 1990 — not
+  the stock Sozobon in `tools/sozobon/BIN`. They compile the same source to different code, and the
+  optimiser pass was missing entirely; adding it was worth 9,314 bytes of TEXT on its own.
+- **The C had dropped the `register` declarations.** They are not decoration to this compiler: they
+  decide which values live in `d3`–`d7`/`a3`–`a5`, and therefore most of the instruction stream.
+  Restoring them accounts for much of the rest of the gap.
+
+With the right compiler, the right optimiser and the register declarations back, the same
+reconstruction compiles to the original bytes — **every one of them**. The C did not need to be
+re-derived function by function; it needed the toolchain identified precisely enough that the
+question could be asked honestly.
+
+The lesson, which cost the most: **a low match figure is a hypothesis about the compiler before it
+is a verdict on the source.** The measurement was correct and the inference from it was not, because
+the thing being compared against was not the thing that built the binary.
+
+**Where it stands now:** `make link` and `make prg` both reproduce `SIMCITY.PRG` byte for byte
+(257,576 bytes, sha256 `24a21af6…88571d`), and `make all` is the gate. Byte-identity does not make
+the C a decompilation artifact — it is still written to be read — but it does mean any change to it
+is checked against the original within one build.
