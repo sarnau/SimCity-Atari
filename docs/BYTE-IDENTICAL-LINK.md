@@ -25,14 +25,42 @@ of file. So the shipped executable was trimmed by one byte after linking, and `l
 reproduces that trim as an explicit post-link step (guarded: a single trailing `00`, and only
 when there is a chain to terminate). It is not something LD does, and the script says so.
 
-The asm goes out as the original's thirteen objects, every one of the 25 archive members the
-link pulls is extracted and listed at its own address, and the whole link is emitted in the
-original's sequence. **Judge this by bytes-in-place, not by size** — size was within 0.3 %
-while only 4.7 % of the bytes were in the right place.
+The asm goes out as the original's own objects — thirteen of hand-written assembly plus one
+standing in for a library member — every one of the 25 archive members the link pulls is
+extracted and listed at its own address, and the whole link is emitted in the original's
+sequence. **Judge this by bytes-in-place, not by size**: size was within 0.3 % while only
+4.7 % of the bytes were in the right place.
 
-What is left is BSS, below.
+## What it came down to
 
-## 1. The hand-asm is one object; the original scatters it (the dominant blocker)
+Five rules, none of them guessable, each of which cost days to find. They are the reusable part
+of this document; the rest is how they were found.
+
+* **An object is one contiguous run of TEXT.** So the original's objects are the maximal runs of
+  a single owner, and attributing every function to its C module, its archive member or the
+  hand-asm partitions the segment and *recovers the link order*. Everything else followed from
+  having that.
+* **Sozobon LD lays every object's `.bss` section down first, in link order, then the commons.**
+  The shipped BSS is in two halves and the boundary is visible — the last `.bss` section is
+  aescomn.o's AES block, ending at `0x7300c`.
+* **A common is allocated where it is FIRST MENTIONED**, walking objects in link order; within
+  an object the emission order is initialised data, functions, that module's own commons, then
+  everything it references. So a global must be *defined in the module that owns it*: a
+  catch-all data module puts it wherever its first referrer happens to be.
+* **The compiler is the hypothesis.** A 7 % byte-match was read for months as "the C is not a
+  matching decompilation". It was the wrong compiler (HSC's `hcc` v121 + `top` v123, not the
+  stock Sozobon beside it) and missing `register` declarations. See the assessment in
+  docs/RUNNABLE-BUILD.md.
+* **Measure bytes-in-place, with the relocated fields masked.** Size agrees long before the
+  layout does, and an unmasked comparison hides a correct function behind one wrong address.
+
+# The problem, as it stood
+
+Everything from here down is the diagnosis and the work, in the order it happened — kept because
+the reasoning is the useful part, and because two of the conclusions in it were wrong in
+instructive ways. Nothing below describes the build as it is now.
+
+## 1. The hand-asm was one object; the original scatters it (the dominant blocker)
 
 `ASMJAS.JO` is a single 12,328-byte unit at the end of LDFILE. In the original those routines
 sit in **13 separate spans**, interleaved with the C objects:
@@ -85,7 +113,8 @@ are the asm objects. There are **13**, holding 90 routines and 11,892 bytes
 7, 9, 10, 11), and four objects mix routines we keep in different files.
 
 **Three of the thirteen are not hand-written code at all** - they are library members we are
-substituting for, which is why they sit exactly where members sit:
+substituting for, which is why they sit exactly where members sit (step 9 later added a fourth,
+ASM14 for LIBM's `fpconv.o`, so `recon/asm_objects.json` holds 14 today):
 
 * **ASM1** is dLibs' startup object (DSTART.O's role), ahead of the first C object.
 * **ASM3** sits *between* `strrchr.o` and `lmath.o`, i.e. it is a DLIBS member - the original's
@@ -97,7 +126,7 @@ substituting for, which is why they sit exactly where members sit:
 So the emit order is fixed and known: ASM1, then the C objects and members in the order below,
 with each ASMn dropped in at its address.
 
-## 2. Object order — known exactly, and currently alphabetical
+## 2. Object order — known exactly, and at the time alphabetical
 
 Derived from the lowest original address each object supplies:
 
@@ -113,11 +142,12 @@ on its own and a prerequisite for everything else. The data-only objects (DATA, 
 DATA_BSS, TOOLART, EVAL, NOTICE, PROBLEMS, ZONES) are not in this list because they supply no
 TEXT; their position has to come from where their DATA lands.
 
-## 3. The +90 bytes of TEXT
+## 3. The +90 bytes of TEXT (all since gone)
 
-* **+78** — libgem.s's `aes_call`/`aes_call2` duplicate aescomn.o. Inseparable as things
-  stand: `fselex_tail` calls `aes_call2`, and `aes_call2` ends with a `lea -0x3a(%pc)`
-  reaching back into `aes_call`.
+* **+78** — libgem.s's `aes_call`/`aes_call2` duplicate aescomn.o. Read as inseparable at the
+  time: `fselex_tail` calls `aes_call2`, and `aes_call2` ends with a `lea -0x3a(%pc)` reaching
+  back into `aes_call`. They separated the moment aescomn.o was placed at its own address and
+  the references were redirected to the member's spelling (step 6).
 * **+14** — `Physbase`, kept deliberately (a macro's 16-bit return truncated the screen base).
 * **−2** — net across 11 routines where JAS picks a different branch or call encoding.
 
@@ -129,7 +159,7 @@ asm into separate objects (#1) fixes the `jsr` half for free — a cross-object 
 absolute long. `jsr sym.l` is NOT the fix: JAS emits an undefined-symbol relocation for a
 symbol it has, and LD resolves undefined to 0 silently.
 
-## 5. Falls out once the layout is right
+## 5. What would fall out once the layout was right
 
 BSS (−782, no file bytes) and the relocation chain, which build_prg copies today (5,350 bytes)
 because our layout is a placement rather than a link. A correct link generates it.
@@ -345,10 +375,8 @@ because our layout is a placement rather than a link. A correct link generates i
     have it, so the release was trimmed. The step removes exactly one trailing `00` and only
     when the relocation section is non-empty.
 
-## What is actually left
+## Where that left it
 
-**Nothing.** `make link` and `make prg` both produce SIMCITY.PRG byte for byte, and `link.sh`
-now says `vs shipped: BYTE-IDENTICAL` in its own summary.
-
-**Size is the wrong progress metric** — measure bytes-in-place, and mask the relocated fields
-when you do.
+All ten done, and nothing after them: `make link` and `make prg` both produce SIMCITY.PRG byte
+for byte, `link.sh` says `vs shipped: BYTE-IDENTICAL` in its own summary, and `make all` is the
+gate that keeps it that way.
