@@ -110,6 +110,51 @@ LIB_BUCKETS = [
                                 r"v_|vs_|vr_|vq_|vst_|vsl_|vsf_|vsm_|vro_|vrt_|vex_|vqt_)"),
 ]
 
+# ---- the link map: what LD actually laid down, and where -------------------------------
+# `make link` runs LD with -m, so its console log carries the load map: one line per object,
+# "NAME<TAB>T <size> @<addr>" with a D and/or B section following.  That is the object layout
+# straight from the linker rather than inferred, so the table is generated from it when a build
+# is present.  Addresses in the log are load-base-0; TEXT starts at 0x30000.
+LINKLOG = os.path.join(ROOT, "build", "link", "conout.txt")
+LDFILE  = os.path.join(ROOT, "build", "link", "c", "LDFILE")
+LINKSH  = os.path.join(ROOT, "tools", "stemu", "link.sh")
+
+def _ldfile_names():
+    """LD's map truncates a name to 8 characters, which loses the .LO/.JO/.LB suffix that says
+    what KIND of object it is.  LDFILE has the full names, in the same order."""
+    if not os.path.exists(LDFILE):
+        return {}
+    out = {}
+    for l in open(LDFILE, errors="replace").read().split():
+        out.setdefault(os.path.splitext(l)[0][:8], l.strip())
+    return out
+
+def _merges():
+    """{unit: [modules]} for the packed units, read from link.sh's MERGE default."""
+    if not os.path.exists(LINKSH):
+        return {}
+    m = re.search(r'^MERGE="\$\{MERGE-(.*?)\}"', open(LINKSH, errors="replace").read(), re.M | re.S)
+    if not m:
+        return {}
+    out = {}
+    for grp in m.group(1).replace("\\\n", "").split(";"):
+        parts = [x.strip() for x in grp.split(",") if x.strip()]
+        if len(parts) > 1:
+            out[parts[0]] = parts
+    return out
+
+def link_map():
+    """[(object, {section: (size, address)})] in link order, or [] if there is no build."""
+    if not os.path.exists(LINKLOG):
+        return []
+    txt = open(LINKLOG, errors="replace").read().replace("\r", "")
+    out = []
+    for m in re.finditer(r'^([A-Z0-9_.]+)\t((?:[TDB] [0-9a-f]+ @[0-9a-f]+\t?)+)\s*$', txt, re.M):
+        secs = {k: (int(sz, 16), int(a, 16) + 0x30000)
+                for k, sz, a in re.findall(r'([TDB]) ([0-9a-f]+) @([0-9a-f]+)', m.group(2))}
+        out.append((m.group(1), secs))
+    return out
+
 def load():
     fs = json.load(open(EXPORT))["functions"]
     return {f["name"]: int(f["addr"], 16) for f in fs}
@@ -205,6 +250,48 @@ def main():
                "the module it does: a `static` goes into that object's `.bss`, a file-scope "
                "definition becomes a common, and the two halves are far apart.")
     out.append("")
+    lm = link_map()
+    if lm:
+        out.append("### The objects, in link order")
+        out.append("")
+        out.append("Straight from LD's own `-m` load map, so this is what the linker laid down "
+                   "rather than what anything inferred. `.LO` is a merged unit — LD's file table "
+                   "is sixty entries and the archive members would not otherwise fit, so modules "
+                   "that do not call each other are packed together (a call *between* two modules "
+                   "in one unit becomes a 4-byte `bsr` where the original has a 6-byte absolute "
+                   "`jsr`, which is why the pairs come from the call graph). `.JO` is an assembled "
+                   "hand-asm object, `.LB` an archive member extracted so it can be placed at its "
+                   "own address, and a plain `.O` a single C module.")
+        out.append("")
+        full, merged = _ldfile_names(), _merges()
+        out.append("| # | Object | packs | TEXT | DATA | BSS |")
+        out.append("|--:|--------|-------|------|------|-----|")
+        for i, (nm, sec) in enumerate(lm, 1):
+            def cell(k):
+                if k not in sec:
+                    return "—"
+                sz, a = sec[k]
+                return "`0x%05x` +%d" % (a, sz)
+            name = full.get(nm.rstrip("."), nm)
+            stem = os.path.splitext(name)[0]
+            packs = " + ".join(merged.get(stem, [])) if stem in merged else ""
+            out.append("| %d | `%s` | %s | %s | %s | %s |"
+                       % (i, name, packs, cell("T"), cell("D"), cell("B")))
+        out.append("")
+        # (address, size), sorted by ADDRESS - the map stores them the other way round
+        spans = sorted((a, sz) for _, sec in lm if "T" in sec for sz, a in [sec["T"]])
+        contiguous = all(spans[i][0] + spans[i][1] == spans[i + 1][0] for i in range(len(spans) - 1))
+        out.append("Those TEXT spans **tile the segment**: %d of them, `0x%05x` to `0x%05x`, "
+                   "%d bytes, %s. That is the rule the whole layout rests on — an object owns one "
+                   "contiguous run of TEXT — checked against the linker's own map rather than "
+                   "assumed."
+                   % (len(spans), spans[0][0], spans[-1][0] + spans[-1][1],
+                      sum(sz for _, sz in spans),
+                      "no gap and no overlap" if contiguous else "**with a discontinuity**"))
+        out.append("")
+        out.append("The two objects in LDFILE with no line of their own contribute only commons, "
+                   "which LD allocates after every `.bss` section — the split described above.")
+        out.append("")
     out.append("## Subsystems")
     out.append("")
     for name, desc, mods in LAYERS:
@@ -262,7 +349,7 @@ def main():
         "- **History graphs** — six `short[240]` trend series (res/com/ind/crime/pollution/money) "
         "at 10-year and 120-year scales.",
         "- **City file** — a flat 27,248-byte `.CTY`/`.PSN` image (`CITYMCRP` magic) scattered "
-        "into memory through `cityfile_table`; see the city-file-format notes.",
+        "into memory through `table_cityfile`; see the city-file-format notes.",
         "- **RNG state** — three independent additive generators (`g_sprite_rng` / `g_mapgen_rng` / "
         "`g_sim_rng`) sharing the `rand_core` tail in `asm/rng.s`.",
     ]:

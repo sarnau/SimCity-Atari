@@ -23,6 +23,75 @@ GEMDOS `.PRG` loaded at TEXT base `0x30000` (relocated by the loader script):
 
 The modules below are not just an organising idea — they are the binary's own objects, and the order they are linked in is recoverable from it. Each object owns one contiguous run of TEXT, so the runs partition the segment; the same objects interleave in DATA, and in BSS they land in two halves, every object's `.bss` section first in link order and then the commons, split at `0x7300c` (the end of `aescomn.o`'s AES block). Reproducing that ordering is what makes the rebuild byte-identical rather than merely correct — see [BYTE-IDENTICAL-LINK.md](BYTE-IDENTICAL-LINK.md). It is also why a global lives in the module it does: a `static` goes into that object's `.bss`, a file-scope definition becomes a common, and the two halves are far apart.
 
+### The objects, in link order
+
+Straight from LD's own `-m` load map, so this is what the linker laid down rather than what anything inferred. `.LO` is a merged unit — LD's file table is sixty entries and the archive members would not otherwise fit, so modules that do not call each other are packed together (a call *between* two modules in one unit becomes a 4-byte `bsr` where the original has a 6-byte absolute `jsr`, which is why the pairs come from the call graph). `.JO` is an assembled hand-asm object, `.LB` an archive member extracted so it can be placed at its own address, and a plain `.O` a single C module.
+
+| # | Object | packs | TEXT | DATA | BSS |
+|--:|--------|-------|------|------|-----|
+| 1 | `ASM01.JO` |  | `0x30000` +300 | — | `0x6d926` +8 |
+| 2 | `CRT0DATA.LO` | CRT0DATA + FRONTEND | `0x3012c` +666 | `0x43b26` +82546 | — |
+| 3 | `OBJTREE.LO` | OBJTREE + WINDOW | `0x303c6` +3574 | — | `0x6d92e` +10 |
+| 4 | `FILEUTIL.LO` | FILEUTIL + DIALOG + ASM02 | `0x311bc` +2224 | `0x57d98` +12 | `0x6d938` +2 |
+| 5 | `STRRCHR.LB` |  | `0x31a6c` +30 | — | — |
+| 6 | `ASM03.JO` |  | `0x31a8a` +244 | — | — |
+| 7 | `LMATH.LB` |  | `0x31b7e` +324 | — | — |
+| 8 | `ASM04.JO` |  | `0x31cc2` +1426 | — | — |
+| 9 | `BLITMASK.LO` | BLITMASK + BOOT | `0x32254` +1432 | `0x57da4` +192 | — |
+| 10 | `SIM_INIT.LO` | SIM_INIT + MAP_VIEW | `0x327ec` +7308 | `0x57e64` +144 | `0x6d93a` +4 |
+| 11 | `DISASTER.LO` | DISASTER + TRAFFIC + TERRAFOR + HISTORY | `0x34478` +6204 | `0x57ef4` +470 | `0x6d93e` +138 |
+| 12 | `EVALUATI.LO` | EVALUATI + OVERLAYS + MAPSCAN | `0x35cb4` +7050 | — | `0x6d9c8` +15780 |
+| 13 | `ZONE_BUI.O` |  | `0x3783e` +4306 | `0x580ca` +268 | — |
+| 14 | `ASM05.LO` | ASM05 + BRIDGE | `0x38910` +2552 | `0x581d6` +134 | `0x7176c` +6004 |
+| 15 | `SPECIAL_.LO` | SPECIAL_ + SCHEDULE | `0x39308` +2932 | `0x5825c` +30 | `0x72ee0` +42 |
+| 16 | `ASM06.LO` | ASM06 + FINANCE | `0x39e7c` +358 | — | — |
+| 17 | `BUDGET_D.LO` | BUDGET_D + CITYFILE + PROTECTI | `0x39fe2` +5102 | `0x5827a` +4770 | `0x72f0a` +8 |
+| 18 | `MENU.O` |  | `0x3b3d0` +1178 | `0x5951c` +4 | — |
+| 19 | `TILEANIM.LO` | TILEANIM + ASM07 | `0x3b86a` +328 | `0x59520` +1912 | — |
+| 20 | `TOOLART.LO` | TOOLART + EDIT_WIN | `0x3b9b2` +4174 | `0x59c98` +12746 | `0x72f12` +22 |
+| 21 | `WINDOW_E.LO` | WINDOW_E + FORMAT + BUILD | `0x3ca00` +5288 | `0x5ce62` +592 | `0x72f28` +8 |
+| 22 | `ASM08.JO` |  | `0x3dea8` +1850 | — | — |
+| 23 | `VIEWBOX.O` |  | `0x3e5e2` +846 | `0x5d0b2` +130 | — |
+| 24 | `MESSAGES.O` |  | `0x3e930` +1812 | `0x5d134` +1676 | `0x72f30` +74 |
+| 25 | `CITY_DIA.O` |  | `0x3f044` +808 | `0x5d7c0` +798 | — |
+| 26 | `MAP_WIND.O` |  | `0x3f36c` +1504 | `0x5dade` +5500 | `0x72f7a` +2 |
+| 27 | `ASM09.JO` |  | `0x3f94c` +1066 | — | — |
+| 28 | `MINIMASK.LO` | MINIMASK + GRAPHS | `0x3fd76` +1506 | `0x5f05a` +2958 | — |
+| 29 | `ASM10.JO` |  | `0x40358` +1300 | — | `0x72f7c` +36 |
+| 30 | `LINECOL.LO` | LINECOL + SPRITES | `0x4086c` +6168 | `0x5fbe8` +474 | `0x72fa0` +44 |
+| 31 | `SPRITEDR.O` |  | `0x42084` +310 | `0x5fdc2` +56164 | — |
+| 32 | `ASM11.JO` |  | `0x421ba` +968 | — | — |
+| 33 | `SOUND.O` |  | `0x42582` +42 | — | — |
+| 34 | `ASM12.JO` |  | `0x425ac` +2934 | — | — |
+| 35 | `AESAPPL1.LB` |  | `0x43122` +54 | — | — |
+| 36 | `AESAPPL2.LB` |  | `0x43158` +72 | — | — |
+| 37 | `AESEVNT2.LB` |  | `0x431a0` +62 | — | — |
+| 38 | `AESFORM1.LB` |  | `0x431de` +74 | — | — |
+| 39 | `AESFORM3.LB` |  | `0x43228` +20 | — | — |
+| 40 | `ASM13.JO` |  | `0x4323c` +418 | — | — |
+| 41 | `AESGRAF2.LB` |  | `0x433de` +54 | — | — |
+| 42 | `AESGRAF3.LB` |  | `0x43414` +32 | — | — |
+| 43 | `AESMENU1.LB` |  | `0x43434` +84 | — | — |
+| 44 | `AESOBJC1.LB` |  | `0x43488` +60 | — | — |
+| 45 | `AESOBJC2.LB` |  | `0x434c4` +76 | — | — |
+| 46 | `AESRSRC1.LB` |  | `0x43510` +90 | — | — |
+| 47 | `AESWIND1.LB` |  | `0x4356a` +72 | — | — |
+| 48 | `AESWIND2.LB` |  | `0x435b2` +60 | — | — |
+| 49 | `AESCOMN.LB` |  | `0x435ee` +100 | — | `0x72fcc` +64 |
+| 50 | `VDIATTR1.LB` |  | `0x43652` +98 | — | — |
+| 51 | `VDICNTL1.LB` |  | `0x436b4` +150 | — | — |
+| 52 | `VDIOUTP1.LB` |  | `0x4374a` +178 | — | — |
+| 53 | `VDICOMN.LB` |  | `0x437fc` +14 | — | — |
+| 54 | `FPCMP.O` |  | `0x4380a` +40 | — | — |
+| 55 | `ASM14.JO` |  | `0x43832` +282 | — | — |
+| 56 | `FPDIV.O` |  | `0x4394c` +136 | — | — |
+| 57 | `FPADD.O` |  | `0x439d4` +178 | — | — |
+| 58 | `FPMUL.O` |  | `0x43a86` +160 | — | — |
+
+Those TEXT spans **tile the segment**: 58 of them, `0x30000` to `0x43b26`, 80678 bytes, no gap and no overlap. That is the rule the whole layout rests on — an object owns one contiguous run of TEXT — checked against the linker's own map rather than assumed.
+
+The two objects in LDFILE with no line of their own contribute only commons, which LD allocates after every `.bss` section — the split described above.
+
 ## Subsystems
 
 ### Boot & scheduling
@@ -154,6 +223,6 @@ Library code the game links rather than contains: the functions not owned by any
 - **`sim_map` — `TILE_TYPE[12000]`** (120×100, column-major), reached through the `map_col_ptrs[x][y]` column-pointer table. Each cell: low 10 bits = tile id (`TILE_TYPEMASK`), high bits = flags (`TILE_ZONE`/`TILE_ANIM`/`TILE_BULLDOZABLE`/`TILE_BURNABLE`/`TILE_CONDUCT`/`TILE_POWERED`).
 - **Overlay maps** — 60×50 `byte` grids for population density, traffic, pollution, land value, crime; plus 8×8-cell coverage maps for police/fire/rate-of-growth.
 - **History graphs** — six `short[240]` trend series (res/com/ind/crime/pollution/money) at 10-year and 120-year scales.
-- **City file** — a flat 27,248-byte `.CTY`/`.PSN` image (`CITYMCRP` magic) scattered into memory through `cityfile_table`; see the city-file-format notes.
+- **City file** — a flat 27,248-byte `.CTY`/`.PSN` image (`CITYMCRP` magic) scattered into memory through `table_cityfile`; see the city-file-format notes.
 - **RNG state** — three independent additive generators (`g_sprite_rng` / `g_mapgen_rng` / `g_sim_rng`) sharing the `rand_core` tail in `asm/rng.s`.
 
