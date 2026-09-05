@@ -98,6 +98,22 @@ short g_ev_mouse_x;
 short g_mouse_y_ev;
 BOOL g_is_pal;
 long g_vbl_ticks;
+/* 0x7310a.  The 808 bytes between this pointer and gl_work_out (0x7310e..0x73436) are BSS the
+   shipped binary allocates and NOTHING touches: no relocated longword in TEXT or DATA targets
+   any address in that range, and the 68000 cannot reach it another way - absolute-short cannot
+   encode 0x7310e, and PC-relative is ~190KB out of range.  Ghidra agrees: the only two xrefs in
+   the neighbourhood are to g_screen_base itself, the write in gem_init and the read in
+   blit_bitmap (`movea.l g_screen_base,%a5`), neither of which indexes past it.  Almost certainly
+   a file-scope common in whichever object owns gl_work_out - Sozobon LD allocates a common
+   whether or not anything references it.  Not reconstructible from the binary: an unreferenced
+   object leaves no evidence beyond its size and position.  It is 808 of the 1308 bytes by which
+   our BSS is under the original's.
+   NOT a page-aligned screen buffer (checked 2026-09-05): g_screen_base is `xbios(Physbase)`,
+   the OS screen, and SimCity never allocates its own - the binary contains no Setscreen(5),
+   Logbase(3) or Vsync(37) call, no 32000/32255 immediate anywhere in TEXT, and every
+   `#0xFFFFFF00` in it is an FFP mantissa mask (fp_ultof/fp_ftoul) or a minimap pixel mask, not
+   an (addr+255)&~255 alignment.  Off-screen drawing goes to g_map_offscreen and reaches the
+   screen through blit_bitmap. */
 void * g_screen_base;
 char g_cwd_path[80];
 short g_main_task_id;
