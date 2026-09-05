@@ -168,6 +168,15 @@ printf "  SIMCITY.PRG:    %s bytes\n" "$PRGSZ"
 # concrete gap to close - the OS/libc/glue layer that the reconstruction declares but never
 # defines.  See docs/RUNNABLE-BUILD.md.
 UNDEF=$(grep -c '^Undef ' "$CONOUT" || true)   # grep -c exits 1 on zero matches; don't let set -e trip
+# LD also prints "Double def of <sym>" when two objects define the same name, and it went
+# unreported for as long as it happened: _base/etext/edata/_end_ were declared in data.c AND
+# data_bss.c, so the same four names existed in both DATA and BSS and which one every
+# reference got was LD's choice, not ours.  A double def is never intentional here - say so.
+DUPDEF=$(grep -ac 'Double def' "$CONOUT" || true)
+if [ "$DUPDEF" -gt 0 ]; then
+    echo "  WARNING: $DUPDEF symbol(s) defined by two objects - LD picks one:"
+    grep -a 'Double def' "$CONOUT" | sort -u | sed 's/^/        /'
+fi
 if [ "$PRGSZ" -gt 100000 ]; then
     echo "  link: COMPLETE - full-size GEMDOS executable ($PRGSZ bytes; shipped original ~258 KB)."
     echo "  PRG:  $DRIVE/SIMCITY.PRG"
