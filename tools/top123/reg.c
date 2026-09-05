@@ -93,7 +93,7 @@ static	bool	paddr;		/* address of a parameter was taken */
 static	int	lcnt;		/* number of local variables we've seen */
 static	int	rcnt;		/* number of locals that got registerized */
 
-static	int	omask;		/* old register mask */
+int	omask;			/* registers HCC itself allocated (movem mask) */
 int	nmask;			/* new register mask (promoted vars) */
 
 int	shf_mask;		/* regs holding compound-shifted vars */

@@ -2935,7 +2935,22 @@ end14:
 		     !(i3->dst.amode == REG && i3->dst.areg == dr1) : 1) &&
 		    ((i3->live & RM(dr1)) == 0 ||
 		     (sm1 == REG && i3->dst.amode == REG &&
-		      i3->dst.areg == dr1) ||
+		      i3->dst.areg == dr1 &&
+		      /* ...only when the index came from a register HCC
+		       * ITSELF allocated.  A `register short' is left in the
+		       * frame by hcc and hoisted here by reg.c, and v121
+		       * keeps the arithmetic chain for those - which is the
+		       * whole difference between eval_problems (short j,
+		       * hcc emits `move.w -2(a6),d0') and send_messages
+		       * (int j, hcc emits `ext.l d3 / move.l d3,d0'), two
+		       * sites that are otherwise instruction-identical. */
+		      pv->prev != NULL && pv->prev->prev != NULL &&
+		      pv->prev->prev->opcode == MOVE &&
+		      pv->prev->prev->src.amode == REG &&
+		      ISD(pv->prev->prev->src.areg) &&
+		      pv->prev->prev->dst.amode == REG &&
+		      pv->prev->prev->dst.areg == dr1 &&
+		      (omask & RM(pv->prev->prev->src.areg))) ||
 		     /* a store or test through Am only reads the index - the
 		      * original rewrites it even when d0 stays formally live
 		      * (the return-value convention at rts), but only in

@@ -108,6 +108,7 @@ extern	bool	f_voidfunc;		/* current fn returns void (;voidfunc) */
 extern	int	shf_mask;		/* regs holding compound-shifted vars (;shf) */
 extern	bool	f_framed;		/* fn kept its LINK after droplink */
 extern	int	nmask;			/* register mask of promoted vars */
+extern	int	omask;			/* registers HCC itself allocated */
 void	markhcc();
 extern	bool	verbose;
 
