@@ -78,15 +78,105 @@ def data_defs(b, t2, d2, s2):
     return sorted(out)
 
 
+# ------------------------------------------------- resolve our own DATA relocations
+# A pointer field in a data module is a relocated longword: the object holds only the addend,
+# and the real value appears when the LINKER adds the section base.  Without that step every
+# such field reads as a difference, which is a fact about this script, not about the
+# reconstruction - so resolve them here from OUR objects' relocation entries and OUR symbol
+# addresses.  Nothing is copied from the original: an entry we cannot resolve is left alone.
+_BYSYM = {}
+for _g in _exp.get("globals", []) + _exp.get("functions", []):
+    _BYSYM.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(int(_g["addr"], 16))
+_BYSYM = {k: list(v)[0] for k, v in _BYSYM.items() if len(v) == 1}
+
+_RTYPE_DATA, _RTYPE_TEXT, _RTYPE_BSS, _RTYPE_EXT, _RTYPE_LONG = 1, 2, 3, 4, 5
+
+
+def _obj_syms(b, t2, d2, s2):
+    """[(name, type, value)] straight off the object's symbol table"""
+    sym = b[28 + t2 + d2:28 + t2 + d2 + s2]
+    out = []
+    for i in range(0, len(sym) - 13, 14):
+        e = sym[i:i + 14]
+        typ, val = struct.unpack(">HI", e[8:14])
+        out.append((e[:8].rstrip(b"\0").decode("latin1"), typ, val))
+    return out
+
+
+def resolve_data_relocs(b, blob, base):
+    """patch blob in place; base is where this object's DATA lands (None if unknown)"""
+    _, t2, d2, b2, s2 = struct.unpack(">HIIII", b[:18])
+    rel = b[28 + t2 + d2 + s2:28 + t2 + d2 + s2 + t2 + d2]
+    if len(rel) < t2 + d2:
+        return blob, 0
+    syms = _obj_syms(b, t2, d2, s2)
+    names = [x[0] for x in syms]
+    # section-local symbols, so a text/bss addend can be named and then looked up
+    sect = {_RTYPE_TEXT: 0x0200, _RTYPE_BSS: 0x0100}
+    tab = {k: sorted([(v, n) for n, t, v in syms if (t & 0x8000) and (t & m)])
+           for k, m in sect.items()}
+
+    def by_section(kind, stored):
+        rows = tab.get(kind) or []
+        i = bisect.bisect_right(rows, (stored, chr(0x10FFFF))) - 1
+        if i < 0:
+            return None
+        a = _BYSYM.get(rows[i][1])
+        return None if a is None else a + (stored - rows[i][0])
+
+    out = bytearray(blob)
+    n = 0
+    k = 0
+    while k + 3 < d2:
+        w1 = struct.unpack(">H", rel[t2 + k:t2 + k + 2])[0]
+        if (w1 & 7) != _RTYPE_LONG:
+            k += 2
+            continue
+        w2 = struct.unpack(">H", rel[t2 + k + 2:t2 + k + 4])[0]
+        kind = w2 & 7
+        stored = struct.unpack(">I", out[k:k + 4])[0]
+        tgt = None
+        if kind == _RTYPE_DATA:
+            tgt = None if base is None else base + stored
+        elif kind in (_RTYPE_TEXT, _RTYPE_BSS):
+            tgt = by_section(kind, stored)
+        elif kind == _RTYPE_EXT and (w2 >> 3) < len(names):
+            a = _BYSYM.get(names[w2 >> 3])
+            tgt = None if a is None else a + stored
+        if tgt is not None and 0x30000 <= tgt < 0x30000 + TS + DS + BS:
+            out[k:k + 4] = struct.pack(">I", tgt - 0x30000)
+            n += 1
+        k += 4
+    return bytes(out), n
+
+
 objs = []
 for p in sorted(glob.glob(os.path.join(OBJDIR, "*.O"))):
     b = open(p, "rb").read()
     _, t2, d2, b2, s2 = struct.unpack(">HIIII", b[:18])
     if d2:
-        objs.append((os.path.basename(p), b[28 + t2:28 + t2 + d2], data_defs(b, t2, d2, s2)))
+        objs.append((os.path.basename(p), b[28 + t2:28 + t2 + d2], data_defs(b, t2, d2, s2), b))
+
+# Where an object's DATA lands, so a data-relative addend can be resolved: from a symbol whose
+# address we know, else from the byte match the placement pass would make anyway.
+fixed = 0
+for i, (nm, blob, defs, b) in enumerate(objs):
+    base = None
+    for off, sname in defs:
+        a = _TRUNC.get(sname)
+        if a is not None:
+            base = a - off
+            break
+    if base is None:
+        k = ORIG_DATA.find(blob)
+        if k >= 0:
+            base = DBASE + k
+    blob, n = resolve_data_relocs(b, blob, base)
+    fixed += n
+    objs[i] = (nm, blob, defs, b)
 
 sym_cov = sym_ok = 0
-for nm, blob, defs in objs:
+for nm, blob, defs, _b in objs:
     for k, (off, s) in enumerate(defs):
         a = _TRUNC.get(s)
         if a is None:
@@ -103,7 +193,7 @@ for nm, blob, defs in objs:
         sym_ok += sum(1 for i in range(n) if blob[off + i] == ORIG_DATA[o + i])
 
 placed = []
-for nm, blob, defs in objs:
+for nm, blob, defs, _b in objs:
     d2 = len(blob)
     hits = []
     k = ORIG_DATA.find(blob)
