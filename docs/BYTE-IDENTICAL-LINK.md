@@ -163,5 +163,32 @@ because our layout is a placement rather than a link. A correct link generates i
    stops at the end of the first member chain, and the second archive's symbols come out
    undefined.
 
-Until #1 lands, the link's size can keep improving while its bytes stay ~5 % in place, so
-**size is the wrong progress metric from here on** — measure bytes-in-place instead.
+3. ~~crt0~~ — **it was never broken.** The mismatch nine bytes into `_start` is the operand of
+   `movel %a4,0x13b54`, i.e. `_base`, and it differs only because our TEXT is larger and DATA
+   therefore starts later; both say DATA+0x2e. Mask the relocated fields and **crt0 is 0 bytes
+   different**, and so is everything from 0x30000 to **0x31a70** — 6,768 bytes, ASM01 CRT0DATA
+   FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02, unbroken.
+
+   Masked, **DATA is 100.00 % identical**; the raw 99.44 % is entirely pointers waiting on the
+   TEXT size. Bytes-in-place counts every address operand as wrong until TEXT is exactly
+   80,678, so both raw figures understate how much is right.
+
+4. **Archive members have to be interleaved, and LD's file table will not hold them.** Where the
+   masked run ends is the finding: 0x31a6c, exactly where `strrchr.o` belongs. Our copy is at
+   0x43380, because LD appends archive members after every explicit object, and the original
+   interleaves 25 of them — `strrchr.o` and `lmath.o` between the early asm objects, the AES
+   members either side of ASM13, the five FFP objects at the end. Everything from 0x31a6c on,
+   **91.6 % of TEXT**, is displaced by that alone.
+
+   Placing them means listing them as explicit objects: 56 + 25 − 4 archives = **77 LDFILE
+   entries against a table of 60**. The next step is not a translation fix, it is finding 17
+   entries.
+
+   One route checked and rejected because it looks obvious: concatenating adjacent C modules at
+   staging time. hcc flushes a module's string pool LAST, so merging A and B moves A's strings
+   from between A and B to after B's code. Byte-neutral only when at most one of the two has
+   strings — which is why the two data.c fragments and taskstack.c could be folded and general
+   merging cannot.
+
+**Size is the wrong progress metric from here on** — measure bytes-in-place, and mask the
+relocated fields when you do.
