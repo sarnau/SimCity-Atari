@@ -8,7 +8,7 @@ Our generated names do not always match the export's - gen_unique_names
 reordered words (pixels_pollution_graph vs graph_pollution_pixels) - so a
 definition that does not match by name is matched by word multiset.
 """
-import importlib.util, os, re, sys
+import collections, importlib.util, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 objdir, LO, HI, DEST = sys.argv[1], int(sys.argv[2], 16), int(sys.argv[3], 16), sys.argv[4]
@@ -54,11 +54,31 @@ def split_defs(path):
     return out, keep
 
 
+def _bijects(a, b):
+    """every word of a pairs with a distinct word of b, one a prefix of the
+    other - gen_unique_names both reorders and TRUNCATES words, so
+    comme_btn_pixel_too is tool_commercial_btn_pixels."""
+    if len(a) != len(b):
+        return False
+    free = list(b)
+    for w in a:
+        hit = next((x for x in free if x.startswith(w) or w.startswith(x)), None)
+        if hit is None:
+            return False
+        free.remove(hit)
+    return True
+
+
 def addr_of(name):
     if name in ADDR:
         return ADDR[name]
-    cand = WORDS.get(tuple(sorted(name.lower().split("_"))), [])
-    return ADDR[cand[0]] if len(cand) == 1 else None
+    key = tuple(sorted(name.lower().split("_")))
+    cand = WORDS.get(key, [])
+    if len(cand) == 1:
+        return ADDR[cand[0]]
+    w = name.lower().split("_")
+    loose = [n for n in ADDR if _bijects(w, n.lower().split("_"))]
+    return ADDR[loose[0]] if len(loose) == 1 else None
 
 
 moving, rest_of = [], {}
@@ -97,17 +117,56 @@ for src in ("data.c", "data_art.c"):
     print("rewrote", path)
 
 dest = os.path.join(REPO, "src", os.path.basename(DEST))
-dtxt = open(dest).read()
-body = "\n".join("\n".join(t).rstrip("\n") for _, _, t in moving)
-MARK = "--after="
-after = next((x[len(MARK):] for x in sys.argv if x.startswith(MARK)), None)
-if after:
-    i = dtxt.index(after) + len(after)
-    dtxt = dtxt[:i] + "\n\n" + body + "\n" + dtxt[i:]
-else:
-    lines = dtxt.split("\n")
-    k = max(i for i, l in enumerate(lines) if l.startswith("#include")) + 1
-    lines[k:k] = ["", "/* DATA-segment block for this module, in the original's address order. */", body]
-    dtxt = "\n".join(lines)
-open(dest, "w").write(dtxt)
+dlines = open(dest).read().split("\n")
+
+# Where does each block go?  hcc emits a module's data in source order, so a
+# moved definition belongs immediately before the first definition already in
+# the file with a higher address.  If that one is a static inside a function we
+# cannot splice a file-scope definition between it and its neighbours, so we go
+# in front of the whole function.
+FNRE = re.compile(r'^[A-Za-z_][A-Za-z0-9_ \t]*?\**\s*([A-Za-z_][A-Za-z0-9_]*)\s*\([^;]*\)\s*$')
+
+
+def existing(lines):
+    out, i, fnline = [], 0, 0
+    while i < len(lines):
+        if FNRE.match(lines[i].rstrip()):
+            fnline = i
+        m = DEFRE.match(lines[i]) or re.match(
+            r'\s*static\s+(.+?)\s*=\s*[{&(\-0-9"\']', lines[i])
+        keyword = lines[i].lstrip().startswith(
+            ("/*", "*", "//", "return", "if", "else", "while", "for", "}", "case"))
+        if not m or keyword or "==" in lines[i]:
+            i += 1
+            continue
+        raw = m.group(1) if m.re is DEFRE else re.sub(r'\[[^\]]*\]', '', m.group(1))
+        ids = re.findall(r'[A-Za-z_][A-Za-z0-9_]*', raw)
+        nm = ids[-1] if ids else None
+        a = addr_of(nm) if nm else None
+        if a is not None:
+            indented = lines[i][:1].isspace()
+            out.append((a, i, fnline if indented else i))
+        depth = lines[i].count("{") - lines[i].count("}")
+        while depth > 0 or not lines[i].rstrip().endswith(";"):
+            i += 1
+            if i >= len(lines):
+                break
+            depth += lines[i].count("{") - lines[i].count("}")
+        i += 1
+    return out
+
+
+ex = existing(dlines)
+ins = collections.defaultdict(list)
+for a, n, text in moving:
+    nxt = next((e for e in ex if e[0] > a), None)
+    ins[nxt[2] if nxt else len(dlines)].append((a, text))
+
+for at in sorted(ins, reverse=True):
+    body = []
+    for _, text in sorted(ins[at]):
+        body.extend([l for l in text if l.strip()] if False else text)
+        body.append("")
+    dlines[at:at] = body
+open(dest, "w").write("\n".join(dlines))
 print("inserted %d definitions into %s" % (len(moving), dest))

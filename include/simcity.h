@@ -135,8 +135,6 @@ extern ushort tool_airport_btn_pixels[128];   /* 0x0005ab38 */
 extern ushort mainwin_corner_pixels[40];   /* 0x0005ac58 */
 extern ushort graph_pixels_rci[544];   /* 0x0005acc8 */
 extern IMAGE_DRAW_PARAM rci_graph_param;   /* 0x0005b108 */
-extern ushort tool_residential_pixels[192];   /* 0x0005b948 */
-extern IMAGE_USERBLK resid_userb_too;   /* 0x0005bae0 */
 extern OBJECT main_window_tree[22];   /* 0x0005cba8 */
 extern TOOL_TYPE g_tool;   /* 0x0005cdba */
 extern long tool_cost_table[2][16];   /* 0x0005cf32 */

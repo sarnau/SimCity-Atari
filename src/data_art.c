@@ -19,73 +19,8 @@ CITY_SECTION table_cityfile[10] = {
     { (void*)sim_map, 24000 },
     { 0, 0 }
 };
-static IMAGE_DRAW_PARAM tool_bulldozer_btn_param = { { (void*)tool_bulldozer_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_bulldozer_btn_userblk = { (void*)ud_draw_image, &tool_bulldozer_btn_param };
-static IMAGE_DRAW_PARAM tool_road_btn_param = { { (void*)tool_road_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_road_btn_userblk = { (void*)ud_draw_image, &tool_road_btn_param };
-static IMAGE_DRAW_PARAM tool_power_btn_param = { { (void*)tool_power_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_power_btn_userblk = { (void*)ud_draw_image, &tool_power_btn_param };
-static IMAGE_DRAW_PARAM tool_rail_btn_param = { { (void*)tool_rail_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_rail_btn_userblk = { (void*)ud_draw_image, &tool_rail_btn_param };
-static IMAGE_DRAW_PARAM tool_park_btn_param = { { (void*)tool_park_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_park_btn_userblk = { (void*)ud_draw_image, &tool_park_btn_param };
-static IMAGE_DRAW_PARAM tool_residential_btn_param = { { (void*)residential_btn_pixels_tool, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_residential_btn_userblk = { (void*)ud_draw_image, &tool_residential_btn_param };
-static IMAGE_DRAW_PARAM tool_commercial_btn_param = { { (void*)comme_btn_pixel_too, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_commercial_btn_userblk = { (void*)ud_draw_image, &tool_commercial_btn_param };
-static IMAGE_DRAW_PARAM tool_industrial_btn_param = { { (void*)tool_industrial_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_industrial_btn_userblk = { (void*)ud_draw_image, &tool_industrial_btn_param };
-static IMAGE_DRAW_PARAM tool_police_btn_param = { { (void*)polic_btn_pixel_too, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_police_btn_userblk = { (void*)ud_draw_image, &tool_police_btn_param };
-static IMAGE_DRAW_PARAM tool_fire_btn_param = { { (void*)tool_fire_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_fire_btn_userblk = { (void*)ud_draw_image, &tool_fire_btn_param };
-static IMAGE_DRAW_PARAM tool_stadium_btn_param = { { (void*)tool_stadium_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_stadium_btn_userblk = { (void*)ud_draw_image, &tool_stadium_btn_param };
-static IMAGE_DRAW_PARAM tool_nuclear_btn_param = { { (void*)tool_nuclear_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_nuclear_btn_userblk = { (void*)ud_draw_image, &tool_nuclear_btn_param };
-static IMAGE_DRAW_PARAM tool_seaport_btn_param = { { (void*)tool_seaport_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_seaport_btn_userblk = { (void*)ud_draw_image, &tool_seaport_btn_param };
-static IMAGE_DRAW_PARAM tool_airport_btn_param = { { (void*)tool_airport_btn_pixels, 32, 16, 2, 0, 4, 0, 0, 0 }, 14, 0 };
-static IMAGE_USERBLK tool_airport_btn_userblk = { (void*)ud_draw_image, &tool_airport_btn_param };
-static IMAGE_DRAW_PARAM mainwin_corner_param = { { (void*)mainwin_corner_pixels, 16, 10, 1, 0, 4, 0, 0, 0 }, 7, 0 };
-static IMAGE_USERBLK mainwin_corner_userblk = { (void*)ud_draw_image, &mainwin_corner_param };
-IMAGE_DRAW_PARAM rci_graph_param = { { (void*)graph_pixels_rci, 64, 34, 4, 0, 4, 0, 0, 0 }, 7, 0 };
-static IMAGE_USERBLK rci_graph_userblk = { (void*)ud_draw_image, &rci_graph_param };
-static IMAGE_DRAW_PARAM tool_residential_param = { { (void*)tool_residential_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-IMAGE_USERBLK resid_userb_too = { (void*)ud_draw_image, &tool_residential_param };
-static IMAGE_DRAW_PARAM map_view_param = { { (void*)map_view_pixels, 256, 160, 16, 0, 4, 0, 0, 0 }, 0, 0 };
-static IMAGE_USERBLK map_view_userblk = { (void*)ud_draw_image, &map_view_param };
 /* TEDINFO for the main window's scrolling message-ticker boxtext (main_window_tree[20],
    a G_BOXTEXT).  te_ptext is the live ticker buffer; template/valid are empty. */
-static TEDINFO message_ticker_ted = {
-    g_mes2_text, "", "",   /* te_ptext, te_ptmplt, te_pvalid */
-    3, 0, TE_LEFT, 0xCD70, 0, 1, 49, 1
-};
-
-OBJECT main_window_tree[22] = {
-    { -1, 1, 21, 25, 0, 0, 0, 0, 0, 304, 170 },
-    { 19, 2, 18, 25, 0, 0, 0, 0, 0, 48, 168 },
-    { 17, 3, 16, 25, 0, 0, 0, 0, 16, 48, 112 },
-    { 4, -1, -1, 24, 21, 0, (void*)&tool_bulldozer_btn_userblk, 0, 0, 24, 16 },
-    { 5, -1, -1, 24, 21, 0, (void*)&tool_road_btn_userblk, 24, 0, 24, 16 },
-    { 6, -1, -1, 24, 21, 0, (void*)&tool_power_btn_userblk, 0, 16, 24, 16 },
-    { 7, -1, -1, 24, 21, 0, (void*)&tool_rail_btn_userblk, 24, 16, 24, 16 },
-    { 8, -1, -1, 24, 21, 0, (void*)&tool_park_btn_userblk, 0, 32, 24, 16 },
-    { 9, -1, -1, 24, 21, 1, (void*)&tool_residential_btn_userblk, 24, 32, 24, 16 },
-    { 10, -1, -1, 24, 21, 0, (void*)&tool_commercial_btn_userblk, 0, 48, 24, 16 },
-    { 11, -1, -1, 24, 21, 0, (void*)&tool_industrial_btn_userblk, 24, 48, 24, 16 },
-    { 12, -1, -1, 24, 21, 0, (void*)&tool_police_btn_userblk, 0, 64, 24, 16 },
-    { 13, -1, -1, 24, 21, 0, (void*)&tool_fire_btn_userblk, 24, 64, 24, 16 },
-    { 14, -1, -1, 24, 21, 0, (void*)&tool_stadium_btn_userblk, 0, 80, 24, 16 },
-    { 15, -1, -1, 24, 21, 0, (void*)&tool_nuclear_btn_userblk, 24, 80, 24, 16 },
-    { 16, -1, -1, 24, 21, 0, (void*)&tool_seaport_btn_userblk, 0, 96, 24, 16 },
-    { 2, -1, -1, 24, 21, 0, (void*)&tool_airport_btn_userblk, 24, 96, 24, 16 },
-    { 18, -1, -1, 24, 0, 0, (void*)&rci_graph_userblk, 0, 128, 48, 34 },
-    { 1, -1, -1, 24, 0, 0, (void*)&resid_userb_too, 0, 0, 48, 16 },
-    { 20, -1, -1, 24, 0, 0, (void*)&map_view_userblk, 48, 10, 256, 160 },
-    { 21, -1, -1, 22, 0, 0, (void*)&message_ticker_ted, 56, 0, 256, 10 },
-    { 0, -1, -1, 24, 37, 0, (void*)&mainwin_corner_userblk, 48, 0, 8, 10 }
-};
 TOOL_TYPE g_tool = TOOL_RESIDENTIAL;
 MSG_INFO g_msg_table[50] = {
     { "More residential zones needed.", 1 },
