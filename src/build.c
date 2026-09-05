@@ -91,7 +91,7 @@ GRECT *rect;
         /* fall through into the build path */
 
     default:
-        for (vx = 0; vx < size; vx++) {               /* check the footprint is buildable */
+        for (vx = 0; vx < size; vx++, tile += 100) {  /* check the footprint is buildable */
             for (vy = 0, p = tile; vy < size; vy++) {
                 type = *p++ & TILE_TYPEMASK;
                 if (type >= RIVER && type <= CHANNEL) {   /* water */
@@ -113,15 +113,14 @@ GRECT *rect;
                     }
                 }
             }
-            tile += 100;                              /* next map column */
         }
 
         if (g_total_funds - cost - bulldoze_cost < 0) return MSG_INSUFFICIENT_FUNDS;
         g_total_funds -= (long)bulldoze_cost + cost;
 
         tile = &map_col_ptrs[x][y];                   /* stamp the footprint */
-        for (vy = 0; vy < size; vy++) {
-            for (vx = 0, p = tile; vx < size; vx++) {
+        for (vy = 0; vy < size; vy++, tile++) {
+            for (vx = 0, p = tile; vx < size; vx++, p += 100) {
                 if (vx == 1) {
                     if (vy == 1)      *p = base | noanim | (TILE_ZONE | TILE_BULLDOZABLE);
                     else if (vy == 2) *p = base | noanim | flags;
@@ -129,9 +128,7 @@ GRECT *rect;
                 } else
                     *p = base | noanim;
                 base++;
-                p += 100;
             }
-            tile++;
         }
         zone_borders_connect(x, y, size);
         break;

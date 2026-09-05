@@ -2795,6 +2795,61 @@ end14:
 	}
 
 	/*
+	 * v123 reconstruction: a constant-base address materialized INTO a
+	 * register variable is built with an indexed lea through a scratch
+	 * address register, not by adding the base into the index -
+	 *
+	 *	ext.l	Dn			movea.l	#base, A0
+	 *	add.l	#base, Dn	=>	lea	0(A0,Dn.w), Ak
+	 *	movea.l	Dn, Ak
+	 *
+	 * Only for a 16-byte element (asl.w #4).  do_tool's tool table is the
+	 * one compiled site in SIMCITY.PRG that does this; the seven
+	 * constant-base chains that also run into a register variable are all
+	 * other scales - five asl.w #5 (the window table), one asl.w #3 and
+	 * one muls - and not one of them folds.
+	 */
+	if (op1 == ADD && (i1->flags & LENL) &&
+	    (sm1 == IMM || sm1 == (IMM|SYMB)) &&
+	    dm1 == REG && ISD(dr1) &&
+	    op2 == MOVE && (i2->flags & LENL) &&
+	    i2->src.amode == REG && i2->src.areg == dr1 &&
+	    i2->dst.amode == REG && ISA(i2->dst.areg) &&
+	    i2->dst.areg >= A3 && i2->dst.areg <= A5 &&
+	    (i2->live & RM(A0)) == 0 &&
+	    i1->prev != NULL && i1->prev->opcode == EXT &&
+	    (i1->prev->flags & LENL) &&
+	    i1->prev->src.amode == REG && i1->prev->src.areg == dr1 &&
+	    i1->prev->prev != NULL && i1->prev->prev->opcode == ASL &&
+	    (i1->prev->prev->flags & LENW) &&
+	    i1->prev->prev->src.amode == IMM &&
+	    i1->prev->prev->src.disp == 4 &&
+	    i1->prev->prev->dst.amode == REG &&
+	    i1->prev->prev->dst.areg == dr1) {
+		register INST	*pv = i1->prev;
+		int		ak = i2->dst.areg;
+
+		i1->opcode = MOVE;		/* movea.l #base, A0 */
+		i1->flags = LENL;
+		i1->dst.amode = REG;
+		i1->dst.areg = A0;
+
+		freeop(&i2->src);		/* lea 0(A0,Dn.w), Ak */
+		i2->opcode = LEA;
+		i2->flags = 0;
+		i2->src.amode = REGIDX;
+		i2->src.areg = A0;
+		i2->src.ireg = dr1;
+		i2->src.disp = 0;
+		i2->dst.amode = REG;
+		i2->dst.areg = ak;
+
+		delinst(bp, pv);
+		DBG(printf("%d ", __LINE__))
+		return TRUE;
+	}
+
+	/*
 	 * v123 reconstruction (the Nisimura/Lepore rewrite): hcc computes a
 	 * constant-base array reference arithmetically -
 	 *
