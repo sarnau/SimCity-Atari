@@ -109,9 +109,22 @@ def data_defs(b, t2, d2, s2):
 # such field reads as a difference, which is a fact about this script, not about the
 # reconstruction - so resolve them here from OUR objects' relocation entries and OUR symbol
 # addresses.  Nothing is copied from the original: an entry we cannot resolve is left alone.
+# An external fixup can only name a symbol some object DEFINES globally, and that is exactly
+# what include/simcity.h declares - a static cannot be its target.  So the header settles a key
+# first, and the export only fills in what the header does not cover.  _g_graph is claimed by
+# five export names, four of which are statics in our tree and emit no symbol at all; only
+# g_graph_bitmap can satisfy graph_plot_param's fd_addr.
+
 _BYSYM = {}
+for _a, _n in _OURNAME.items():
+    _BYSYM.setdefault(("_" + _MANG.get(_n, _n))[:8], set()).add(_a)
+_BYSYM = {k: v for k, v in _BYSYM.items() if len(v) == 1}
+_EXPSYM = {}
 for _g in _exp.get("globals", []) + _exp.get("functions", []):
-    _BYSYM.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(int(_g["addr"], 16))
+    _EXPSYM.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(int(_g["addr"], 16))
+for _k, _v in _EXPSYM.items():
+    if _k not in _BYSYM:
+        _BYSYM[_k] = _v
 # and the same for the fixup targets: an object references OUR name for a symbol, which is
 # not the export's wherever a collision had to be broken (g_pol2_fund_spent).
 for _l in open(os.path.join(REPO, "include", "simcity.h")):
