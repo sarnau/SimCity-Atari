@@ -19,6 +19,13 @@ cp -R "$SOZO/INCLUDE" "$DRIVE/SOZOBON/INCLUDE"
 mkdir -p "$DRIVE/SOZOBON/LIB"; cp "$SOZO/LIB/"* "$DRIVE/SOZOBON/LIB/"
 cp "$SOZO/GEMFST12/LIB/AESFAST.A" "$SOZO/GEMFST12/LIB/VDIFAST.A" "$DRIVE/SOZOBON/LIB/"
 cp "$SOZO/BIN/MAKE.TTP" "$DRIVE/MAKE.TTP"
+# The HSC hcc/jas in tools/hsc ARE the toolchain that reproduces the binary; the stock
+# Sozobon BIN is a different build and compiles different code (it does not expand
+# osbind.h's trap macros, so every Physbase()/Setpallete() becomes a call to a wrapper
+# that the shipped binary does not have).  Overlay them so this build compiles what the
+# byte-exact one does.
+cp "$REPO/tools/hsc/HCC.TTP" "$DRIVE/SOZOBON/BIN/"   # hcc only: the HSC jas
+# rejects the gnuas_to_jas output, which is written for the stock assembler.
 
 # stage the 8.3 source tree (reuse the check-build generator for the sources+headers)
 python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null

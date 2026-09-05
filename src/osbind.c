@@ -28,28 +28,13 @@ extern long xbios();
 /* ---- 1. OS-trap wrappers (real functions for the address-taken mnemonics) ------------- */
 /* osbind.h defines these as macros; drop the macro so the name becomes a real symbol. */
 #undef Physbase
-#undef Setpallete
-#undef Setcolor
-#undef Keytbl
-#undef Random
-#undef Kbrate
-#undef Super
-#undef Fopen
-#undef Fclose
-#undef Fread
-#undef Fwrite
 
+/* Physbase is the only real function here.  simcity.h #undefs just that one, because K&R
+   gives a macro call a 16-bit int return and that truncated the 32-bit screen base; every
+   other trap expands through osbind.h's macro at the call site to xbios()/gemdos(), which is
+   what the shipped binary does - it has no wrapper for any of them.  Ten wrappers that
+   nothing called were removed with the toolchain fix that made those macros expand. */
 long Physbase() { return xbios(2); }
-long Random()   { return xbios(17); }
-long Setpallete(ptr) short *ptr; { return xbios(6, ptr); }   /* Atari's classic misspelling */
-long Setcolor(num, mix) short num; short mix; { return xbios(7, num, mix); }
-long Keytbl(n, s, c) char *n; char *s; char *c; { return xbios(16, n, s, c); }
-long Kbrate(d, r) short d; short r; { return xbios(35, d, r); }
-long Super(p) char *p; { return gemdos(0x20, p); }
-long Fopen(fn, mode) char *fn; short mode; { return gemdos(0x3D, fn, mode); }
-long Fclose(h) short h; { return gemdos(0x3E, h); }
-long Fread(h, cnt, buf) short h; long cnt; char *buf; { return gemdos(0x3F, h, cnt, buf); }
-long Fwrite(h, cnt, buf) short h; long cnt; char *buf; { return gemdos(0x40, h, cnt, buf); }
 
 /* ---- 2a. GEMDOS file helpers the reconstruction calls (dos_open @0x311bc, etc.) ------- */
 
