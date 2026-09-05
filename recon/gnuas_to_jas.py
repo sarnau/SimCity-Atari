@@ -38,6 +38,15 @@ def load_syms():
     return name2addr, addr2name
 
 GLOBALS, ADDR2NAME = load_syms()
+# The export names a symbol the way Ghidra does.  Where we had to rename one to keep 8-char
+# DRI names distinct - cover_glyphs_min for minimap_coverage_glyphs, which otherwise shares
+# _minimap with minimap_overlay_mask_top and would have its storage MERGED - the export has
+# never heard of the new name, and an asm reference to it would go out unprefixed and never
+# resolve.  include/simcity.h declares every such global with its address, so read it too.
+for _l in open(os.path.join(ROOT, "include", "simcity.h")):
+    _m = re.match(r'^extern\s+[^;]*?\b(\w+)\s*(?:\[[^\]]*\])*\s*;\s*/\* (0x[0-9A-Fa-f]+)', _l)
+    if _m:
+        GLOBALS.setdefault(_m.group(1), int(_m.group(2), 16))
 
 def dec(m):                                   # 0xNN / -0xNN immediate -> decimal
     s = m.group(0)

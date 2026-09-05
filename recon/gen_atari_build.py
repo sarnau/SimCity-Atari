@@ -19,7 +19,7 @@ MANGLE = mangle_syms.build_map()         # {full symbol -> Qxxx} for colliding r
 
 # C modules to build (mirrors the host Makefile CMODULES; asm handled separately)
 CMODULES = """boot bridge budget_dialog build city_dialogs cityfile dialog disasters
-edit_window eval evaluation fileutil finance format frontend graphs history map_view
+toolart edit_window eval evaluation fileutil finance format frontend graphs history map_view
 map_window mapscan menu messages notice objtree overlays problems protection
 rci scheduler sim_init taskstack sound special_zones spritedraw sprites terraform
 viewbox

@@ -6,7 +6,6 @@
 
 /* TEDINFO for the main window's scrolling message-ticker boxtext (main_window_tree[20],
    a G_BOXTEXT).  te_ptext is the live ticker buffer; template/valid are empty. */
-TOOL_TYPE g_tool = TOOL_RESIDENTIAL;
 
 /* Deleted as dead: g_map_mfdb and title_screen_mfdb - no function referenced either and no
    descriptor named them.  title_screen_mfdb was an exact duplicate of title_screen_param
