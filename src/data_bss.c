@@ -12,8 +12,8 @@ void * _break;			/* heap break - crt0 sets it, task stacks are carved from it */
 /* The AES parameter block the GEM bindings marshal into.  These were dropped as dead when
    the bindings came from AESFAST.A; src/asm/libgem.s IS that library now, and references
    them (appl_init clears 32 words starting at aes_pblock). */
-void * aes_pblock[6];
-short aes_global[15];
+AES_BLOCK aes_pblock;		/* 64 bytes - see AES_BLOCK; the control and global arrays are
+				   parts of it, not neighbours that happened to be laid out after it */
 
 short g_crime_ramp;
 short g_pollution_ramp;

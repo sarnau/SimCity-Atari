@@ -24,7 +24,7 @@
 	.globl	fsel_exinput
 fsel_exinput:
          link.w	%a6,#-0x4
-         move.w	aes_global,%d0
+         move.w	aes_pblock+0x22,%d0	| aes_pblock.global[0] = the AES version
          .word	0xb07c, 0x0104	| cmp.w #0x104,%d0
          beq.b	L43254
          .word	0xb07c, 0x0130	| cmp.w #0x130,%d0

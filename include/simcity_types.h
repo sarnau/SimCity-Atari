@@ -757,6 +757,17 @@ typedef struct AES_MSG {
     GRECT rect;   /* +0x08 */
 } AES_MSG;   /* 16B */
 
+/* The AES parameter block: ONE 64-byte object at 0x72fcc that appl_init clears as 32 words and
+   then wires up - it stores &contrl into pblock[0] (a0+0x18) and &global into pblock[1]
+   (a0+0x22), which is where those two offsets come from.  aes_call and aes_call2 marshal the
+   opcode into it with `movep.l %d0,(0x19,%a0)`, i.e. up to +0x1f - eight bytes past the end of
+   pblock alone, which is why the three parts have to be one object and not three commons. */
+typedef struct AES_BLOCK {
+    void * pblock[6];   /* +0x00 */
+    short contrl[5];   /* +0x18 */
+    short global[15];   /* +0x22 */
+} AES_BLOCK;   /* 64B */
+
 typedef struct CITY_HEADER {
     short version;   /* +0x00 */
     char name[20];   /* +0x02 */
