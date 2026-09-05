@@ -1,0 +1,499 @@
+{
+ "note": "The original's hand-asm OBJECTS, recovered as the maximal runs of TEXT that no C object and no archive member owns. Our src/asm module split is not this split: render.s alone is spread over five of these objects.",
+ "objects": [
+  {
+   "n": 1,
+   "addr": "0x30000",
+   "size": 300,
+   "our_modules": [
+    "libc.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x30000",
+     "name": "_start"
+    },
+    {
+     "addr": "0x300ba",
+     "name": "gemdos"
+    },
+    {
+     "addr": "0x300c4",
+     "name": "bios"
+    },
+    {
+     "addr": "0x300ce",
+     "name": "xbios"
+    },
+    {
+     "addr": "0x300d8",
+     "name": "bdos"
+    },
+    {
+     "addr": "0x300f0",
+     "name": "chkstk"
+    },
+    {
+     "addr": "0x30118",
+     "name": "dlibs_version"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "addr": "0x31974",
+   "size": 248,
+   "our_modules": [
+    "geom.s",
+    "rng.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x31974",
+     "name": "sprite_rand"
+    },
+    {
+     "addr": "0x3197e",
+     "name": "mapgen_rand"
+    },
+    {
+     "addr": "0x31988",
+     "name": "sim_rand"
+    },
+    {
+     "addr": "0x31990",
+     "name": "rand_core"
+    },
+    {
+     "addr": "0x319cc",
+     "name": "mix_rand_sim"
+    },
+    {
+     "addr": "0x319e6",
+     "name": "rc_intersect"
+    },
+    {
+     "addr": "0x31a44",
+     "name": "rect_equal"
+    },
+    {
+     "addr": "0x31a58",
+     "name": "in_map_bounds"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "addr": "0x31a8a",
+   "size": 244,
+   "our_modules": [
+    "libc.s",
+    "mem.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x31a8a",
+     "name": "strncpy"
+    },
+    {
+     "addr": "0x31aa4",
+     "name": "strupr"
+    },
+    {
+     "addr": "0x31ac6",
+     "name": "strcat"
+    },
+    {
+     "addr": "0x31adc",
+     "name": "strlen"
+    },
+    {
+     "addr": "0x31aee",
+     "name": "strcpy"
+    },
+    {
+     "addr": "0x31afe",
+     "name": "memset"
+    },
+    {
+     "addr": "0x31b16",
+     "name": "memsetw"
+    },
+    {
+     "addr": "0x31b3a",
+     "name": "memcpy"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "addr": "0x31cc2",
+   "size": 1426,
+   "our_modules": [
+    "render.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x31cc2",
+     "name": "blit_bitmap"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "addr": "0x38910",
+   "size": 722,
+   "our_modules": [
+    "power.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x38910",
+     "name": "pop_density_scan"
+    },
+    {
+     "addr": "0x38afc",
+     "name": "push_power_stack"
+    },
+    {
+     "addr": "0x38b30",
+     "name": "set_power_bit"
+    },
+    {
+     "addr": "0x38b5c",
+     "name": "check_power"
+    },
+    {
+     "addr": "0x38baa",
+     "name": "get_power_bit"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "addr": "0x39e7c",
+   "size": 88,
+   "our_modules": [
+    "sched.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x39e7c",
+     "name": "task_yield"
+    },
+    {
+     "addr": "0x39ea6",
+     "name": "task_resume"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "addr": "0x3b86a",
+   "size": 328,
+   "our_modules": [
+    "render.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x3b86a",
+     "name": "animate_tiles"
+    },
+    {
+     "addr": "0x3b8d0",
+     "name": "draw_map_tile"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "addr": "0x3dea8",
+   "size": 1850,
+   "our_modules": [
+    "connect.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x3dea8",
+     "name": "funds_check_afford"
+    },
+    {
+     "addr": "0x3deb4",
+     "name": "funds_deduct"
+    },
+    {
+     "addr": "0x3deba",
+     "name": "connect_tile"
+    },
+    {
+     "addr": "0x3df40",
+     "name": "lay_doze"
+    },
+    {
+     "addr": "0x3df74",
+     "name": "conn_tile"
+    },
+    {
+     "addr": "0x3dfbe",
+     "name": "do_roads"
+    },
+    {
+     "addr": "0x3e0c6",
+     "name": "lay_rail"
+    },
+    {
+     "addr": "0x3e1ce",
+     "name": "lay_wire"
+    },
+    {
+     "addr": "0x3e2d6",
+     "name": "fix_zone"
+    },
+    {
+     "addr": "0x3e314",
+     "name": "fix_single_tile"
+    },
+    {
+     "addr": "0x3e5ba",
+     "name": "neutralize_road"
+    },
+    {
+     "addr": "0x3e5d4",
+     "name": "funds_commit"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "addr": "0x3f94c",
+   "size": 1066,
+   "our_modules": [
+    "render.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x3f94c",
+     "name": "draw_minimap_base"
+    },
+    {
+     "addr": "0x3fa12",
+     "name": "draw_minimap_transport"
+    },
+    {
+     "addr": "0x3fb12",
+     "name": "power_minimap_draw"
+    },
+    {
+     "addr": "0x3fc14",
+     "name": "draw_minimap_overlay"
+    },
+    {
+     "addr": "0x3fca2",
+     "name": "xdraw_m"
+    },
+    {
+     "addr": "0x3fd12",
+     "name": "icon8_map_draw"
+    },
+    {
+     "addr": "0x3fd22",
+     "name": "plot_map_icon8_draw"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "addr": "0x40358",
+   "size": 1300,
+   "our_modules": [
+    "gfxio.s",
+    "render.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x40358",
+     "name": "clear_graph_bitmap"
+    },
+    {
+     "addr": "0x40376",
+     "name": "set_blit_source"
+    },
+    {
+     "addr": "0x40390",
+     "name": "set_line_draw_mode"
+    },
+    {
+     "addr": "0x403d6",
+     "name": "draw_line"
+    },
+    {
+     "addr": "0x40512",
+     "name": "clip_draw_line"
+    },
+    {
+     "addr": "0x40650",
+     "name": "set_graph_clip_rect"
+    },
+    {
+     "addr": "0x40662",
+     "name": "lzss_decompress_init"
+    },
+    {
+     "addr": "0x406a2",
+     "name": "lzss_decompress"
+    },
+    {
+     "addr": "0x407c6",
+     "name": "buffile_open"
+    },
+    {
+     "addr": "0x407f4",
+     "name": "buffile_read"
+    },
+    {
+     "addr": "0x4085c",
+     "name": "buffile_close"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "addr": "0x421ba",
+   "size": 968,
+   "our_modules": [
+    "render.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x421ba",
+     "name": "blit_offscreen"
+    },
+    {
+     "addr": "0x42454",
+     "name": "masked_offscreen_blit"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "addr": "0x425ac",
+   "size": 2934,
+   "our_modules": [
+    "mouse.s",
+    "sound.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x425ac",
+     "name": "play_bulldoze_sound"
+    },
+    {
+     "addr": "0x425d4",
+     "name": "play_drag_tick_sound"
+    },
+    {
+     "addr": "0x425ec",
+     "name": "play_helicopter_sound"
+    },
+    {
+     "addr": "0x42614",
+     "name": "sound2_helicopter_play"
+    },
+    {
+     "addr": "0x4262c",
+     "name": "sound_stop"
+    },
+    {
+     "addr": "0x4264e",
+     "name": "play_sound"
+    },
+    {
+     "addr": "0x4267a",
+     "name": "sound_voice_free"
+    },
+    {
+     "addr": "0x42692",
+     "name": "sound_vbl"
+    },
+    {
+     "addr": "0x426a0",
+     "name": "super_silence_sound"
+    },
+    {
+     "addr": "0x426ae",
+     "name": "sound_load_dispatch"
+    },
+    {
+     "addr": "0x426c0",
+     "name": "sound_player"
+    },
+    {
+     "addr": "0x42872",
+     "name": "xsound_"
+    },
+    {
+     "addr": "0x428fa",
+     "name": "sound_load_voice"
+    },
+    {
+     "addr": "0x42a4a",
+     "name": "sound_sequencer"
+    },
+    {
+     "addr": "0x42a72",
+     "name": "sound_voice1_update"
+    },
+    {
+     "addr": "0x42b2c",
+     "name": "sound_voice2_update"
+    },
+    {
+     "addr": "0x42be6",
+     "name": "sound_voice3_update"
+    },
+    {
+     "addr": "0x4309c",
+     "name": "sound_lfsr"
+    },
+    {
+     "addr": "0x430c4",
+     "name": "linea_init"
+    },
+    {
+     "addr": "0x430ce",
+     "name": "show_mouse"
+    },
+    {
+     "addr": "0x430e8",
+     "name": "hide_mouse"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "addr": "0x4323c",
+   "size": 418,
+   "our_modules": [
+    "libgem.s"
+   ],
+   "routines": [
+    {
+     "addr": "0x4323c",
+     "name": "fsel_exinput"
+    },
+    {
+     "addr": "0x43262",
+     "name": "fsel_exinput_tail"
+    },
+    {
+     "addr": "0x432d8",
+     "name": "aes_ctrl"
+    },
+    {
+     "addr": "0x432f2",
+     "name": "gem_fsel_dialog"
+    }
+   ]
+  }
+ ]
+}

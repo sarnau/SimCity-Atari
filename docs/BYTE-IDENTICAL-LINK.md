@@ -38,6 +38,47 @@ original's object split**, so this is not simply "emit 13 objects"; the grouping
 rediscovered first. Splitting also costs LDFILE entries: 52 objects + 4 archives today,
 against LD's measured caps (1000 symbols / 100 objects / 60 files).
 
+### The grouping, recovered
+
+An object occupies one contiguous span of TEXT, so the original's objects are the maximal runs
+of a single owner. Attributing every function to its C object (measure_hsc_match's forward
+map), its archive member (the 25 verified byte-identical above) or the hand-asm (the `| ---- name
+@ addr ----` headers) partitions TEXT into 75 runs, and the runs no C object and no member owns
+are the asm objects. There are **13**, holding 90 routines and 11,892 bytes
+(`recon/asm_objects.json`):
+
+| | address | bytes | our modules | |
+|---|---|---|---|---|
+| ASM1 | 0x30000 | 300 | libc.s | `_start`, the four trap dispatchers, `chkstk`, `dlibs_version` |
+| ASM2 | 0x31974 | 248 | rng.s + geom.s | the three RNGs, `rand_core`, `mix_rand_sim`, the rect helpers |
+| ASM3 | 0x31a8a | 244 | libc.s + mem.s | `strncpy` `strupr` `strcat` `strlen` `strcpy` `memset` `memsetw` `memcpy` |
+| ASM4 | 0x31cc2 | 1426 | render.s | `blit_bitmap` alone |
+| ASM5 | 0x38910 | 722 | power.s | the power flood fill |
+| ASM6 | 0x39e7c | 88 | sched.s | `task_yield` / `task_resume` |
+| ASM7 | 0x3b86a | 328 | render.s | `draw_map_tile` + one more |
+| ASM8 | 0x3dea8 | 1850 | connect.s | the whole connect subsystem |
+| ASM9 | 0x3f94c | 1066 | render.s | the minimap draws + `icon8_map_draw` |
+| ASM10 | 0x40358 | 1300 | gfxio.s + render.s | line draw, clipping, LZSS, buffile |
+| ASM11 | 0x421ba | 968 | render.s | `blit_offscreen`, `masked_offscreen_blit` |
+| ASM12 | 0x425ac | 2934 | sound.s + mouse.s | the whole sound driver, then Line-A mouse |
+| ASM13 | 0x4323c | 418 | libgem.s | `fsel_exinput`, `aes_ctrl`, `gem_fsel_dialog`, `fsel_state` |
+
+**Our module split is not the original's.** `render.s` alone is spread over five objects (ASM4,
+7, 9, 10, 11), and four objects mix routines we keep in different files.
+
+**Three of the thirteen are not hand-written code at all** - they are library members we are
+substituting for, which is why they sit exactly where members sit:
+
+* **ASM1** is dLibs' startup object (DSTART.O's role), ahead of the first C object.
+* **ASM3** sits *between* `strrchr.o` and `lmath.o`, i.e. it is a DLIBS member - the original's
+  build of the string/memory routines, which is why ours had to be transcribed by hand.
+* **ASM13** sits *between* `aesform3.o` and `aesgraf2.o`, i.e. it is AESFAST's file-selector
+  member. Our GEMFST13 copy has one, but a different build (156-byte `fsel_exinput` against the
+  archive's 742).
+
+So the emit order is fixed and known: ASM1, then the C objects and members in the order below,
+with each ASMn dropped in at its address.
+
 ## 2. Object order — known exactly, and currently alphabetical
 
 Derived from the lowest original address each object supplies:
@@ -77,8 +118,10 @@ because our layout is a placement rather than a link. A correct link generates i
 
 ## Order to attack
 
-1. Recover the original's **object grouping** for the hand-asm (#1) — everything else is
-   blocked behind it, and it also settles #4.
+1. ~~Recover the original's object grouping for the hand-asm~~ — **done**, 13 objects, above.
+   Next is emitting them: `gnuas_to_jas.py` has to produce 13 units instead of one, cut on
+   ADDRESS rather than on source file, which also settles #4 (a cross-object `jsr` must be
+   absolute long).  Budget: 52 objects + 4 archives today, +12 more against LD's caps.
 2. Emit LDFILE in the known order, including the data-only objects (#2).
 3. Close the +78 duplication (#3).
 
