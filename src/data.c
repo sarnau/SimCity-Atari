@@ -914,6 +914,9 @@ static short plane_dy_tab[9] = {
    8 scanlines, one 32-bit word per line packing the 4 plane bytes as 0xP0P1P2P3.
    icon8_map_draw movep.l's each word straight into the 4 planes of g_minimap_bitmap. */
 
+short g_mapgen_rng[5] = {
+    1018, 4521, 202, 419, 3     /* mapgen_rand's 4-tap additive state; [0] = terrain reseed slot */
+};
 TOOL_STRUCT tool_table[16] = {   /* per-tool descriptor @0x5cfb2 (drag, size, flags, cost, water_cost, base_tile, water_base_tile) */
     { 0, 0, 0,                                                       0,  0, DIRT,         DIRT      },   /*  0 NONE */
     { 1, 1, 0,                                                       1,  6, DIRT,         DIRT      },   /*  1 BULLDOZER */
@@ -931,9 +934,6 @@ TOOL_STRUCT tool_table[16] = {   /* per-tool descriptor @0x5cfb2 (drag, size, fl
     { 0, 4, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT,             5000,  0, PORTBASE,     DIRT      },   /* 13 SEAPORT */
     { 0, 6, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT,            10000,  0, AIRPORTBASE,  DIRT      },   /* 14 AIRPORT */
     { 0, 4, TILE_ANIM | TILE_BURNABLE | TILE_CONDUCT | TILE_POWERED,  3000,  0, COALBASE,     DIRT      },   /* 15 COAL */
-};
-short g_mapgen_rng[5] = {
-    1018, 4521, 202, 419, 3     /* mapgen_rand's 4-tap additive state; [0] = terrain reseed slot */
 };
 short g_sprite_rng[7] = {
     1018, 4521, 202, -419, 3, -25688, 468

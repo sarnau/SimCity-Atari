@@ -14,6 +14,10 @@
 
 short run_title_screen()
 {
+    static short title_screen_palette[16] = {
+    0x000, 0x777, 0x222, 0x333, 0x444, 0x666, 0x136, 0x246, 0x010, 0x232, 0x421, 0x431, 0x443, 0x650, 0x700, 0x407
+};
+
     static IMAGE_DRAW_PARAM title_screen_param = { { (void*)title_screen_pixels, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
 
     static IMAGE_USERBLK title_screen_userblk = { (void*)ud_draw_image, &title_screen_param };
@@ -23,9 +27,6 @@ short run_title_screen()
     { 2, -1, -1, 25, 5, 0, (void*)0x1100, 106, 103, 87, 11 },
     { 3, -1, -1, 25, 5, 0, (void*)0x1100, 64, 123, 87, 11 },
     { 0, -1, -1, 25, 37, 0, (void*)0x1100, 156, 123, 87, 11 }
-};
-    static short title_screen_palette[16] = {
-    0x000, 0x777, 0x222, 0x333, 0x444, 0x666, 0x136, 0x246, 0x010, 0x232, 0x421, 0x431, 0x443, 0x650, 0x700, 0x407
 };
 
     uint sel;
@@ -45,6 +46,10 @@ short run_title_screen()
 }
 SCENARIO_ID select_scenario()
 {
+    static short scenario_select_palette[16] = {
+    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x520, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
+};
+
     static IMAGE_DRAW_PARAM scenario_select_param = { { (void*)selec_pixel_sce, 320, 256, 20, 0, 4, 0, 0, 0 }, 0, 0 };
 
     static IMAGE_USERBLK scenario_select_userblk = { (void*)ud_draw_image, &scenario_select_param };
@@ -59,9 +64,6 @@ SCENARIO_ID select_scenario()
     { 7, -1, -1, 25, 5, 0, (void*)0x1100, 83, 120, 74, 77 },
     { 8, -1, -1, 25, 5, 0, (void*)0x1100, 163, 120, 74, 77 },
     { 0, -1, -1, 25, 37, 0, (void*)0x1100, 243, 120, 74, 77 }
-};
-    static short scenario_select_palette[16] = {
-    0x000, 0x005, 0x050, 0x055, 0x500, 0x505, 0x520, 0x555, 0x222, 0x227, 0x272, 0x277, 0x722, 0x727, 0x772, 0x777
 };
 
     SCENARIO_ID sel;

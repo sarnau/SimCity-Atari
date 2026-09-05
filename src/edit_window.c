@@ -235,7 +235,6 @@ uint key;
 void draw_rci_graph(redraw)
 WINDOW_ID redraw;
 {
-    static COLOR rci_graph_color[3] = { 1, 2, 14 };
     static short * rci_graph_valve_ptrs[3] = { &g_com_valve, &g_res_valve, &g_ind_valve };
     static short rci_graph_bar_x[3] = {
     11, 23, 35
@@ -243,6 +242,7 @@ WINDOW_ID redraw;
     static short rci_graph_scale[3] = {
     1500, 2000, 1500
 };
+    static COLOR rci_graph_color[3] = { 1, 2, 14 };
 
     short val;
     short i;
@@ -343,6 +343,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_bulldozer_param = { { (void*)tool_bulldozer_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_bulldozer_userblk = { (void*)ud_draw_image, &tool_bulldozer_param };
+
     static ushort tool_road_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -361,6 +366,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_road_param = { { (void*)tool_road_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_road_userblk = { (void*)ud_draw_image, &tool_road_param };
+
     static ushort tool_power_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -379,6 +389,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_power_param = { { (void*)tool_power_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_power_userblk = { (void*)ud_draw_image, &tool_power_param };
+
     static ushort tool_rail_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -397,6 +412,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_rail_param = { { (void*)tool_rail_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_rail_userblk = { (void*)ud_draw_image, &tool_rail_param };
+
     static ushort tool_park_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -415,6 +435,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_park_param = { { (void*)tool_park_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_park_userblk = { (void*)ud_draw_image, &tool_park_param };
+
     static ushort tool_commercial_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -433,6 +458,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_commercial_param = { { (void*)tool_commercial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_commercial_userblk = { (void*)ud_draw_image, &tool_commercial_param };
+
     static ushort tool_industrial_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -451,6 +481,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_industrial_param = { { (void*)tool_industrial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_industrial_userblk = { (void*)ud_draw_image, &tool_industrial_param };
+
     static ushort tool_police_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -469,6 +504,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_police_param = { { (void*)tool_police_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_police_userblk = { (void*)ud_draw_image, &tool_police_param };
+
     static ushort tool_fire_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -487,6 +527,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_fire_param = { { (void*)tool_fire_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_fire_userblk = { (void*)ud_draw_image, &tool_fire_param };
+
     static ushort tool_stadium_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -505,6 +550,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_stadium_param = { { (void*)tool_stadium_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_stadium_userblk = { (void*)ud_draw_image, &tool_stadium_param };
+
     static ushort tool_nuclear_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -523,6 +573,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_nuclear_param = { { (void*)tool_nuclear_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_nuclear_userblk = { (void*)ud_draw_image, &tool_nuclear_param };
+
     static ushort tool_seaport_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -541,6 +596,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_seaport_param = { { (void*)tool_seaport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_seaport_userblk = { (void*)ud_draw_image, &tool_seaport_param };
+
     static ushort tool_airport_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -559,6 +619,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x1000, 0x1000, 0x1000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_airport_param = { { (void*)tool_airport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_airport_userblk = { (void*)ud_draw_image, &tool_airport_param };
+
     static ushort tool_coal_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -577,6 +642,11 @@ BOOL ask_type;
     0x8100, 0x8100, 0x8100, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
+
+    static IMAGE_DRAW_PARAM tool_coal_param = { { (void*)tool_coal_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
+
+    static IMAGE_USERBLK tool_coal_userblk = { (void*)ud_draw_image, &tool_coal_param };
+
     static ushort tool_query_pixels[192] = {
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000,
     0x8000, 0x8000, 0x8000, 0x7fff, 0x0000, 0x0000, 0x0000, 0xffff, 0x0001, 0x0001, 0x0001, 0xfffe,
@@ -596,36 +666,8 @@ BOOL ask_type;
     0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000, 0xffff, 0xffff, 0xffff, 0x0000
 };
 
-    static IMAGE_DRAW_PARAM tool_bulldozer_param = { { (void*)tool_bulldozer_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_road_param = { { (void*)tool_road_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_power_param = { { (void*)tool_power_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_rail_param = { { (void*)tool_rail_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_park_param = { { (void*)tool_park_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_commercial_param = { { (void*)tool_commercial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_industrial_param = { { (void*)tool_industrial_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_police_param = { { (void*)tool_police_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_fire_param = { { (void*)tool_fire_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_stadium_param = { { (void*)tool_stadium_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_nuclear_param = { { (void*)tool_nuclear_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_seaport_param = { { (void*)tool_seaport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_airport_param = { { (void*)tool_airport_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
-    static IMAGE_DRAW_PARAM tool_coal_param = { { (void*)tool_coal_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
     static IMAGE_DRAW_PARAM tool_query_param = { { (void*)tool_query_pixels, 48, 16, 3, 0, 4, 0, 0, 0 }, 0, 0 };
 
-    static IMAGE_USERBLK tool_bulldozer_userblk = { (void*)ud_draw_image, &tool_bulldozer_param };
-    static IMAGE_USERBLK tool_road_userblk = { (void*)ud_draw_image, &tool_road_param };
-    static IMAGE_USERBLK tool_power_userblk = { (void*)ud_draw_image, &tool_power_param };
-    static IMAGE_USERBLK tool_rail_userblk = { (void*)ud_draw_image, &tool_rail_param };
-    static IMAGE_USERBLK tool_park_userblk = { (void*)ud_draw_image, &tool_park_param };
-    static IMAGE_USERBLK tool_commercial_userblk = { (void*)ud_draw_image, &tool_commercial_param };
-    static IMAGE_USERBLK tool_industrial_userblk = { (void*)ud_draw_image, &tool_industrial_param };
-    static IMAGE_USERBLK tool_police_userblk = { (void*)ud_draw_image, &tool_police_param };
-    static IMAGE_USERBLK tool_fire_userblk = { (void*)ud_draw_image, &tool_fire_param };
-    static IMAGE_USERBLK tool_stadium_userblk = { (void*)ud_draw_image, &tool_stadium_param };
-    static IMAGE_USERBLK tool_nuclear_userblk = { (void*)ud_draw_image, &tool_nuclear_param };
-    static IMAGE_USERBLK tool_seaport_userblk = { (void*)ud_draw_image, &tool_seaport_param };
-    static IMAGE_USERBLK tool_airport_userblk = { (void*)ud_draw_image, &tool_airport_param };
-    static IMAGE_USERBLK tool_coal_userblk = { (void*)ud_draw_image, &tool_coal_param };
     static IMAGE_USERBLK tool_query_userblk = { (void*)ud_draw_image, &tool_query_param };
 
     static IMAGE_USERBLK * g_tool_preview_ptrs[17] = { &tool_bulldozer_userblk, &tool_bulldozer_userblk, &tool_road_userblk, &tool_power_userblk, &tool_rail_userblk, &tool_park_userblk, &resid_userb_too, &tool_commercial_userblk, &tool_industrial_userblk, &tool_police_userblk, &tool_fire_userblk, &tool_stadium_userblk, &tool_nuclear_userblk, &tool_seaport_userblk, &tool_airport_userblk, &tool_coal_userblk, &tool_query_userblk };
