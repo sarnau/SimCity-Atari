@@ -83,6 +83,20 @@ blob = subprocess.run([sys.executable, os.path.join(os.environ["REPO"], "recon",
 mouse = open(f).read().split("\n", 1)[1] if os.path.exists(f) else ""
 open(f, "w", newline="").write("\t.text\n" + blob + mouse)
 PYSND
+
+# Sozobon LD's file table is SIXTY entries - `cmpi.w #60` against it in LD.TTP, beside the
+# 100-object and 200-skip siblings - and it stops with "Too many files" past that.  ASM99 holds
+# only the routines the original took from library members (aes_call, aes_call2) and the module
+# preambles, and it is emitted next to ASM13 anyway, so fold it in rather than spend an entry.
+python3 - "$DRIVE" <<'PY99'
+import sys, os
+d = sys.argv[1]
+a99, a13 = os.path.join(d, "ASM99.S"), os.path.join(d, "ASM13.S")
+if os.path.exists(a99) and os.path.exists(a13):
+    body = open(a99).read().split("\n", 1)[1]
+    open(a13, "a", newline="").write(body)
+    os.remove(a99)
+PY99
 # de-collide 8-char symbols in the asm too, with the SAME map the C staging uses.
 # (Read the file BEFORE opening it for write - open(f,'w') truncates first.)
 python3 - "$DRIVE" <<'PYMANGLE'
@@ -208,11 +222,15 @@ if dropped:
 # The ORIGINAL's link order, derived from the lowest address each object supplies (the C
 # objects from measure_hsc_match's forward map, the asm objects from asm_objects.json).  LD
 # lays objects out in this order, so it is the layout - see docs/BYTE-IDENTICAL-LINK.md.
-ORDER = """ASM01 FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02 ASM03 ASM04 BOOT SIM_INIT
-MAP_VIEW DISASTER TRAFFIC TERRAFOR HISTORY EVALUATI OVERLAYS MAPSCAN ZONE_BUI ASM05 BRIDGE
-SPECIAL_ SCHEDULE ASM06 TASKSTAC FINANCE BUDGET_D CITYFILE PROTECTI MENU ASM07 EDIT_WIN
-WINDOW_E FORMAT BUILD ASM08 VIEWBOX MESSAGES CITY_DIA MAP_WIND ASM09 GRAPHS ASM10 SPRITES
-SPRITEDR ASM11 SOUND ASM12 ASM13 ASM99 DATA_BSS OSBIND""".split()
+# The seven data.c objects go at their DATA gaps: CRT0DATA at +0x00000 (ahead of FRONTEND's
+# +0x0003e), BLITMASK at +0x1427e (between FILEUTIL and BOOT), MAPGRNG at +0x14430 (between
+# TRAFFIC and TERRAFOR), SIMRNG at +0x145a4 (before ZONE_BUI), TILEANIM at +0x159fa (after
+# MENU), MINIMASK at +0x1b534 (before GRAPHS), LINECOL at +0x1c0c2 (before SPRITES).
+ORDER = """ASM01 CRT0DATA FRONTEND OBJTREE WINDOW FILEUTIL DIALOG ASM02 ASM03 ASM04 BLITMASK
+BOOT SIM_INIT MAP_VIEW DISASTER TRAFFIC TERRAFOR HISTORY EVALUATI OVERLAYS MAPSCAN ZONE_BUI ASM05 BRIDGE SPECIAL_ SCHEDULE ASM06 FINANCE BUDGET_D CITYFILE
+PROTECTI MENU TILEANIM ASM07 EDIT_WIN WINDOW_E FORMAT BUILD ASM08 VIEWBOX MESSAGES CITY_DIA
+MAP_WIND ASM09 MINIMASK GRAPHS ASM10 LINECOL SPRITES SPRITEDR ASM11 SOUND ASM12 ASM13
+DATA_BSS""".split()
 # TOOLART supplies no TEXT, so the address order above cannot place it - but build_prg can:
 # its 12578 bytes of DATA land at +0x16172, between MENU's (+0x159f6) and EDIT_WIN's
 # (+0x19294).  DATA_BSS contributes only commons and OSBIND only the 14 bytes of Physbase that
@@ -223,6 +241,10 @@ have.update({u: "%s.JO" % u for u in asm_units})
 seq = [have.pop(n) for n in ORDER if n in have]
 # the data-only objects supply no TEXT, so their place is not recoverable this way yet
 seq += [have[k] for k in sorted(have)]
+# One archive, not four: LD's file table is 60 entries and each archive spends one.  A DRI
+# .A is just its members back to back - extract_lib finds them by scanning for the 0x601a
+# magic, there is no index to rebuild - so concatenating them is a valid archive.  Order
+# preserved (DLIBS, LIBM, AESFAST, VDIFAST) so member search order is unchanged.
 ld_items = (seq +
             [r"C:\SOZOBON\LIB\DLIBS.A", r"C:\SOZOBON\LIB\LIBM.A",
              r"C:\SOZOBON\LIB\AESFAST.A", r"C:\SOZOBON\LIB\VDIFAST.A"])

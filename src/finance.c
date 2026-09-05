@@ -16,6 +16,28 @@
  */
 #include "../include/simcity.h"
 
+/* task_get_stack_ptr was its own translation unit (taskstack.c) because task_init reaches it
+   with jsr rather than bsr, so it is not part of the scheduler's object.  It is the FIRST thing
+   in this one instead: in the shipped binary it sits at 0x39ed4 and finance.c's first function
+   at 0x39ee4, immediately after - so the same object, in this order, puts both where they are.
+   Merged to buy an LDFILE entry; Sozobon LD's file table is sixty and the split of data.c into
+   seven objects needed one more.  See docs/BYTE-IDENTICAL-LINK.md. */
+/*
+ * The top of the region the task stacks are carved out of: 128 bytes below
+ * the current frame.
+ *
+ * The zero-length array is how the original gets at the frame pointer itself -
+ * hcc gives a zero-size local offset 0, so `(long)frame` is `move.l a6,d0`
+ * with an empty LINK.  Declaring `char frame[128]` instead makes hcc reserve
+ * the space and emit `lea -128(a6),a0`, which is not what the original does.
+ */
+void *task_get_stack_ptr()
+{
+    char frame[0];
+    return (void *)((long)frame - 128);
+}
+
+
 /* Yearly tax collection and service-funding settlement (skipped while a load/new-city
    is pending; deferred a cycle while the budget dialog is up). */
 

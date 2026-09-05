@@ -56,11 +56,13 @@ CMODULES = \
 	frontend rect viewbox \
 	edit_window eval evaluation fileutil finance format graphs history map_view \
 	map_window mapscan menu messages notice objtree overlays problems protection \
-	rci scheduler sim_init taskstack sound special_zones spritedraw sprites terraform \
+	rci scheduler sim_init sound special_zones spritedraw sprites terraform \
 	traffic window window_events zone_build zones \
-	osbind \
-	data title_screen scenario_select \
-	data_bss data_art             # extracted DATA/BSS segment (data.c split by recon/split_data.py)
+	crt0data blitmask tileanim minimask linecol \
+	toolart \
+	data_bss data_art             # data.c is split SEVEN ways: it was a catch-all our re-split
+	                              # created, and its contents are seven separate objects in the
+	                              # shipped binary - see docs/BYTE-IDENTICAL-LINK.md
 
 CSRC = $(addprefix $(SRC)/, $(addsuffix .c, $(CMODULES)))
 COBJ = $(CSRC:.c=.o)

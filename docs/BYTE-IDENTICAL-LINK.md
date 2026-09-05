@@ -7,10 +7,10 @@ is not close, even though its size nearly is:
 
 | | shipped | `make link` | |
 |---|---|---|---|
-| TEXT | 80,678 | 81,236 | +558, **13.2 % of bytes land in the right place** (4.7 % before the split) |
-| DATA | 171,520 | 171,520 | exact size, **26.0 % in place** |
+| TEXT | 80,678 | 81,220 | +542, **13.2 % of bytes land in the right place** (4.7 % before the split) |
+| DATA | 171,520 | 171,520 | exact size, **99.44 % in place** |
 | BSS | 116,498 | 115,716 | −782 (no file bytes) |
-| file | 257,576 | 258,270 | +694 |
+| file | 257,576 | 258,127 | +551 |
 
 The asm now goes out as the original's thirteen objects and the whole link is emitted in the
 original's order, which is what moved TEXT from 4.7 % to 13.2 %. Size went the other way (+90
@@ -150,16 +150,18 @@ because our layout is a placement rather than a link. A correct link generates i
    | +0x1b534 | 160 | `minimap_overlay_masks`, `cover_glyphs_min` |
    | +0x1c0c2 | 128 | `line_color_planes` |
 
-   So `data.c` has to be split seven ways, and every split point is already known. Several of
-   these are the DATA of the *asm* objects — masks, tables and RNG state our reconstruction
-   hoisted into `data.c` because the asm is emitted as pure text — so the split is the data half
-   of the same job §1 did for the code.
-3. **crt0.** The first TEXT mismatch is at 0x30009, nine bytes into `_start`: ASM01 diverges
-   immediately, so everything inside that object is shifted even though the object itself is in
-   the right place. verify_asm says our libc.s `_start` is byte-exact, so this is JAS's
-   translation, not the source.
-2. Emit LDFILE in the known order, including the data-only objects (#2).
-3. Close the +78 duplication (#3).
+   **Split, and DATA went from 26.0 % to 99.44 % in place.** Five of the seven are their own
+   source files - `crt0data.c`, `blitmask.c`, `tileanim.c`, `minimask.c`, `linecol.c`. The
+   other two are at the head of the module whose DATA follows them (`g_mapgen_rng` in
+   terraform.c, `g_sim_rng` and `gfloat_ext_market` in zone_build.c), which is byte-neutral -
+   an object boundary emits nothing, and each one's data ends exactly where the next module's
+   begins - and it was forced: **Sozobon LD's file table is sixty entries** (`cmpi.w #60` in
+   LD.TTP, beside the 100-object and 200-skip siblings) and seven new objects put us two over.
+   Two more entries came from dropping `osbind.c`, whose `Physbase` nothing called, and folding
+   `taskstack.c` into the head of `finance.c`, where the original has it anyway (0x39ed4 then
+   0x39ee4). Concatenating the four archives into one to save three entries does NOT work: LD
+   stops at the end of the first member chain, and the second archive's symbols come out
+   undefined.
 
 Until #1 lands, the link's size can keep improving while its bytes stay ~5 % in place, so
 **size is the wrong progress metric from here on** — measure bytes-in-place instead.

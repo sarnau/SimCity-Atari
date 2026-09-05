@@ -11,6 +11,19 @@
  */
 #include "../include/simcity.h"
 
+/* The simulation RNG state and the external-market float, DATA+0x145a4.
+   Sozobon LD's file table is SIXTY entries and splitting data.c seven ways needed two more
+   than that, so the two smallest of the seven live at the head of the module whose DATA
+   follows them instead of in an object of their own.  It is byte-neutral: simrng's data ends
+   exactly where this module's begins (+0x145a4..+0x145b6, then zone_build.c's), and an object boundary emits nothing.  See
+   docs/BYTE-IDENTICAL-LINK.md. */
+long gfloat_ext_market = -2147483581;
+
+short g_sim_rng[7] = {      /* 0x580ce - simulation RNG state (sim_rand/mix_rand_sim); [0] = sum slot */
+    1018, 4521, 202, -419, 3, -25688, 468
+};
+
+
 /* Developed zone tiles carry conductive + burnable + bulldozable. */
 #define ZONE_FLAGS      (TILE_CONDUCT | TILE_BURNABLE | TILE_BULLDOZABLE)   /* 0x7000 */
 

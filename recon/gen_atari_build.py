@@ -21,10 +21,11 @@ MANGLE = mangle_syms.build_map()         # {full symbol -> Qxxx} for colliding r
 CMODULES = """boot bridge budget_dialog build city_dialogs cityfile dialog disasters
 toolart edit_window eval evaluation fileutil finance format frontend graphs history map_view
 map_window mapscan menu messages notice objtree overlays problems protection
-rci scheduler sim_init taskstack sound special_zones spritedraw sprites terraform
+rci scheduler sim_init sound special_zones spritedraw sprites terraform
 viewbox
-traffic window window_events zone_build zones osbind
-data data_bss data_art""".split()
+traffic window window_events zone_build zones
+data_bss data_art
+crt0data blitmask tileanim minimask linecol""".split()
 
 # header 8.3 renames (source name -> GEMDOS name)
 HDRS = {

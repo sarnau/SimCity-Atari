@@ -9,8 +9,10 @@
    32-bit value an OS trap returns: g_screen_base came back as 0x0fffffff and blit_bitmap then
    wrote through it into I/O space (bus error at 0xffff8002).  src/osbind.c already provides real
    long-returning wrappers; undo the macros so callers bind to those instead. */
-#undef Physbase
-extern long Physbase();
+/* Physbase() had a real body in osbind.c, because the macro's 16-bit return truncated the
+   screen base.  Nothing called it - boot.c and gem_init reach the trap directly as xbios(2),
+   which is what the original does - so the body, its object and its 14 bytes of TEXT with no
+   counterpart in the shipped binary are gone.  The macro from osbind.h stands. */
 
 /* ---- 924 globals ---- */
 /* Atari lowmem / ST-hardware cells accessed by absolute address (as in the original).  Macros,

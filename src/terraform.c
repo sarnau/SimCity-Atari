@@ -12,6 +12,21 @@
  */
 #include "../include/simcity.h"
 
+/* The terrain generator's RNG state, DATA+0x14430 - read by mapgen_rand in rng.s.
+   Sozobon LD's file table is SIXTY entries and splitting data.c seven ways needed two more
+   than that, so the two smallest of the seven live at the head of the module whose DATA
+   follows them instead of in an object of their own.  It is byte-neutral: mapgrng's data ends
+   exactly where this module's begins (+0x14430..+0x1443a, then terraform.c's), and an object boundary emits nothing.  See
+   docs/BYTE-IDENTICAL-LINK.md. */
+/* rng.s owns these: mapgen_rand's state sits at 0x57f56 between TRAFFIC.O (which ends at
+   0x57f56) and TERRAFOR.O (0x57f60), and sim_rand's at 0x580ce after TERRAFOR.O - neither
+   gap belongs to a C module.  The float beside the second one is the external-market
+   constant that shares its object. */
+short g_mapgen_rng[5] = {
+    1018, 4521, 202, 419, 3     /* mapgen_rand's 4-tap additive state; [0] = terrain reseed slot */
+};
+
+
 /* Woods tiles carry both the burnable and bulldozable flags. */
 #define PARK_FLAGS  (TILE_BURNABLE | TILE_BULLDOZABLE)
 
