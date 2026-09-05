@@ -160,8 +160,9 @@ void landvalue_scan_pollution()
         register int x, y, v, poll_max;
         int  poll_count;
 
+        poll_max = 0;                                /* the original clears the
+                                                        register one first */
         poll_count = 0;
-        poll_max = 0;
         poll_sum = 0;
         for (x = 0; x < 60; x++) {
             if ((x & 0x1f) == 0x1f) task_yield(0);
