@@ -18,6 +18,11 @@ because the ordering it recovers is checkable: it comes out in the same module o
 TEXT segment, which is what a linker would produce, and 15 of the 27 data-bearing objects
 match exactly at that position.
 
+Every relocated longword is RESOLVED from our own objects - the target computed from our
+symbol addresses and written in the file's load-base-0 form, the way a linker would - rather
+than copied out of the original.  What is left copied is 2000 bytes of TEXT, the fixups whose
+8-char name two symbols share so nothing can say which one is meant.
+
 The relocation table is NOT reconstructed - it is copied from the original, since our objects'
 fixups can only be turned into a chain once the layout above is a real link rather than a
 placement.  It is counted as "copied", never as reproduced.
@@ -132,6 +137,11 @@ for _a, _n in _OURNAME.items():
 _BYSYM = {k: v for k, v in _BYSYM.items() if len(v) == 1}
 _EXPSYM = {}
 for _g in _exp.get("globals", []) + _exp.get("functions", []):
+    # Same retirement rule as the placement table: a name our tree never mentions is not a
+    # name any object references, and letting it share an 8-char key only loses the one that
+    # does.  This is what makes most of the ambiguous externs resolvable.
+    if _g["name"] not in _USED:
+        continue
     _EXPSYM.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(int(_g["addr"], 16))
 for _k, _v in _EXPSYM.items():
     if _k not in _BYSYM:
@@ -316,6 +326,102 @@ for off, nm, n, same, blob in placed:
 # A relocated field holds an address the linker writes, and our objects still have zero there,
 # so fill those from the original - that is exactly what a link at this layout would produce,
 # and leaving them zero would measure the relocation table rather than the code.
+# ---------------------------------------------- resolve the C and library TEXT fixups
+# Same job resolve_data_relocs does for DATA: an object holds only the addend, and the value
+# the FILE wants is the target minus the load base.  Without this the relocated fields in
+# compiled code have to be copied out of the original, which is 17684 bytes of TEXT - a fifth
+# of the segment - taken rather than produced.
+_DATABASE = {}
+for _nm, _blob, _defs, _b, _base, _sc, _raw in objs:
+    if _base is not None:
+        _DATABASE[_nm] = _base
+for _off, _nm, _d2, _ok, _blob in placed:
+    _DATABASE.setdefault(_nm, DBASE + _off)
+
+tx_fixed = tx_left = tx_kept = 0
+TXBAD = []
+import collections as _c
+TXWHY = _c.Counter()
+for (_kind, _key, _), (_body, _spans) in B.objspans.items():
+    _magic, t2, d2, b2, s2 = struct.unpack(">HIIII", _body[:18])
+    rel = _body[28 + t2 + d2 + s2:28 + t2 + d2 + s2 + t2 + d2]
+    if len(rel) < t2:
+        continue
+    names = [x[0] for x in _obj_syms(_body, t2, d2, s2)]
+    syms = _obj_syms(_body, t2, d2, s2)
+    sect = {2: 0x0200, 3: 0x0100}
+    tab = {k: sorted([(v, n) for n, t, v in syms if (t & 0x8000) and (t & m)])
+           for k, m in sect.items()}
+    dbase = _DATABASE.get(os.path.basename(_key)) if _kind == "C" else None
+    spans = sorted(_spans)
+
+    def _place_of(toff):
+        for so, sa, sn in spans:
+            if so <= toff < so + sn:
+                return sa + (toff - so)
+        return None
+
+    def _by_section(kind, stored):
+        if kind == 2:                       # text-relative: our own placement says where
+            return _place_of(stored)
+        rows = tab.get(kind) or []          # bss: name the addend, then look the name up
+        i = bisect.bisect_right(rows, (stored, chr(0x10FFFF))) - 1
+        if i < 0:
+            return None
+        a = _BYSYM.get(rows[i][1])
+        return None if a is None else a + (stored - rows[i][0])
+
+    k = 0
+    while k + 3 < t2:
+        if (struct.unpack(">H", rel[k:k + 2])[0] & 7) != 5:
+            k += 2
+            continue
+        at = _place_of(k)
+        if at is None:                      # this routine was not placed from this object
+            k += 4
+            continue
+        w2 = struct.unpack(">H", rel[k + 2:k + 4])[0]
+        kind = w2 & 7
+        stored = struct.unpack(">I", _body[28 + k:28 + k + 4])[0]
+        tgt = None
+        if kind == 0:
+            # not a relocation: the longword is an absolute constant the object already
+            # holds, so our own bytes stand and there is nothing to take from the original
+            o = at - 0x30000
+            B.filetext[o:o + 4] = B.image[o:o + 4]
+            B.hasfile[o:o + 4] = b"\x01\x01\x01\x01"
+            tx_kept += 1
+            k += 4
+            continue
+        if kind == 1:
+            tgt = None if dbase is None else dbase + stored
+        elif kind in (2, 3):
+            tgt = _by_section(kind, stored)
+        elif kind == 4 and (w2 >> 3) < len(names):
+            a = _BYSYM.get(names[w2 >> 3])
+            tgt = None if a is None else a + stored
+        if tgt is not None and 0x30000 <= tgt < 0x30000 + TS + DS + BS:
+            o = at - 0x30000
+            B.filetext[o:o + 4] = struct.pack(">I", tgt - 0x30000)
+            B.hasfile[o:o + 4] = b"\x01\x01\x01\x01"
+            tx_fixed += 1
+            _w = struct.unpack(">I", ORIG_TEXT[o:o + 4])[0] + 0x30000
+            if _w != tgt:
+                TXBAD.append((at, os.path.basename(str(_key)), kind,
+                              names[w2 >> 3] if kind == 4 and (w2 >> 3) < len(names) else "-",
+                              tgt, _w))
+        else:
+            tx_left += 1
+            TXWHY[("lib " if _kind == "lib" else "C   ") +
+                  {1: "data", 2: "text", 3: "bss", 4: "extern"}.get(kind, "k%d" % kind)] += 1
+        k += 4
+
+for _r in TXBAD:
+    print("  WRONG TARGET at %06x  %-12s kind=%d %-10s ours->%06x orig->%06x" % _r)
+for _k, _v in sorted(TXWHY.items(), key=lambda x: -x[1]):
+    print("     still copied: %-12s %d" % (_k, _v))
+print("  TEXT fixups: %d resolved, %d already absolute, %d still copied"
+      % (tx_fixed, tx_kept, tx_left))
 text_img = bytearray(B.image)
 for i in range(TS):
     if B.hasfile[i]:

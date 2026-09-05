@@ -273,7 +273,7 @@ void calc_city_pop()
 {
     long prev = city_pop;
 
-    city_pop = (long)(ind_pop * 8 + res_pop + com_pop * 8);
+    city_pop = (long)(com_pop * 8 + res_pop + ind_pop * 8);
     city_pop = (city_pop << 4) + (city_pop << 2);    /* x20, written as shifts */
     pop_delta_city = city_pop - prev;
 
@@ -377,7 +377,7 @@ int calc_unemployment()
     float f;                             /* -4, declared first */
     int jobs;                            /* -6, reused as the result */
 
-    jobs = (ind_pop + com_pop) * 8;
+    jobs = (com_pop + ind_pop) * 8;
     if (jobs != 0) {                     /* the "return 0" sits at the end */
         f = (float)res_pop / jobs;
         jobs = (int)((f - 1.0) * 255);   /* FFP: (res/jobs - 1) * 255 */

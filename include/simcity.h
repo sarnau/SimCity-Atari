@@ -146,6 +146,7 @@ extern IMAGE_USERBLK * g_tool_preview_ptrs[17];   /* 0x0005cb28 */
 extern OBJECT main_window_tree[22];   /* 0x0005cba8 */
 extern TOOL_TYPE g_tool;   /* 0x0005cdba */
 extern long tool_cost_table[2][16];   /* 0x0005cf32 */
+extern MONEY_CHEAT_STATE g_money_cheat_state;   /* 0x0005ce62 */
 extern short g_ticker_pos;   /* 0x0005d134 */
 extern MSG_INFO g_msg_table[50];   /* 0x0005d136 */
 extern ushort city_form_pixels_mapleg[128];   /* 0x0005dade */

@@ -285,7 +285,7 @@ void bring_win_to_top()
     g_cur_notice_code = g_cur2_notice;
     g_time_notice = g_vbl_ticks;
 
-    ntype = (&g_msg_table[1])[g_cur2_notice - 1].priority;   /* type from the next slot */
+    ntype = g_msg_table[g_cur2_notice - 1].priority;      /* same entry the text comes from */
     if (ntype == 6 || ntype == 8) {                     /* a located notice: it has a map spot */
         g_notice_x = g_x_message;
         g_y_notice = g_y_message;

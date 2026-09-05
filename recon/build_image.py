@@ -50,6 +50,10 @@ reloc = bytearray(SIZE)         # 1 = a relocated field, resolved by the linker
 owner = {}                      # start address -> (name, size, kind)
 filetext = bytearray(SIZE)      # the load-base-0 form of a longword we know to be an address
 hasfile = bytearray(SIZE)       # 1 = filetext[i] is meaningful
+# Where each OBJECT's text ended up, so build_prg can walk that object's relocation entries
+# and resolve its fixups instead of copying their values out of the original.
+# obj key -> (raw object bytes, [(offset in the object's text, placed address, length)])
+objspans = {}
 _h = struct.unpack(">HIIII", open(os.path.join(REPO, "simcity", "SIMCITY.PRG"), "rb").read(18))
 PROG_END = 0x30000 + _h[1] + _h[2] + _h[3]      # end of TEXT+DATA+BSS once loaded
 
@@ -92,8 +96,10 @@ for p in sorted(glob.glob(os.path.join(OBJDIR, "*.O"))):
         if size < 4:
             continue
         osz = M.orig_size(M.addr[g]) or size
-        place(M.addr[g], text[off:off + min(size, osz)], mask[off:off + min(size, osz)],
-              g, "C:" + os.path.basename(p))
+        n = min(size, osz)
+        place(M.addr[g], text[off:off + n], mask[off:off + n], g, "C:" + os.path.basename(p))
+        objspans.setdefault(("C", p, None), [open(p, "rb").read(), []])[1].append(
+            (off, M.addr[g], n))
 
 # ---------------------------------------------------------------- the asm modules
 syms = V.symbol_table()
@@ -298,6 +304,7 @@ for who, body in lib_members():
         if n < 2 or have[a - BASE]:              # already covered by C or asm
             continue
         place(a, text[off:off + n], mask[off:off + n], g, "lib:" + who)
+        objspans.setdefault(("lib", who, None), [body, []])[1].append((off, a, n))
         placed_lib += n
 print("library code placed : %d bytes" % placed_lib)
 

@@ -8,6 +8,12 @@
  */
 #include "../include/simcity.h"
 
+/* 0x5ce62: WINDOW_E.O's whole data segment - two bytes, right after edit_window.c's
+   string pool ends and right before FORMAT.O.  File scope rather than a static inside
+   the key handler so the object exports a symbol; nothing can place two anonymous
+   bytes by content. */
+MONEY_CHEAT_STATE g_money_cheat_state = MONEY_CHEAT_NONE;
+
 
 /* Refresh after mouse interaction over the map.  A right-button drag (unless the tool is
    the bulldozer) drags the map-view box; otherwise it's a normal tool interaction. */
@@ -67,7 +73,7 @@ void do_pending_budget()
 BOOL menu_title_normal(key)
 uint key;
 {
-    static MONEY_CHEAT_STATE g_money_cheat_state = MONEY_CHEAT_NONE;
+
 
     uint ch   = key & 0xff;
     uint scan = (key >> 8) & 0xff;

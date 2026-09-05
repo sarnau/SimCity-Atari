@@ -8,6 +8,13 @@
  */
 #include "../include/simcity.h"
 
+/* 0x5951c: MENU.O's whole data segment.  protection.c's module ends at 0x5951c with
+   its string pool, and menu.c is the next object in TEXT; handle_menu_select and
+   menu_check_item are the Options menu's toggles for both of these. */
+BOOL g_auto_bulldoze = YES;
+
+BOOL g_sound_enabled = YES;
+
 /* Grey out / re-enable a menu entry (OS_DISABLED on the menu tree).  Both return 1;
    no caller uses it, but the original emits the moveq. */
 
