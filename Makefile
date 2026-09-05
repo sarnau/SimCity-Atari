@@ -116,6 +116,15 @@ docs: functions architecture datamodel
 link:
 	tools/stemu/link.sh
 
+# Round-trip every instruction form in src/asm through BOTH assemblers and compare the
+# machine code.  JAS mis-assembles some instructions with no diagnostic (btst/bset #n,dR took
+# a long immediate; movep dropped its displacement word and swapped the register fields), and
+# both times the only symptom was a size difference in the linked image - by which point the
+# whole instruction stream after them was decoding as something else.  Needs `make link` once
+# (for the JAS drive) and m68k-elf-as/nm/objcopy.
+verify-jas:
+	$(PY) recon/jas_roundtrip.py
+
 # Reproduce SIMCITY.PRG byte for byte.  Uses `make link`'s object directory - the C objects
 # out of the same HSC toolchain - and takes the hand-asm from src/asm/*.s via m68k-elf-as, so
 # the drive must NOT contain a jas-assembled ASMJAS.O (link.sh writes ASMJAS.JO for exactly

@@ -184,6 +184,19 @@ _EA_MACROS_L = {}
 for _nm, _base in (('or', 0x8000), ('sub', 0x9000), ('cmp', 0xb000),
                    ('and', 0xc000), ('add', 0xd000)):
     _EA_MACROS_L[_nm + 'il_ea'] = _base + 0x00bc    # <op>.l #imm,dN
+# ffp.s spells the same three macros without the ANDI/CMPI/SUBI `i` (andl_ea / cmpw_ea /
+# subw_ea).  They are the identical encodings, so alias them rather than leave ffp.s
+# unexpandable: an unexpanded macro call reaches JAS as an unknown mnemonic and JAS dies
+# without printing anything, so it would look like the emulator faulting, not a source error.
+for _a, _b in (('andl_ea', 'andil_ea'), ('oril_ea', 'oril_ea'), ('addl_ea', 'addil_ea'),
+               ('subl_ea', 'subil_ea'), ('cmpl_ea', 'cmpil_ea')):
+    if _b in _EA_MACROS_L:
+        _EA_MACROS_L[_a] = _EA_MACROS_L[_b]
+for _a, _b in (('cmpw_ea', 'cmpiw_ea'), ('subw_ea', 'subiw_ea'), ('andw_ea', 'andiw_ea'),
+               ('addw_ea', 'addiw_ea'), ('orw_ea', 'oriw_ea'),
+               ('cmpb_ea', 'cmpib_ea'), ('subb_ea', 'subib_ea'), ('andb_ea', 'andib_ea'),
+               ('addb_ea', 'addib_ea'), ('orb_ea', 'orib_ea')):
+    _EA_MACROS[_a] = _EA_MACROS[_b]
 
 def expand_ea_macros(lines):
     """drop the .macro/.endm definitions and expand each call to its dc.w opcode pair"""

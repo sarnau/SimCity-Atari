@@ -281,6 +281,20 @@ as `make verify-asm`.)
      to a PC-relative `bsr.w` (4 bytes) rather than the original's 6-byte absolute `jsr`. Writing
      `jsr sym.l` to force the long form makes it *worse*: JAS then emits an undefined-symbol
      relocation, and LD resolves an undefined symbol to 0 silently, so the call goes to address 0.
+   - **`make verify-jas` now checks for the next one instead of waiting for a symptom.**
+     `recon/jas_roundtrip.py` takes every distinct instruction in `src/asm/*.s`, runs it through
+     `gnuas_to_jas` exactly as the link does, assembles the original with m68k-elf-as and the
+     translation with JAS, and compares the machine code. Both sides go to an OBJECT, so an
+     undefined symbol is a relocation with a zero field on both; the DRI relocation table gives
+     the mask, because GNU/ELF keeps the addend in the relocation while DRI writes it into the
+     field. 1414 forms, 537 of them branch/call forms that are deliberately not compared.
+     Currently 0 differ; with the two workarounds removed it reports all 48 broken sites, which
+     is the regression test for the check itself. It compares each instruction in ISOLATION, so
+     it covers encodings - which is where both bugs were - and not context-dependent faults.
+     Side effect: `expand_ea_macros` now knows ffp.s's spellings of the immediate-EA macros
+     (`andl_ea`/`cmpw_ea`/`subw_ea`, no `i`), which it had never expanded. Nothing was broken by
+     that, because ffp.s is not in `ASM_ONLY` - but an unexpanded macro call reaches JAS as an
+     unknown mnemonic and JAS dies printing nothing, which reads as an emulator fault.
    - After the fix, the flow reaches the **fully-rendered New City dialog** (game menu bar, the
      city-name generator producing "HERESVILLE", Easy/Medium/Hard buttons, OK) — real GEM
      rendering of a real game dialog — then creates the city... and bounces back to the title:
