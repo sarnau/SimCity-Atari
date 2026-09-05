@@ -91,6 +91,19 @@ static	BLOCK *
 cblock(bp)
 register BLOCK	*bp;
 {
+	register BLOCK	*slow;
+	register int	step;
+
+	/*
+	 * `for (;;) ;' compiles to a RING of empty blocks - hcc emits
+	 * "L8: L9: bra L8", bfix strips the bra and makes L9 fall through to
+	 * L8, and L8 already falls through to L9 - so this walk never
+	 * terminates.  Any block in the ring is a correct answer: control
+	 * that arrives there never leaves.  (Floyd, because the ring need not
+	 * include the block we started from.)
+	 */
+	slow = bp;
+	step = 0;
 	while (bp->first == NULL && bp->bcond == NULL) {
 		if (bp->bfall == NULL) {
 			fprintf(ofp, "cblock() - error in block %s\n",
@@ -98,6 +111,10 @@ register BLOCK	*bp;
 			exit(1);
 		}
 		bp = bp->bfall;
+		if (bp == slow)
+			break;
+		if ((step ^= 1) == 0 && slow->bfall != NULL)
+			slow = slow->bfall;
 	}
 
 	return bp;
