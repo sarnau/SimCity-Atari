@@ -444,7 +444,7 @@ extern GRECT g_win1_clip_rect;   /* 0x0008711e */
 extern GRECT g_clipwin2_rect;   /* 0x00087126 */
 extern BOOL g_box_drawn_cursor;   /* 0x0008712e */
 extern GRECT g_box_rect_cursor;   /* 0x00087130 */
-extern MINIMAP_ROW g_minimap_bitmap[100];   /* 0x00087138 */
+extern MINIMAP_ROW g_minimap_bitmap[108];   /* 0x00087138 */
 extern byte g_graph_bitmap[5120];   /* 0x00088c38 */
 
 /* ---- 500 function prototypes ---- */

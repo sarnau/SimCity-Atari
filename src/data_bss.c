@@ -290,7 +290,14 @@ GRECT g_win1_clip_rect;
 GRECT g_clipwin2_rect;
 BOOL g_box_drawn_cursor;
 GRECT g_box_rect_cursor;
-MINIMAP_ROW g_minimap_bitmap[100];
+/* 0x87138.  108 rows, not the 100 the image is: the visible minimap is 128x100 in four planes
+   (6400 bytes - that is what the MFDB at 0x5ee06 declares), but draw_sprite_map_markers plots
+   an 8-row icon at y = g_sprite_y >> 4, which reaches 100 for a sprite at the bottom edge, and
+   plot_map_icon8_draw's last movep.l writes at 0x1c6 past its start.  Worst case is y=100,
+   x=15: 100*64 + ((15&1) + (15&~1)*4) + 0x1c6 = 6911, the last byte of a 6912-byte object -
+   the shipped binary sizes it to exactly that, and g_graph_bitmap follows at 0x88c38.  At 100
+   rows the sprite markers wrote up to 511 bytes past the end. */
+MINIMAP_ROW g_minimap_bitmap[108];
 byte g_graph_bitmap[5120];
 BOOL g_cursor_box_blink;
 byte * g_draw_dst_base;
