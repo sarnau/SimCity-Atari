@@ -188,12 +188,13 @@ for i, (nm, blob, defs, b) in enumerate(objs):
         k = ORIG_DATA.find(blob)
         if k >= 0:
             base = DBASE + k
+    raw = blob
     blob, n = resolve_data_relocs(b, blob, base)
     fixed += n
-    objs[i] = (nm, blob, defs, b, base, bool(votes) and base is None)
+    objs[i] = (nm, blob, defs, b, base, bool(votes) and base is None, raw)
 
 sym_cov = sym_ok = 0
-for nm, blob, defs, _b, _base, _scattered in objs:
+for nm, blob, defs, _b, _base, _scattered, _raw in objs:
     for k, (off, s) in enumerate(defs):
         a = _TRUNC.get(s)
         if a is None:
@@ -210,7 +211,7 @@ for nm, blob, defs, _b, _base, _scattered in objs:
         sym_ok += sum(1 for i in range(n) if blob[off + i] == ORIG_DATA[o + i])
 
 placed = []
-for nm, blob, defs, _b, _base, _scattered in objs:
+for nm, blob, defs, _b, _base, _scattered, _raw in objs:
     d2 = len(blob)
     # A base derived from a symbol whose address we know beats any byte search: the search
     # can only guess, and a repetitive art block gives it nothing to guess from.
@@ -245,6 +246,8 @@ for nm, blob, defs, _b, _base, _scattered in objs:
             k = ORIG_DATA.find(probe, k + 1)
     if best:
         k = best[0]
+        blob, _n = resolve_data_relocs(_b, _raw, DBASE + k)
+        fixed += _n
         placed.append((k, nm, d2,
                        sum(1 for i in range(d2) if blob[i] == ORIG_DATA[k + i]), blob))
     else:
