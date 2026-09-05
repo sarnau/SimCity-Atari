@@ -1,0 +1,18 @@
+{
+  "_comment": [
+    "GhidraMCP (com.xebyte fork) enforces its home project's naming policy on every write:",
+    "a global must start with g_ and carry a Win32 Hungarian type prefix (g_dwFoo, g_pFoo,",
+    "g_szFoo).  That is not this project's convention and never has been - SIMCITY.PRG is a",
+    "1990 Atari ST binary and the database is full of sim_map, map_col_ptrs, aes_pblock,",
+    "cityfile_buf, heli_dx, sprite_dir_to_frame.  The check rejected every data rename with",
+    "issue=missing_g_prefix.  ConventionConfigLoader reads this file from the project root",
+    "(SimCity.rep), so turning global-name validation off here is the supported way to say so.",
+    "Function naming and plate-comment validation are left alone - they have not refused",
+    "anything.  A copy of this file lives in tools/ghidra/ because SimCity.rep is not committed.",
+    "The plugin reads it in refreshNamingPolicyFromOptions(), i.e. at plugin start and when a",
+    "tool option changes - toggle Edit > Tool Options > GhidraMCP, or restart Ghidra, to load it."
+  ],
+  "global_naming": {
+    "validate": false
+  }
+}
