@@ -54,6 +54,7 @@ ORIG_RELOC = PRG[0x1C + TS + DS + SS:]
 import json as _json
 import mangle_syms
 
+_HDR = re.compile(r'^extern\s+[^;]*?\b(\w+)\s*(?:\[[^\]]*\])*\s*;\s*/\* (0x[0-9A-Fa-f]+)')
 _exp = _json.load(open(os.path.join(REPO, "recon", "ghidra_export.json")))
 _MANG = mangle_syms.build_map()
 _TRUNC = {}
@@ -64,7 +65,6 @@ for _g in _exp.get("globals", []):
 # overl_mask_bot_min here, or the link would merge its storage with the glyph table).  The
 # object exports OUR name, so key the table on that too - include/simcity.h carries the
 # mapping already, as the address in each extern's trailing comment.
-_HDR = re.compile(r'^extern\s+[^;]*?\b(\w+)\s*(?:\[[^\]]*\])*\s*;\s*/\* (0x[0-9A-Fa-f]+)')
 for _l in open(os.path.join(REPO, "include", "simcity.h")):
     _m = _HDR.match(_l)
     if _m:
@@ -97,6 +97,12 @@ def data_defs(b, t2, d2, s2):
 _BYSYM = {}
 for _g in _exp.get("globals", []) + _exp.get("functions", []):
     _BYSYM.setdefault(("_" + _MANG.get(_g["name"], _g["name"]))[:8], set()).add(int(_g["addr"], 16))
+# and the same for the fixup targets: an object references OUR name for a symbol, which is
+# not the export's wherever a collision had to be broken (g_pol2_fund_spent).
+for _l in open(os.path.join(REPO, "include", "simcity.h")):
+    _m = _HDR.match(_l)
+    if _m:
+        _BYSYM.setdefault(("_" + _MANG.get(_m.group(1), _m.group(1)))[:8], set()).add(int(_m.group(2), 16))
 _BYSYM = {k: list(v)[0] for k, v in _BYSYM.items() if len(v) == 1}
 
 _RTYPE_DATA, _RTYPE_TEXT, _RTYPE_BSS, _RTYPE_EXT, _RTYPE_LONG = 1, 2, 3, 4, 5
