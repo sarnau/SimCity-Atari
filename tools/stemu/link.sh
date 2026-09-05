@@ -42,6 +42,15 @@ python3 "$REPO/recon/gen_atari_build.py" "$DRIVE" >/dev/null
 # can't actually switch stacks and no game task ever runs.
 # The sound region is APPENDED into ASMJAS.S (one combined asm object) rather than linked as a
 # separate .o - Sozobon LD caps the object table at 46 and a 47th overflows it.
+# ffp.s is deliberately NOT in this list, and adding it is a regression - measured, not
+# assumed: the link stays clean (0 undefined, no new double-defs) and grows 224 bytes of
+# UNREACHABLE code.  hcc emits calls to the library's own entry points, `fpltof`/`fpftol`, not
+# to fp_itof/fp_ftoi, so ffp.s's three routines link in under their own names (_fp_ulto,
+# _fp_ftoi, _fp_ftou) with nothing referencing them.  They cannot displace the archive's copies
+# either: an archive member is all-or-nothing, and fpconv.o also holds fp_itof, which ffp.s does
+# not reconstruct - so fpconv.o is pulled whatever we do, and renaming ours to match would only
+# turn the waste into a Double def.  ffp.s exists for build_prg, which places it instead of the
+# archive and is how the last 4 bytes of the byte-exact image close.
 ASM_ONLY="${ASM_ONLY-rng,mouse,geom,mem,power,gfxio,render,connect,sched,libc,libgem}"
 # libgem.s and libc.s reconstruct 14 routines that DLIBS.A/AESFAST.A/VDIFAST.A also supply, and
 # the link carried both copies: the reconstruction exists so build_prg can lay down those bytes,
