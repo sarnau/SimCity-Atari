@@ -101,7 +101,9 @@ tools/hatari/cmpshots.py build/hatari/mcp/shipped/3-city.png build/hatari/mcp/mi
 
 Override `HATARI_MCP` and `TOS` if they are not in `~/Downloads/Hatari` — TOS **1.04**,
 never EmuTOS. `CITIES` says what else goes on the emulated drive; set it to one file to
-make the game's selector unambiguous. Output (screenshots, `hatari.err`) lands in
+make the game's selector unambiguous. It is split on **newlines**, not spaces — this repo's
+own path has a space in it, and word splitting used to copy nothing at all, which shows up
+as an empty file selector and TOS's "cannot find the folder or file" alert. Output (screenshots, `hatari.err`) lands in
 `build/hatari/mcp/<tag>`.
 
 `mcp.py` is the client on its own if you want a live session; `cmpshots.py` diffs two frames

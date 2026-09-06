@@ -33,8 +33,15 @@ rm -rf "$OUT"; mkdir -p "$DRIVE"; rm -f "$SOCK"
 cp "$PRG" "$DRIVE/SIMCITY.PRG"
 cp "$REPO/simcity/SIMCITY.RSC" "$DRIVE/"          # the GEM app loads it by name
 # CITIES: what else to put on the drive.  Default is every city the repo ships; set it to a
-# single file to make the game's file selector unambiguous, or to "" for a bare drive.
-for f in ${=CITIES-$REPO/simcity/*.CTY $REPO/simcity/*.PSN}; do
+# single file to make the game's file selector unambiguous, or to "" for a bare drive.  It is
+# split on NEWLINES, not spaces: the repo's own path contains one ("SimCity Atari"), and word
+# splitting silently copied nothing, leaving an empty selector and a "cannot find the file" alert.
+if [ -n "${CITIES+set}" ]; then
+    CITYFILES=(${(f)CITIES})
+else
+    CITYFILES=($REPO/simcity/*.CTY $REPO/simcity/*.PSN)
+fi
+for f in $CITYFILES; do
     [ -f "$f" ] && cp "$f" "$DRIVE/"
 done
 echo "mcp-run: $(basename "$PRG") ($(wc -c <"$PRG") bytes)  drive=$DRIVE  out=$OUT"

@@ -95,9 +95,13 @@ char city_name[22];
 GRECT g_mvrect;
 BOOL g_opt_auto_goto;
 BOOL g_opt_bg_window_update;
-/* The map view's offscreen bitmap, 256x160 in four planes.  render.s draws tiles and sprites
-   into it and the GEM USERDEF (toolart.c's map_view_param) blits it to the screen - ONE buffer,
-   at 0x824d8 in the shipped binary.  It used to be declared twice, once under each name the
+/* The map view's offscreen bitmap, 256x152 in four planes = 19456 bytes, which is 19 tile rows
+   of 8 scanlines at 128 bytes.  render.s draws tiles and sprites into it and the GEM USERDEF
+   (toolart.c's map_view_param) blits it to the screen - ONE buffer, at 0x824d8 in the shipped
+   binary.  The MFDB there says the height is 160, but nothing reads that field: blit_bitmap takes
+   only fd_addr from the MFDB and gets its extent from the object rect, which is 256x152.  Measured
+   under Hatari 2026-09-06 - scanlines 0..151 reach the screen verbatim, 152 never does - so the
+   array is exactly the right size and the 160 is decorative.  It used to be declared twice, once under each name the
    reconstruction had given it, so the renderer wrote to one 19456-byte array and the blitter
    read from the other: 19456 bytes of BSS, and a map view that could only ever be blank. */
 ushort g_map_offscreen[9728];
