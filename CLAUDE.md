@@ -155,8 +155,15 @@ git add -A ':!SimCity.rep' ':!tools/sozobon/GEMFST12' ':!tools/sozobon/GEMFST13'
 
 ## Knowledge base
 
-Detailed, address-level findings accumulate in the auto-loaded memory index (`MEMORY.md`) — the per-topic files
-(`simcity-*.md`) are the source of truth for the load recipe, HTTP API, dLibs progress, city-file format,
-GEM/AES/VDI map, XBIOS, simulation, rendering, and the ST hardware map. Consult and update these as work
-progresses; verify a recalled address still resolves — in `recon/ghidra_export.json` or the address comments
-in `include/simcity.h`, neither of which needs Ghidra running — before relying on it.
+Detailed, address-level findings accumulate in the auto-loaded memory index (`MEMORY.md`) and its per-topic
+files: the simulation core and rendering pipeline, the GEM binding (GEMFAST 1.2) and the app layer over it,
+the task scheduler, the sound driver, the city-file format, the copy protection, XBIOS usage, the ST hardware
+map, and the dLibs/FPLIB identification. The load recipe and the HTTP API are in this file instead — above.
+
+Consult and update these as work progresses; verify a recalled address still resolves — in
+`recon/ghidra_export.json` or the address comments in `include/simcity.h`, neither of which needs Ghidra
+running — before relying on it. The notes that predate the byte-identical rebuild say so in a provenance
+line: where `src/`, `include/simcity.h` or the generated `docs/` cover the same ground, those win.
+
+The store is itself a git repo, pushed to a private GitHub remote, and hooks commit every write to it and
+push once a turn (`hooks/README.md` there) — so it needs no hand-committing.
