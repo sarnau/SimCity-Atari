@@ -36,6 +36,19 @@ def _norm(s):
     return re.sub(r"\s+", " ", s.replace("/*", "").replace("*/", "")).strip()
 
 
+def _body(plate):
+    """Ghidra stores a plate comment as bare text and adds the /* */ when it renders one.
+    The snapshot's `plate` field is the RENDERED form, so the markers have to come off before
+    pushing - sending them back produces a comment whose body contains /* ... */ and decompiles
+    as `/* /* ... */`.  Normalised comparison hides this, so verify() also checks for markers."""
+    t = plate.strip()
+    while t.startswith("/*"):
+        t = t[2:].strip()
+        if t.endswith("*/"):
+            t = t[:-2].strip()
+    return t
+
+
 def get(path, **params):
     url = BASE + path + ("?" + urllib.parse.urlencode(params) if params else "")
     with urllib.request.urlopen(url, timeout=20) as r:
@@ -96,7 +109,7 @@ def main():
             continue
         try:
             # the key is `address`; `function_address` is rejected (with HTTP 200)
-            post("/set_plate_comment", {"address": addr, "comment": want})
+            post("/set_plate_comment", {"address": addr, "comment": _body(want)})
         except (urllib.error.URLError, OSError, RuntimeError) as e:
             print(f"  {addr} {fn['name']}: FAILED ({e})")
             left.append(entry)
@@ -105,7 +118,7 @@ def main():
         # read back the stored text and compare on normalised whitespace
         try:
             live = json.loads(get("/get_plate_comment", address=addr))["comment"]
-            ok = _norm(live) == _norm(want)
+            ok = _norm(live) == _norm(want) and "/*" not in live and "*/" not in live
         except (urllib.error.URLError, OSError, ValueError, KeyError):
             ok = None
         state = "applied" if ok else ("applied (unverified)" if ok is None else "applied (read-back did not show it)")
