@@ -511,11 +511,13 @@ Lb_next:
 
 | ---- draw_map_tile @ 0x3b8d0 (226 bytes) ----
 	.globl	draw_map_tile
-	| draw_map_tile(short *rect, short x, short y): blit a rect of 16x16 tiles from g_tile_images
-	| into the g_map_offscreen buffer at pixel (x,y).  a0 = destination scanline base; a1 walks
-	| the live map via map_col_ptrs[col][row].  Each tile's 8 rows are written 4-plane-interleaved
-	| with movep.l (0x80 apart, +0x400 per tile row).  Animated tiles (bit 10) draw their current
-	| id; a powered special (bit 15, id forced to 0x33b) blinks with g_cursor_box_blink.
+	| draw_map_tile(short *rect, short x, short y): blit a rect of 8x8 tiles from g_tile_images
+	| into the g_map_offscreen buffer at TILE position (x,y) - x*8px, y*8 scanlines.  a0 =
+	| destination scanline base; a1 walks the live map via map_col_ptrs[col][row].  Each tile is
+	| 32 bytes = 8 rows of one long, and each long is written 4-plane-interleaved with movep.l
+	| (rows 0x80 apart, +0x400 down to the next tile row; d5 alternates +1/+7 across).  A ZONE
+	| centre (bit 10 = TILE_ZONE) that is NOT powered (bit 15) draws LIGHTNINGBOLT (0x33b) on the
+	| g_cursor_box_blink phase instead of its own id - that is the unpowered-zone blink.
 draw_map_tile:
 	movea.l	4(%a7),%a2		| a2 -> rect {col,row,w,h}
 	move.w	8(%a7),%d0		| d0 = x pixel
