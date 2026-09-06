@@ -75,8 +75,11 @@ def header_symbols():
 # ---- what this session established about regions, as comments on the address
 NOTES = {
     0x824d8: "g_map_offscreen and map_view_pixels are ONE buffer, not two: the map view's "
-             "256x160 four-plane offscreen bitmap.  render.s draws tiles and sprites into it "
-             "and toolart.c's GEM USERDEF blits it to the screen.",
+             "four-plane offscreen bitmap, 256x152 = 19456 bytes = 19 tile rows of 8 scanlines "
+             "at 128 bytes.  render.s draws tiles and sprites into it and toolart.c's GEM "
+             "USERDEF blits it to the screen.  The MFDB there says the height is 160, but "
+             "nothing reads that field - measured under Hatari 2026-09-06, scanlines 0..151 "
+             "reach the screen verbatim and 152 never does.",
     0x7310e: "808 bytes (to gl_work_out at 0x73436) that NOTHING references: no relocated "
              "longword in TEXT or DATA targets any address in this range, and the 68000 "
              "cannot reach it another way - absolute-short cannot encode 0x7310e and "

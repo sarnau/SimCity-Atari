@@ -136,7 +136,7 @@ branches.
 
 **`sound.s` needed a different technique** and gets it in `recon/gen_sound.py`. The driver sets
 `a3` = 0x42026 (via `lea -0x69c(pc),a3`) and addresses its state by **fixed offsets from `a3`** —
-state interleaved with the code (`snd_tempo` @0x426bc, the psg shadows @0x428da, …). `off(a3)` is
+state interleaved with the code (`snd_tempo_step` @0x426bc, the psg shadows @0x428da, …). `off(a3)` is
 inherent to the encoding, so there is no symbolic escape: the whole `0x42026..0x430bc` region must
 keep its **exact byte layout**, which JAS's instruction re-encoding (internal `jsr`→PC-relative,
 branch auto-sizing) destroys — a translate-and-link prototype got only 7 of 17 functions onto their

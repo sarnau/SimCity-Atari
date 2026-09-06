@@ -423,7 +423,7 @@ _windows, dialogs, menus, sprites, blitters, sound_
 | `0x42004` | `void send_disaster_message(MSG msg,short x,short y)` | `sprites.c` | Post a disaster message at (x,y) only if none pending (coords clamped to the map). |
 | `0x42048` | `void set_disaster_message(MSG msg,short x,short y)` | `sprites.c` | Force a disaster message at (x,y), replacing any pending one. |
 | `0x42084` | `BOOL draw_sprite(SPRITE_TYPE type,short frame,short x,short y)` | `spritedraw.c` |  |
-| `0x421ba` | `void blit_offscreen(SPRITE_FRAME *src,ushort *pos)` | `asm/render.s` | blit_offscreen(short *src_desc, ushort *pos): composite a sprite into the map offscreen buffer g_map_offscreen@0x824d8 (256x160, 4-plane, 128 bytes/ro |
+| `0x421ba` | `void blit_offscreen(SPRITE_FRAME *src,ushort *pos)` | `asm/render.s` | blit_offscreen(short *src_desc, ushort *pos): composite a sprite into the map offscreen buffer g_map_offscreen@0x824d8 (256x152, 4-plane, 128 bytes/ro |
 | `0x42454` | `void masked_offscreen_blit(SPRITE_FRAME *src,short *pos,GRECT *clip)` | `asm/render.s` | blit_offscreen_masked(src_desc, sprite_bmp, GRECT *clip): CLIPPED variant of blit_offscreen. |
 | `0x42582` | `void play_sfx(SOUND_FX effect)` | `sound.c` | Play a one-shot effect on voice 0, if sound is on and the voice is free. |
 | `0x425ac` | `void play_bulldoze_sound(void)` | `asm/sound.s` |  |
