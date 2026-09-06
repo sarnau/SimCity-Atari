@@ -63,7 +63,11 @@ endpoints; MCP exposes only a fraction). Conventions:
   `/list_functions?limit=5000` (default page is ~100 — always pass a big limit), `/list_methods`,
   `/list_segments`, `/list_data_types`, `/list_globals`, `/read_memory?address=0x30000&length=16`,
   `/get_xrefs_to?address=0x...`, `/get_function_metrics`.
-- **Writes = POST with a JSON body** (query params are IGNORED on write endpoints — a common trap):
+- **Writes = POST with a JSON body** (query params are IGNORED on write endpoints — a common trap).
+  **A rejected write still answers HTTP 200**, with `{"error": ...}` in the body: the status code
+  proves nothing, so read the body. The address key is not uniform — `rename_function_by_address` and
+  `set_function_prototype` take `function_address`, while `set_plate_comment` and
+  `set_disassembly_comment` take `address` (probed 2026-09-06). Endpoints:
   - `/rename_function_by_address {function_address, new_name}`
   - `/set_function_prototype {function_address, prototype}`  (C decl string)
   - `/create_function {address}`, `/delete_function {address}`
@@ -72,7 +76,8 @@ endpoints; MCP exposes only a fraction). Conventions:
   - `/set_function_prototype`, `/set_local_variable_type {function_address, variable_name, new_type}`
   - `/create_struct {name, fields:[{name,type}]}`, `/create_enum {name, size, values:{NAME:val}}`,
     `/delete_data_type {type_name}`
-  - `/set_plate_comment {function_address, comment}`, `/set_disassembly_comment {address, comment}`
+  - `/set_plate_comment {address, comment}` — **not** `function_address`, unlike its siblings;
+    `/set_disassembly_comment {address, comment}`
   - `/create_memory_block {name, address, size}`
 
 The plugin acts on the currently-open program; there is **no HTTP endpoint to import a file or run a script** —
