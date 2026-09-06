@@ -363,9 +363,9 @@ Lp_col:
 Lp_row:
 	move.w	(%a1),%d2
 	adda.l	%a4,%a1
-	btst	#0xa,%d2			| power line?
+	btst	#0xa,%d2			| zone centre (TILE_ZONE)?
 	bne.s	Lp_powered
-	btst	#0xe,%d2
+	btst	#0xe,%d2			| conductive (TILE_CONDUCT)?
 	bne.s	Lp_b14
 	and.w	%d7,%d2
 	bne.s	Lp_c0
