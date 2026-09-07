@@ -90,7 +90,7 @@ Straight from LD's own `-m` load map, so this is what the linker laid down rathe
 
 Those TEXT spans **tile the segment**: 58 of them, `0x30000` to `0x43b26`, 80678 bytes, no gap and no overlap. That is the rule the whole layout rests on — an object owns one contiguous run of TEXT — checked against the linker's own map rather than assumed.
 
-The two objects in LDFILE with no line of their own contribute only commons, which LD allocates after every `.bss` section — the split described above.
+LDFILE lists **60 files — exactly LD's file-table cap** — so nothing can be added to the link without merging something first. Two of them have no line here because LD gave them no section. `DATA_BSS.O` (294 bytes: a header and 266 symbols) is nothing but commons, which LD allocates after every `.bss` section — the split described above. `ASM99.JO` is **28 bytes, a bare DRI header with no text, data, bss or symbols at all**: it is the catch-all the asm translator sends anything unplaced to, and it is empty because its two routines (`aes_call`, `aes_call2`) are skipped in favour of the archive member that supplies them. The slot is kept so a future stray routine has somewhere to land.
 
 ## Subsystems
 
@@ -221,7 +221,7 @@ Library code the game links rather than contains: the functions not owned by any
 ## Data model
 
 - **`sim_map` — `TILE_TYPE[12000]`** (120×100, column-major), reached through the `map_col_ptrs[x][y]` column-pointer table. Each cell: low 10 bits = tile id (`TILE_TYPEMASK`), high bits = flags (`TILE_ZONE`/`TILE_ANIM`/`TILE_BULLDOZABLE`/`TILE_BURNABLE`/`TILE_CONDUCT`/`TILE_POWERED`).
-- **Overlay maps** — 60×50 `byte` grids for population density, traffic, pollution, land value, crime; plus 8×8-cell coverage maps for police/fire/rate-of-growth.
+- **Overlay maps** — five 60×50 `byte` grids at half resolution (population density, traffic, pollution, land value, crime), plus four **15×13 `short`** maps at eighth resolution — one cell per 8×8 tiles — for fire and police coverage, rate of growth and commercial rate. All are stored X-outer, the same sense as the main map, and none of them is in a save file: they are rebuilt after a load.
 - **History graphs** — six `short[240]` trend series (res/com/ind/crime/pollution/money) at 10-year and 120-year scales.
 - **City file** — a flat 27,248-byte `.CTY`/`.PSN` image (`CITYMCRP` magic) scattered into memory through `table_cityfile`; see the city-file-format notes.
 - **RNG state** — three independent additive generators (`g_sprite_rng` / `g_mapgen_rng` / `g_sim_rng`) sharing the `rand_core` tail in `asm/rng.s`.
