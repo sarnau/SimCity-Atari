@@ -90,7 +90,7 @@ as the displacement — the `movep` bug had silently broken the entire renderer.
 
 `recon/jas_roundtrip.py` takes every distinct instruction form in `src/asm/*.s`, runs it through
 the same translation the link uses, assembles the original with m68k-elf-as and the translation
-with `jas`, and compares the machine code. 1424 forms; 537 branch/call forms are deliberately not
+with `jas`, and compares the machine code. 1424 forms; 540 branch/call forms are deliberately not
 compared (their displacements depend on layout). DRI keeps a relocation's addend in the field
 while ELF keeps it in the relocation, so the DRI relocation table supplies the mask.
 
@@ -141,14 +141,28 @@ Override the assembler binaries with `AS` / `LD` / `OBJCOPY`.
 **No live Ghidra is required.** `verify_asm.py` reads its symbol→address table from
 `recon/ghidra_export.json` plus the address comments in `include/simcity.h`, and applies the
 relocation chain to `simcity/SIMCITY.PRG` itself, so the reference bytes are computed rather than
-fetched. (Refreshing the export from the Ghidra DB — `recon/export_ghidra.py` — does need the
-GhidraMCP API at `127.0.0.1:8089`, but that is an authoring step, not a verification one.)
+fetched. (Refreshing the export from the Ghidra DB — `recon/export_ghidra.py` — does need the GhidraMCP API
+at `127.0.0.1:8089`, as does pushing a snapshot-side comment fix back with
+`recon/reapply_plates.py`; both are authoring steps, not verification ones. Probe that API from
+Python: `curl` and `nc` are blocked in the agent sandbox and fail exactly like a closed port.)
 
 ## What none of this proves
 
 That the reconstruction is *right*, only that it is equivalent. Byte-identity constrains the code
 and says nothing about the names, the types or the comments — those are the analysis, and they can
-be wrong in a build that matches perfectly. It also says nothing about behaviour under a real TOS:
+be wrong in a build that matches perfectly.
+
+That is not hypothetical. In the first week of September 2026, with every check above green, a
+sweep of the tree found: three comments calling `btst #10` animation when bit 10 is `TILE_ZONE`
+(one of them in a Ghidra plate, from where it was being republished into `docs/FUNCTIONS.md`); a
+header comment describing 8×8 tiles as 16×16 and the offscreen as 160 scanlines when it is 152;
+and, in the notes, seven `name@address` citations pointing at the wrong function or global. None of
+it could move a byte, and none of it was caught by anything on this page. The mechanical checks
+that *did* catch it were of a different kind — cross-checking every cited address against
+`include/simcity.h`, validating every `TILE_*` name/value pair in every comment, and measuring the
+geometry on an emulated ST — and they are worth re-running when a claim starts being repeated. It also says nothing about behaviour under a real TOS:
 the linked binary is exercised separately, by driving it on an emulated ST (see
 [tools/hatari](../tools/hatari/)), which is where the scheduler deadlock, the `get_tile_at_pixel`
-sign bug and both `jas` encoding bugs were actually found.
+sign bug and both `jas` encoding bugs were actually found — and, later, where the offscreen's real
+height and the graph labels' glyph set were settled by dumping emulator memory (`pause`, then
+`debug savebin`) and comparing it with the screen.
