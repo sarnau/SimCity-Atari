@@ -21,7 +21,10 @@ Repo contents: `simcity/` (the executable, the GEM resource file, `*.CTY`/`*.PSN
 comparison and verification tools) · `docs/` (mostly generated — `make docs`).
 
 The binary was built with **HSC's fork of Sozobon C** ("Sozobon 1.33i": `hcc` v121 + the `top` v123
-optimiser) and **dLibs v1.2** — this shapes everything (see conventions).
+optimiser, Ian Lepore's fork of Andrews/Ruegg/Treat's compiler) and linked against three public-domain
+libraries: **dLibs v1.2** (Dale Schumacher), the **FFP float library** (David Brooks) and the **GEMFAST 1.3**
+AES/VDI bindings (Lepore again). This shapes everything (see conventions). Attributions come from the
+distribution's own documents — `tools/sozobon/README.md` cites them; do not "improve" them from the web.
 
 ## Building and verifying
 
@@ -132,13 +135,18 @@ Ghidra language: **68000:BE:32:default** (Motorola 68000, big-endian).
 
 The code is layered; the bottom layers are compiler/OS library code, the top layers are the game.
 
-1. **Sozobon/dLibs runtime** (crt0 + libc). `_start` (dLibs `DSTART.S`) at `0x30000`, the trap dispatchers
-   `gemdos`/`bios`/`xbios`/`bdos` (`0x300BA`+), string/mem (`strcpy`, `memcpy`, …), the 68000 long-math
-   helpers (`ldiv`/`lmul`/…), and the **Sozobon FFP floating-point library** (`fp_add`/`fp_mul`/`fp_itof`… at
-   `0x438xx`, used for the RCI demand math).
-2. **GEM binding library** (a separate lib, not dLibs) at the tail of TEXT (~`0x43122`+). AES via `trap #2`
-   d0=0xC8, VDI via d0=0x73. ~46 AES wrappers (`appl_*`, `menu_*`, `objc_*`, `form_*`, `wind_*`, …) and the
-   VDI wrappers dispatch through gates (`aes_call`, `vdi_ctrl`). Struct `OBJECT`, `PARMBLK`; enums
+Layers 1 and 2 are **not the game's code** — 179 of the 516 functions are library, placed from the archives
+in `tools/sozobon/` rather than reconstructed. Renaming or "cleaning" them is wasted work.
+
+1. **dLibs v1.2 runtime** (Dale Schumacher; crt0 + libc). `_start` (dLibs `DSTART.S`) at `0x30000`, the trap
+   dispatchers `gemdos`/`bios`/`xbios`/`bdos` (`0x300BA`+), string/mem (`strcpy`, `memcpy`, …), the 68000
+   long-math helpers (`ldiv`/`lmul`/…), and the **FFP floating-point library** (David Brooks;
+   `fp_add`/`fp_mul`/`fp_itof`… at `0x438xx`, used for the RCI demand math — its `fpconv.o` is the one member
+   the tree supplies itself, as `src/asm/ffp.s`/ASM14).
+2. **GEM binding library — GEMFAST 1.3** (Ian Lepore; a separate lib, not dLibs) at the tail of TEXT
+   (~`0x43122`+). AES via `trap #2` d0=0xC8, VDI via d0=0x73. 51 AES wrappers (`appl_*`, `menu_*`, `objc_*`,
+   `form_*`, `wind_*`, …) and 27 VDI ones, all dispatching through gates (`aes_call`, `vdi_ctrl`).
+   Struct `OBJECT`, `PARMBLK`; enums
    `OBJ_TYPE`/`OBJ_FLAGS`/`OBJ_STATE`/`GRAF_CURSOR`/`WIND_FIELD`.
 3. **GEM application layer** — the window system (`create_window`/`open_window`/… over a `WINDOW[4]` table),
    dialog/menu handlers, event loops. Dialogs map to `SIMCITY.RSC` trees (e.g. `run_evaluation_dialog` = tree 13,
@@ -187,7 +195,7 @@ git add -A ':!SimCity.rep' ':!tools/sozobon/GEMFST12' ':!tools/sozobon/GEMFST13'
 ## Knowledge base
 
 Detailed, address-level findings accumulate in the auto-loaded memory index (`MEMORY.md`) and its per-topic
-files: the simulation core and rendering pipeline, the GEM binding (GEMFAST 1.2) and the app layer over it,
+files: the simulation core and rendering pipeline, the GEM binding (GEMFAST 1.3) and the app layer over it,
 the task scheduler, the sound driver, the city-file format, the copy protection, XBIOS usage, the ST hardware
 map, and the dLibs/FPLIB identification. The load recipe and the HTTP API are in this file instead — above.
 
