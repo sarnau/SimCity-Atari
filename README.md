@@ -120,6 +120,11 @@ The rest of the gate, all green:
 | `make verify-asm-syms` | 0 symbols the asm names and the tree spells differently |
 | `make verify-relocs` | 0 references resolved to the wrong address |
 
+The analysis is also good for something other than rebuilding: **[docs/SCENARIOS.md](docs/SCENARIOS.md)**
+works out what the engine actually rewards in each of the eight scenarios — the win tests are three
+lines of C, and the quantities they read (city class, score, crime, traffic average) have exact
+formulas, so the strategies are derived rather than folklore.
+
 See **[docs/VERIFICATION.md](docs/VERIFICATION.md)** for prerequisites, and
 **[docs/BYTE-IDENTICAL-LINK.md](docs/BYTE-IDENTICAL-LINK.md)** for what it took — the compiler and
 optimiser had to be identified exactly, the object boundaries and link order recovered from the address
