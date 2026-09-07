@@ -81,8 +81,9 @@ order alone (below) moved TEXT from 4.6 % to 4.7 %.
 Note that several spans are not contiguous — render.s reaches from 0x31cc2 to 0x42582, and
 libgem.s's routines are interleaved with the AESFAST members. **Our module split is not the
 original's object split**, so this is not simply "emit 13 objects"; the grouping has to be
-rediscovered first. Splitting also costs LDFILE entries: 52 objects + 4 archives today,
-against LD's measured caps (1000 symbols / 100 objects / 60 files).
+rediscovered first. Splitting also costs LDFILE entries — 52 objects + 4 archives when this was
+written, against LD's measured caps (1000 symbols / 100 objects / 60 files); the finished link
+uses all 60 file slots, which is where this pressure ended up.
 
 ### The grouping, recovered
 
@@ -380,3 +381,20 @@ because our layout is a placement rather than a link. A correct link generates i
 All ten done, and nothing after them: `make link` and `make prg` both produce SIMCITY.PRG byte
 for byte, `link.sh` says `vs shipped: BYTE-IDENTICAL` in its own summary, and `make all` is the
 gate that keeps it that way.
+
+**The finished link, for anything that has to fit inside it.** LDFILE lists **60 files — exactly
+LD's 60-file cap**, so nothing can be added without merging something first, and that constraint
+is now permanent rather than incidental. 58 of the 60 contribute a section and appear in the load
+map; the other two carry no section at all:
+
+* `ASM99.JO` (28 bytes) — the catch-all `gnuas_to_jas.py` sends asm that belongs to no placed
+  object to, so nothing is ever dropped silently. It holds `aes_call`/`aes_call2`, which the
+  original takes from an archive member.
+* `DATA_BSS.O` (294 bytes) — what is left of the catch-all data module after step 8 distributed
+  the commons to their owning modules. A common is not a section, so it contributes no map row.
+
+`recon/link_map.txt` is that load map, committed: one line per object in link order, with the full
+names LD's own map truncates to eight characters. **docs/ARCHITECTURE.md's object table is
+generated from it**, which is what lets that document regenerate identically on a clean checkout
+with no `build/` present — the earlier version read `build/link/conout.txt` and silently produced a
+table 39 rows short for anyone who had not just linked.
