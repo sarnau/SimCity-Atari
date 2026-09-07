@@ -11,11 +11,16 @@ optimiser runs on the **host** between the two passes, not under stemu, because 
 inside the emulator at all. So stemu has to satisfy both crt0s; the HSC ones are analysed in
 their own section below.
 
-**Scope: `SZADB.TTP` (the debugger) is excluded** — it is the only binary needing supervisor
-mode, exception vectors, and screen/palette control. The stock tools in the tree are AR, CC,
-ECHO, GLOBS, HCC, JAS, LD, MAKE, NM, SIZE, SSED and TOP. (The table below counts BATCHMON as
-a thirteenth; it is not in `tools/sozobon/BIN`, so its column is from a fuller distribution
-than this one and the "all 13" entries mean "all of them".)
+**Scope.** The counts below are measured on **this tree**, 2026-09-07: the four HSC binaries
+(`HCC`, `JAS`, `TOP`, `TOP123`) plus the thirteen stock ones (`AR`, `CC`, `ECHO`, `GLOBS`, `HCC`,
+`JAS`, `LD`, `MAKE`, `NM`, `SIZE`, `SSED`, `SZADB`, `TOP`). `HCC`, `JAS` and `TOP` exist in both
+directories and the union tables merge them **by basename**, so a row naming `HCC` may be either
+build — the per-binary listing that `recon/oscalls.py` prints first keeps them apart, by dispatcher
+offset (`0x0d8` HSC, `0x0d0` stock). **`SZADB.TTP` (the debugger) is out of scope for stemu** — the
+only binary needing supervisor mode, exception vectors and screen/palette control — and its
+debugger-only calls are listed separately at the end rather than in the tables. An earlier version
+of this page counted a `BATCHMON` that is not in the tree; those "all 13" figures came from a fuller
+distribution and have been replaced by what is here.
 
 ## How the calls are made
 
@@ -40,55 +45,58 @@ Because the dispatcher pops its own return address *before* the trap, at trap ti
 points exactly at the function-number word with arguments following at `A7+2`. The
 crt0's inline `Mshrink`/`Pterm` traps have the same shape.
 
-## GEMDOS (`trap #1`) — 23 functions
+## GEMDOS (`trap #1`) — 26 functions
 
 | # | hex | name | sites | used by |
 |---|---|---|---|---|
-| 9 | 0x09 | Cconws | 13 | all 13 |
-| 14 | 0x0E | Dsetdrv | 1 | BATCHMON |
-| 25 | 0x19 | Dgetdrv | 14 | all 13 |
-| 26 | 0x1A | Fsetdta | 30 | all 13 |
-| 47 | 0x2F | Fgetdta | 15 | all 13 |
-| 59 | 0x3B | Dsetpath | 3 | BATCHMON, MAKE |
-| 60 | 0x3C | Fcreate | 14 | all 13 |
-| 61 | 0x3D | Fopen | 17 | all 13 |
-| 62 | 0x3E | Fclose | 21 | all 13 |
-| 63 | 0x3F | Fread | 24 | 11 (not CC, ECHO) |
-| 64 | 0x40 | Fwrite | 29 | all 13 |
-| 65 | 0x41 | Fdelete | 21 | all 13 |
-| 66 | 0x42 | Fseek | 45 | all 13 |
-| 71 | 0x47 | Dgetpath | 1 | SSED |
-| 72 | 0x48 | Malloc | 26 | all 13 |
-| 73 | 0x49 | Mfree | 6 | CC, JAS, LD, MAKE, SSED, TOP |
-| 74 | 0x4A | Mshrink | — | crt0, inline trap |
-| 75 | 0x4B | Pexec | 3 | BATCHMON, CC, MAKE — **mode 0 only** (load & go) |
-| 76 | 0x4C | Pterm | 6 | BATCHMON; plus crt0 inline in all |
-| 78 | 0x4E | Fsfirst | 15 | all 13 |
+| 2 | 0x02 | Cconout | 4 | HCC JAS TOP TOP123 |
+| 9 | 0x09 | Cconws | 18 | all 14 |
+| 25 | 0x19 | Dgetdrv | 19 | all 14 |
+| 26 | 0x1A | Fsetdta | 38 | all 14 |
+| 42 | 0x2A | Tgetdate | 1 | HCC |
+| 44 | 0x2C | Tgettime | 1 | HCC |
+| 47 | 0x2F | Fgetdta | 19 | all 14 |
+| 59 | 0x3B | Dsetpath | 1 | MAKE |
+| 60 | 0x3C | Fcreate | 18 | all 14 |
+| 61 | 0x3D | Fopen | 27 | all 14 |
+| 62 | 0x3E | Fclose | 26 | all 14 |
+| 63 | 0x3F | Fread | 30 | AR GLOBS HCC JAS LD MAKE NM SIZE SSED SZADB TOP TOP123 |
+| 64 | 0x40 | Fwrite | 36 | AR CC ECHO GLOBS HCC JAS LD MAKE NM SIZE SSED TOP TOP123 |
+| 65 | 0x41 | Fdelete | 28 | all 14 |
+| 66 | 0x42 | Fseek | 55 | all 14 |
+| 67 | 0x43 | Fattrib | 4 | HCC JAS TOP TOP123 |
+| 71 | 0x47 | Dgetpath | 2 | HCC SSED |
+| 72 | 0x48 | Malloc | 35 | all 14 |
+| 73 | 0x49 | Mfree | 10 | CC HCC JAS LD MAKE SSED TOP TOP123 |
+| 75 | 0x4B | Pexec | 3 | CC MAKE SZADB |
+| 76 | 0x4C | Pterm | 1 | HCC |
+| 78 | 0x4E | Fsfirst | 19 | all 14 |
 | 79 | 0x4F | Fsnext | 1 | MAKE |
-| 86 | 0x56 | Frename | 5 | AR, CC, GLOBS, SSED, TOP |
+| 86 | 0x56 | Frename | 7 | AR CC GLOBS SSED TOP TOP123 |
 | 87 | 0x57 | Fdatime | 1 | MAKE |
+| 255 | 0xFF | Pdomain | 4 | HCC JAS TOP TOP123 |
 
 `Mshrink` (74) and `Pterm` (76) additionally appear as **inline traps in the crt0** of
 every binary, so they must work before any `jsr` dispatcher call happens.
 
-## BIOS (`trap #13`) — 3 functions
+## BIOS (`trap #13`) — 1 function
 
-| # | name | sites | notes |
-|---|---|---|---|
-| 1 | Bconstat | 3 | BATCHMON only; device **2** |
-| 2 | Bconin | 3 | BATCHMON only; device **2** |
-| 3 | Bconout | 99 | 9 of 13 tools; device **2** always (dLibs `putchar`) |
+| # | hex | name | sites | used by |
+|---|---|---|---|---|
+| 3 | 0x03 | Bconout | 99 | GLOBS HCC JAS LD MAKE NM SSED TOP |
 
 Only console device 2 (`CON:`) is ever touched. No `Rwabs`, `Getbpb`, `Mediach`,
 `Drvmap`, `Kbshift`, `Setexc`.
 
-## XBIOS (`trap #14`) — 1 function
+## XBIOS (`trap #14`) — 2 functions
 
-| # | hex | name | sites | notes |
+| # | hex | name | sites | used by |
 |---|---|---|---|---|
-| 23 | 0x17 | Gettime | 3 | MAKE only (file timestamp comparison) |
+| 23 | 0x17 | Gettime | 3 | MAKE |
+| 38 | 0x26 | Supexec | 4 | HCC JAS TOP TOP123 |
 
-The HSC binaries add one more, `Supexec` (38) — see their section below.
+`Supexec` is the HSC binaries' MiNT probe, described in their section below. Nothing else in the
+tree touches XBIOS.
 
 ## AES / VDI (`trap #2`)
 
@@ -104,14 +112,20 @@ gemdos, `0x00E2` bios, `0x00EC` xbios, `0x00F6` gem. (Anything keying on the sto
 `0x00D0`/`0x00DA`/`0x00E4`/`0x00EE` would miss them; stemu traps on the instruction, so it does
 not care.)
 
-Everything in the GEMDOS table above still holds, and these four add:
+Everything in the GEMDOS table above still holds. These are the calls **only** the HSC builds make,
+and they are the ones stemu had to grow to run the byte-identical compile — the stock set needs none
+of them. All are implemented in `tools/stemu/os.c` **except `Pdomain`**, which is unreachable for the
+reason below:
 
 | # | hex | name | used by | why |
 |---|---|---|---|---|
+| 2 | 0x02 | Cconout | HCC, JAS, TOP, TOP123 | single-character console output |
 | 42 | 0x2A | Tgetdate | HCC | stamping its output |
 | 44 | 0x2C | Tgettime | HCC | " |
-| 67 | 0x43 | Fattrib | HCC, JAS, TOP | file attributes |
-| 255 | 0xFF | Pdomain | HCC, JAS, TOP | **MiNT only** — see below |
+| 67 | 0x43 | Fattrib | HCC, JAS, TOP, TOP123 | file attributes |
+| 71 | 0x47 | Dgetpath | HCC | its own working directory (also SSED, in the stock set) |
+| 255 | 0xFF | Pdomain | HCC, JAS, TOP, TOP123 | **MiNT only** — see below |
+| 38 | 0x26 | Supexec (XBIOS) | HCC, JAS, TOP, TOP123 | the cookie-jar walk below |
 
 ### The MiNT probe, and the one call stemu does not implement
 
@@ -164,5 +178,5 @@ cookie jar one day and the tools will call GEMDOS 0xFF and hit `unimplemented GE
 Were it ever needed, `SZADB.TTP` additionally uses GEMDOS `Crawcin`(7) and `Cconis`(11),
 BIOS `Setexc`(5), and XBIOS `Physbase`(2), `Getrez`(4), `Setscreen`(5), `Setcolor`(7) —
 and genuinely executes `move An,usp` / `rte` at TEXT `0x44E8`–`0x4510` to context-switch
-into the debuggee. Its dispatchers sit at `0x00F8`/`0x0102`/`0x010C` rather than the
-`0x00D0`/`0x00DA`/`0x00E4` common to the other 13.
+into the debuggee. Its dispatchers sit at `0x00F8`/`0x0102`/`0x010C` rather than the stock
+`0x00D0`/`0x00DA`/`0x00E4` or the HSC `0x00D8`/`0x00E2`/`0x00EC`.
