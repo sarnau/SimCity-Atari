@@ -56,8 +56,8 @@ Things that will bite:
 ## The analysis side: Ghidra + GhidraMCP HTTP API
 
 Ghidra runs with the GhidraMCP plugin, exposing a full REST API at **http://127.0.0.1:8089**. This is the
-primary tool — use `curl`/Python over HTTP, not just the MCP-surfaced tool subset (the HTTP API has ~176
-endpoints; MCP exposes only a fraction). Conventions:
+primary tool — drive it over HTTP **from Python**, not just the MCP-surfaced tool subset (the HTTP API has
+~176 endpoints; MCP exposes only a fraction). Conventions:
 
 - **Reads = GET with query params:** `/decompile_function?address=0x3272c`, `/disassemble_function`,
   `/list_functions?limit=5000` (default page is ~100 — always pass a big limit), `/list_methods`,
@@ -83,10 +83,29 @@ endpoints; MCP exposes only a fraction). Conventions:
 The plugin acts on the currently-open program; there is **no HTTP endpoint to import a file or run a script** —
 those steps happen in the Ghidra GUI (see below).
 
-Test the connection: `curl -s http://127.0.0.1:8089/check_connection`. **Nothing in the build or the
-verification needs Ghidra running** — they read `recon/ghidra_export.json` and compute the reference bytes
-from `SIMCITY.PRG` itself. Ghidra is needed only to *change* the analysis, and `recon/export_ghidra.py`
-refreshes the snapshot afterwards.
+Test the connection with **Python, never `curl`**:
+
+```python
+import urllib.request; urllib.request.urlopen("http://127.0.0.1:8089/check_connection", timeout=10).read()
+```
+
+`curl` and `nc` are blocked in the agent's tool sandbox and fail exactly like a refused connection — empty
+output, `%{http_code}` 000, "port closed" — while the plugin is answering fine. A failed `curl` is evidence
+about the sandbox, not about Ghidra; this cost a wrong "Ghidra is not running" in a commit message on
+2026-09-06.
+
+**Nothing in the build or the verification needs Ghidra running** — they read `recon/ghidra_export.json` and
+compute the reference bytes from `SIMCITY.PRG` itself. Ghidra is needed only to *change* the analysis.
+
+Keeping the snapshot and the database in step, in both directions:
+
+- `recon/export_ghidra.py` dumps the database to the snapshot (516 functions, 855 globals, 54 enums, 29
+  structs as of 2026-09-07; it re-decompiles everything, so it takes a few minutes).
+- `recon/reapply_plates.py` pushes the other way, for a comment corrected in the snapshot while Ghidra was
+  closed: list the address in `recon/pending_plates.json` and it applies, verifies and clears it. **A plate in
+  the snapshot is the comment as the decompiler RENDERS it, `/* */` included, while Ghidra stores the bare
+  body** — push it back verbatim and the comment ends up containing its own markers. The script strips them,
+  sends flowing text (Ghidra reflows to its own width), and fails the read-back if a marker survives.
 
 ## Loading / (re)building the Ghidra project
 
@@ -124,7 +143,7 @@ The code is layered; the bottom layers are compiler/OS library code, the top lay
 3. **GEM application layer** — the window system (`create_window`/`open_window`/… over a `WINDOW[4]` table),
    dialog/menu handlers, event loops. Dialogs map to `SIMCITY.RSC` trees (e.g. `run_evaluation_dialog` = tree 13,
    `setup_budget_dialog` = tree 14).
-4. **Simulation core** (the Micropolis engine). `sim_loop` → `map_scan` (full 120×100) → `process_map_tile`
+4. **Simulation core** (the Micropolis engine). `sim_task` → `map_scan` (full 120×100) → `process_map_tile`
    dispatch by tile → `do_road_tile`/`do_service_zone`/`do_residential`/`do_commercial`/`do_special_zone`;
    `do_sim_init` runs the overlay scans (pop-density, pollution, land-value, crime, smoothing); `sim_frame`
    computes RCI demand in FFP floats. Power **is** a flood fill — Micropolis's DoPowerScan, in
@@ -132,9 +151,16 @@ The code is layered; the bottom layers are compiler/OS library code, the top lay
    `power_stack_x`/`_y` pair, marking `g_power_map`, with a per-plant cell budget (700 coal / 2000 nuclear)
    whose exhaustion raises the brownout message. `update_tile_power` is the per-tile read of that result
    (the `0x8000` tile bit), not the propagation.
-5. **Rendering.** Tiles/sprites are drawn into an offscreen bitmap (`draw_map_tile`, `draw_sprite` →
-   `blit_offscreen`), then a GEM USERDEF callback `ud_draw_image` copies it to the screen via `blit_bitmap`
-   (4-plane masked BitBlt to `g_screen_base`).
+5. **Rendering.** A map tile is **8×8 pixels in four planes, 32 bytes** — eight rows of one longword, each
+   long being the four plane bytes of that row, blitted with a single `movep.l` (which is why the JAS movep
+   bug blanked the whole view). `draw_map_tile` and `draw_sprite` → `blit_offscreen` draw into
+   `g_map_offscreen`, **256×152 = 19456 bytes = 19 tile rows**; the MFDB beside it says 160 and nothing reads
+   that field. A GEM USERDEF callback `ud_draw_image` then copies it to the screen via `blit_bitmap` (4-plane
+   masked BitBlt to `g_screen_base`), bounded by the object rect, not the MFDB. The minimap is the same
+   machinery at three scales into one 128×108 bitmap: 1 px per tile, 2×2 per 60×50 overlay cell, and one 8×8
+   glyph from `map_icon8_bitmaps` per 15×13 coverage cell.
+   **`btst #10` is `TILE_ZONE` (0x400), not animation** (`TILE_ANIM` is 0x800) — three comments in this tree
+   said otherwise before 2026-09-06, so check the bit against `TILE_FLAGS` before believing any of them.
 
 Data model: `sim_map` (`short[12000]`, 120×100) with `map_col_ptrs[x][y]` accessors; `TILE_FLAGS` bit layout
 (`TILE_TYPEMASK=0x3ff`, `TILE_POWERED=0x8000`, …); 60×50 `byte[3000]` overlay maps (`g_pop_density`,
