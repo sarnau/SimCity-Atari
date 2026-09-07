@@ -319,7 +319,7 @@ as `make verify-asm`.)
      translation with JAS, and compares the machine code. Both sides go to an OBJECT, so an
      undefined symbol is a relocation with a zero field on both; the DRI relocation table gives
      the mask, because GNU/ELF keeps the addend in the relocation while DRI writes it into the
-     field. 1414 forms, 537 of them branch/call forms that are deliberately not compared.
+     field. 1424 forms, 540 of them branch/call forms that are deliberately not compared.
      Currently 0 differ; with the two workarounds removed it reports all 48 broken sites, which
      is the regression test for the check itself. It compares each instruction in ISOLATION, so
      it covers encodings - which is where both bugs were - and not context-dependent faults.
@@ -345,6 +345,31 @@ as `make verify-asm`.)
    into the modules that own them, which is what the byte-identical layout required anyway. No
    file-scope group is merged today, and `make verify-asm-syms` fails the build if one returns.
    The remaining blind spot is function-local statics, which emit no symbol at all.
+
+8. **After the crashes stopped, the emulator became a measuring instrument.** The same harness that
+   found the JAS bugs by crashing now answers questions the static tree cannot settle, by dumping
+   memory instead of reading screenshots: `pause`, then `debug savebin <file> <addr> <len>`, several
+   dumps from one instant, compared offline.
+
+   Two questions were settled that way on 2026-09-06, both about claims that had stood in the
+   comments for months:
+   - **The map view's offscreen is 19 tile rows, not 20.** `g_map_offscreen` is 19,456 bytes while
+     the MFDB beside it declares 256×160 = 20,480. Dumping the screen and the buffer together showed
+     buffer scanlines 0..151 on screen byte for byte and line 152 nowhere — nothing reads `fd_h`;
+     `blit_bitmap` takes only `fd_addr` and gets its extent from the object rect. The array is
+     exactly the right size and the 160 is inert.
+   - **The graph's axis labels are digits only.** `graphs.c` indexes glyphs as `*p - '0' + 18`, so a
+     `'-'` would land on a dither-ramp glyph; but `int_rjust_format` shifts its digits back over the
+     space padding, and the only value drawn this way is the year, so it never happens. Every 8×8
+     cell of the live `g_graph_bitmap` was matched against the glyph table: `1965` and `1970`, digit
+     glyphs and nothing else.
+
+   Two traps in the technique. **Derive the load base** from a run of *unrelocated* data —
+   `g_tile_images` matched all 961 images verbatim, where relocated code never matches the file and
+   so looks like a wrong base. And **a dump of zeros is ambiguous**: the first probe read zeros at
+   correctly-computed addresses because the city had never loaded (`CITIES` was word-split on a path
+   containing a space, so no city reached the emulated drive — fixed since). Check the screenshot
+   before re-deriving anything.
 
 With the link clean, a **byte-identical** rebuild became reachable — and the assessment below,
 which said it was not, is worth reading for how it went wrong.
