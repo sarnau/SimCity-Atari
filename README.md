@@ -12,8 +12,9 @@ sha256 `24a21af6…88571d`.
 The binary being analyzed is `simcity/SIMCITY.PRG` (dated 10 Jun 1990, ~252 KB), a GEMDOS executable built
 with **HSC** — Ian Lepore's enhanced Sozobon fork, then called *Sozobon C v1.33i*: `hcc` v121 plus the `top`
 v123 optimiser — over Sozobon C (Tony Andrews, Johann Ruegg, Joe Treat), and linked against three
-public-domain libraries: **dLibs v1.2** (Dale Schumacher), the **enhanced floating-point library** (David
-Brooks) and the **GEMFAST 1.3** AES/VDI bindings (Lepore again). Pinning that exact toolchain, rather than
+public-domain libraries: **dLibs v1.2** (Dale Schumacher), the float library — **FPLIB 2.0**'s arithmetic
+(David Brooks) over **Sozobon's own FFP runtime** (Johann Ruegg) — and the **GEMFAST 1.3** AES/VDI bindings
+(Lepore again). Pinning that exact toolchain, rather than
 stock Sozobon, is what turned a 7 % byte match into an identical file. Credits
 embedded in the resource file: *Concept & design: Will Wright · Atari ST programming: Mark Roll · Atari ST sound: David Whittaker*.
 
@@ -62,7 +63,8 @@ address, prototype, one-line summary) is in **[docs/FUNCTIONS.md](docs/FUNCTIONS
 attributions below come from the distribution's own documents, which are in `tools/sozobon/`.
 - **dLibs v1.2 / Sozobon runtime** (Dale Schumacher) — the `DSTART.S` startup, the
   `gemdos`/`bios`/`xbios`/`bdos` trap dispatchers, the string/memory routines and the 68000 long-math
-  helpers; plus the **FFP floating-point library** (David Brooks), which the game uses for its demand math.
+  helpers; plus the float library the game's demand math runs on — FPLIB 2.0's arithmetic (David Brooks) over
+  Sozobon's own FFP conversions (Johann Ruegg).
 - **GEM binding library — GEMFAST 1.3** (Ian Lepore) — 51 AES wrappers (`appl_*`, `menu_*`, `objc_*`,
   `form_*`, `wind_*`, `graf_*`, `rsrc_*`, `evnt_*`) and 27 VDI ones, with the `OBJECT`, `PARMBLK`
   structures and GEM enums declared.

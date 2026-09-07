@@ -22,8 +22,8 @@ comparison and verification tools) · `docs/` (mostly generated — `make docs`)
 
 The binary was built with **HSC's fork of Sozobon C** ("Sozobon 1.33i": `hcc` v121 + the `top` v123
 optimiser, Ian Lepore's fork of Andrews/Ruegg/Treat's compiler) and linked against three public-domain
-libraries: **dLibs v1.2** (Dale Schumacher), the **FFP float library** (David Brooks) and the **GEMFAST 1.3**
-AES/VDI bindings (Lepore again). This shapes everything (see conventions). Attributions come from the
+libraries: **dLibs v1.2** (Dale Schumacher), the float library (FPLIB 2.0's arithmetic by David Brooks over
+Sozobon's own FFP runtime by Johann Ruegg) and the **GEMFAST 1.3** AES/VDI bindings (Lepore again). This shapes everything (see conventions). Attributions come from the
 distribution's own documents — `tools/sozobon/README.md` cites them; do not "improve" them from the web.
 
 ## Building and verifying
@@ -140,9 +140,11 @@ in `tools/sozobon/` rather than reconstructed. Renaming or "cleaning" them is wa
 
 1. **dLibs v1.2 runtime** (Dale Schumacher; crt0 + libc). `_start` (dLibs `DSTART.S`) at `0x30000`, the trap
    dispatchers `gemdos`/`bios`/`xbios`/`bdos` (`0x300BA`+), string/mem (`strcpy`, `memcpy`, …), the 68000
-   long-math helpers (`ldiv`/`lmul`/…), and the **FFP floating-point library** (David Brooks;
-   `fp_add`/`fp_mul`/`fp_itof`… at `0x438xx`, used for the RCI demand math — its `fpconv.o` is the one member
-   the tree supplies itself, as `src/asm/ffp.s`/ASM14).
+   long-math helpers (`ldiv`/`lmul`/…), and the **FFP floating-point library** at `0x438xx`, used for the RCI
+   demand math. That library is two people's work: the arithmetic (`fp_add`/`fp_mul`/`fp_div`/`fp_cmp`) is
+   David Brooks's FPLIB 2.0, the conversions (`fp_itof`/`fp_ftoi`/`fp_ultof`/`fp_ftoul`, the `fpconv.o` member)
+   are Sozobon's own FFP runtime by Johann Ruegg — which is why `fpconv.o` is the one member whose copy here is
+   a different revision, and the one the tree supplies itself as `src/asm/ffp.s`/ASM14.
 2. **GEM binding library — GEMFAST 1.3** (Ian Lepore; a separate lib, not dLibs) at the tail of TEXT
    (~`0x43122`+). AES via `trap #2` d0=0xC8, VDI via d0=0x73. 51 AES wrappers (`appl_*`, `menu_*`, `objc_*`,
    `form_*`, `wind_*`, …) and 27 VDI ones, all dispatching through gates (`aes_call`, `vdi_ctrl`).

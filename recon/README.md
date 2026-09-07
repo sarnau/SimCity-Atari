@@ -92,11 +92,14 @@ from the web:
 - **crt0, string/mem and long-math — dLibs v1.2, by Dale Schumacher** (`tools/sozobon/LIB/DLIBS.A`).
   The binary carries its `dLibs v1.2` banner at file offset `0x13c`, and `DOC/DLIBS12.TXT` carries
   his name and address.
-- **FFP floating point — the enhanced library by David Brooks** (`tools/sozobon/LIB/LIBM.A`). The
-  Disk Release `README` credits it as one of "two other libraries contributed by David Brooks and
-  Ian Lepore", and `DOC/REL12.TXT` lists "Improved floating point support (c/o David Brooks)".
-  Its `fpconv.o` is the 25th member and the one exception: the tree's copy is a different source
-  revision, so `src/asm/ffp.s` supplies those four routines instead, as object ASM14.
+- **FFP floating point — two people's work in one archive** (`tools/sozobon/LIB/LIBM.A`). The
+  arithmetic members (`fpadd.o`, `fpmul.o`, `fpdiv.o`, `fpcmp.o`) are **David Brooks's FPLIB 2.0** —
+  the Disk Release `README` credits "two other libraries contributed by David Brooks and Ian
+  Lepore", and `DOC/REL12.TXT` lists "Improved floating point support (c/o David Brooks)". The four
+  int↔float conversions in `fpconv.o` are **Sozobon's own FFP runtime, Johann Ruegg's**, which FPLIB
+  was built on top of. That split is why `fpconv.o` is the one member the tree does not take: its
+  copy here is a different revision, so `src/asm/ffp.s` supplies those four routines as object
+  ASM14.
 - **AES/VDI bindings — GEMFAST 1.3, by Ian Lepore** (`tools/sozobon/GEMFST13`), whose own
   `README.DOC` reads "GEMFAST AES & VDI Bindings — Public Domain Libraries by Ian Lepore". 1.2 is in
   the tree too and is *not* the one the game used: its members are a different size.
