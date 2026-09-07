@@ -1,131 +1,98 @@
-# SimCity Atari ST — C reconstruction (Phase 1)
+# recon/ — the tools behind the byte-identical rebuild
 
-First-pass source tree generated from the annotated Ghidra database (500 named
-functions, 924 typed globals, 51 enums, 24 structs). This is **Track B** of the
-reconstruction plan — a faithful, buildable-toward port, not a byte-matching decomp.
+Everything that measures, generates, builds or verifies the reconstruction. `src/` and `include/`
+are the product; this directory is how they were arrived at and how they are kept honest.
 
-## Pipeline
-1. `recon/export_ghidra.py` — dumps the live Ghidra DB (via the GhidraMCP HTTP API
-   at :8089) to `recon/ghidra_export.json`: every function (decompile + recovered
-   prototype + plate comment), global (addr + type), enum (members), struct (fields).
-2. `recon/gen_source.py` — generates:
-   - `include/ghidra_prelude.h` — Ghidra pseudo-C base types (byte/ushort/uint/…)
-   - `include/simcity_types.h` — 51 enums + 24 structs (structs in dependency order)
-   - `include/simcity.h` — 924 `extern` globals + 500 function prototypes
-   - `src/{00_crt0_dlibs,10_sim_core,20_ui_render,30_gem_fp_lib}.c` — decompiled
-     bodies grouped by address band.
+**Nothing here needs Ghidra running** except the three scripts that talk to it. The rest read
+`recon/ghidra_export.json` — a dump of the database — and compute their reference bytes from
+`simcity/SIMCITY.PRG` itself. See [../docs/VERIFICATION.md](../docs/VERIFICATION.md) for the gate
+and [../docs/BYTE-IDENTICAL-LINK.md](../docs/BYTE-IDENTICAL-LINK.md) for what it took.
 
-Regenerate after more Ghidra work: `python3 recon/export_ghidra.py && python3 recon/gen_source.py`
+## Ghidra ↔ the snapshot
 
-## Status
-- **Headers are close to clean** — real types/enums/structs applied this session.
-- **`src/*.c` (band files) are Ghidra pseudo-C** (`undefined4`, `CONCAT22`, register
-  artifacts): a *starting point*, NOT yet compilable.
-- **C vs. assembly — the LINK rule.** In this binary a Sozobon-C function always opens
-  with `link.w A6,#-N`. Any function whose first instruction is *not* `link` was
-  **hand-written in 68000 assembly** (which is why it uses register-passing conventions
-  that decompile as artifacts). Those stay as assembly: `.s` modules under `src/asm/`,
-  transcribed to GNU-as (`m68k-elf-as`) Motorola syntax by `recon/ghidra_to_gas.py`
-  (absolute addresses resolved to global/function names, branch targets as `Lxxxxx`,
-  immediate-EA `and/or/add/sub/cmp` as `.word`) and **verified byte-exact** against the
-  original binary by `recon/verify_asm.py` (`make verify-asm`). They are **never**
-  reconstructed as C. Check the first instruction before hand-cleaning anything.
-- **Hand-cleaned C modules** (Phase 4) live as real named files and supersede the band
-  bodies — C functions only: `src/traffic.c` (traffic driver + tile predicates),
-  `src/disasters.c` (earthquake + explosion), `src/zones.c` (R/C/I zone handlers +
-  population helpers), `src/sprites.c` (sprite direction/spawn + train movement +
-  ship/helicopter/airplane generators, collision/geometry helpers, and fire/explosion spawners),
-  `src/tiles.c` (tile predicates/accessors), `src/eval.c` (zone demand scoring),
-  `src/problems.c` (the SendMessages advisory dispatcher + the city score/rating),
-  `src/finance.c` (yearly
-  taxation + budget funding allocation), `src/budget_dialog.c` (budget dialog population,
-  tree 14), `src/special_zones.c` (seaport/airport/power/fire/police/stadium/nuclear
-  per-tick handlers + fire_zone damage), `src/bridge.c` (drawbridge raise/lower
-  animation), `src/mapscan.c` (the per-tile dispatcher + the pop-density and
-  pollution/land-value overlay scans), `src/terraform.c` (the full map generator:
-  generate_terrain/make_island, the river random-walk + brush plotters, lakes, tree-splash,
-  and river/tree edge smoothing), `src/zone_build.c` (zone grow/decline building placement +
-  industrial smoke animation), `src/rci.c` (the RCI demand engine sim_frame, with all FFP
-  constants decoded) — faithful, readable C with the artifacts
-  removed, using the TILE_TYPE enum (never raw hex).
-- **GEM application-layer modules** (Phase 4, UI) — SimCity's own window/dialog/menu code,
-  driving the AES/VDI only through the GEMFAST wrappers (the binding library itself is NOT
-  reconstructed): `src/window.c` (window lifecycle over g_window_table[WINDOW_ID]),
-  `src/window_events.c` (AES message dispatch, zoom toggle, title bar, and the background
-  window-refresh task refresh_window2_task),
-  `src/dialog.c` (modal RSC-form runners + object/key handlers),
-  `src/menu.c` (menu dispatch, enable/disable, keyboard shortcuts + the MONEY cheat),
-  `src/map_window.c` (minimap loop + click, editor-map scroll/slider/size messages,
-  setup_map_legends minimap renderer),
-  `src/graphs.c` (graphs window loop, the R/C/I demand bar graph, and the history-trend plotter),
-  `src/city_dialogs.c` (new-city, zone-query and yearly-evaluation dialogs),
-  `src/edit_window.c` (the main editor window loop, keyboard/tool handling, and the
-  tool drag-placement interaction), `src/notice.c` (the pending-notice flasher +
-  scrolling-ticker loader), `src/map_view.c` (editor map-view pan/centre, scroll-bar +
-  affordable-tool sync, the sim scan-cursor step, and the overlay-cell -> query-level map).
-- **Rendering-pipeline C** — `src/render.c` (the GEM USERDEF image callback, Cohen-Sutherland
-  line clipping, the map/minimap view boxes, the go-to blink, and the zone/stadium/anim tile
-  stampers).  The heavy raster primitives (blit_bitmap, blit_offscreen[_masked], draw_map_tile,
-  draw_line, the draw_minimap_* family, animate_tiles) are hand-written asm and stay so.
-- **Persistence** — `src/cityfile.c` (city save/load: the flat 0x6a70-byte .CTY/.PSN
-  scatter/gather via cityfile_table, the file selector, and scenario loading).
-- **Census + scenario scoring** — `src/evaluation.c` (calc_city_pop / city class,
-  unemployment, fire rate, demand fraction, and the per-scenario win/lose check).
-- **Trend-graph history** — `src/history.c` (update_history_10yr / update_history_120yr scroll
-  the six trend series and take a census sample; compute_history_scale rescans both windows for
-  the plot maxima).  These are frameless C (void, no args -> no LINK frame); the plotting is asm.
-- **Boot / scheduler** — `src/boot.c` (main, gem_init, app_shutdown, start_new_city,
-  run_title_screen + mainloop) and
-  `src/scheduler.c` (the cooperative VBL green-thread kernel: task_create/park/yield/
-  activate/resume/sched_timer, sim_request_pause, the VBL-handler install/SP-snapshot helpers,
-  and the management core task_scheduler/task_init/task_vbl_tick/task_shutdown/
-  task_current_task_index).  Only the register/SP context-switch capture (CAPTURED_SP, inside
-  task_yield/task_resume) is genuinely asm.
-- **Audio** — `src/sound.c` (the play_sfx/play_sound/sound_stop C wrappers, Super-mode
-  bracketed) over `src/asm/sound.s` (the David Whittaker YM2149 3-voice driver, 16 asm
-  functions).
-- **Copy protection** — `src/protection.c` (the manual-lookup "population of city X"
-  documentation check + the keystream cipher that regenerates the answer table).
-- **Tool / build** — `src/build.c` (do_tool - the central place-a-tile handler over the
-  TOOL_INFO descriptors - do_bulldoze, drop_service_effect, destroy_tile_at,
-  ask_power_plant_type, put_rubble, connect_zone_borders, get_zone_size / origin, adjust_rog).
-- **Messages / notices** — `src/messages.c` (the message setters, show_notice, and
-  send_messages - the ticker + priority-ordered notice-queue dispatcher).
-- **Trend-graph, disaster, traffic and overlay C** (frameless, no LINK frame): `src/history.c`
-  (census-history scroll/scale), disaster tile handlers in `src/disasters.c` (do_fire, do_flood,
-  do_rad_tile, make_meltdown), traffic-routing helpers in `src/traffic.c` (push_pos, pull_pos,
-  find_perimeter_road, drive_done), road/rail tile handlers in `src/mapscan.c` (do_road, do_rail),
-  `src/overlays.c` (crime_scan + the police/pollution/fire/generic coverage box-smoothers),
-  church/hospital handler in `src/special_zones.c` (do_service_zone), city_evaluation +
-  calc_city_value in `src/evaluation.c`, and `src/sim_init.c` (reset_sim_state, sim_init_newcity,
-  sim_init_loadcity).
-- **Assembly modules** (`src/asm/*.s`) hold the genuinely hand-written 68000 code:
-  `connect.s` (the whole connect_tile build/bulldoze/funds subsystem, incl. neutralize_road),
-  `sound.s` (the YM2149 driver), and `geom.s` (rect_equal - a leaf that could be C but is asm).
-  Plus the register/SP context-switch capture inline in scheduler.c.  Essentially all
-  application C is now reconstructed; the remainder is these hand-asm cores and the GEMFAST/dLibs
-  libraries (to be replaced by their original sources, not reconstructed).
-- **The no-LINK rule has exceptions.** A missing `link.w A6` does NOT by itself mean assembly:
-  Sozobon omits the frame for a function that takes no parameters and returns no value, for a
-  simple leaf that reads its args SP-relative, and for a function whose only locals are register
-  variables (it opens with `movem`).  Such functions are C and are reconstructed normally;
-  `recon/ghidra_to_gas.py` keeps the explicit `C_NO_LINK` allowlist and warns if you feed it
-  one, so they are not emitted as asm by mistake.
-  (This retired the former `history.s`/`zones.s`/`eval.s`/`problems.s`/`sprites.s` listings.)
-- Fixed several Ghidra mislabels along the way: census R/C/I sectors; `g_pollution_ramp`
-  vs `g_pollution_average`; the MSG enum's 20 negative notice ids; the `connect_tile`
-  dispatch, which the decompiler had keyed on `lay_doze`'s return instead of the command;
-  `g_tax_rate_accum` (a second global mislabeled `g_tax_fund`); and the
-  `format_dollars`/`format_int_rjust` prototypes (dest buffer is arg 1, not the value).
+| | |
+|---|---|
+| `export_ghidra.py` | dump the database to `ghidra_export.json` (516 functions, 855 globals, 54 enums, 29 structs). Re-decompiles everything, so it takes a few minutes |
+| `reapply_plates.py` | push the other way: a plate comment corrected in the snapshot while Ghidra was closed. Reads `pending_plates.json`, applies, verifies, clears what it confirms |
+| `ghidra_apply_names.py`, `ghidra_apply_types.py` | apply pending renames / types, labels and findings to the database (`--check` to dry-run) |
 
-## Library provenance (identified & source-matched)
-- crt0 + string/mem + long-math = **dLibs 1.2** (Sozobon, Johann Ruegg)
-- FFP float = **FPLIB 2.0** (David Brooks) — `fp_add`/`fp_mul`/… in `30_gem_fp_lib`
-- AES/VDI bindings = **GEMFAST 1.2** (Ian Lepore)
-These should be replaced by their original sources, not reconstructed.
+The snapshot's `plate` field is the comment **as the decompiler renders it**, `/* */` included, while
+Ghidra stores the bare body — `reapply_plates.py` strips the markers, sends flowing text, and fails
+the read-back if a marker survives. Probe the API from Python, not `curl`.
 
-## Next phases (see the session plan)
-- P2 data segment (sprites/tiles/palettes/OBJECT trees as C initializers — see
-  `extract_artwork.py`), P3 hand-asm modules (blitters, sound driver, the 3 libs),
-  P4 clean the C per module (undefined→types, structured control flow, int=16-bit),
-  P5 toolchain + Hatari verify.
+## Generating the reconstruction
+
+| | |
+|---|---|
+| `gen_source.py` | the original first pass: export → headers + band files. Superseded by the hand-written modules, kept because the headers still regenerate from it |
+| `gen_data.py`, `gen_data_art.py` | the DATA/BSS segments as C initialisers — numbers and pointers, then the artwork/RSC structs |
+| `gen_sound.py` | the sound driver as a byte-exact `dc.b` region |
+| `split_data.py` | carve oversized arrays out of `data.c`; LD rejects an object over ~270 KB |
+| `kr_convert.py`, `gen_atari_build.py` | K&R conversion, and the flat 8.3 GEMDOS build tree the period tools need |
+| `gen_unique_names.py`, `mangle_syms.py`, `map_functions.py` | unique ≤8-char names for DRI symbols, and the map back to the readable ones |
+| `annotate_registers.py`, `extract_reg_targets.py`, `tag_register_hints.py`, `hillclimb_registers.py` | `register` declarations: recover them from the original's prologues, tag them for the optimiser, then search per function for the set that matches best |
+| `reorder_functions.py`, `reorder_by_addr.py`, `fix_module_membership.py` | put functions in the original's order and the original's module — both are visible in the binary, and both change the output |
+| `find_movable_globals.py`, `plan_data_move.py`, `move_data_defs.py`, `data_layout.py`, `check_data_order.py` | which module owns a global, and moving it there — where a global is declared decides its address |
+
+## The assembly pipeline
+
+| | |
+|---|---|
+| `ghidra_to_gas.py` | Ghidra disassembly → GNU-as Motorola syntax, with the `C_NO_LINK` allowlist |
+| `gnuas_to_jas.py` | `src/asm/*.s` → Sozobon `jas`, including the workarounds for the two instructions `jas` mis-assembles |
+| `verify_asm.py` | assemble each routine at its real address and diff against the shipped binary — 116 routines, 13 modules (`make verify-asm`) |
+| `check_asm_symbols.py` | every symbol the asm names must be defined under exactly that name (`make verify-asm-syms`) |
+| `jas_roundtrip.py` | every instruction form through both assemblers, compared (`make verify-jas`) |
+| `find_asm_functions.py` | which original functions are hand-written asm, by instructions no compiler emits |
+
+**A missing `link.w A6` does not mean assembly.** Sozobon omits the frame for a void/no-argument
+function, a leaf that reads its arguments SP-relative, and a function whose only locals are register
+variables. Those are C. The genuine asm is the sound driver, the `connect_tile` subsystem, the
+blitters and the context-switch capture.
+
+## Building and comparing
+
+| | |
+|---|---|
+| `build_image.py`, `build_prg.py` | lay each object's bytes at its original address and resolve the fixups — `make prg`, the placement route |
+| `check_prg.py` | validate the GEMDOS container: header, segments, relocation table |
+| `verify_relocs.py` | every reference resolves to the address the original's does (`make verify-relocs`) |
+| `write_link_map.py` → `link_map.txt` | LD's own load map, committed — 58 objects in link order, with the full names LD truncates. `docs/ARCHITECTURE.md`'s object table is generated from it, which is why that document regenerates on a clean checkout |
+| `extract_lib.py`, `lib_members.py`, `check_module_split.py` | pull archive members out so each can be placed at its own address; work out which member a module drags in, and which functions share an object |
+| `measure_c_match.py`, `measure_hsc_match.py` | how much of the compiled C is byte-identical, with relocated fields masked |
+
+## Diagnosing a divergence
+
+`analyze_divergence.py` and `classify_divergence.py` categorise what differs;
+`compare_prologues.py` / `compare_epilogues.py` / `compare_return_pos.py` compare frame shape and
+return placement — the prologue comparison was the highest-yield diagnostic of the whole effort;
+`find_sign_sites.py` finds signedness mismatches; `check_codegen.py` catches semantic damage from a
+linkage-only refactor; `fix_dbf_copies.py` rewrites an optimiser's unrolled struct copies.
+
+## Documentation and runtime
+
+| | |
+|---|---|
+| `gen_architecture.py`, `gen_functions.py`, `gen_datamodel.py` | `make docs` — ARCHITECTURE, FUNCTIONS, DATA-MODEL |
+| `oscalls.py` | which OS calls a `.TTP` makes; the scan behind `docs/sozobon-oscalls.md` and the specification `tools/stemu` implements |
+| `gen_inject.py`, `mapcrash.py` | drive the game past an input wait under Hatari, and map a crash PC back to a function |
+
+## Data files
+
+`ghidra_export.json` (the snapshot) · `link_map.txt` (LD's load map) · `asm_objects.json` (the 14
+asm objects and their addresses) · `name_map.json` (readable ↔ 8-char) · `data_symbols.json` ·
+`pending_plates.json` (usually empty) · `data_deferred.txt`.
+
+## Library provenance
+
+The link pulls 25 archive members, 24 of them byte-identical to what the game shipped:
+
+- crt0, string/mem and long-math — **dLibs v1.2** (`tools/sozobon/LIB/DLIBS.A`; the binary carries
+  its `dLibs v1.2` banner at file offset `0x13c`)
+- FFP floating point — `tools/sozobon/LIB/LIBM.A`. Its `fpconv.o` is the 25th member and the one
+  exception: the tree's copy is a different source revision, so `src/asm/ffp.s` supplies those four
+  routines instead, as object ASM14
+- AES/VDI bindings — **GEM Fast 1.3** (`tools/sozobon/GEMFST13`). 1.2 is in the tree too and is
+  *not* the one: its members are a different size
+
+These are placed, not reconstructed — each member extracted and listed at its own address.
