@@ -36,10 +36,11 @@ tools/stemu/stemu -d mydrive 'C:\HCC.TTP' FOO.C
 
 ## Why it can be this small
 
-`docs/sozobon-oscalls.md` records a static analysis of every `.TTP` in the tree, re-measured
-2026-09-07. The tools between them reach **29 entry points** — 26 GEMDOS, 1 BIOS, 2 XBIOS — and
-`os.c` implements **34** (28 / 4 / 2), the extra few being crt0 inline traps and leftovers from a
-fuller Sozobon distribution. The properties that keep the emulator small:
+`docs/sozobon-oscalls.md` records a static analysis of all sixteen `.TTP` files in the tree,
+re-measured 2026-09-07. Between them they reach **33 entry points** — 28 GEMDOS, 3 BIOS, 2 XBIOS —
+and `os.c` implements **34** (28 / 4 / 2). The ones stemu actually has to satisfy are fewer: it runs
+`HCC`, `JAS`, `LD` and `MAKE`, never `BATCHMON`, `CCD` or the `SZADB` debugger. The properties that
+keep the emulator small:
 
 - **Almost pure user mode.** No `move to/from SR`, no `rte`, no `usp` — but **not** no `Supexec`:
   see the shims below. The stock thirteen are pure; the HSC binaries are not.

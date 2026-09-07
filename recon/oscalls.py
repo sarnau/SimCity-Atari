@@ -15,7 +15,7 @@ a few bytes before the gemdos dispatcher and traps too, so a scan that only asks
 trap just after this address" reports it as a fifth entry point and attributes calls to it."""
 import struct, sys, os, collections
 TRAPS = {0x4E41: "GEMDOS", 0x4E42: "AES/VDI", 0x4E4D: "BIOS", 0x4E4E: "XBIOS"}
-GEMDOS_NAMES = {0:"Pterm0",1:"Cconin",2:"Cconout",9:"Cconws",11:"Cconis",7:"Crawcin",
+GEMDOS_NAMES = {0:"Pterm0",1:"Cconin",2:"Cconout",9:"Cconws",10:"Cconrs",11:"Cconis",7:"Crawcin",
   0x0e:"Dsetdrv",0x19:"Dgetdrv",0x1a:"Fsetdta",0x2f:"Fgetdta",0x3b:"Dsetpath",0x3c:"Fcreate",
   0x3d:"Fopen",0x3e:"Fclose",0x3f:"Fread",0x40:"Fwrite",0x41:"Fdelete",0x42:"Fseek",
   0x43:"Fattrib",0x47:"Dgetpath",0x48:"Malloc",0x49:"Mfree",0x4a:"Mshrink",0x4b:"Pexec",
