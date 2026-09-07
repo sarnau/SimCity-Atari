@@ -11,8 +11,10 @@ sha256 `24a21af6…88571d`.
 
 The binary being analyzed is `simcity/SIMCITY.PRG` (dated 10 Jun 1990, ~252 KB), a GEMDOS executable built
 with **HSC** — Ian Lepore's enhanced Sozobon fork, then called *Sozobon C v1.33i*: `hcc` v121 plus the `top`
-v123 optimiser — and the public-domain **dLibs v1.2** runtime, FPLIB 2.0 and GEMFAST. Pinning that exact
-toolchain, rather than stock Sozobon, is what turned a 7 % byte match into an identical file. Credits
+v123 optimiser — over Sozobon C (Tony Andrews, Johann Ruegg, Joe Treat), and linked against three
+public-domain libraries: **dLibs v1.2** (Dale Schumacher), the **enhanced floating-point library** (David
+Brooks) and the **GEMFAST 1.3** AES/VDI bindings (Lepore again). Pinning that exact toolchain, rather than
+stock Sozobon, is what turned a 7 % byte match into an identical file. Credits
 embedded in the resource file: *Concept & design: Will Wright · Atari ST programming: Mark Roll · Atari ST sound: David Whittaker*.
 
 ## Repository contents
@@ -56,12 +58,14 @@ address, prototype, one-line summary) is in **[docs/FUNCTIONS.md](docs/FUNCTIONS
 
 ## What's been mapped
 
-**Library / runtime layers**
-- **dLibs / Sozobon runtime** — the `DSTART.S` startup, the `gemdos`/`bios`/`xbios`/`bdos` trap dispatchers,
-  the string/memory routines, the 68000 long-math helpers, and the Sozobon **FFP floating-point library**
-  (`fp_add`/`fp_mul`/`fp_itof`…), which the game uses for its demand math.
-- **GEM binding library** — ~46 AES wrappers (`appl_*`, `menu_*`, `objc_*`, `form_*`, `wind_*`, `graf_*`,
-  `rsrc_*`) and the VDI wrappers, with the `OBJECT`, `PARMBLK` structures and GEM enums declared.
+**Library / runtime layers** — 179 of the 516 functions, none of them the game's own code. The
+attributions below come from the distribution's own documents, which are in `tools/sozobon/`.
+- **dLibs v1.2 / Sozobon runtime** (Dale Schumacher) — the `DSTART.S` startup, the
+  `gemdos`/`bios`/`xbios`/`bdos` trap dispatchers, the string/memory routines and the 68000 long-math
+  helpers; plus the **FFP floating-point library** (David Brooks), which the game uses for its demand math.
+- **GEM binding library — GEMFAST 1.3** (Ian Lepore) — 51 AES wrappers (`appl_*`, `menu_*`, `objc_*`,
+  `form_*`, `wind_*`, `graf_*`, `rsrc_*`, `evnt_*`) and 27 VDI ones, with the `OBJECT`, `PARMBLK`
+  structures and GEM enums declared.
 - **Atari ST hardware** — low-memory system variables and the I/O area (video shifter, YM2149 sound, MFP 68901,
   ACIA) declared with correct names and types.
 
