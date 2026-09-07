@@ -338,10 +338,17 @@ def main():
         lo, hi = min(names[n] for n in rest), max(names[n] for n in rest)
         out.append("| Other runtime/library | %d | `0x%05x–0x%05x` |" % (len(rest), lo, hi))
     out.append("")
-    out.append("> Library provenance, as linked: crt0 + string/mem + long-math = **dLibs v1.2** "
-               "(`tools/sozobon/LIB/DLIBS.A`); FFP float = **LIBM.A**; AES/VDI bindings = **GEM Fast 1.3** "
-               "(`tools/sozobon/GEMFST13`) - 1.2 is in the tree too and is NOT the one: its members are a "
-               "different size.")
+    out.append("> Library provenance, as linked — none of this layer is the game's own code, and each "
+               "attribution is from the distribution's own documents (see `tools/sozobon/README.md`): "
+               "crt0 + string/mem + long-math = **dLibs v1.2, Dale Schumacher** "
+               "(`tools/sozobon/LIB/DLIBS.A`; the binary carries its `dLibs v1.2` banner at file offset "
+               "`0x13c`); FFP float = **the enhanced floating-point library, David Brooks** "
+               "(`tools/sozobon/LIB/LIBM.A` — except `fpconv.o`, whose copy here is a different source "
+               "revision, so `src/asm/ffp.s` supplies those four routines as object ASM14); AES/VDI "
+               "bindings = **GEMFAST 1.3, Ian Lepore** (`tools/sozobon/GEMFST13`) — 1.2 is in the tree "
+               "too and is NOT the one: its members are a different size. The compiler is Andrews, Ruegg "
+               "and Treat's and the fork the game was built with is Lepore's again, so two of the four "
+               "pieces this binary is made of are his.")
     out.append("")
 
     out.append("## Data model")
