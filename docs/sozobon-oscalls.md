@@ -2,7 +2,15 @@
 
 Static analysis of the `.TTP` GEMDOS executables the build runs (header parse + full-text
 opcode scan + call-site backtracking). This is the specification `tools/stemu` implements.
-Re-run it with `python3 recon/oscalls.py tools/hsc/*.TTP tools/sozobon/BIN/*.TTP`.
+Re-run it with
+`python3 recon/oscalls.py tools/hsc/*.TTP tools/sozobon/*.TTP tools/sozobon/BIN/*.TTP` — all three
+globs, because `BATCHMON.TTP` and `CCD.TTP` sit in `tools/sozobon/` itself.
+
+**Whose code this is.** Sozobon C is Tony Andrews, Johann Ruegg and Joe Treat's; `tools/hsc` is
+Ian Lepore's enhanced fork of it; and every binary in both directories is linked against **dLibs
+v1.2, by Dale Schumacher** — so the trap layer analysed below is the same handful of routines from
+`DSTART.S` in all sixteen. (Attributions from the distribution's own documents: the Disk Release
+`README`, `DOC/DLIBS12.TXT`, `DOC/REL12.TXT`; see `tools/sozobon/README.md`.)
 
 **Two toolchains, not one.** The byte-identical build compiles with **HSC's** `HCC.TTP`
 (`tools/hsc`) — a different program from the stock Sozobon compiler beside it — and assembles
@@ -29,7 +37,8 @@ drive `HCC`, `JAS`, `LD` and `MAKE` only.
 
 ## How the calls are made
 
-Every binary is linked against the same dLibs `DSTART.S` crt0. **All OS trap
+Every binary is linked against the same dLibs `DSTART.S` crt0 (dLibs v1.2, Dale Schumacher's —
+the same runtime the game itself links, which is why this analysis transfers). **All OS trap
 instructions live in the crt0 only** — there is not a single `trap` anywhere else in
 any TEXT segment. Each is a thin variadic dispatcher whose *first* stack argument is
 the function number (Sozobon cdecl, `int` = 16-bit):
@@ -215,7 +224,8 @@ that one is genuinely spare.
 
 ## For the SZADB debugger (out of scope)
 
-Were it ever needed, `SZADB.TTP` additionally uses GEMDOS `Crawcin`(7) and `Cconis`(11),
+`szadb` is Don Dugger's and Johann Ruegg's, per the Disk Release `README`. Were it ever needed,
+`SZADB.TTP` additionally uses GEMDOS `Crawcin`(7) and `Cconis`(11),
 BIOS `Setexc`(5), and XBIOS `Physbase`(2), `Getrez`(4), `Setscreen`(5), `Setcolor`(7) —
 and genuinely executes `move An,usp` / `rte` at TEXT `0x44E8`–`0x4510` to context-switch
 into the debuggee. Its dispatchers sit at `0x00F8`/`0x0102`/`0x010C` rather than the stock
