@@ -85,14 +85,24 @@ asm objects and their addresses) · `name_map.json` (readable ↔ 8-char) · `da
 
 ## Library provenance
 
-The link pulls 25 archive members, 24 of them byte-identical to what the game shipped:
+The link pulls 25 archive members, 24 of them byte-identical to what the game shipped. Each
+attribution below is from the distribution's own documents, which are in `tools/sozobon/` — not
+from the web:
 
-- crt0, string/mem and long-math — **dLibs v1.2** (`tools/sozobon/LIB/DLIBS.A`; the binary carries
-  its `dLibs v1.2` banner at file offset `0x13c`)
-- FFP floating point — `tools/sozobon/LIB/LIBM.A`. Its `fpconv.o` is the 25th member and the one
-  exception: the tree's copy is a different source revision, so `src/asm/ffp.s` supplies those four
-  routines instead, as object ASM14
-- AES/VDI bindings — **GEM Fast 1.3** (`tools/sozobon/GEMFST13`). 1.2 is in the tree too and is
-  *not* the one: its members are a different size
+- **crt0, string/mem and long-math — dLibs v1.2, by Dale Schumacher** (`tools/sozobon/LIB/DLIBS.A`).
+  The binary carries its `dLibs v1.2` banner at file offset `0x13c`, and `DOC/DLIBS12.TXT` carries
+  his name and address.
+- **FFP floating point — the enhanced library by David Brooks** (`tools/sozobon/LIB/LIBM.A`). The
+  Disk Release `README` credits it as one of "two other libraries contributed by David Brooks and
+  Ian Lepore", and `DOC/REL12.TXT` lists "Improved floating point support (c/o David Brooks)".
+  Its `fpconv.o` is the 25th member and the one exception: the tree's copy is a different source
+  revision, so `src/asm/ffp.s` supplies those four routines instead, as object ASM14.
+- **AES/VDI bindings — GEMFAST 1.3, by Ian Lepore** (`tools/sozobon/GEMFST13`), whose own
+  `README.DOC` reads "GEMFAST AES & VDI Bindings — Public Domain Libraries by Ian Lepore". 1.2 is in
+  the tree too and is *not* the one the game used: its members are a different size.
+
+The compiler itself is Tony Andrews, Johann Ruegg and Joe Treat's; the fork the game was built with
+is Lepore's again (`tools/hsc`), which makes him the author of two of the four pieces this binary is
+made of.
 
 These are placed, not reconstructed — each member extracted and listed at its own address.
