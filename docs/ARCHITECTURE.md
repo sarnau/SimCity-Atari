@@ -105,7 +105,7 @@ Process entry, GEM init, and the cooperative VBL kernel everything runs on.
 
 ### Simulation core
 
-The Micropolis engine: the per-tick map sweep and everything it drives.
+The Micropolis engine: the per-tick map sweep and everything it drives — including the power flood fill, which is `do_power_scan` in `src/asm/power.s`, not per-tile propagation.
 
 | Module | Address range | Fns | Role |
 |--------|---------------|----:|------|
@@ -155,11 +155,11 @@ SimCity's own window/dialog/menu code, over the GEMFAST AES/VDI wrappers.
 
 ### Rendering
 
-Tiles/sprites composited offscreen, then blitted to the GEM screen.
+8x8 four-plane tiles (32 bytes each, one longword per row) and sprites composited into `g_map_offscreen` — 256x152, nineteen tile rows — then blitted to the GEM screen by a USERDEF callback. The minimap is the same machinery at three scales into one 128x108 bitmap: one pixel per tile, 2x2 per 60x50 overlay cell, one 8x8 glyph per 15x13 coverage cell.
 
 | Module | Address range | Fns | Role |
 |--------|---------------|----:|------|
-| `src/spritedraw.c` | `0x42084–0x42084` | 1 | sprite compositing into the offscreen bitmap |
+| `src/spritedraw.c` | `0x42084–0x42084` | 1 | draw_sprite, and the artwork behind it: the 961 tile images, the 35 minimap/digit glyphs, the sprite frame tables |
 | `src/toolart.c` | `—` | 0 | the editor window's artwork and its OBJECT tree |
 
 ### Persistence & data
@@ -175,7 +175,7 @@ The city-file format and the initialized DATA/BSS segment. `data.c` used to be o
 | `src/minimask.c` | `—` | 0 | the minimap overlay dither masks and the coverage glyphs (DATA+0x1b534) |
 | `src/linecol.c` | `—` | 0 | draw_line's per-colour plane patterns (DATA+0x1c0c2) |
 | `src/data_art.c` | `—` | 0 | artwork/RSC struct globals (IMAGE_*, OBJECT trees, MFDBs) — from recon/gen_data_art.py |
-| `src/data_bss.c` | `—` | 0 | the zero-init BSS globals (sim_map, overlays, RNG state, task control blocks) |
+| `src/data_bss.c` | `—` | 0 | what is left of the BSS catch-all: the commons no single module owns, plus the notes on the 0x7300c .bss/commons split — most globals now live in the module that owns them, because that is what fixes their address |
 
 ### Audio
 

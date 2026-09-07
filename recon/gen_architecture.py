@@ -25,7 +25,8 @@ LAYERS = [
     ("boot.c",        "main, gem_init, app_shutdown, start_new_city, run_title_screen + the main loop"),
     ("scheduler.c",   "cooperative VBL green-thread kernel: task create/park/yield/resume + the VBL tick"),
  ]),
- ("Simulation core", "The Micropolis engine: the per-tick map sweep and everything it drives.", [
+ ("Simulation core", "The Micropolis engine: the per-tick map sweep and everything it drives — including the "
+   "power flood fill, which is `do_power_scan` in `src/asm/power.s`, not per-tile propagation.", [
     ("mapscan.c",     "per-tile dispatcher (map_scan) + road/rail handlers + pop-density/pollution/land-value scans"),
     ("zones.c",       "residential/commercial/industrial zone handlers + population helpers"),
     ("zone_build.c",  "zone grow/decline building placement + industrial smoke animation"),
@@ -64,8 +65,11 @@ LAYERS = [
     ("fileutil.c",    "the GEM file selector and the path plumbing around it"),
     ("viewbox.c",     "the minimap view box, the editor cursor box and the graph frame"),
  ]),
- ("Rendering", "Tiles/sprites composited offscreen, then blitted to the GEM screen.", [
-    ("spritedraw.c",  "sprite compositing into the offscreen bitmap"),
+ ("Rendering", "8x8 four-plane tiles (32 bytes each, one longword per row) and sprites composited into "
+   "`g_map_offscreen` — 256x152, nineteen tile rows — then blitted to the GEM screen by a USERDEF callback. "
+   "The minimap is the same machinery at three scales into one 128x108 bitmap: one pixel per tile, 2x2 per "
+   "60x50 overlay cell, one 8x8 glyph per 15x13 coverage cell.", [
+    ("spritedraw.c",  "draw_sprite, and the artwork behind it: the 961 tile images, the 35 minimap/digit glyphs, the sprite frame tables"),
     ("toolart.c",     "the editor window's artwork and its OBJECT tree"),
  ]),
  ("Persistence & data", "The city-file format and the initialized DATA/BSS segment. `data.c` used to be one catch-all; it is seven files now, because each is a separate OBJECT in the shipped binary and the linker interleaves them with the code modules — the addresses in the descriptions are where each one's DATA begins.", [
@@ -76,7 +80,7 @@ LAYERS = [
     ("minimask.c",    "the minimap overlay dither masks and the coverage glyphs (DATA+0x1b534)"),
     ("linecol.c",     "draw_line's per-colour plane patterns (DATA+0x1c0c2)"),
     ("data_art.c",    "artwork/RSC struct globals (IMAGE_*, OBJECT trees, MFDBs) — from recon/gen_data_art.py"),
-    ("data_bss.c",    "the zero-init BSS globals (sim_map, overlays, RNG state, task control blocks)"),
+    ("data_bss.c",    "what is left of the BSS catch-all: the commons no single module owns, plus the notes on the 0x7300c .bss/commons split — most globals now live in the module that owns them, because that is what fixes their address"),
  ]),
  ("Audio", "The sound effects layer over the YM2149 driver.", [
     ("sound.c",       "the play_sfx / play_sound / sound_stop wrappers (Super-mode bracketed)"),
