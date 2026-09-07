@@ -12,6 +12,7 @@ Refresh recipe:  python3 recon/export_ghidra.py && python3 recon/gen_functions.p
 import os, re, json, glob
 
 HERE = os.path.dirname(__file__)
+SPANS = []
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 EXPORT = os.path.join(HERE, "ghidra_export.json")
 OUT = os.path.join(HERE, "..", "docs", "FUNCTIONS.md")
@@ -60,6 +61,35 @@ def recon_index():
     for a, n in name_at.items():
         out[a] = (n, where.get(n), doc.get(n, ""))
     return out
+
+LINK_MAP = os.path.join(ROOT, "recon", "link_map.txt")
+
+
+def link_spans():
+    """[(start, end, object)] over TEXT, from LD's own load map (addresses at load base 0,
+    so +0x30000 to reach the Ghidra addresses).  Used to say where a function the tree does
+    not implement actually comes from - an archive member has a `.LB` object of its own."""
+    spans = []
+    if not os.path.exists(LINK_MAP):
+        return spans
+    for line in open(LINK_MAP):
+        if line.startswith("#") or "\t" not in line:
+            continue
+        name, rest = line.split("\t", 1)
+        m = re.search(r"T ([0-9a-f]+) @([0-9a-f]+)", rest)
+        if m:
+            size, addr = int(m.group(1), 16), int(m.group(2), 16)
+            spans.append((addr + 0x30000, addr + 0x30000 + size, name.strip()))
+    spans.sort()
+    return spans
+
+
+def owner(spans, addr):
+    for lo, hi, name in spans:
+        if lo <= addr < hi:
+            return name
+    return None
+
 
 def _comment_above(lines, i):
     """the /* ... */ block immediately above line i, flattened - the function's own doc."""
@@ -115,11 +145,27 @@ def row_fields(f):
     return "`%s`" % sig.replace('|', r'\|'), summ
 
 def main():
+    global SPANS
+    SPANS = link_spans()
     global RECON
     RECON = recon_index()
     data = json.load(open(EXPORT))
     funcs = sorted(data["functions"], key=lambda f: int(f["addr"], 16))
     total = len(funcs)
+
+    # counts the header quotes, measured rather than estimated
+    RENAMED = UNMAPPED = WITH_SUMMARY = 0
+    for f in funcs:
+        rn, mod, rdoc = RECON.get(int(f["addr"], 16), (None, None, ""))
+        if mod and rn and rn != f["name"]:
+            RENAMED += 1
+        if not mod:
+            obj = owner(SPANS, int(f["addr"], 16))
+            if not (obj and obj.endswith(".LB")):
+                UNMAPPED += 1
+        _, summ = row_fields(f)
+        if summ or rdoc:
+            WITH_SUMMARY += 1
 
     out = []
     out.append("# Function index")
@@ -130,14 +176,18 @@ def main():
                "`python3 recon/export_ghidra.py && python3 recon/gen_functions.py`." % total)
     out.append("")
     out.append("**Module** is the file in the reconstruction that implements the address, joined "
-               "**by address** rather than by name: ~70 functions had to be renamed to stay "
-               "distinct once Sozobon truncates a symbol to eight characters including the "
-               "underscore, so where the two disagree the source's name is shown after the file "
-               "(`evaluation.c · messa_once_sen`). **Summary** is the Ghidra plate comment, or the "
-               "function's own comment in the source where Ghidra has none — which is most of "
-               "them, since the reconstruction is where the explaining now happens. A `—` in **Module** "
-               "is a function the tree does not implement: it comes from one of the archives in "
-               "`tools/`, which hold the library builds the game was linked against.")
+               "**by address** rather than by name: %d functions carry a name in the source that the "
+               "Ghidra export does not have — the renames that keep symbols distinct once Sozobon "
+               "truncates them to eight characters including the underscore — so where the two "
+               "disagree the source's name is shown after the file "
+               "(`evaluation.c · messa_once_sen`). *An italic name* is not ours at all: it is the "
+               "archive member LD's own load map says supplies that address (`recon/link_map.txt`). "
+               "A remaining `—` is an address the tree does implement but the name join missed; there "
+               "are %d, and they are left visible rather than papered over. **Summary** is the Ghidra "
+               "plate comment, or the function's own comment in the source where Ghidra has none — %d "
+               "of the %d have one, so a blank cell means nobody has written the sentence yet. "
+               "A `—` in **Module** no longer means \"library\" — the archives are named "
+               "explicitly now." % (RENAMED, UNMAPPED, WITH_SUMMARY, total))
     out.append("")
     # table of contents with per-band counts
     counts = [sum(1 for f in funcs if lo <= int(f["addr"], 16) < hi) for lo, hi, _, _ in BANDS]
@@ -168,6 +218,14 @@ def main():
                 cell = "`%s`" % mod
                 if rn and rn != f["name"]:           # renamed to survive 8-char truncation
                     cell += " · `%s`" % rn
+            else:
+                # No module of ours claims this address.  If LD's map says an extracted archive
+                # member (`.LB`) owns it, that is the answer - the tree genuinely does not
+                # implement it.  If one of OUR objects owns it, the tree does implement it and the
+                # name map simply missed it; leave the `—` visible rather than paper over the gap.
+                obj = owner(SPANS, int(f["addr"], 16))
+                if obj and obj.endswith(".LB"):
+                    cell = "*%s*" % obj[:-3].lower()
             out.append("| `%s` | %s | %s | %s |" % (f["addr"], p, cell, summ))
         out.append("")
 
