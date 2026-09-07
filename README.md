@@ -25,7 +25,8 @@ embedded in the resource file: *Concept & design: Will Wright · Atari ST progra
 | `simcity/SIMCITY.PRG` | The game executable (68000, GEMDOS `.PRG`) |
 | `simcity/SIMCITY.RSC` | GEM resource file — 411 objects, 34 dialog/menu trees |
 | `simcity/*.CTY`, `*.PSN` | City / scenario save files (27 248-byte format) |
-| `simcity.scp` | Applesauce disk image of the original media |
+| `simcity.scp` | Applesauce disk image of the original media (the Infogrames/FR release) |
+| `sim_city_maxis.stx` | Pasti dump of the US (Maxis) release — a second disk, extracted by `recon/stx_extract.py` |
 | `src/*.c`, `src/asm/*.s` | The reconstruction — K&R C and hand-written 68000 |
 | `include/` | Globals, prototypes and types, each carrying its original address |
 | `tools/sozobon`, `tools/hsc` | The period toolchain the rebuild runs |

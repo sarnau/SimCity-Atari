@@ -21,6 +21,18 @@ matters — that the rebuilt `SIMCITY.PRG` **is** the shipped one, all 257,576 b
 | `make link` | …and the linker puts them where the original has them | byte-identical |
 | `make verify-relocs` | every reference resolves to the address the original's does | 0 wrong |
 
+A third, external check arrived on 2026-09-07: `sim_city_maxis.stx`, a Pasti dump of the **US
+(Maxis) release**, a different physical disk from the one this repository was made from.
+`recon/stx_extract.py` reassembles its 1,440 sectors, walks FAT12, and the `SIMCITY.PRG` that comes
+off it is **the same sha256** — so the reconstruction matches two independent dumps of two
+different pressings, not one file that could in principle have been mis-imaged.
+
+    python3 recon/stx_extract.py sim_city_maxis.stx --compare simcity
+
+That run also shows what the releases do *not* share: `SIMCITY.RSC` differs (the US disk carries the
+Maxis address block, this repo's the Infogrames one — one extra OBJECT and TEDINFO, 90 bytes), and
+`DESKTOP.INF` is the GEM desktop's own file. Same executable, localised resource file.
+
 The last two are independent routes to the same file and both are worth having.
 `make prg` **places** each object's bytes at the address the original has them and resolves the
 fixups, so it isolates *what the compiler emitted*. `make link` is the real link — it must

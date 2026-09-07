@@ -60,6 +60,7 @@ blitters and the context-switch capture.
 | `write_link_map.py` → `link_map.txt` | LD's own load map, committed — 58 objects in link order, with the full names LD truncates. `docs/ARCHITECTURE.md`'s object table is generated from it, which is why that document regenerates on a clean checkout |
 | `extract_lib.py`, `lib_members.py`, `check_module_split.py` | pull archive members out so each can be placed at its own address; work out which member a module drags in, and which functions share an object |
 | `measure_c_match.py`, `measure_hsc_match.py` | how much of the compiled C is byte-identical, with relocated fields masked |
+| `stx_extract.py` | pull the files out of a Pasti/STX floppy dump — reassembles the sectors, walks FAT12, and with `--compare simcity` diffs each file against the repo's copy. How the US (Maxis) disk was confirmed to carry the same `SIMCITY.PRG` |
 
 ## Diagnosing a divergence
 
