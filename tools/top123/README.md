@@ -1,5 +1,12 @@
 # tools/top123 - reconstruction of HSC's March-1990 `top` (v123)
 
+**This optimiser is in the byte-identical build path.** `tools/stemu/link.sh` builds it (`make -s -C
+tools/top123`) and runs every module through it between hcc and jas - 48 optimised, 0 passed
+through, in the link that reproduces SIMCITY.PRG exactly. Without it the link came out **9,314 bytes
+of TEXT over** the shipped size: hcc alone does neither the peepholes nor the register work, and
+that difference was the whole gap. Each rule below is therefore no longer a hypothesis from a probe
+battery - a build that matches the original byte for byte exercises all of them.
+
 The genuine article ("Sozobon C v1.33i", hcc v121 + top v123) survives in no
 public archive - its distribution channel was BIX, whose file areas are lost.
 This is the next best thing: the **stock Sozobon 2.0 `top` source** (freely
@@ -41,9 +48,9 @@ the addq.l/push-merge/indexed extras: exactly a v123.  This reconstruction is
 a strict superset of stock 1.0's top on the probe battery.
 
 Host-portability fixes: block-scope `static` declarations hoisted to file
-scope, tokenizer accepts CR (the hcc-under-stemu input is CRLF).  `make` here
-builds `top123`; the compile pipeline and recon/hillclimb_registers.py use it
-automatically when present.  Unmodified-behavior check: with the three change
+scope, tokenizer accepts CR (the hcc-under-stemu input is CRLF).  `make` here builds `top123`; `link.sh` builds it for you and uses it
+unconditionally (a module the optimiser rejects would be passed through
+unoptimised and the link would stop matching - it currently rejects none).  Unmodified-behavior check: with the three change
 sites reverted, output is byte-identical to ST-run stock 2.0 TOP.TTP.
 
 Since then: the ";rgs"/";sret" hint channel (recon/tag_register_hints.py
@@ -64,3 +71,17 @@ similarity / 12 byte-exact / 24 over 90% / 47 over 50%.  (History: 6.8% old
 no-top flow, 12.5% stock HSC 1.40, 13.0% patched TOP123.TTP, 13.9% + push
 merge -> 14.5%, + indexed rewrite -> 15.2%.)  recon/analyze_divergence.py
 categorizes what remains.
+
+## Those percentages are history
+
+They came from `recon/measure_hsc_match.py`, which sampled functions with the relocated fields
+masked, and they were the right instrument while the optimiser was being reconstructed rule by rule.
+They are not a current status: the build is byte-identical now, and `make all` compares whole
+objects rather than sampling. What took it from ~15% to exact was structural work on the source and
+the link - the module partition recovered from the binary, function order, signedness, the hand-asm
+objects placed individually, the BSS and common layout - recorded in
+[../../docs/BYTE-IDENTICAL-LINK.md](../../docs/BYTE-IDENTICAL-LINK.md). Re-running the measurer
+today will not print 100%; it answers a question nobody needs to ask any more.
+
+If a change here ever alters a byte, `make all` says so immediately, which is a far tighter
+constraint on this optimiser than any of the figures above.
