@@ -151,6 +151,35 @@ the only reason that has never mattered is that stemu's cookie jar is empty: the
 `0x5A0` reads zero, no `"MiNT"` cookie is ever found, and the `beq` skips the call. Populate a
 cookie jar one day and the tools will call GEMDOS 0xFF and hit `unimplemented GEMDOS call`.
 
+## What `tools/stemu` actually implements
+
+This page is the specification; `tools/stemu/os.c` is the implementation, and the two can be diffed.
+It dispatches **28 GEMDOS**, **4 BIOS** and **2 XBIOS** functions, and the comparison against the
+call census above comes out as follows.
+
+**Every call the tools make is implemented, with exactly one exception.**
+
+| | |
+|---|---|
+| used and implemented | all of the GEMDOS, BIOS and XBIOS functions in the tables above |
+| used, **not** implemented | `Pdomain` (GEMDOS 255) — 4 sites, one per HSC binary |
+
+`Pdomain` has never mattered because it is unreachable: stemu's cookie jar is empty, the `"MiNT"`
+cookie is never found, and the `beq` after the probe skips the call. Populate a cookie jar and it
+becomes `unimplemented GEMDOS call` — the one thing on this page that would break the build.
+
+**Five functions are implemented that no call site in this tree uses**, and both reasons are worth
+knowing before anyone "cleans them up":
+
+| function | why it is there |
+|---|---|
+| `Mshrink` (74) | the crt0 executes it as an **inline trap**, not through a dispatcher, so the call-site scan cannot see it — and it has to work before the first `jsr` in the program |
+| `Pterm0` (0) | the other exit path: nothing here takes it (the crt0 exits through `Pterm`, 76, which *is* in the table above), but it costs one case |
+| `Dsetdrv` (14), `Bconstat` (1), `Bconin` (2) | BATCHMON's, from the fuller distribution the earlier tables were measured on; harmless to keep |
+
+`Setexc` (BIOS 5) is implemented too. Only `SZADB` calls it, and the debugger is out of scope, so
+that one is genuinely spare.
+
 ## Other emulator-relevant findings
 
 - **Pure user mode — in the stock thirteen.** No `Super`/`Supexec`, no `move to/from SR`, no
