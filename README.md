@@ -9,9 +9,11 @@ with the original 1990 toolchain — HSC/Sozobon `hcc`, `top123`, `jas` and Sozo
 emulator — and the `SIMCITY.PRG` that comes out is the shipped one, all 257 576 bytes of it,
 sha256 `24a21af6…88571d`.
 
-The binary being analyzed is `simcity/SIMCITY.PRG` (dated 10 Jun 1990, ~252 KB), a GEMDOS executable built with
-the **Sozobon C** compiler and the public-domain **dLibs v1.2** runtime. Credits embedded in the resource
-file: *Concept & design: Will Wright · Atari ST programming: Mark Roll · Atari ST sound: David Whittaker*.
+The binary being analyzed is `simcity/SIMCITY.PRG` (dated 10 Jun 1990, ~252 KB), a GEMDOS executable built
+with **HSC** — Ian Lepore's enhanced Sozobon fork, then called *Sozobon C v1.33i*: `hcc` v121 plus the `top`
+v123 optimiser — and the public-domain **dLibs v1.2** runtime, FPLIB 2.0 and GEMFAST. Pinning that exact
+toolchain, rather than stock Sozobon, is what turned a 7 % byte match into an identical file. Credits
+embedded in the resource file: *Concept & design: Will Wright · Atari ST programming: Mark Roll · Atari ST sound: David Whittaker*.
 
 ## Repository contents
 
@@ -27,6 +29,7 @@ file: *Concept & design: Will Wright · Atari ST programming: Mark Roll · Atari
 | `tools/stemu` | A ROM-free 68000 emulator that runs it on the host |
 | `tools/hatari` | Running and driving the result on an emulated ST |
 | `recon/` | The measurement tools — the build, the comparisons, the verifiers |
+| `docs/` | Architecture, function index, data model, verification and link write-ups (`make docs`) |
 | `CLAUDE.md` | Working guide for the Ghidra + GhidraMCP analysis workflow |
 
 ## Approach
@@ -43,9 +46,11 @@ script that parses the GEMDOS header and applies all 4 818 relocation fixups, pr
 | `LOWMEM` | `0x0–0x7FF` | Atari ST system variables |
 | `IO` | `0xFF0000–0xFFFFFF` | hardware registers |
 
-Findings (function names, prototypes, structs, enums, comments) are applied directly to the Ghidra database.
+Findings (function names, prototypes, structs, enums, comments) are applied directly to the Ghidra database,
+and `recon/ghidra_export.json` is a dump of it that everything else reads — so the build, the verifiers and
+`make docs` never need Ghidra running.
 The subsystem map — layers, the reconstructed modules in each, their address ranges, and the data model — is
-in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**; a browsable index of all 502 named functions (load
+in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**; a browsable index of all 516 named functions (load
 address, prototype, one-line summary) is in **[docs/FUNCTIONS.md](docs/FUNCTIONS.md)**. Both regenerate with
 `make docs`.
 
@@ -63,11 +68,13 @@ address, prototype, one-line summary) is in **[docs/FUNCTIONS.md](docs/FUNCTIONS
 **Game layers**
 - **GEM application** — the window system (a 4-slot `WINDOW` table), dialogs (mapped to their `SIMCITY.RSC`
   trees: About, Budget, Evaluation, New City, Select Speed, scenario picker…), menus, and event loops.
-- **Simulation core** (the Micropolis engine) — `sim_loop` → `map_scan` (120×100) → per-tile handlers for
+- **Simulation core** (the Micropolis engine) — `sim_task` → `map_scan` (120×100) → per-tile handlers for
   roads, R/C/I zones, service and special zones; the overlay scans for population density, traffic, pollution,
-  land value, crime; the RCI demand valves; and inline power propagation.
-- **Rendering** — tiles and sprites composited into an offscreen bitmap, then blitted to the screen by a GEM
-  USERDEF callback via a 4-plane masked BitBlt.
+  land value, crime; the RCI demand valves in FFP floats; and the power flood fill (`do_power_scan`, Micropolis's
+  DoPowerScan) walking the conductive tiles from each plant on a per-plant cell budget.
+- **Rendering** — 8×8 four-plane tiles (32 bytes each, one longword per row, written with `movep.l`) and
+  sprites composited into a 256×152 offscreen bitmap, then blitted to the screen by a GEM USERDEF callback via
+  a 4-plane masked BitBlt.
 
 **Data formats**
 - The `.CTY`/`.PSN` **city-file format**: a flat 27 248-byte image (`CITYMCRP` magic) — 128-byte header, six
