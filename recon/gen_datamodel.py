@@ -130,15 +130,19 @@ def main():
     out.append("")
     out.append("| Offset | Field | Type | Notes |")
     out.append("|-------:|-------|------|-------|")
-    hnotes = {"version": "format version (**13**)", "name": "city name (NUL-padded)",
+    hnotes = {"version": "**not a format version**: the game writes 13, the shipped scenarios carry 4, 7 or 10, and `load_city` never reads it (it checks only that the read was 27,248 bytes). Meaning unknown",
+              "name": "city name (NUL-padded)",
               "magic": "`\"CITYMCRP\"` — the file-type signature",
               "reserved1": "unused", "reserved2": "unused"}
     for f in h["fields"]:
         out.append("| `+0x%02x` | `%s` | `%s` | %s |" %
                    (f["off"], f["name"], f["type"], hnotes.get(f["name"], "")))
     out.append("")
-    out.append("> `load_city` rejects the file if the read is not exactly 27,248 bytes; the city "
-               "name is copied from the header and the magic identifies the format.")
+    out.append("> `load_city` rejects the file if the read is not exactly 27,248 bytes — and that is "
+               "its **only** check. It copies the name out of the header and scatters the rest; "
+               "neither the magic nor the first word is validated, which is why a Macintosh city "
+               "becomes loadable by prepending 128 bytes ([PORT-COMPARISON.md](PORT-COMPARISON.md), "
+               "`recon/mac_city.py`).")
     out.append("")
 
     # ---- history ----

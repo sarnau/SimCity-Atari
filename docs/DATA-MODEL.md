@@ -25,13 +25,13 @@ A saved city is a **flat 27248-byte (0x6a70) image**, no compression, written an
 
 | Offset | Field | Type | Notes |
 |-------:|-------|------|-------|
-| `+0x00` | `version` | `short` | format version (**13**) |
+| `+0x00` | `version` | `short` | **not a format version**: the game writes 13, the shipped scenarios carry 4, 7 or 10, and `load_city` never reads it (it checks only that the read was 27,248 bytes). Meaning unknown |
 | `+0x02` | `name` | `char[20]` | city name (NUL-padded) |
 | `+0x16` | `reserved1` | `byte[43]` | unused |
 | `+0x41` | `magic` | `char[8]` | `"CITYMCRP"` — the file-type signature |
 | `+0x49` | `reserved2` | `byte[55]` | unused |
 
-> `load_city` rejects the file if the read is not exactly 27,248 bytes; the city name is copied from the header and the magic identifies the format.
+> `load_city` rejects the file if the read is not exactly 27,248 bytes — and that is its **only** check. It copies the name out of the header and scatters the rest; neither the magic nor the first word is validated, which is why a Macintosh city becomes loadable by prepending 128 bytes ([PORT-COMPARISON.md](PORT-COMPARISON.md), `recon/mac_city.py`).
 
 ## History graphs — 6 × `short[240]`
 

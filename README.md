@@ -120,7 +120,11 @@ The rest of the gate, all green:
 | `make verify-asm-syms` | 0 symbols the asm names and the tree spells differently |
 | `make verify-relocs` | 0 references resolved to the wrong address |
 
-The analysis is also good for something other than rebuilding: **[docs/SCENARIOS.md](docs/SCENARIOS.md)**
+The analysis is also good for something other than rebuilding.
+**[docs/PORT-COMPARISON.md](docs/PORT-COMPARISON.md)** puts this version beside SimCity Classic for
+the Macintosh: the same city record minus a 128-byte header (`recon/mac_city.py` converts either
+way, and the converted file loads in the shipped 1990 binary), and the same eight scenario cities.
+**[docs/SCENARIOS.md](docs/SCENARIOS.md)**
 works out what the engine actually rewards in each of the eight scenarios — the win tests are three
 lines of C, and the quantities they read (city class, score, crime, traffic average) have exact
 formulas, so the strategies are derived rather than folklore.
