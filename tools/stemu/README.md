@@ -14,7 +14,7 @@ tools/stemu/build.sh
 ```
 
 The second command is the ROM-free counterpart of `tools/hatari/build.sh` — same source
-tree, same tools, same console output. It compile-checks all 42 reconstruction modules
+tree, same tools, same console output. It compile-checks all 49 reconstruction modules
 in about ten seconds.
 
 ## Usage
@@ -36,17 +36,35 @@ tools/stemu/stemu -d mydrive 'C:\HCC.TTP' FOO.C
 
 ## Why it can be this small
 
-`docs/sozobon-oscalls.md` records a static analysis of the 13 in-scope
-`.TTP` files. It found the complete OS surface to be **25 entry points** — 21 GEMDOS, 3
-BIOS, 1 XBIOS — plus these properties:
+`docs/sozobon-oscalls.md` records a static analysis of every `.TTP` in the tree, re-measured
+2026-09-07. The tools between them reach **29 entry points** — 26 GEMDOS, 1 BIOS, 2 XBIOS — and
+`os.c` implements **34** (28 / 4 / 2), the extra few being crt0 inline traps and leftovers from a
+fuller Sozobon distribution. The properties that keep the emulator small:
 
-- **Pure user mode.** No `Super`/`Supexec`, no `move to/from SR`, no `rte`, no `usp`.
+- **Almost pure user mode.** No `move to/from SR`, no `rte`, no `usp` — but **not** no `Supexec`:
+  see the shims below. The stock thirteen are pure; the HSC binaries are not.
 - **No AES/VDI.** The dLibs `trap #2` binding is linked into every binary but never called.
-- **No exception vectors, no Line-A, no Line-F**, no low-memory system variables, no
-  `0xFF8xxx` hardware access.
+- **No Line-A, no Line-F**, no low-memory system variables, no `0xFF8xxx` hardware access.
 - Only BIOS console device 2, and `Pexec` mode 0 only.
 
 So there is no vector table, no interrupt logic, and no hardware emulation to write.
+
+### The shims the byte-identical build needed
+
+Running the *original* compiler rather than the stock one widened the surface. These six exist for
+`tools/hsc`'s `HCC`/`JAS`/`TOP`, and nothing in the stock thirteen calls any of them:
+
+| call | what stemu does |
+|---|---|
+| XBIOS `Supexec` (38) | there is no user/supervisor distinction here, so it pushes the post-trap PC and jumps to the routine; the routine's `rts` resumes the dispatcher and its `D0` is the result. HSC's tools use it to walk the cookie jar looking for MiNT |
+| BIOS `Setexc` (5) | stores the vector in low RAM and returns the old one. stemu never raises exceptions, so that is enough for the install/restore pairs the tools do |
+| GEMDOS `Cconout` (2) | single-character console output, through the same VT52 filter as `Cconws` |
+| GEMDOS `Tgetdate` (42), `Tgettime` (44) | host clock, in GEMDOS packed form — `hcc` stamps its output |
+| GEMDOS `Fattrib` (67) | get returns a plain-file attribute; set is accepted and ignored |
+
+The one call the HSC tools make that stemu does **not** implement is GEMDOS `Pdomain` (255), and it
+has never been reached: the cookie jar is empty, so the MiNT probe's `beq` skips it. Populate a
+cookie jar and the build stops with `unimplemented GEMDOS call`.
 
 The one structural insight that makes the trap layer trivial: the dLibs crt0 dispatchers
 pop their own return address *before* executing the trap, so at trap time `A7` points
@@ -54,8 +72,9 @@ exactly at the function-number word with arguments following. Handling is unifor
 `fn` at `[A7]`, args at `[A7+2]`, result to `D0`, resume after the `TRAP`. The crt0's
 inline `Mshrink`/`Pterm` traps have the same shape.
 
-`SZADB.TTP` (the debugger) is out of scope: it is the only binary needing supervisor
-mode, `Setexc`, and screen/palette control.
+`SZADB.TTP` (the debugger) is out of scope: it is the only binary needing screen and palette
+control. (`Setexc` is implemented anyway — the HSC tools install and restore vectors around their
+own work, and it costs four lines.)
 
 ## Layout
 
@@ -63,14 +82,14 @@ mode, `Setexc`, and screen/palette control.
 |---|---|
 | `m68k.c/.h` | User-mode 68000 interpreter. Flat big-endian RAM, 24-bit addressing. |
 | `prg.c` | `0x601A` loader: header, basepage, relocation, TPA layout. |
-| `os.c` | Trap dispatch and the 25 handlers. |
+| `os.c` | Trap dispatch and the 34 handlers. |
 | `fs.c` | Drive mapping, path translation, handles, DTA, `Fsfirst`/`Fsnext`. |
 | `heap.c` | `Malloc`/`Mfree`/`Mshrink` over the TPA. |
 | `main.c` | CLI. |
 
 `Pexec` re-enters the same interpreter on a child TPA carved from the heap, and `Pterm`
 `longjmp`s back. Memory and file handles are owned by the running process and reclaimed
-on exit, exactly as TOS does — without that, a 42-module MAKE run exhausts both.
+on exit, exactly as TOS does — without that, a 49-module MAKE run exhausts both.
 
 Any unimplemented opcode, unimplemented trap function, or out-of-range memory access is
 a **hard failure** that prints PC and register state. A silently-wrong emulator would
@@ -109,6 +128,10 @@ An escalating ladder against the real Sozobon binaries, which are self-validatin
   untouched.
 - GEMDOS handle 2 is AUX on real TOS; stemu maps it to host **stderr** so diagnostics are
   not silently discarded.
+- **The handle table is 256** (`MAX_HANDLES` in `stemu.h`), not the 64 it started as. `LD` opens
+  every object in its `-f` response file and keeps them all open, so the ceiling is the size of the
+  link, not a fixed working set — and the byte-identical link lists 60 files. Exhausting it surfaces
+  as `Cant open <file>` from LD, which reads like a missing file rather than a full table.
 - Path lookups are case-insensitive (GEMDOS is; the host may not be). Note that `hcc`
   writes `FOO.s` with a lowercase extension.
 - Sozobon's own `<types.h>`, pulled in by `<stdio.h>`, already typedefs `LONG`, `WORD`
