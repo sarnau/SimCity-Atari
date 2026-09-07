@@ -128,6 +128,61 @@ Menu bar: File 70,4 · Options 130,4 · Disasters 205,4 · Windows 280,4. From W
 `mouse rel -60 12` is Maps, `-60 19` Graphs, `-60 44` Evaluation. From File, `+10 33` is
 Load City and `+10 51` Save As.
 
+## Measuring, not just watching
+
+The debugger is on the same socket, so a script can stop the machine and read its memory. That is
+how the map view's real height and the graph's glyph set were settled — questions no amount of
+screenshotting answers, because both were about bytes the screen only partly shows.
+
+```
+pause
+debug savebin /tmp/sc-screen.bin $3f8000 $7d00     # 320x200x4 = 32000 bytes of screen
+debug savebin /tmp/sc-buffer.bin $64a6e $6000      # whatever you are comparing it against
+resume
+```
+
+`pause` before and `resume` after means several dumps come from **one instant**, which matters the
+moment a sprite moves between them. `debug m $addr` prints a hex dump inline, and `debug r` returns
+the registers.
+
+**`OK 0` does not mean "unsupported".** Some debugger commands print through Hatari's own logging
+rather than the channel the MCP patch captures, so the socket answers `OK 0` and the output lands in
+**`build/hatari/mcp/<tag>/hatari.err`**. `help` and every `info` subcommand behave this way — reading
+`OK 0` as "not implemented" is what made me derive the load base by hand when the debugger would
+have printed it.
+
+**Turning a Ghidra address into a runtime one.** Add `load_base - 0x30000`. Ask the debugger for the
+base rather than guessing:
+
+```
+pause
+debug info basepage          # output goes to hatari.err, not the socket
+```
+```
+Process basepage (0x12496) information:
+- TPA start      : 0x012496
+- Text segment   : 0x012596      <- the load base
+- Data segment   : 0x0260bc
+- BSS segment    : 0x04febc
+```
+
+It has been `0x12596` in every run so far, but read it rather than assuming it. Without a log, the
+cross-check is to find a run of *unrelocated* data in the dump and match it against the file:
+
+```python
+tiles = prg[0x65ca6 - 0x30000 + 0x1c:][:961*32]    # tile images: pure pixels, no relocations
+base  = ram.find(tiles) - (0x65ca6 - 0x30000)
+```
+
+Relocated code will **not** match the file — searching for TEXT bytes finds nothing and looks
+exactly like a wrong base. Two more traps in the same corner:
+
+- **A dump of zeros is ambiguous.** It can mean the address is wrong, or that the program never
+  reached the state you assumed. Mine were zeros at correct addresses because no city had loaded.
+  Look at the screenshot before re-deriving anything.
+- **Screen RAM is above 1 MB** — `0x3f8000` on a 4 MB ST, from `_v_bas_ad` at `0x44e`. A 1 MB dump
+  of "all of memory" does not contain the screen.
+
 ## Four things that will waste your afternoon
 
 - **`mouse abs` re-homes through the top-left corner** before it moves — it slams a large
