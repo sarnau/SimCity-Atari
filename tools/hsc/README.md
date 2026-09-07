@@ -1,5 +1,15 @@
 # tools/hsc - the ORIGINAL SimCity toolchain (HSC / "Heat-and-Serve C")
 
+**This is the compiler the reconstruction is built with, and it reproduces SIMCITY.PRG exactly.**
+`make link` copies **`HCC.TTP` from here** over the stock Sozobon `BIN`, runs the host
+`tools/top123` between its passes, and then assembles and links with the **stock** `JAS` and `LD` -
+HSC's own jas rejects what `gnuas_to_jas.py` emits, which is written for the stock assembler. The
+executable that comes out is the shipped one, 257,576 bytes, sha256 `24a21af6...88571d`.
+
+Identifying this compiler is what made that possible: the same source through the stock Sozobon
+build beside it produces different code and measured 7%. (`TOP.TTP`/`TOP123.TTP` here are the Atari
+builds of the optimiser, kept for all-Atari runs; the byte-identical link uses the host one.)
+
 HCC.TTP / TOP.TTP / JAS.TTP from HSC 1.40 (Ian Lepore's enhanced Sozobon fork,
 umich `Languages/hsc140.lzh`; freely distributable per its license).  SIMCITY.PRG
 (10 Jun 1990) was built with this lineage at its March-1990 generation
@@ -8,12 +18,26 @@ umich `Languages/hsc140.lzh`; freely distributable per its license).  SIMCITY.PR
 produces the binary's `addq.l` cleanups, `(sp)` nested-call slot reuse and
 fused `-(aN)` stores; HSC's jas converts same-file jsr->bsr both directions.
 
-Usage (needs the stemu Supexec/Setexc/Fattrib shims, already in tools/stemu):
+Usage (needs the six stemu shims these binaries require - Supexec, Setexc, Cconout,
+Tgetdate, Tgettime, Fattrib - already in tools/stemu; see its README):
 
     python3 recon/gen_atari_build.py /tmp/hsc_tree
     mkdir -p /tmp/hsc_tree/SOZOBON/BIN && cp tools/hsc/*.TTP /tmp/hsc_tree/SOZOBON/BIN/
     tools/hsc/compile.sh /tmp/hsc_tree            # hcc -> top -> jas per module
     python3 recon/measure_hsc_match.py /tmp/hsc_tree   # vs SIMCITY.PRG, no Ghidra needed
+
+## The hunt, as it was measured at the time
+
+Everything below is history, kept because the reasoning is the useful part. These figures come from
+`recon/measure_hsc_match.py`, which scored the compiled C function by function with the relocated
+fields masked; the ladder stops at 13% because that is where compiler archaeology stopped being the
+bottleneck. What closed the remaining gap was structural rather than more of this - the module
+partition recovered from the binary, function order, signedness, the hand-asm objects placed
+individually, and finally the link layout itself. Those are in
+[../../docs/BYTE-IDENTICAL-LINK.md](../../docs/BYTE-IDENTICAL-LINK.md) and
+[../../docs/RUNNABLE-BUILD.md](../../docs/RUNNABLE-BUILD.md). The gate today is `make all`, which
+compares whole objects rather than sampling functions, so these percentages have no current
+counterpart - they are the record of a search, not a status.
 
 Byte-match status (reloc-masked; the compared set grew as name-mapping improved):
   6.8% / 33.3% sim / 0 exact  - Sozobon-2005 hcc+jas, 252 fns (old baseline flow, no top)
