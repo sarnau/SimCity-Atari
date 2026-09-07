@@ -175,7 +175,34 @@ def main():
     out.append("The 120×100 map as `TILE_TYPE[12000]` (column-major; `map_col_ptrs[x][y]`). Each "
                "cell's low 10 bits are the tile id (`TILE_TYPEMASK`) and the high bits are flags "
                "(`TILE_ZONE` / `TILE_ANIM` / `TILE_BULLDOZABLE` / `TILE_BURNABLE` / `TILE_CONDUCT` / "
-               "`TILE_POWERED`). The full tile-id catalogue is rendered in `artwork/tile_atlas.png`.")
+               "`TILE_POWERED`). The full tile-id catalogue is rendered in `artwork/tile_atlas.png`; "
+               "the tile *images* it indexes are `g_tile_images[961]` in DATA — 8×8 pixels in four "
+               "planes, 32 bytes each — not part of the file.")
+    out.append("")
+
+    # ---- what is derived rather than stored ----
+    out.append("## What the file does not contain")
+    out.append("")
+    out.append("Nine sections, 27,248 bytes, and that is the whole of a city: the map, six trend "
+               "series and 240 bytes of scalars. **Every other map the simulation keeps is derived, "
+               "and is rebuilt after a load rather than restored** — which is why the format is so "
+               "small, and why a just-loaded city's overlays are briefly stale rather than wrong:")
+    out.append("")
+    out.append("| derived state | shape | rebuilt by |")
+    out.append("|---|---|---|")
+    out.append("| `g_pop_density`, `g_traffic_density`, `g_pollution`, `g_land_value`, `g_crime` "
+               "(statics in `src/mapscan.c`, which is what puts them in that object's `.bss`) | "
+               "`byte[3000]`, 60×50 (half resolution), X-outer | the overlay scans in `do_sim_init` |")
+    out.append("| `g_fire_map`, `g_police_map`, `g_rate_of_growth`, `g_com_rate_map` (+ the two "
+               "`_view` copies) | `short[15][13]` (eighth resolution), X-outer | the coverage "
+               "smoothers, `adjust_rog`, `calc_com_rate` |")
+    out.append("| `g_power_map` | one bit per tile | `init_power_scan`, then `do_power_scan` per tick |")
+    out.append("| `g_map_offscreen`, `g_minimap_bitmap`, `g_graph_bitmap` | rendered bitmaps | the "
+               "renderers, on the next redraw |")
+    out.append("")
+    out.append("> `init_loadcity_sim` seeds `g_power_map` to **all-powered** (`memsetw(g_power_map, "
+               "-1, 800)`) before the first scan runs, so a freshly loaded city never flashes the "
+               "no-power bolt on every zone while the flood fill catches up.")
     out.append("")
 
     # ---- load/save flow ----
